@@ -1,5 +1,7 @@
 import {endowmentIcon} from '../../presentation/content/endowment-help.js';
 import {installTips} from '../../presentation/frame/tips.js';
+import {installGuide} from '../../presentation/frame/guide.js';
+import {RACE_TERMS} from '../../presentation/frame/guide-content.js';
 import {paintCompactStandings} from '../../presentation/fullscreen/standings.js';
 // App and layout are the accepted P2.2 modules. Only its data transport is adapted.
 import '../../presentation/fullscreen/entry.js';
@@ -20,3 +22,8 @@ const updateFrame=globalThis.P2.onFrame;globalThis.P2.onFrame=s=>{updateFrame(s)
 const frameWithIdentity=globalThis.P2.onFrame;globalThis.P2.onFrame=s=>{frameWithIdentity(s);const d=globalThis.P1?.session?.display;if(!d)return;if(d.driverPortrait){const img=$('p2Portrait');if(img&&img.dataset.art!==d.driverPortrait.slice(-40)){img.dataset.art=d.driverPortrait.slice(-40);img.src=d.driverPortrait;img.hidden=false;img.alt='Driver portrait';const mono=img.parentElement?.querySelector('.p2-portrait-placeholder');if(mono)mono.hidden=true;}}const inventory=$('p21Effects'),list=d.endowments??(d.runRewards??[]).map(name=>({name,icon:'supplies',help:name})),key=JSON.stringify(list);if(inventory.dataset.inventory!==key){inventory.dataset.inventory=key;inventory.replaceChildren();inventory.classList.add('bt-endowment-tray');const title=document.createElement('span');title.className='hint';title.textContent=list.length?'Endowments · tap an icon for details':'No Endowments yet';inventory.append(title);const row=document.createElement('div');row.className='bt-endowment-icons';for(const e of list){const b=document.createElement('button');b.type='button';b.className='bt-endowment-icon';b.dataset.tip=e.help||e.text||e.name;b.dataset.tipTitle=e.name;b.setAttribute('aria-label',e.name);b.innerHTML=endowmentIcon(e.icon);row.append(b);}inventory.append(row);}};
 
 installTips(document);{const st=document.createElement('style');st.textContent='.bt-endowment-tray{display:flex;flex-direction:column;gap:.3rem}.bt-endowment-icons{display:flex;flex-wrap:wrap;gap:.35rem}.bt-endowment-icon{width:34px;height:34px;display:grid;place-items:center;padding:0;border:1px solid #b89968;border-radius:6px;background:#2b1d16;cursor:help}.bt-endowment-icon:hover,.bt-endowment-icon:focus-visible,.bt-endowment-icon[aria-expanded=true]{border-color:#ffc94a;background:#4a2f1f;outline:none}';document.head.append(st);}
+
+// Help pass (Mack 2026-11-28): race tips and the page guide. The radio log and
+// Developer Tools are left alone.
+for(const id of ['radio','developerView'])document.getElementById(id)?.setAttribute('data-noguide','');
+installGuide(document,()=>({page:'race',roots:[document.getElementById('playerView')??document.querySelector('main')]}),{headings:true,extraTerms:RACE_TERMS,corner:'top'});
