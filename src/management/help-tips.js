@@ -72,7 +72,7 @@ export const SYSTEM_HELP = Object.freeze({
 
 export function helpTip(text, label = 'What is this?') {
   if (!text) return '';
-  return `<button type="button" class="bt-help" aria-label="${esc(label)}: ${esc(text)}" data-help="${esc(text)}">?</button>`;
+  return `<button type="button" class="bt-help" aria-label="${esc(label)}: ${esc(text)}" data-help="${esc(text)}"></button>`;
 }
 export const systemTip = key => helpTip(SYSTEM_HELP[key], 'Help');
 
