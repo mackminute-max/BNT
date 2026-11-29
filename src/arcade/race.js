@@ -448,6 +448,11 @@ function makeTurnout(colors, speciesId) {
   const driver = makeFigure(M(P), M(S), M(pick(['#e8c39e', '#c99a6e', '#8d5a3a', '#5c3a24'])), M('#3b2a1e'));
   driver.position.set(0, 0.86, -0.1); lean.add(driver);
   const cape = box(0.6, 0.9, 0.05, M(S)); cape.geometry.translate(0, -0.45, 0); cape.position.set(0, 2.22, -0.32); driver.add(cape);
+  // flail on a long haft, held upright until it is swung (Combat races only)
+  const weapon = new T.Group(); weapon.position.set(0, 1.3, 0.25); driver.add(weapon);
+  const haft = box(0.08, 1.7, 0.08, M('#4a3020')); haft.geometry.translate(0, 0.85, 0); weapon.add(haft);
+  const spikes = new T.Mesh(new T.IcosahedronGeometry(0.22, 0), M('#9da1a8')); spikes.position.y = 1.8; weapon.add(spikes);
+  weapon.rotation.z = -0.25; weapon.visible = COMBAT();
   // beasts
   const beasts = [];
   const coat = pick((SPECIES[speciesId] || SPECIES.B01).coats);
@@ -461,7 +466,7 @@ function makeTurnout(colors, speciesId) {
   // blob shadow
   const sh = new T.Mesh(new T.CircleGeometry(1, 12), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.32, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; sh.scale.set(1.9, 4.2, 1); sh.position.set(0, 0.07, 2.4); root.add(sh);
-  return { root, lean, wheels, beasts, driver, cape, reins };
+  return { root, lean, wheels, beasts, driver, cape, reins, weapon };
 }
 
 // ---------------------------------------------------------------- particles
@@ -563,7 +568,7 @@ const input = { steer: 0, throttle: 0, brake: 0, events: new Set() };
 function pollInput(dt) {
   const ev = input.events; ev.clear();
   const kmap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-    Enter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyC: 'cam', KeyP: 'pic', KeyM: 'mute', KeyR: 'restart', KeyQ: 'ramL', KeyE: 'ramR' };
+    Enter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyC: 'cam', KeyP: 'pic', KeyM: 'mute', KeyR: 'restart', KeyQ: 'ramL', KeyE: 'ramR', KeyZ: 'wpnL', KeyX: 'wpnR' };
   for (const c of pressedQ) if (kmap[c]) ev.add(kmap[c]);
   pressedQ.clear();
   let steerK = (keys.ArrowLeft || keys.KeyA ? 1 : 0) - (keys.ArrowRight || keys.KeyD ? 1 : 0);
@@ -580,12 +585,13 @@ function pollInput(dt) {
     const dz = (v) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86);
     const sx = dz(ax) - b(14) + b(15);
     if (Math.abs(sx) > Math.abs(steer)) steer = -clamp(sx, -1, 1);
-    throttle = Math.max(throttle, b(7), b(0));
-    brake = Math.max(brake, b(6), b(1));
-    whip = whip || b(2) > 0.5;
+    // RT drive, LT rein in, A whip; X and B swing the weapon left and right
+    throttle = Math.max(throttle, b(7));
+    brake = Math.max(brake, b(6));
+    whip = whip || b(0) > 0.5;
     const now = {
       up: b(12) > 0.5 || ay < -0.6, down: b(13) > 0.5 || ay > 0.6, left: b(14) > 0.5 || ax < -0.6, right: b(15) > 0.5 || ax > 0.6,
-      ok: b(0) > 0.5, back: b(1) > 0.5, cam: b(3) > 0.5, pause: b(9) > 0.5, pic: b(8) > 0.5, ramL: b(4) > 0.5, ramR: b(5) > 0.5,
+      ok: b(0) > 0.5, back: b(1) > 0.5, cam: b(3) > 0.5, pause: b(9) > 0.5, pic: b(8) > 0.5, ramL: b(4) > 0.5, ramR: b(5) > 0.5, wpnL: b(2) > 0.5, wpnR: b(1) > 0.5,
     };
     for (const k in now) if (now[k] && !prevPad[k]) ev.add(k);
     prevPad = now;
@@ -593,6 +599,7 @@ function pollInput(dt) {
   } else input.pad = null;
   input.steer = steer; input.throttle = throttle; input.brake = brake; input.whip = whip;
   input.ramLeft = ev.has('ramL'); input.ramRight = ev.has('ramR');
+  input.wpnLeft = ev.has('wpnL'); input.wpnRight = ev.has('wpnR');
 }
 function rumble(strong, weak, ms) {
   const a = input.pad && input.pad.vibrationActuator;
@@ -617,7 +624,7 @@ function makeRacer(o) {
   r.stamina = clamp(100 - fat * 0.5, 30, 100);
   r.regen = 7 * (0.7 + (o.endurance ?? 50) / 166);
   r.combat = o.combat ?? 50; r.protection = o.protection ?? 50; r.toughness = o.toughness ?? 50;
-  r.whipTime = 0; r.ramT = 0; r.ramCd = 0; r.ramDir = 0; r.hurtFlash = 0; r.wrecked = false; r.wallCd = 0;
+  r.whipTime = 0; r.ramT = 0; r.ramCd = 0; r.ramDir = 0; r.wpnT = 0; r.wpnCd = 0; r.wpnDir = 0; r.wpnHit = true; r.hurtFlash = 0; r.wrecked = false; r.wallCd = 0;
   r.model = makeTurnout(o.colors, o.species);
   scene.add(r.model.root);
   return r;
@@ -682,7 +689,14 @@ function aiInput(r) {
       if (Math.abs(ds) < 3.5 && Math.abs(dd) > 1.4 && Math.abs(dd) < 4.4 && Math.random() < (0.15 + r.aggro * 0.5) * (1 + (r.combat - 50) / 100) * STEP) { if (dd > 0) ramLeft = true; else ramRight = true; break; }
     }
   }
-  return { steer, throttle, brake, whip, ramLeft, ramRight };
+  // and swing the weapon at anyone in reach, more often with a good fighter aboard
+  let wpnLeft = false, wpnRight = false;
+  if (COMBAT() && !r.finished && r.ai && raceTime > 4 && r.wpnCd <= 0 && r.stamina > 25) {
+    const chance = (0.2 + r.aggro * 0.6) * (1 + (r.combat - 50) / 100) * STEP;
+    if (strikeTarget(r, 1) && Math.random() < chance) wpnLeft = true;
+    else if (strikeTarget(r, -1) && Math.random() < chance) wpnRight = true;
+  }
+  return { steer, throttle, brake, whip, ramLeft, ramRight, wpnLeft, wpnRight };
 }
 function steerRate(v, r) { return 1.5 * (r?.steer || 1) * (0.35 + 0.65 * Math.min(1, v / 14)); }
 
@@ -704,7 +718,7 @@ function hurt(r, part, amount, side) {
 function wreck(r) {
   if (r.wrecked || r.finished) return;
   r.wrecked = true; r.wreckTime = raceTime; r.wreckProgress = clamp(r.s / (totalLaps * LEN), 0, 0.999);
-  r.v = 0; r.whip = false; r.ramT = 0;
+  r.v = 0; r.whip = false; r.ramT = 0; r.wpnT = 0;
   wrecks.push(r);
   const p = tp(r.s + START_S);
   const x = p.x + p.nx * r.d, z = p.z + p.nz * r.d;
@@ -724,6 +738,39 @@ function startRam(r, dir) {
   r.ramT = 0.38; r.ramDir = dir; r.ramCd = r === player ? 2.6 : rand(3.5, 6); r.ramHit = false;
   if (r === player) Sound.burst(300, 'lowpass', 0.25, 0.5);
 }
+// weapon strike: a short swing at whoever is alongside on that side
+const WPN_SWING = 0.32, WPN_COST = 10;
+function startStrike(r, dir) {
+  if (!COMBAT() || r.wrecked || r.finished || r.wpnCd > 0 || r.wpnT > 0 || r.stamina < WPN_COST) return;
+  r.wpnT = WPN_SWING; r.wpnDir = dir; r.wpnHit = false; r.wpnCd = r === player ? 1.4 : rand(2.5, 4.5);
+  r.stamina -= WPN_COST;
+  if (r === player) Sound.burst(1400, 'bandpass', 0.18, 0.4);
+}
+function strikeTarget(r, dir) {
+  let best = null, bd = 99;
+  for (const o of racers) {
+    if (o === r || o.wrecked || o.finished) continue;
+    const ds = o.s - r.s, side = (o.d - r.d) * dir;
+    if (Math.abs(ds) < 4.5 && side > 0.8 && side < 5.5 && side < bd) { best = o; bd = side; }
+  }
+  return best;
+}
+function landStrike(att) {
+  att.wpnHit = true;
+  const def = strikeTarget(att, att.wpnDir);
+  if (!def) return;
+  const dir = att.wpnDir;
+  const dmg = Math.max(2, (5 + (att.combat - 50) * 0.12 + att.v * 0.05) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25)));
+  hurt(def, 'driver', dmg * 0.6); hurt(def, 'beasts', dmg * 0.5, dir); hurt(def, 'chariot', dmg * 0.3);
+  def.a += dir * 0.06;
+  const p = tp(def.s + START_S);
+  for (let n = 0; n < 10; n++) emit(p.x + p.nx * def.d, 1.8, p.z + p.nz * def.d, rand(-4, 4), rand(2, 5), rand(-4, 4), pick(['#9e1b1b', '#c0241e', '#ffe070', '#9da1a8']), 0.5, 0.5);
+  if (att === player || def === player) {
+    big(att === player ? 'STRUCK!' : 'HIT!', 600);
+    Sound.thump(0.6); Sound.burst(2400, 'highpass', 0.08, 0.6); rumble(0.6, 0.4, 140);
+    if (def === player) shake = Math.max(shake, 0.5);
+  }
+}
 function ramDamage(att, def) {
   const base = 6 + (att.combat - 50) * 0.1 + att.v * 0.12;
   return Math.max(3, base * (1 - clamp((def.protection - 50) * 0.006, -0.3, 0.3)));
@@ -731,7 +778,8 @@ function ramDamage(att, def) {
 
 function stepRacer(r, inp, dt) {
   const p = tp(r.s + START_S), k = p.k;
-  r.ramCd = Math.max(0, r.ramCd - dt); r.hurtFlash = Math.max(0, r.hurtFlash - dt);
+  r.ramCd = Math.max(0, r.ramCd - dt); r.hurtFlash = Math.max(0, r.hurtFlash - dt); r.wpnCd = Math.max(0, r.wpnCd - dt);
+  if (r.wpnT > 0) { r.wpnT = Math.max(0, r.wpnT - dt); if (!r.wpnHit && r.wpnT <= WPN_SWING / 2) landStrike(r); }
   if (r.wrecked) { r.v = Math.max(0, r.v - 40 * dt); return; }
   // whip: extra speed that tires the beasts; tired beasts lose pace
   r.whip = !!inp.whip && r.stamina > 0 && inp.throttle > 0.3;
@@ -739,6 +787,8 @@ function stepRacer(r, inp, dt) {
   else r.stamina = Math.min(100, r.stamina + r.regen * dt);
   if (inp.ramLeft) startRam(r, 1);
   if (inp.ramRight) startRam(r, -1);
+  if (inp.wpnLeft) startStrike(r, 1);
+  if (inp.wpnRight) startStrike(r, -1);
   const tired = r.stamina < 20 ? 0.88 + 0.12 * (r.stamina / 20) : 1;
   const worn = (0.8 + 0.2 * Math.min(1, r.hp.chariot / 60)) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50));
   const top = r.top * (1 + r.draft * 0.08 + (r.whip ? 0.12 : 0)) * tired * worn;
@@ -880,6 +930,7 @@ function placeRacers(dt) {
     }
     m.lean.rotation.z = lerp(m.lean.rotation.z, -steerVis * 0.06 * Math.min(1, r.v / 20) - r.slide * 0.02 - (r.ramT > 0 ? r.ramDir * 0.12 : 0), 0.2);
     m.driver.rotation.x = r.whip ? Math.sin(raceTime * 18) * 0.12 : 0;
+    if (m.weapon.visible) m.weapon.rotation.z = r.wpnT > 0 ? -r.wpnDir * Math.sin((1 - r.wpnT / WPN_SWING) * Math.PI) * 1.75 : lerp(m.weapon.rotation.z, -0.25, 0.2);
     r.phase += r.v * dt * 0.42;
     const amp = 0.12 + 0.6 * Math.min(1, r.v / 22);
     m.beasts.forEach((b, bi) => {
@@ -1015,7 +1066,7 @@ function updateHUD() {
   const hpBar = (id, v) => { const el = $(id); el.style.width = clamp(v, 0, 100) + '%'; el.style.background = v > 60 ? '#6fbf5a' : v > 30 ? '#e0a526' : '#c0241e'; };
   hpBar('hpChariot', player.hp.chariot); hpBar('hpBeasts', beastHp(player)); hpBar('hpDriver', player.hp.driver);
   $('dmg').classList.toggle('flash', player.hurtFlash > 0);
-  $('ramReady').textContent = COMBAT() ? (player.ramCd > 0 ? 'RAM ' + player.ramCd.toFixed(1) : 'RAM READY') : '';
+  $('ramReady').textContent = COMBAT() ? (player.ramCd > 0 ? 'RAM ' + player.ramCd.toFixed(1) : 'RAM READY') + ' · ' + (player.wpnCd > 0 ? 'WEAPON ' + player.wpnCd.toFixed(1) : player.stamina < WPN_COST ? 'WEAPON: NO STAMINA' : 'WEAPON READY') : '';
   $('draft').style.opacity = player.draft > 0.4 ? 1 : 0;
   $('warn').style.opacity = player.slide > 1.2 ? 1 : 0;
   const lead = st[0];
@@ -1063,8 +1114,12 @@ function startRace() {
   placeRacers(0); updateCamera(0, true);
 }
 let lastBeep = 4;
+let pauseFocus = 0;
+function pauseOpts() { return [$('pauseResume'), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
+function drawPause() { pauseOpts().forEach((el, i) => el.classList.toggle('focus', i === pauseFocus)); }
+function pauseChoose() { if (pauseFocus === 1 && opts.onConfigure) opts.onConfigure(); else setPause(false); }
 function setPause(on) {
-  if (on && (state === 'race' || state === 'countdown')) { state = 'paused:' + state; $('pause').classList.remove('hidden'); Sound.set(Sound.rumble, 0); }
+  if (on && (state === 'race' || state === 'countdown')) { state = 'paused:' + state; pauseFocus = 0; drawPause(); $('pause').classList.remove('hidden'); Sound.set(Sound.rumble, 0); }
   else if (!on && state.startsWith('paused:')) { state = state.slice(7); $('pause').classList.add('hidden'); }
 }
 let saving = false, saved = false;
@@ -1110,6 +1165,8 @@ function showResults() {
 }
 $('introGo').addEventListener('click', () => { Sound.init(); startRace(); });
 $('pauseResume').addEventListener('click', () => setPause(false));
+$('pauseSetup').addEventListener('click', () => opts.onConfigure?.());
+if (opts.onConfigure) { $('pauseSetup').classList.remove('hidden'); $('pauseHelp').classList.add('hidden'); }
 $('resAction').addEventListener('click', resAction);
 
 function handleEvents() {
@@ -1117,7 +1174,12 @@ function handleEvents() {
   if (ev.has('mute')) toast(Sound.toggle() ? 'Sound off' : 'Sound on');
   if (ev.has('pic')) { settings.pic = (settings.pic + 1) % PICS.length; saveSettings(); resizeAll(); toast('Picture: ' + PICS[settings.pic].name); }
   if (state === 'intro') { if (ev.has('ok') || ev.has('pause')) startRace(); }
-  else if (state.startsWith('paused')) { if (ev.has('ok') || ev.has('pause') || ev.has('back')) setPause(false); }
+  else if (state.startsWith('paused')) {
+    const n = pauseOpts().length;
+    if (ev.has('up')) { pauseFocus = (pauseFocus + n - 1) % n; drawPause(); }
+    if (ev.has('down')) { pauseFocus = (pauseFocus + 1) % n; drawPause(); }
+    if (ev.has('ok')) pauseChoose(); else if (ev.has('pause') || ev.has('back')) setPause(false);
+  }
   else if (state === 'results') { if (ev.has('ok')) resAction(); }
   else {
     if (ev.has('pause')) setPause(true);
