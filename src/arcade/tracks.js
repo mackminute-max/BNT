@@ -48,6 +48,17 @@ export const BIOMES={
 };
 
 const SCALE_MIN=2.2,SCALE_MAX=3,ARC_MIN=50;
+const STRAIGHT_MIN=30,LONG_KEEP=0.55,LONG_CAP=520,SHORT_KEEP=0.4,OVAL_CAP=420;
+// squeezed straight lengths (arcade units); strength 0 keeps the sim's lengths
+function squeeze(lens,shape,strength){
+ const st=shape.pieces.map((p,i)=>p.turn?null:i).filter(i=>i!==null).sort((a,b)=>lens[b]-lens[a]);
+ const long=new Set(st.slice(0,2));
+ return lens.map((l,i)=>{
+  if(shape.pieces[i].turn)return l;
+  const t=shape.kind==='Oval'?Math.min(l,OVAL_CAP):long.has(i)?Math.min(l*LONG_KEEP,LONG_CAP):STRAIGHT_MIN+Math.max(0,l-STRAIGHT_MIN)*SHORT_KEEP;
+  return l+(Math.max(Math.min(l,STRAIGHT_MIN),t)-l)*strength;
+ });
+}
 const deg=x=>x*Math.PI/180;
 
 // Shape pieces from the career setup: [{len, turn (radians, + = left), terrain}] in sim metres.
@@ -55,11 +66,11 @@ function ovalPieces(setup,surfaces){
  const preset=typeof setup?.course==='string'?ovalPresets[setup.course]:null,o={...preset?.overrides,...setup?.overrides};
  const L=Number(o.straightLength)||160,R=(Number(o.innerRadius)||35)+6;
  const t=id=>terrainOf(surfaces?.[id],'dirt');
- return {kind:'Oval',name:preset?.name??'Oval',closed:true,pieces:[{len:L,turn:0,terrain:t('north')},{len:Math.PI*R,turn:Math.PI,terrain:t('east')},{len:L,turn:0,terrain:t('south')},{len:Math.PI*R,turn:Math.PI,terrain:t('west')}]};
+ return {kind:'Oval',name:preset?.name??'Oval',closed:true,compress:true,pieces:[{len:L,turn:0,terrain:t('north')},{len:Math.PI*R,turn:Math.PI,terrain:t('east')},{len:L,turn:0,terrain:t('south')},{len:Math.PI*R,turn:Math.PI,terrain:t('west')}]};
 }
 function coursePieces(def,surfaces){
  // sim turns are positive to the right
- return {kind:def.kind==='Circuit'?'Circuit':'Rally',name:def.name,closed:!!def.closed,pieces:def.segments.map(s=>({len:s.length,turn:-deg(s.turn),terrain:terrainOf(surfaces?.[s.id]??s.surface,s.terrain&&TERRAIN[s.terrain]?s.terrain:'dirt')}))};
+ return {kind:def.kind==='Circuit'?'Circuit':'Rally',name:def.name,closed:!!def.closed,compress:true,pieces:def.segments.map(s=>({len:s.length,turn:-deg(s.turn),terrain:terrainOf(surfaces?.[s.id]??s.surface,s.terrain&&TERRAIN[s.terrain]?s.terrain:'dirt')}))};
 }
 export function shapeFromSetup(setup){
  let course=setup?.course;
@@ -75,13 +86,48 @@ export function buildPath(shape,width=26){
  const arcs=shape.pieces.filter(p=>p.turn).map(p=>p.len/Math.abs(p.turn));
  const minR=arcs.length?Math.min(...arcs):Infinity;
  const S=shape.scale??Math.min(SCALE_MAX,Math.max(SCALE_MIN,ARC_MIN/minR));
- const segs=[];let x=0,z=0,h=0,s=0;
- for(const p of shape.pieces){
-  const len=p.len*S,k=p.turn?p.turn/len:0,seg={s0:s,len,k,x,z,h,terrain:p.terrain};
-  segs.push(seg);
-  const e=at(seg,len);x=e.x;z=e.z;h=e.h;s+=len;
+ const closed=!!shape.closed;
+ const lay=lens=>{const segs=[];let x=0,z=0,h=0,s=0;
+  shape.pieces.forEach((p,i)=>{const len=lens[i],k=p.turn?p.turn/len:0,seg={s0:s,len,k,x,z,h,terrain:p.terrain};segs.push(seg);const e=at(seg,len);x=e.x;z=e.z;h=e.h;s+=len;});
+  return {segs,x,z,LEN:s};};
+ const base=shape.pieces.map(p=>p.len*S);
+ let laid=lay(base);
+ // Arcade tracks are shorter than the sim's: straights are squeezed (the two
+ // longest keep more of their length for variety) and, on closed tracks, the
+ // straights are nudged by the smallest amounts that close the loop again.
+ if(shape.compress){
+  for(const strength of [1,0.7,0.4]){
+   const lens=squeeze(base,shape,strength);
+   const t=closed?closeLoop(lens):lay(lens);
+   if(t&&!overlaps(t)){laid=t;laid.strength=strength;break;}
+  }
  }
- const LEN=s,closed=!!shape.closed;
+ function closeLoop(lens){
+  lens=[...lens];const idx=shape.pieces.map((p,i)=>p.turn?-1:i).filter(i=>i>=0);
+  let free=new Set(idx),t=lay(lens);
+  for(let iter=0;iter<8&&Math.hypot(t.x,t.z)>0.01;iter++){
+   // end point is linear in the straight lengths: e = A + sum l_i u_i
+   let a=0,b=0,c=0;const us=[];
+   for(const i of free){const h=t.segs[i].h,ux=Math.cos(h),uz=Math.sin(h);us.push([i,ux,uz]);a+=ux*ux;b+=ux*uz;c+=uz*uz;}
+   const det=a*c-b*b;if(Math.abs(det)<1e-6)return null;
+   const wx=(c*-t.x-b*-t.z)/det,wz=(a*-t.z-b*-t.x)/det;
+   for(const [i,ux,uz] of us){lens[i]+=ux*wx+uz*wz;if(lens[i]<STRAIGHT_MIN){lens[i]=STRAIGHT_MIN;free.delete(i);}}
+   t=lay(lens);
+  }
+  return Math.hypot(t.x,t.z)<0.5?t:null;
+ }
+ function overlaps(t){
+  // any two parts of the track, far apart along it, closer than a road and a verge
+  const pts=[];for(const g of t.segs)for(let u=0;u<g.len;u+=6){const p=at(g,u);pts.push(p.x,p.z,g.s0+u);}
+  const cell=50,grid=new Map(),need=width+16;
+  for(let i=0;i<pts.length;i+=3){const k=Math.floor(pts[i]/cell)+','+Math.floor(pts[i+1]/cell);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i);}
+  for(let i=0;i<pts.length;i+=3){const cx=Math.floor(pts[i]/cell),cz=Math.floor(pts[i+1]/cell);
+   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const j of grid.get((cx+a)+','+(cz+b))??[]){
+    let ds=Math.abs(pts[i+2]-pts[j+2]);if(closed)ds=Math.min(ds,t.LEN-ds);
+    if(ds>need*3&&Math.hypot(pts[i]-pts[j],pts[i+1]-pts[j+1])<need)return true;}}
+  return false;
+ }
+ const {segs,LEN}=laid;
  function at(g,u){
   if(!g.k)return {x:g.x+Math.cos(g.h)*u,z:g.z+Math.sin(g.h)*u,h:g.h};
   const h2=g.h-g.k*u; // heading turns toward the left normal for k > 0
@@ -115,7 +161,7 @@ export function buildPath(shape,width=26){
  const startS=shape.startS??(closed?segs[0].len/2:40);
  return {LEN,closed,scale:S,width,segs,tp,samples,bounds:{minX,maxX,minZ,maxZ},clearance,straights,
   outside:totalTurn>=0?-1:1, // the side away from the infield on a closed track
-  START_S:startS,LAP:closed?LEN:Math.max(200,LEN-startS-30),kind:shape.kind,name:shape.name};
+  squeeze:laid.strength??0,START_S:startS,LAP:closed?LEN:Math.max(200,LEN-startS-30),kind:shape.kind,name:shape.name};
 }
 
 // Jousting lists for the live race: two long straights side by side with a low
