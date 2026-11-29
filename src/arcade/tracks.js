@@ -63,6 +63,7 @@ function coursePieces(def,surfaces){
 }
 export function shapeFromSetup(setup){
  let course=setup?.course;
+ if(isJoustSetup(setup)){const segs=course?.segments??[];return joustShape(terrainOf(setup.surfaces?.[segs[0]?.id]??segs[0]?.surface,segs[0]?.terrain&&TERRAIN[segs[0].terrain]?segs[0].terrain:'dirt'));}
  if(typeof course==='string'){if(ovalPresets[course])return ovalPieces(setup,setup.surfaces);course=circuitCatalog[course]??coursePresets[course]??null;}
  if(course&&typeof course==='object'&&Array.isArray(course.segments))return coursePieces(course,setup.surfaces);
  return ovalPieces(setup,setup?.surfaces);
@@ -73,7 +74,7 @@ export function shapeFromSetup(setup){
 export function buildPath(shape,width=26){
  const arcs=shape.pieces.filter(p=>p.turn).map(p=>p.len/Math.abs(p.turn));
  const minR=arcs.length?Math.min(...arcs):Infinity;
- const S=Math.min(SCALE_MAX,Math.max(SCALE_MIN,ARC_MIN/minR));
+ const S=shape.scale??Math.min(SCALE_MAX,Math.max(SCALE_MIN,ARC_MIN/minR));
  const segs=[];let x=0,z=0,h=0,s=0;
  for(const p of shape.pieces){
   const len=p.len*S,k=p.turn?p.turn/len:0,seg={s0:s,len,k,x,z,h,terrain:p.terrain};
@@ -111,11 +112,24 @@ export function buildPath(shape,width=26){
  // the longest straights, for stands and the start
  const straights=segs.filter(g=>!g.k).sort((a,b)=>b.len-a.len);
  const totalTurn=shape.pieces.reduce((t,p)=>t+p.turn,0);
- const startS=closed?segs[0].len/2:40;
+ const startS=shape.startS??(closed?segs[0].len/2:40);
  return {LEN,closed,scale:S,width,segs,tp,samples,bounds:{minX,maxX,minZ,maxZ},clearance,straights,
   outside:totalTurn>=0?-1:1, // the side away from the infield on a closed track
   START_S:startS,LAP:closed?LEN:Math.max(200,LEN-startS-30),kind:shape.kind,name:shape.name};
 }
+
+// Jousting lists for the live race: two long straights side by side with a low
+// partition between them, joined at each end by a balloon loop. The two turnouts
+// run the loop half a lap apart and meet head-on across the partition.
+export const JOUST_SEP=31; // centre line to centre line across the partition
+export function joustShape(terrain='dirt',L=520,R=34){
+ // solve the balloon's opening angle so the straights come back JOUST_SEP apart
+ const sep=t=>{const p=buildPath({closed:false,scale:1,pieces:[{len:R*t,turn:-t},{len:R*(Math.PI+2*t),turn:Math.PI+2*t},{len:R*t,turn:-t}]},26),e=p.tp(p.LEN);return Math.abs(e.z);};
+ let lo=0,hi=1.4;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(sep(m)>JOUST_SEP)lo=m;else hi=m;}
+ const t=(lo+hi)/2,bulb=[{len:R*t,turn:-t,terrain},{len:R*(Math.PI+2*t),turn:Math.PI+2*t,terrain},{len:R*t,turn:-t,terrain}];
+ return {kind:'Joust',name:'Jousting Lists',closed:true,scale:1,startS:60,pieces:[{len:L,turn:0,terrain},...bulb,{len:L,turn:0,terrain},...bulb.map(x=>({...x}))]};
+}
+export const isJoustSetup=setup=>String((typeof setup?.course==='string'?setup.course:setup?.course?.id)??'').startsWith('joust-');
 
 // Laps for an arcade race: open tracks are run once; ovals keep the career's laps;
 // circuits run as many laps as make a race of about two and a half minutes.
@@ -128,11 +142,13 @@ export function arcadeLapsFor(setup,shape,path=buildPath(shape)){
 
 // Shapes offered on the race test page.
 export const TEST_SHAPES=[
+ {id:'joust',label:'Jousting Lists (1 rival)'},
  ...Object.values(ovalPresets).map(o=>({id:o.id,label:o.name})),
  ...Object.values(circuitCatalog).map(c=>({id:c.id,label:c.name})),
  {id:'mixed-rally',label:'Mixed-Terrain Rally'},{id:'technical-rally',label:'Technical Rally'},{id:'drag',label:'Drag Strip'},
 ];
 export function testSetup(shapeId,terrain){
+ if(shapeId==='joust'){const shape={id:'joust-test',segments:[{id:'straight-0',terrain:terrain||'dirt'}]};return {course:shape,surfaces:{}};}
  if(shapeId==='drag'){const seg=(id,next)=>({id,length:300,tiles:38,turn:0,terrain:'dirt',next});return {course:{id:'drag',name:'Drag Strip',kind:'Rally',closed:false,segments:[seg('sector-0','sector-1'),seg('sector-1',null)]},surfaces:terrain?{'sector-0':terrain,'sector-1':terrain}:{}};}
  const setup={course:shapeId,surfaces:{}};
  if(terrain){const shape=shapeFromSetup(setup);const ids=ovalPresets[shapeId]?['north','east','south','west']:(circuitCatalog[shapeId]??coursePresets[shapeId]).segments.map(s=>s.id);for(const id of ids)setup.surfaces[id]=terrain;void shape;}

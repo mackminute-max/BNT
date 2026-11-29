@@ -50,6 +50,9 @@ const WEATHER = {
 const WX = WEATHER[opts.weather] || WEATHER.Clear;
 const WX_GRIP = 1 - (1 - WX.grip) * 0.8, WX_DRAG = 1 + (WX.rolling - 1) * 0.6;
 const WX_DRAIN = 1 + (WX.fatigue - 1) * 0.6, WX_REGEN = 1 - (1 - WX.recovery) * 0.6;
+// Jousting: two turnouts half a lap apart on the lists, striking across the partition
+// each time they pass. It ends at a wreck, or on points when time runs out.
+const JOUST = PATH.kind === 'Joust', JOUST_TIME = 180, JOUST_REACH = 16, JOUST_BLOW = 2.4;
 const mixColor = (a, b, t) => new T.Color(a).lerp(new T.Color(b), t).getStyle();
 
 // ---------------------------------------------------------------- renderer
@@ -171,6 +174,12 @@ function buildWorld() {
   ribbon({ dA: -HALF - 0.2, dB: -HALF - 0.2, yA: 0, yB: 1.5, step: 4, color: (i) => (i % 2 ? wallA : wallB) });
   ribbon({ dA: -HALF - 0.2, dB: -HALF - 1.4, yA: 1.5, step: 4, color: () => VENUE.stone });
 
+  // the tilt: a low painted partition between the two straights of the lists
+  if (JOUST) for (const g of PATH.segs.filter((x) => !x.k)) {
+    const c = VENUE.banners;
+    ribbon({ s0: g.s0, s1: g.s0 + g.len, step: 6, dA: HALF + 2.6, dB: HALF + 2.6, yA: 0, yB: 2.2, color: (i) => (i % 2 ? c[0] : c[1]) });
+    ribbon({ s0: g.s0, s1: g.s0 + g.len, step: 6, dA: HALF + 2.2, dB: HALF + 3.0, yA: 2.2, color: () => '#3b2416' });
+  }
   // start / finish chequers
   const chequer = (at) => { for (let c = 0; c < 13; c++) for (let r = 0; r < 2; r++) ribbon({ s0: at - 1 + r, s1: at + r, step: 1, dA: -HALF + c * TRACK.W / 13, dB: -HALF + (c + 1) * TRACK.W / 13, yA: 0.06, color: () => ((r + c) % 2 ? '#111' : '#f4f0e6') }); };
   chequer(START_S); if (!PATH.closed) chequer(FINISH_S);
@@ -580,7 +589,8 @@ function makeTurnout(colors, speciesId) {
   const weapon = new T.Group(); weapon.position.set(0, 1.3, 0.25); driver.add(weapon);
   const haft = box(0.08, 1.7, 0.08, M('#4a3020')); haft.geometry.translate(0, 0.85, 0); weapon.add(haft);
   const spikes = new T.Mesh(new T.IcosahedronGeometry(0.22, 0), M('#9da1a8')); spikes.position.y = 1.8; weapon.add(spikes);
-  weapon.rotation.z = -0.25; weapon.visible = COMBAT();
+  weapon.rotation.z = -0.25; weapon.visible = COMBAT() || JOUST;
+  if (JOUST) weapon.scale.set(1, 1.9, 1); // a long lance for the lists
   // beasts
   const beasts = [];
   const coat = pick((SPECIES[speciesId] || SPECIES.B01).coats);
@@ -765,10 +775,11 @@ function setupRace() {
   for (const r of racers) scene.remove(r.model.root);
   for (const d of debris) scene.remove(d.mesh);
   racers = []; wrecks = []; debris = [];
-  totalLaps = opts.laps;
+  totalLaps = JOUST ? 99 : opts.laps;
+  $('lapBox').querySelector('.lbl').textContent = JOUST ? 'TIME LEFT' : 'LAP';
   opts.entrants.forEach((e, i) => {
     const row = Math.floor(i / 2), side = i % 2 ? 4.5 : -4.5;
-    const r = makeRacer({ ...e, ai: !e.player, s: -8 - row * 11, d: side });
+    const r = JOUST ? makeRacer({ ...e, ai: !e.player, s: i ? LAP / 2 : 0, d: HALF - 2.5 }) : makeRacer({ ...e, ai: !e.player, s: -8 - row * 11, d: side });
     if (e.player) { r.lane = 0; r.aggro = 0.5; player = r; }
     racers.push(r);
   });
@@ -811,7 +822,8 @@ function aiInput(r) {
   if (kA > 0) safe = Math.min(safe, Math.sqrt(grip / Math.abs(kS / Math.max(0.3, 1 - kS * target))) * 0.99);
   // gentle rubber band so the pack stays close
   let band = 1;
-  if (player && !player.finished) { const gap = r.s - player.s; band = clamp(1 - gap * 0.00035, 0.95, 1.05); }
+  if (JOUST) target = HALF - 2.5; // ride along the partition
+  if (player && !player.finished && !JOUST) { const gap = r.s - player.s; band = clamp(1 - gap * 0.00035, 0.95, 1.05); }
   // whip on the straights when there is stamina to spare, harder on the last lap
   const lastLap = r.lap >= totalLaps - 1;
   const whip = !r.finished && !r.wrecked && kA === 0 && r.stamina > (r.whip ? 2 : lastLap ? 15 : 45 - r.aggro * 15);
@@ -834,7 +846,13 @@ function aiInput(r) {
   }
   // and swing the weapon at anyone in reach, more often with a good fighter aboard
   let wpnLeft = false, wpnRight = false;
-  if (COMBAT() && !r.finished && r.ai && raceTime > 4 && r.wpnCd <= 0 && r.stamina > 25) {
+  if (JOUST && r.ai && !r.finished) {
+    // one decision per pass: a skilled jouster times the lance more often
+    const inReach = !!strikeTarget(r, 1);
+    if (inReach && !r.passSeen) { r.passSeen = true; r.passStrike = Math.random() < clamp(0.55 + (r.combat - 50) / 100, 0.25, 0.9); }
+    if (!inReach) r.passSeen = false;
+    if (inReach && r.passStrike && r.wpnCd <= 0 && r.wpnT <= 0) wpnLeft = true;
+  } else if (COMBAT() && !r.finished && r.ai && raceTime > 4 && r.wpnCd <= 0 && r.stamina > 25) {
     const chance = (0.2 + r.aggro * 0.6) * (1 + (r.combat - 50) / 100) * STEP;
     if (strikeTarget(r, 1) && Math.random() < chance) wpnLeft = true;
     else if (strikeTarget(r, -1) && Math.random() < chance) wpnRight = true;
@@ -888,12 +906,23 @@ function startRam(r, dir) {
 // weapon strike: a short swing at whoever is alongside on that side
 const WPN_SWING = 0.32, WPN_COST = 10;
 function startStrike(r, dir) {
-  if (!COMBAT() || r.wrecked || r.finished || r.wpnCd > 0 || r.wpnT > 0 || r.stamina < WPN_COST) return;
-  r.wpnT = WPN_SWING; r.wpnDir = dir; r.wpnHit = false; r.wpnCd = r === player ? 1.4 : rand(2.5, 4.5);
+  if (!(COMBAT() || JOUST) || r.wrecked || r.finished || r.wpnCd > 0 || r.wpnT > 0 || r.stamina < WPN_COST) return;
+  r.wpnT = WPN_SWING; r.wpnDir = dir; r.wpnHit = false; r.wpnCd = JOUST ? 1.2 : r === player ? 1.4 : rand(2.5, 4.5);
   r.stamina -= WPN_COST;
   if (r === player) Sound.burst(1400, 'bandpass', 0.18, 0.4);
 }
+const worldOf = (r) => { const p = tp(r.s + START_S); return { x: p.x + p.nx * r.d, z: p.z + p.nz * r.d, nx: p.nx, nz: p.nz }; };
 function strikeTarget(r, dir) {
+  if (JOUST) {
+    // across the partition: the rival is close, and on our partition side
+    const a = worldOf(r);
+    for (const o of racers) {
+      if (o === r || o.wrecked || o.finished) continue;
+      const b = worldOf(o), dx = b.x - a.x, dz = b.z - a.z;
+      if (Math.hypot(dx, dz) < JOUST_REACH && (dx * a.nx + dz * a.nz) * dir > 2) return o;
+    }
+    return null;
+  }
   let best = null, bd = 99;
   for (const o of racers) {
     if (o === r || o.wrecked || o.finished) continue;
@@ -907,7 +936,9 @@ function landStrike(att) {
   const def = strikeTarget(att, att.wpnDir);
   if (!def) return;
   const dir = att.wpnDir;
-  const dmg = Math.max(2, (5 + (att.combat - 50) * 0.12 + att.v * 0.05) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25)));
+  // a lance blow across the lists carries both turnouts' speed
+  const speedPart = JOUST ? (att.v + def.v) * 0.09 : att.v * 0.05;
+  const dmg = Math.max(2, (5 + (att.combat - 50) * 0.12 + speedPart) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * (JOUST ? JOUST_BLOW : 1);
   hurt(def, 'driver', dmg * 0.6); hurt(def, 'beasts', dmg * 0.5, dir); hurt(def, 'chariot', dmg * 0.3);
   def.a += dir * 0.06;
   const p = tp(def.s + START_S);
@@ -982,7 +1013,7 @@ function stepRacer(r, inp, dt) {
   if (lapNow > r.lap && r.s > 0) {
     const lt = raceTime - r.lapStart; r.lapStart = raceTime; r.lap = lapNow;
     if (lapNow >= 1) r.best = Math.min(r.best, lt);
-    if (r === player && lapNow >= 1) onPlayerLap(lt);
+    if (r === player && lapNow >= 1 && !JOUST) onPlayerLap(lt);
     if (lapNow >= totalLaps && !r.finished) { r.finished = true; r.finishTime = raceTime; finishOrder.push(r); if (r === player) onPlayerFinish(); }
   }
 }
@@ -1239,7 +1270,7 @@ function updateHUD() {
   $('pos').textContent = pos; $('posSuf').textContent = ORD(pos);
   if (state === 'race' && pos < lastPos && raceTime > 2) Sound.beep(880, 0.08);
   lastPos = pos;
-  $('lap').textContent = Math.min(totalLaps, Math.max(1, player.lap + 1)) + '/' + totalLaps;
+  $('lap').textContent = JOUST ? fmt(Math.max(0, JOUST_TIME - raceTime)).replace(/\.\d+$/, '') : Math.min(totalLaps, Math.max(1, player.lap + 1)) + '/' + totalLaps;
   $('time').textContent = fmt(raceTime);
   $('best').textContent = 'BEST ' + fmt(player.best);
   $('spd').textContent = Math.round(player.v * 2.4);
@@ -1255,7 +1286,8 @@ function updateHUD() {
   const lead = st[0];
   $('board').innerHTML = st.map((r, i) => {
     let gap = '';
-    if (i > 0) { const d = lead.s - r.s; gap = r.finished ? fmt(r.finishTime) : '+' + (d / Math.max(10, r.v)).toFixed(1) + 's'; }
+    if (JOUST) gap = r.wrecked ? 'DOWN' : Math.round((r.hp.chariot + r.hp.driver + beastHp(r)) / 3) + '%';
+    else if (i > 0) { const d = lead.s - r.s; gap = r.finished ? fmt(r.finishTime) : '+' + (d / Math.max(10, r.v)).toFixed(1) + 's'; }
     return `<div class="row ${r === player ? 'me' : ''}"><span>${i + 1}. ${esc(r.house)}</span><span style="min-width:52px">${gap}</span><span class="chip" style="background:${r.colors.p}"></span></div>`;
   }).join('');
   drawMap();
@@ -1286,7 +1318,7 @@ function openIntro() {
   state = 'intro';
   setupRace();
   $('introTitle').textContent = opts.title || 'Race day';
-  $('introSub').textContent = [opts.trackName, opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), opts.weather && opts.weather !== 'Clear' ? opts.weather : null].filter(Boolean).join(' · ');
+  $('introSub').textContent = [opts.trackName, JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), opts.weather && opts.weather !== 'Clear' ? opts.weather : null].filter(Boolean).join(' · ') + (JOUST ? '. Strike across the partition with X (or Z) as you pass your rival: time it as you meet.' : '');
   $('introField').innerHTML = racers.map((r, i) => `<tr class="${r.player ? 'me' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${r.colors.p}"></span><span class="sw" style="background:${r.colors.s}"></span></td><td>${esc(r.house)}</td><td>${esc(r.name)}</td><td>${esc((SPECIES[r.species] || SPECIES.B01).label)}</td></tr>`).join('');
   $('intro').classList.remove('hidden');
 }
@@ -1333,6 +1365,18 @@ async function submit() {
   } finally { saving = false; }
 }
 function resAction() { if (saving) return; if (saved) opts.onContinue?.(); else submit(); }
+// the joust is decided by a wreck, or on points (least battered) at the time limit
+function joustCheck() {
+  if (finishOrder.length) return;
+  const standing = racers.filter((r) => !r.wrecked);
+  const health = (r) => r.hp.chariot + r.hp.driver + beastHp(r);
+  if (standing.length === 1) { const w = standing[0]; w.finished = true; w.finishTime = raceTime; finishOrder.push(w); big(w === player ? 'VICTORY!' : 'UNHORSED!', 2000); return; }
+  if (raceTime >= JOUST_TIME && standing.length === 2) {
+    const [w, l] = standing.sort((a, b) => health(b) - health(a));
+    w.finished = true; w.finishTime = raceTime; l.finished = true; l.finishTime = raceTime + 5; finishOrder.push(w, l);
+    big(w === player ? 'WON ON POINTS' : 'LOST ON POINTS', 2000);
+  }
+}
 function showResults() {
   state = 'results';
   // anyone still running gets an estimated time from their remaining distance
@@ -1340,7 +1384,7 @@ function showResults() {
   finishOrder.sort((a, b) => a.finishTime - b.finishTime);
   const order = finishOrder.concat(racers.filter((r) => r.wrecked).sort((a, b) => b.wreckProgress - a.wreckProgress));
   const pos = order.indexOf(player) + 1;
-  $('resTitle').textContent = player.wrecked ? 'WRECKED' : pos === 1 ? 'VICTORY!' : 'FINISHED ' + pos + ORD(pos).toUpperCase();
+  $('resTitle').textContent = player.wrecked ? 'WRECKED' : pos === 1 ? 'VICTORY!' : JOUST ? 'DEFEATED' : 'FINISHED ' + pos + ORD(pos).toUpperCase();
   const cond = (r) => `<span class="cond">Chariot ${Math.round(r.hp.chariot)} · Beasts ${Math.round(beastHp(r))} · Driver ${Math.round(r.hp.driver)}</span>`;
   $('resTable').innerHTML = order.map((r, i) => `<tr class="${r === player ? 'me' : ''}"><td>${r.wrecked ? 'DNF' : i + 1 + ORD(i + 1)}</td><td><span class="sw" style="background:${r.colors.p}"></span> ${esc(r.house)}<br>${cond(r)}</td><td>${esc(r.name)}</td><td class="n">${r.wrecked ? 'WRECKED' : fmt(r.finishTime)}</td><td class="n">best ${fmt(r.best)}</td></tr>`).join('');
   $('results').classList.remove('hidden'); $('hud').classList.add('hidden');
@@ -1433,6 +1477,7 @@ function tick(now) {
       updateDrafts(STEP);
     }
     if (player.wallHit > 0 && frame % 6 === 0) { Sound.scrape(clamp(player.wallHit / 10, 0.2, 1)); shake = Math.max(shake, 0.2); rumble(0.1, 0.4, 80); }
+    if (JOUST) joustCheck();
     if (player.finished || player.wrecked) { endTimer += dt; if (endTimer > 6 || finishOrder.length + wrecks.length === racers.length && endTimer > 2.5) showResults(); }
     if (player.whip && !player.wasWhip) Sound.burst(3200, 'highpass', 0.06, 0.7);
     if (player.whip && Math.floor(raceTime / 0.55) !== Math.floor((raceTime - dt) / 0.55)) Sound.burst(3000, 'highpass', 0.05, 0.5);

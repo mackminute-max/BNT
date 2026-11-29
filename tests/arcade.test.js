@@ -64,7 +64,7 @@ test('arcade tracks: every course shape closes, keeps bends raceable and carries
   for (const {id} of TEST_SHAPES) {
     const shape = shapeFromSetup(testSetup(id, null)), path = buildPath(shape);
     if (path.closed) { const a = path.tp(0), b = path.tp(path.LEN - 1e-6); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 0.01, id + ' closes'); }
-    for (const g of path.segs) if (g.k) assert.ok(1 / Math.abs(g.k) >= 49, id + ' bend radius');
+    for (const g of path.segs) if (g.k) assert.ok(1 / Math.abs(g.k) >= (shape.kind === 'Joust' ? 30 : 49), id + ' bend radius');
     const laps = arcadeLapsFor({}, shape, path);
     assert.ok(laps >= 1 && laps <= 5 && (path.closed || laps === 1), id + ' laps');
   }
@@ -74,4 +74,22 @@ test('arcade tracks: every course shape closes, keeps bends raceable and carries
   // sim turns are positive to the right; arcade curvature is positive to the left
   const c01 = buildPath(shapeFromSetup({ course: 'C01' }));
   assert.ok(c01.segs.some((g) => g.k < 0));
+});
+
+// A joust can be decided live: the winner finishes, the loser is wrecked or loses on points.
+import {createRace} from '../src/sim/race.js';
+import {joustCourse,isJoust} from '../src/sim/joust.js';
+import {concludeArcade} from '../src/sim/arcade.js';
+import {classification} from '../src/sim/race.js';
+test('arcade joust: a live joust closes the native race with the winner first', () => {
+  for (const loser of [{status: 'Retired', progress: 0.3, time: 60}, {time: 185}]) {
+    const st = createRace({course: joustCourse('joust-test', 'Test Lists'), format: 'Combat', entrants: createRace().setup.entrants.slice(0, 2).map((e) => ({ru: e.ru}))});
+    assert.ok(isJoust(st));
+    const [a, b] = st.entrants.map((r) => r.id);
+    concludeArcade(st, {version: 1, placings: [{id: b, time: 70}, {id: a, ...loser}]});
+    assert.equal(st.status, 'Ended');
+    assert.equal(st.entrants.find((r) => r.id === b).status, 'Finished');
+    assert.equal(st.entrants.find((r) => r.id === a).status, loser.status ? 'Retired' : 'Finished');
+    assert.equal(classification(st)[0].id, b);
+  }
 });
