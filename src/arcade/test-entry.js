@@ -74,7 +74,8 @@ function setup(){
  let done=false;
  const go=()=>{if(done)return;done=true;save();removeEventListener('keydown',key);el.remove();
   const shape=shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=buildPath(shape);
-  globalThis.__bntArcade=startArcade({entrants:entrants(),laps:path.closed?cfg.laps:1,format:cfg.format,weather:cfg.weather,title:cfg.format+' race',trackName:shape.name+' · '+VENUES[cfg.venue].label,path,venue:cfg.venue,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
+  const joust=path.kind==='Joust';
+  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):entrants(),laps:path.closed?cfg.laps:1,format:joust?'Combat':cfg.format,weather:cfg.weather,title:joust?'Joust':cfg.format+' race',trackName:shape.name+' · '+VENUES[cfg.venue].label,path,venue:cfg.venue,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
    onFinish:async o=>{globalThis.__bntArcadeOutcome=o;return o;},onContinue:()=>location.reload(),onConfigure:()=>location.reload()});};
  const key=e=>{const k=e.key;
   if(k==='ArrowUp'||k==='w'){focus=(focus+OPTS.length)%(OPTS.length+1);draw();}

@@ -7,7 +7,6 @@
 import {emit} from '../events/events.js';
 import {finishQ} from '../track/oval.js';
 import {step,classification} from './race.js';
-import {isJoust} from './joust.js';
 
 export const ARCADE_OUTCOME_VERSION=1;
 const MAX_TIME=3600;
@@ -49,7 +48,6 @@ function applyCondition(r,c){
 }
 
 export function concludeArcade(s,outcome){
- if(isJoust(s))throw Error('Arcade outcome does not apply to a joust');
  validateArcadeOutcome(s,outcome);
  if(s.status==='Ready')step(s,[]);
  if(s.status!=='Running')throw Error('Arcade outcome needs a running race');

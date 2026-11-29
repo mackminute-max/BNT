@@ -16,8 +16,8 @@ const withTrackNames=(playerId,list)=>{const short=trackNames(list.map(e=>e.id==
 // the Semifinal (second to last), or the Championship (final race of a non-intro Series). New event types add a case here.
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 export function raceKind(x){const c=x?.m6?.competition,n=c?.events?.length??x?.offer?.value?.events?.length,i=(x?.raceIndex??0)+1,intro=x?.m6?.type==='intro'||c?.type==='intro';if(c?.special)return 'Special event · '+(SPECIAL_LABELS[c.special.kind]??'One-off')+(n>1?` · race ${i} of ${n}`:'');if(!n)return 'Series race';if(intro)return `Series race ${i} of ${n}`;return i===n?'Championship · Series finale':i===n-1?`Semifinal · Series race ${i} of ${n}`:`Series race ${i} of ${n}`;}
-// Arcade build: races (not jousts) open the live arcade screen instead of the sim viewer.
-const arcadeAvailable=setup=>typeof globalThis.__BNT_ARCADE_VIEWER_HTML__==='string'&&!String(setup?.course?.id??'').startsWith('joust-');
+// Arcade build: every race, jousts included, opens the live arcade screen instead of the sim viewer.
+const arcadeAvailable=()=>typeof globalThis.__BNT_ARCADE_VIEWER_HTML__==='string';
 function arcadeDisplay(port,state,x,setup){const names=x.m6?.names??{},look=port.durableView?.runtime?.presentation??port.durableView?.presentation??port.store?.presentation??{};
  const event=x.m6?.competition?.events?.[x.raceIndex],nationId=event?.nationId??x.m6?.nationId??null;
  return {...Object.fromEntries(setup.entrants.map(e=>{const id=e.ru.id,n=names[id]??{},player=id===x.playerId;return [id,{driver:n.driver??null,species:typeof n.speciesId==='string'?n.speciesId:null,...(player&&look.primary?{primary:look.primary,secondary:look.secondary??'#dfb863'}:{})}];})),$venue:{nationId:typeof nationId==='string'?nationId:null}};}
