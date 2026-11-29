@@ -11,7 +11,9 @@ const mean=(list,k)=>list.length?list.reduce((t,b)=>t+num(b?.[k]),0)/list.length
 function fight(ru){
  const beasts=ru.beasts??[];
  return {start:{driver:num(ru.driver?.condition,100),chariot:num(ru.chariot?.condition,100),beasts:beasts.map(b=>({condition:num(b.condition,100),fatigue:num(b.fatigue,0)}))},
-  endurance:mean(beasts,'endurance'),toughness:mean(beasts,'toughness'),combat:num(ru.driver?.combat)+num(ru.equipment?.combat,0)*0.2,protection:num(ru.chariot?.protection)};
+  endurance:mean(beasts,'endurance'),toughness:mean(beasts,'toughness'),combat:num(ru.driver?.combat)+num(ru.equipment?.combat,0)*0.2,protection:num(ru.chariot?.protection),
+  // the driver's temperament and nerve shape how the AI races and how stress tells
+  nerve:num(ru.driver?.nerve),personality:ru.driver?.personality??null};
 }
 export function arcadeField(packet){
  const d=packet.display??{},extra=d.arcade??{},entries=new Map((d.entries??[]).map(e=>[e.id,e]));

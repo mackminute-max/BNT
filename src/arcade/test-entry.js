@@ -22,12 +22,13 @@ const OPTS=[
  {key:'species',label:'Your beasts',values:SPECIES},
  {key:'colour',label:'Your colours',values:COLOURS.map(([n],i)=>[i,n])},
  {key:'condition',label:'Your turnout',values:[[100,'Fresh'],[75,'Worn'],[45,'Battered']]},
+ {key:'nerve',label:'Your driver\'s nerve',values:[[25,'Shaky'],[50,'Steady'],[80,'Iron']]},
  {key:'ability',label:'Your ability',values:[['','None'],...ABILITY_IDS.map(id=>[id,ABILITIES[id].name])]},
  {key:'abTier',label:'Ability tier',values:[1,2,3].map(n=>[n,TIER_NAMES[n-1]])},
  {key:'abUses',label:'Ability uses',values:[1,2,3].map(n=>[n,String(n)])},
 ];
 const STORE='bnt-arcade-test-setup';
-let cfg={track:'oval',surface:'',venue:'classic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',abTier:1,abUses:1};
+let cfg={track:'oval',surface:'',venue:'classic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',abTier:1,abUses:1,nerve:50};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(cfg));}catch{}};
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -35,17 +36,17 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 function entrants(){
  const bias=SKILL[cfg.skill]?.[1]??0,list=[];
  const pc=COLOURS[cfg.colour]??COLOURS[0],cond=cfg.condition;
- list.push({id:'P',player:true,house:'Your stable',name:'You',colors:{p:pc[1],s:pc[2]},species:cfg.species,
+ list.push({id:'P',player:true,house:'Your stable',name:'Your driver',colors:{p:pc[1],s:pc[2]},species:cfg.species,
   handling:{top:40,accel:14,grip:18,steer:1,pace:0.97,aggro:0.5},
   start:{driver:cond,chariot:cond,beasts:[{condition:cond,fatigue:100-cond>0?(100-cond)/2:5},{condition:cond,fatigue:100-cond>0?(100-cond)/2:5}]},
-  endurance:50,combat:55,protection:50,toughness:50,ability:cfg.ability?{id:cfg.ability,tier:cfg.abTier,uses:cfg.abUses}:null});
+  endurance:50,combat:55,protection:50,toughness:50,nerve:cfg.nerve,ability:cfg.ability?{id:cfg.ability,tier:cfg.abTier,uses:cfg.abUses}:null});
  const colours=COLOURS.filter((_,i)=>i!==cfg.colour);
  for(let i=0;i<cfg.rivals;i++){
   const c=colours[i%colours.length],lvl=bias+rnd(-6,6);
   list.push({id:'R'+i,player:false,house:HOUSES[i],name:DRIVERS[i],colors:{p:c[1],s:c[2]},species:SPECIES[Math.floor(Math.random()*SPECIES.length)][0],
    handling:{top:+(40+lvl*0.14).toFixed(2),accel:+(14+lvl*0.1).toFixed(2),grip:+(18+lvl*0.08).toFixed(2),steer:1,pace:+(0.95+lvl*0.003).toFixed(3),aggro:+rnd(0.25,0.8).toFixed(2)},
    start:{driver:100,chariot:100,beasts:[{condition:100,fatigue:5},{condition:100,fatigue:5}]},
-   endurance:50+lvl,combat:Math.round(50+lvl+rnd(-10,10)),protection:Math.round(50+rnd(-10,10)),toughness:50+lvl,
+   nerve:Math.round(rnd(25,85)),endurance:50+lvl,combat:Math.round(50+lvl+rnd(-10,10)),protection:Math.round(50+rnd(-10,10)),toughness:50+lvl,
    // rivals carry a random ability; harder rivals have better tiers
    ability:{id:ABILITY_IDS[Math.floor(Math.random()*ABILITY_IDS.length)],tier:Math.max(1,Math.min(3,cfg.skill+Math.round(rnd(0,1)))),uses:1}});
  }
@@ -75,7 +76,7 @@ function setup(){
   ${OPTS.map((o,i)=>`<div class="row${focus===i?' focus':''}" data-i="${i}"><span>${o.label}</span><span><span class="a">&#9664;</span><span class="v">${label(o)}</span><span class="a">&#9654;</span></span></div>`).join('')}
   <div class="row go${focus===OPTS.length?' focus':''}" data-i="${OPTS.length}">TO THE GATE!</div>
   <div class="help">Test page only: nothing is saved to a career. Up/down or d-pad to choose, left/right to change, Enter or A to race.<br>
-  <b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat) &middot; LB / RB ram &middot; Y ability &middot; Back (View) camera &middot; Start pause<br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; F ability &middot; C camera &middot; Esc pause</div></div>`;};
+  <b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat) &middot; LB / RB ram &middot; Y ability &middot; D-pad up/down strategy &middot; Back (View) camera &middot; Start pause<br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; F ability &middot; 1 / 2 strategy &middot; V radio &middot; C camera &middot; Esc pause</div></div>`;};
  const change=(i,dir)=>{const o=OPTS[i];if(!o)return;const k=o.values.findIndex(([v])=>v===cfg[o.key]);cfg[o.key]=o.values[(Math.max(0,k)+dir+o.values.length)%o.values.length][0];save();draw();};
  let done=false;
  const go=()=>{if(done)return;done=true;save();removeEventListener('keydown',key);el.remove();
