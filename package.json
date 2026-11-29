@@ -6,7 +6,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.js",
-    "build:arcade": "node scripts/build-arcade.mjs"
+    "build:arcade": "node scripts/build-arcade.mjs",
+    "build:arcade-test": "node scripts/build-arcade.mjs --test-only"
   },
   "devDependencies": {
     "@fontsource/bangers": "^5.3.0",
