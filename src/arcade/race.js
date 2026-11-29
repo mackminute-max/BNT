@@ -1032,12 +1032,13 @@ const ZONE = { rear: [-1.3, 2.0], front: [2.0, 6.6] };
 // How each kind of hit shares out its damage.
 // Rams break chariots: a ram on the chariot barely touches the beasts; a ram into the
 // beasts hurts them more but still less than the chariot; rams never reach the driver.
-// Weapons hunt the driver (they reach only the rear box), hurt the beasts more than a
-// ram does, and only scratch the chariot.
+// Weapons hit whichever box the attacker's driver is beside: the rear box hurts the
+// driver, the front box the beasts, and either way the chariot takes a fifth.
 const HIT = {
   ramChariot: { chariot: 1, beasts: 0.15, driver: 0 },
   ramBeasts: { chariot: 0.7, beasts: 0.3, driver: 0 },
-  weapon: { driver: 0.75, beasts: 0.55, chariot: 0.1 },
+  weaponRear: { driver: 0.8, beasts: 0, chariot: 0.2 },
+  weaponFront: { driver: 0, beasts: 0.8, chariot: 0.2 },
 };
 // how far two stretches [a0, a1] and [b0, b1] overlap
 const overlap = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
@@ -1063,7 +1064,7 @@ function strikeTarget(r, dir) {
   for (const o of racers) {
     if (o === r || o.wrecked || o.finished) continue;
     const ds = o.s - r.s, side = (o.d - r.d) * dir;
-    if (ds > -(ZONE.rear[1] + WPN_REACH) && ds < -ZONE.rear[0] + WPN_REACH && side > 0.8 && side < 5.5 && side < bd) { best = o; bd = side; }
+    if (ds > -(ZONE.front[1] + WPN_REACH) && ds < -ZONE.rear[0] + WPN_REACH && side > 0.8 && side < 5.5 && side < bd) { best = o; bd = side; }
   }
   return best;
 }
@@ -1075,7 +1076,9 @@ function landStrike(att) {
   // a lance blow across the lists carries both turnouts' speed
   const speedPart = JOUST ? (att.v + def.v) * 0.09 : att.v * 0.05;
   const dmg = Math.max(2, (5 + (att.combat - 50) * 0.12 + speedPart) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * (JOUST ? JOUST_BLOW : 1);
-  hurt(def, 'driver', dmg * HIT.weapon.driver); hurt(def, 'beasts', dmg * HIT.weapon.beasts, dir); hurt(def, 'chariot', dmg * HIT.weapon.chariot);
+  // the box beside the attacker's driver takes it; a jousting lance is aimed at the rider
+  const split = !JOUST && -gap(att.s, def.s) >= ZONE.front[0] ? HIT.weaponFront : HIT.weaponRear;
+  hurt(def, 'driver', dmg * split.driver); hurt(def, 'beasts', dmg * split.beasts, dir); hurt(def, 'chariot', dmg * split.chariot);
   def.a += dir * 0.06;
   const p = tp(def.s + START_S);
   for (let n = 0; n < 10; n++) emit(p.x + p.nx * def.d, 1.8, p.z + p.nz * def.d, rand(-4, 4), rand(2, 5), rand(-4, 4), pick(['#9e1b1b', '#c0241e', '#ffe070', '#9da1a8']), 0.5, 0.5);
