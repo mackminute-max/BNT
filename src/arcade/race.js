@@ -2,6 +2,7 @@
 // startArcade() takes the field (names, colours, species, handling) and reports the
 // finish order through opts.onFinish; the career turns that into the official result.
 import * as T from 'three';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {ARCADE_CSS,ARCADE_HTML} from './markup.js';
 import {buildPath,shapeFromSetup,TERRAIN,VENUES,BIOMES} from './tracks.js';
 export function startArcade(opts) {
@@ -37,13 +38,27 @@ const tp = PATH.tp;
 const terrainAt = (s) => TERRAIN[tp(s).terrain] || TERRAIN.dirt;
 const standRanges = [];
 
+// Weather uses the sim's presets: grip, visibility, how fast beasts tire and recover,
+// and rolling drag, softened a little for live racing, plus what you see and hear.
+const WEATHER = {
+  Clear: { grip: 1, vis: 1, fatigue: 1, recovery: 1, rolling: 1 },
+  Rain: { grip: 0.8, vis: 0.8, fatigue: 1.1, recovery: 0.95, rolling: 1.05, rain: 700, sky: ['#5c6876', '#8e99a6', '#a8b0b8'], tint: '#9aa3ad', sun: 0.55, wet: 0.8, hiss: 0.08 },
+  'Heavy Rain/Mud': { grip: 0.55, vis: 0.6, fatigue: 1.35, recovery: 0.8, rolling: 1.3, rain: 1600, sky: ['#3e4650', '#69727c', '#858c94'], tint: '#7a828c', sun: 0.35, wet: 0.75, mud: 0.5, hiss: 0.16 },
+  'Dust/Wind': { grip: 0.9, vis: 0.45, fatigue: 1.15, recovery: 0.9, rolling: 1.1, dust: 600, sky: ['#9a8562', '#c4aa7e', '#d4b98c'], tint: '#c2a678', sun: 0.7, wind: 0.12 },
+  'Extreme Heat': { grip: 0.95, vis: 0.9, fatigue: 1.7, recovery: 0.55, rolling: 1.05, sky: ['#6a94cc', '#dcdcc8', '#fff0c4'], tint: '#f4e2b4', sun: 1.35, heat: true },
+};
+const WX = WEATHER[opts.weather] || WEATHER.Clear;
+const WX_GRIP = 1 - (1 - WX.grip) * 0.8, WX_DRAG = 1 + (WX.rolling - 1) * 0.6;
+const WX_DRAIN = 1 + (WX.fatigue - 1) * 0.6, WX_REGEN = 1 - (1 - WX.recovery) * 0.6;
+const mixColor = (a, b, t) => new T.Color(a).lerp(new T.Color(b), t).getStyle();
+
 // ---------------------------------------------------------------- renderer
 const canvas = $('view');
 const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1);
 const scene = new T.Scene();
-const FOG = new T.Color(BIOME.fog);
-scene.fog = new T.Fog(FOG, 260, 1500);
+const FOG = new T.Color(WX.tint ? mixColor(BIOME.fog, WX.tint, 0.75) : BIOME.fog);
+scene.fog = new T.Fog(FOG, 260 * WX.vis, 1500 * Math.pow(WX.vis, 1.6));
 const camera = new T.PerspectiveCamera(64, 16 / 9, 0.5, 4000);
 
 function resize() {
@@ -66,7 +81,7 @@ function box(w, h, d, mat) { return new T.Mesh(new T.BoxGeometry(w, h, d), mat);
 
 // lights
 scene.add(new T.HemisphereLight('#cfe0ff', '#6b5032', 1.6));
-const sun = new T.DirectionalLight('#fff1d6', 2.6);
+const sun = new T.DirectionalLight(WX.heat ? '#fff6dc' : '#fff1d6', 2.6 * (WX.sun || 1));
 sun.position.set(-300, 500, 200);
 scene.add(sun);
 
@@ -107,7 +122,8 @@ function placeAt(obj, s, d, y, faceOut) {
 function buildWorld() {
   // sky dome with a vertical gradient
   const skyG = new T.SphereGeometry(3000, 16, 12);
-  const sc = [], top = new T.Color(BIOME.sky[0]), mid = new T.Color(BIOME.sky[1]), hor = new T.Color(BIOME.sky[2]);
+  const skyC = BIOME.sky.map((c, i) => (WX.sky ? mixColor(c, WX.sky[i], 0.8) : c));
+  const sc = [], top = new T.Color(skyC[0]), mid = new T.Color(skyC[1]), hor = new T.Color(skyC[2]);
   const pa = skyG.attributes.position;
   for (let i = 0; i < pa.count; i++) {
     const y = pa.getY(i) / 3000;
@@ -141,7 +157,9 @@ function buildWorld() {
   // verges either side
   for (const side of [-1, 1]) ribbon({ dA: side * (HALF + 1.2), dB: side * (HALF + 9), yA: 0.012, step: 4, color: () => BIOME.verge });
   // racing surface: each stretch shows its own surface, banded for a sense of speed
-  ribbon({ dA: -HALF, dB: HALF, yA: 0.02, color: (i, sa) => terrainAt(sa).road[Math.floor(i / 5) % 2] });
+  // wet weather darkens the surface; a downpour churns it toward mud
+  const roadColor = (c) => { let x = new T.Color(c); if (WX.mud) x.lerp(new T.Color(TERRAIN.mud.road[0]), WX.mud); if (WX.wet) x.multiplyScalar(WX.wet); return x.getStyle(); };
+  ribbon({ dA: -HALF, dB: HALF, yA: 0.02, color: (i, sa) => roadColor(terrainAt(sa).road[Math.floor(i / 5) % 2]) });
   // kerbs in the host's colours
   const kerb = VENUE.banners[0];
   ribbon({ dA: HALF - 1.1, dB: HALF, yA: 0.05, color: (i) => (i % 2 ? '#e9e0cc' : kerb) });
@@ -236,7 +254,8 @@ function buildStands(s0, s1, awningA, awningB, o = -1) {
   // spectators
   const bodyG = new T.BoxGeometry(0.62, 0.9, 0.5), headG = new T.BoxGeometry(0.36, 0.36, 0.36);
   const spots = [];
-  for (let t = 0; t < tiers; t++) for (let s = s0 + 1; s < s1 - 1; s += 0.8) {
+  const gapS = Math.max(0.8, (s1 - s0) * tiers / 1600); // keep big stands affordable
+  for (let t = 0; t < tiers; t++) for (let s = s0 + 1; s < s1 - 1; s += gapS) {
     if (Math.random() < 0.18) continue;
     spots.push({ s: s + rand(-0.15, 0.15), d: o * (base + t * tw + 1.1 + rand(-0.2, 0.2)), y: (t + 1) * th + 0.45, ph: Math.random() * 6.28 });
   }
@@ -358,7 +377,25 @@ function landmark(kind) {
   }
   return g;
 }
-const brazierLater = [];
+const brazierLater = [], statics = [];
+// scenery never moves, so it is merged into one mesh per material (far fewer draw calls)
+function mergeStatics() {
+  const byMat = new Map();
+  for (const g of statics) {
+    g.updateMatrixWorld(true);
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal') geo.deleteAttribute(k);
+      geo.applyMatrix4(o.matrixWorld);
+      if (!byMat.has(o.material)) byMat.set(o.material, []);
+      byMat.get(o.material).push(geo);
+    });
+    scene.remove(g);
+  }
+  for (const [mat, list] of byMat) { const merged = mergeGeometries(list); if (merged) scene.add(new T.Mesh(merged, mat)); list.forEach((x) => x.dispose()); }
+  statics.length = 0;
+}
 const CULTURE = {
   plains: ['temple', 'arch'], highland: ['tower', 'rocks'], frost: ['longhouse', 'rocks'], meadow: ['windmill', 'haybales'],
   mountain: ['forge', 'rocks'], coast: ['house', 'lighthouse'], steppe: ['yurt', 'yurt', 'rocks'], desert: ['obelisk', 'tent', 'dune'],
@@ -370,7 +407,7 @@ function buildScenery() {
   for (let i = 0, tries = 0; i < count && tries < count * 4; tries++) {
     const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + rand(16, 150));
     if (!clear(s, d, HALF + 12)) continue;
-    const g = new T.Group(); (TREE[kind] || TREE.cypress)(g, leafs); placeAt(g, s, d, 0); g.rotation.y = Math.random() * 6; i++;
+    const g = new T.Group(); (TREE[kind] || TREE.cypress)(g, leafs); placeAt(g, s, d, 0); g.rotation.y = Math.random() * 6; statics.push(g); i++;
   }
   // landmarks of the host culture
   const kinds = CULTURE[VENUE.biome] || CULTURE.plains;
@@ -379,7 +416,7 @@ function buildScenery() {
     const s = (i + 0.5) / nMarks * LEN + rand(-40, 40), side = PATH.closed ? PATH.outside : (Math.random() < 0.5 ? -1 : 1);
     const d = side * (HALF + rand(40, 70));
     if (!clear(s, d, HALF + 30)) continue;
-    const g = landmark(kinds[i % kinds.length]); placeAt(g, s, d, 0, true); i++;
+    const g = landmark(kinds[i % kinds.length]); placeAt(g, s, d, 0, true); statics.push(g); i++;
   }
   for (const g of brazierLater) { g.updateMatrixWorld(); const w = new T.Vector3(5, 18.5, 0).applyMatrix4(g.matrixWorld); brazier(w.x, w.y, w.z); }
   // banner poles in the host's colours around the bends
@@ -389,7 +426,7 @@ function buildScenery() {
     const g = new T.Group();
     g.add(at(box(0.3, 9, 0.3, M('#3b2416')), 0, 4.5));
     g.add(at(box(0.1, 3.2, 1.8, M(pick(VENUE.banners))), 0, 7.2, 1));
-    placeAt(g, s, side * (HALF + 2.4), 0);
+    placeAt(g, s, side * (HALF + 2.4), 0); statics.push(g);
   }
   // distant hills or mountains
   const b = PATH.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2, rad = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) / 2;
@@ -415,6 +452,7 @@ function buildScenery() {
     }
     g.position.set(cx + Math.cos(a) * dist, rand(260, 420), cz + Math.sin(a) * dist); g.rotation.y = Math.random() * 6; scene.add(g);
   }
+  mergeStatics();
 }
 
 // ---------------------------------------------------------------- models
@@ -607,6 +645,8 @@ const Sound = {
     };
     this.crowd = loop('bandpass', 750, 0.5);
     this.rumble = loop('lowpass', 150, 0.7);
+    this.rain = loop('highpass', 3500, 0.4);
+    this.wind = loop('bandpass', 380, 1.2);
   },
   set(g, v) { if (this.ctx && g) g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.08); },
   toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 0.55; return this.muted; },
@@ -741,7 +781,7 @@ function setupRace() {
 
 function aiInput(r) {
   // look down the track for the bend that limits our speed most
-  const here = r.s + START_S, ter = terrainAt(here), grip = r.grip * ter.grip;
+  const here = r.s + START_S, ter = terrainAt(here), grip = r.grip * ter.grip * WX_GRIP;
   let kS = 0, safe = 999;
   for (let ahead = 6; ahead < 30 + r.v * 2; ahead += 6) {
     const k = tp(here + ahead).k;
@@ -775,7 +815,7 @@ function aiInput(r) {
   // whip on the straights when there is stamina to spare, harder on the last lap
   const lastLap = r.lap >= totalLaps - 1;
   const whip = !r.finished && !r.wrecked && kA === 0 && r.stamina > (r.whip ? 2 : lastLap ? 15 : 45 - r.aggro * 15);
-  const want = Math.min(r.top * ter.top * r.pace * band * (1 + r.draft * 0.08) * (whip ? 1.12 : 1), safe);
+  const want = Math.min(r.top * ter.top / WX_DRAG * r.pace * band * (1 + r.draft * 0.08) * (whip ? 1.12 : 1), safe);
   const throttle = whip ? 1 : r.v < want ? 1 : r.v < want + 1 ? 0.3 : 0;
   const brake = r.v > want + 3 ? 0.5 : 0;
   const tpk = tp(r.s + START_S).k;
@@ -890,8 +930,8 @@ function stepRacer(r, inp, dt) {
   if (r.wrecked) { r.v = Math.max(0, r.v - 40 * dt); return; }
   // whip: extra speed that tires the beasts; tired beasts lose pace
   r.whip = !!inp.whip && r.stamina > 0 && inp.throttle > 0.3;
-  if (r.whip) { r.stamina = Math.max(0, r.stamina - 22 * dt); r.whipTime += dt; }
-  else r.stamina = Math.min(100, r.stamina + r.regen * dt);
+  if (r.whip) { r.stamina = Math.max(0, r.stamina - 22 * WX_DRAIN * dt); r.whipTime += dt; }
+  else r.stamina = Math.min(100, r.stamina + r.regen * WX_REGEN * dt);
   if (inp.ramLeft) startRam(r, 1);
   if (inp.ramRight) startRam(r, -1);
   if (inp.wpnLeft) startStrike(r, 1);
@@ -899,7 +939,7 @@ function stepRacer(r, inp, dt) {
   const ter = TERRAIN[p.terrain] || TERRAIN.dirt;
   const tired = r.stamina < 20 ? 0.88 + 0.12 * (r.stamina / 20) : 1;
   const worn = (0.8 + 0.2 * Math.min(1, r.hp.chariot / 60)) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50));
-  const top = r.top * ter.top * (1 + r.draft * 0.08 + (r.whip ? 0.12 : 0)) * tired * worn;
+  const top = r.top * ter.top / WX_DRAG * (1 + r.draft * 0.08 + (r.whip ? 0.12 : 0)) * tired * worn;
   const accel = r.accel * (r.whip ? 1.35 : 1) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50));
   r.v += inp.throttle * accel * Math.max(0, 1 - r.v / top) * dt;
   if (r.v > top) r.v -= (r.v - top) * 1.2 * dt;
@@ -917,7 +957,7 @@ function stepRacer(r, inp, dt) {
   // side ram: a hard lurch toward the chosen side
   if (r.ramT > 0) { r.ramT -= dt; r.d += r.ramDir * 10 * dt; }
   // beasts slide wide when a bend is taken too fast
-  const lat = r.v * r.v * kEff, grip = r.grip * ter.grip;
+  const lat = r.v * r.v * kEff, grip = r.grip * ter.grip * WX_GRIP;
   r.slide = Math.max(0, Math.abs(lat) - grip);
   if (r.slide > 0) { r.d -= Math.sign(lat) * r.slide * 0.55 * dt; r.v -= r.slide * 0.25 * dt; }
   // rough ground jolts the wheels about
@@ -1246,7 +1286,7 @@ function openIntro() {
   state = 'intro';
   setupRace();
   $('introTitle').textContent = opts.title || 'Race day';
-  $('introSub').textContent = [opts.trackName, opts.laps + (opts.laps === 1 ? ' lap' : ' laps')].filter(Boolean).join(' · ');
+  $('introSub').textContent = [opts.trackName, opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), opts.weather && opts.weather !== 'Clear' ? opts.weather : null].filter(Boolean).join(' · ');
   $('introField').innerHTML = racers.map((r, i) => `<tr class="${r.player ? 'me' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${r.colors.p}"></span><span class="sw" style="background:${r.colors.s}"></span></td><td>${esc(r.house)}</td><td>${esc(r.name)}</td><td>${esc((SPECIES[r.species] || SPECIES.B01).label)}</td></tr>`).join('');
   $('intro').classList.remove('hidden');
 }
@@ -1269,7 +1309,7 @@ let saving = false, saved = false;
 // What the career records: finishers in order, then wrecks, each with the
 // condition and fatigue the turnout ends on (never better than it started).
 function finalCondition(r) {
-  const st = r.startCond, used = r.whipTime * 0.6 + (r.wrecked ? r.wreckTime : r.finished ? r.finishTime : raceTime) * 0.08;
+  const st = r.startCond, used = (r.whipTime * 0.6 + (r.wrecked ? r.wreckTime : r.finished ? r.finishTime : raceTime) * 0.08) * (1 + (WX.fatigue - 1) * 0.5);
   return {
     driver: +Math.min(st.driver, r.hp.driver).toFixed(2), chariot: +Math.min(st.chariot, r.hp.chariot).toFixed(2),
     beasts: st.beasts.map((b, i) => ({ condition: +Math.min(b.condition, r.hp.beasts[i]).toFixed(2), fatigue: +Math.min(100, Math.max(b.fatigue, b.fatigue + used)).toFixed(2) })),
@@ -1330,6 +1370,43 @@ function handleEvents() {
   }
 }
 
+// ---------------------------------------------------------------- weather effects
+// rain streaks or blowing dust in a box that travels with the camera
+let wxMesh = null, wxPos = null, wxVel = null;
+const WX_BOX = 90;
+if (WX.rain || WX.dust) {
+  const n = WX.rain || WX.dust, g = new T.BufferGeometry();
+  wxPos = new Float32Array(n * 6); wxVel = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = rand(-WX_BOX, WX_BOX), y = rand(0, 40), z = rand(-WX_BOX, WX_BOX);
+    wxPos.set([x, y, z, x, y, z], i * 6); wxVel[i] = WX.rain ? rand(38, 52) : rand(6, 14);
+  }
+  g.setAttribute('position', new T.BufferAttribute(wxPos, 3));
+  wxMesh = new T.LineSegments(g, new T.LineBasicMaterial({ color: WX.rain ? '#c8d4e0' : '#9c7c50', transparent: true, opacity: WX.rain ? 0.55 : 0.75, fog: false }));
+  wxMesh.frustumCulled = false; scene.add(wxMesh);
+}
+function updateWeather(dt, time) {
+  for (const s of skyFollow) s.position.set(camera.position.x, 0, camera.position.z);
+  Sound.set(Sound.rain, WX.hiss || 0); Sound.set(Sound.wind, WX.wind ? WX.wind * (0.7 + 0.3 * Math.sin(time * 0.7)) : 0);
+  if (!wxMesh) return;
+  const cx = camera.position.x, cz = camera.position.z, n = wxVel.length;
+  const gust = WX.dust ? 18 + Math.sin(time * 0.6) * 8 : 4;
+  for (let i = 0; i < n; i++) {
+    const o = i * 6;
+    let x = wxPos[o], y = wxPos[o + 1], z = wxPos[o + 2];
+    if (WX.rain) { y -= wxVel[i] * dt; x += gust * dt * 0.3; }
+    else { x += (gust + wxVel[i]) * dt; y += Math.sin(time * 2 + i) * dt * 2; z += Math.cos(time + i) * dt * 3; }
+    // recycle streaks that leave the box around the camera
+    if (y < 0 || y > 45) y = WX.rain ? rand(30, 40) : rand(0.3, 8);
+    if (x - cx > WX_BOX) x -= 2 * WX_BOX; else if (x - cx < -WX_BOX) x += 2 * WX_BOX;
+    if (z - cz > WX_BOX) z -= 2 * WX_BOX; else if (z - cz < -WX_BOX) z += 2 * WX_BOX;
+    wxPos[o] = x; wxPos[o + 1] = y; wxPos[o + 2] = z;
+    if (WX.rain) { wxPos[o + 3] = x - gust * 0.02; wxPos[o + 4] = y + 1.6; wxPos[o + 5] = z; }
+    else { wxPos[o + 3] = x - 3.5; wxPos[o + 4] = y + 0.3; wxPos[o + 5] = z + 0.4; }
+  }
+  wxMesh.geometry.attributes.position.needsUpdate = true;
+}
+
 // ---------------------------------------------------------------- loop
 let last = performance.now(), acc = 0, frame = 0;
 const STEP = 1 / 120;
@@ -1369,6 +1446,7 @@ function tick(now) {
   if (!state.startsWith('paused')) {
     placeRacers(state === 'race' ? dt : 0);
     updateParticles(dt);
+    updateWeather(dt, now / 1000);
     flames.forEach((f, i) => { const s = 0.85 + Math.sin(now / 70 + i * 1.7) * 0.15 + Math.random() * 0.1; f.scale.set(1, s, 1); });
     if (frame % 2 === 0) updateCrowd(now / 1000, state === 'race' ? 0.6 + (player && player.lap === totalLaps - 1 ? 0.4 : 0) : 0.25);
   }
@@ -1383,5 +1461,5 @@ resizeAll();
 openIntro();
 updateCamera(0, true);
 requestAnimationFrame(tick);
-return { get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, startRace, input };
+return { get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, info: () => ({ ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input };
 }
