@@ -852,7 +852,7 @@ function pollInput(dt) {
     whip = whip || b(0) > 0.5;
     const now = {
       up: b(12) > 0.5 || ay < -0.6, down: b(13) > 0.5 || ay > 0.6, left: b(14) > 0.5 || ax < -0.6, right: b(15) > 0.5 || ax > 0.6,
-      ok: b(0) > 0.5, back: b(1) > 0.5, cam: b(3) > 0.5, pause: b(9) > 0.5, pic: b(8) > 0.5, ramL: b(4) > 0.5, ramR: b(5) > 0.5, wpnL: b(2) > 0.5, wpnR: b(1) > 0.5,
+      ok: b(0) > 0.5, back: b(1) > 0.5, cam: b(8) > 0.5, pause: b(9) > 0.5, pic: b(11) > 0.5, ramL: b(4) > 0.5, ramR: b(5) > 0.5, wpnL: b(2) > 0.5, wpnR: b(1) > 0.5,
     };
     for (const k in now) if (now[k] && !prevPad[k]) ev.add(k);
     prevPad = now;
@@ -1025,7 +1025,22 @@ function startRam(r, dir) {
   if (r === player) Sound.burst(300, 'lowpass', 0.25, 0.5);
 }
 // weapon strike: a short swing at whoever is alongside on that side
-const WPN_SWING = 0.32, WPN_COST = 10;
+const WPN_SWING = 0.32, WPN_COST = 10, WPN_REACH = 1.5;
+// Each turnout has two hit boxes along the track, measured from the chariot axle:
+// the rear box holds the chariot and driver, the front box the pole and beasts.
+const ZONE = { rear: [-1.3, 2.0], front: [2.0, 6.6] };
+// How each kind of hit shares out its damage.
+// Rams break chariots: a ram on the chariot barely touches the beasts; a ram into the
+// beasts hurts them more but still less than the chariot; rams never reach the driver.
+// Weapons hunt the driver (they reach only the rear box), hurt the beasts more than a
+// ram does, and only scratch the chariot.
+const HIT = {
+  ramChariot: { chariot: 1, beasts: 0.15, driver: 0 },
+  ramBeasts: { chariot: 0.7, beasts: 0.3, driver: 0 },
+  weapon: { driver: 0.75, beasts: 0.55, chariot: 0.1 },
+};
+// how far two stretches [a0, a1] and [b0, b1] overlap
+const overlap = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 function startStrike(r, dir) {
   if (!(COMBAT() || JOUST) || r.wrecked || r.finished || r.wpnCd > 0 || r.wpnT > 0 || r.stamina < WPN_COST) return;
   r.wpnT = WPN_SWING; r.wpnDir = dir; r.wpnHit = false; r.wpnCd = JOUST ? 1.2 : r === player ? 1.4 : rand(2.5, 4.5);
@@ -1048,7 +1063,7 @@ function strikeTarget(r, dir) {
   for (const o of racers) {
     if (o === r || o.wrecked || o.finished) continue;
     const ds = o.s - r.s, side = (o.d - r.d) * dir;
-    if (Math.abs(ds) < 4.5 && side > 0.8 && side < 5.5 && side < bd) { best = o; bd = side; }
+    if (ds > -(ZONE.rear[1] + WPN_REACH) && ds < -ZONE.rear[0] + WPN_REACH && side > 0.8 && side < 5.5 && side < bd) { best = o; bd = side; }
   }
   return best;
 }
@@ -1060,7 +1075,7 @@ function landStrike(att) {
   // a lance blow across the lists carries both turnouts' speed
   const speedPart = JOUST ? (att.v + def.v) * 0.09 : att.v * 0.05;
   const dmg = Math.max(2, (5 + (att.combat - 50) * 0.12 + speedPart) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * (JOUST ? JOUST_BLOW : 1);
-  hurt(def, 'driver', dmg * 0.6); hurt(def, 'beasts', dmg * 0.5, dir); hurt(def, 'chariot', dmg * 0.3);
+  hurt(def, 'driver', dmg * HIT.weapon.driver); hurt(def, 'beasts', dmg * HIT.weapon.beasts, dir); hurt(def, 'chariot', dmg * HIT.weapon.chariot);
   def.a += dir * 0.06;
   const p = tp(def.s + START_S);
   for (let n = 0; n < 10; n++) emit(p.x + p.nx * def.d, 1.8, p.z + p.nz * def.d, rand(-4, 4), rand(2, 5), rand(-4, 4), pick(['#9e1b1b', '#c0241e', '#ffe070', '#9da1a8']), 0.5, 0.5);
@@ -1198,10 +1213,16 @@ function collide() {
       for (const [att, def, dir] of [[A, B, sd], [B, A, -sd]]) {
         if (att.ramT > 0 && !att.ramHit && att.ramDir === dir) {
           att.ramHit = true; att.ramT = 0;
-          // wheel to wheel, the hub scythes bite
-          const scythe = Math.abs(ds) < 2.6 ? 1.4 : 1;
+          // which of the target's boxes took it: the rammer's whole turnout against
+          // the target's rear (chariot) or front (beasts) box
+          const rel = def === B ? ds : -ds; // target's axle relative to the rammer's
+          const onRear = overlap(ZONE.rear[0], ZONE.front[1], rel + ZONE.rear[0], rel + ZONE.rear[1]);
+          const onFront = overlap(ZONE.rear[0], ZONE.front[1], rel + ZONE.front[0], rel + ZONE.front[1]);
+          const split = onFront > onRear ? HIT.ramBeasts : HIT.ramChariot;
+          // chariot to chariot, the hub scythes bite
+          const scythe = overlap(ZONE.rear[0], ZONE.rear[1], rel + ZONE.rear[0], rel + ZONE.rear[1]) > 1.2 ? 1.4 : 1;
           const dmg = ramDamage(att, def) * scythe;
-          hurt(def, 'chariot', dmg); hurt(def, 'beasts', dmg * 0.45, dir); hurt(def, 'driver', dmg * 0.3);
+          hurt(def, 'chariot', dmg * split.chariot); hurt(def, 'beasts', dmg * split.beasts, dir); hurt(def, 'driver', dmg * split.driver);
           hurt(att, 'chariot', dmg * 0.2);
           def.d += dir * 1.6; def.a += dir * 0.18; def.v *= 0.92;
           strength = 1;
@@ -1329,11 +1350,15 @@ function updateCamera(dt, snap) {
   if (camMode === 0) {
     want = _v.set(r.wx - hx * 11, 5.4, r.wz - hz * 11);
     look = new T.Vector3(r.wx + hx * 12, 2.0, r.wz + hz * 12);
+  } else if (camMode === 1) {
+    // further back and higher, to see the pack around you
+    want = _v.set(r.wx - hx * 21, 9.5, r.wz - hz * 21);
+    look = new T.Vector3(r.wx + hx * 14, 2.0, r.wz + hz * 14);
   } else {
     want = _v.set(r.wx - r.dx * 0.9, 3.7, r.wz - r.dz * 0.9);
     look = new T.Vector3(r.wx + r.dx * 24, 1.6, r.wz + r.dz * 24);
   }
-  const f = snap ? 1 : 1 - Math.exp(-dt * (camMode ? 20 : 7));
+  const f = snap ? 1 : 1 - Math.exp(-dt * (camMode === 2 ? 20 : 7));
   camPos.lerp(want, f); camLook.lerp(look, snap ? 1 : 1 - Math.exp(-dt * 10));
   camera.position.copy(camPos);
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.5; camera.position.y += rand(-1, 1) * shake * 0.4; shake = Math.max(0, shake - dt * 2.5); }
@@ -1531,7 +1556,7 @@ function handleEvents() {
   else if (state === 'results') { if (ev.has('ok')) resAction(); }
   else {
     if (ev.has('pause')) setPause(true);
-    if (ev.has('cam')) { camMode = 1 - camMode; player.model.driver.visible = camMode === 0; updateCamera(0, true); }
+    if (ev.has('cam')) { camMode = (camMode + 1) % 3; player.model.driver.visible = camMode !== 2; updateCamera(0, true); toast(['Chase view', 'Far chase view', 'Driver view'][camMode]); }
   }
 }
 
