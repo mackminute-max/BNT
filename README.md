@@ -12,7 +12,7 @@ npm test        # Node test suite
 
 Open `dist/blood-and-thunder.html` in Chrome or Edge to play. The single HTML file is the prototyping build; the final release is planned as a desktop app wrapping the same code.
 
-**Arcade build:** `npm run build:arcade` also writes `dist/blood-and-thunder-arcade.html`. It is the same management game, but each race (not jousts) is driven live with a controller or keyboard in a low-poly 3D race screen (`src/arcade/`). The live finish order becomes the official result through the normal results path (`src/sim/arcade.js`).
+**Arcade build:** `npm run build:arcade` also writes `dist/blood-and-thunder-arcade.html`. It is the same management game, but each race (not jousts) is driven live with a controller or keyboard in a low-poly 3D race screen (`src/arcade/`). The live finish order becomes the official result through the normal results path (`src/sim/arcade.js`). Its art comes from `assets-arcade/` first and falls back to `assets/` (see `assets-arcade/README.md`).
 
 ## Layout
 
