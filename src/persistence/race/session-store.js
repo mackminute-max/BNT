@@ -1,6 +1,7 @@
 import {BUFFERED_SIGN_ACTION} from '../../ai/buffered-signs.js';
 import {parseEnvelope,SAVE_KEY} from '../envelope.js';
 import {createRace,step,issueSign} from '../../sim/race.js';
+import {concludeArcade} from '../../sim/arcade.js';
 import {checkpointRace,restoreRace,validateIdentity,setupFingerprint,clearedNativeResult} from '../../sim/foundation/checkpoint.js';
 import {pack,unpack,wireHash,sealWire,unsealWire,MAX_CHECKPOINT_BYTES} from '../../sim/foundation/codec.js';
 import {validateState} from '../../career/state.js';
@@ -14,7 +15,9 @@ const cloneState=s=>unpack(pack(s));
 const stateHash=s=>wireHash(pack(s));
 function execute(s,r,onStep=null){
   if(r.tick!==s.tick||!['Ready','Running'].includes(s.status))throw Error('RECOVERY_REQUIRED: input boundary mismatch');
-  if(r.phase==='paused'){
+  if(r.phase==='arcade'){
+    if(r.ticks!==0||r.commands.length!==1)throw Error('Invalid arcade input');concludeArcade(s,r.commands[0]);
+  }else if(r.phase==='paused'){
     if(r.ticks!==0||r.commands.length!==1)throw Error('Invalid paused input');const c=r.commands[0];
     exact(c,['action',...(Object.hasOwn(c,'sign')?['sign']:[])]);
     if(!['queue','cancel','lower',BUFFERED_SIGN_ACTION,...([2,3].includes(s.entrants.find(r=>r.id===s.playerId)?.progressionContext?.version)?['ability']:[])].includes(c.action))throw Error('Invalid paused sign');issueSign(s,c.action,c.sign);

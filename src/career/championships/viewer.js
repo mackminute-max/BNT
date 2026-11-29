@@ -32,6 +32,10 @@ export class ChampionshipViewer {
    }
    this.capture(session.state,packet,session.record.authority.value.revision);
    packet.command={accepted,...([2,3].includes(s.entrants.find(r=>r.id===s.playerId)?.progressionContext?.version)?{unchanged:session.state.events.slice(eventStart).some(e=>e.type==='SIGN_UNCHANGED')} : {}),queueOrder:order,remaining:session.state.entrants.find(e=>e.id===session.state.playerId)?.signs.remaining,acceptanceTick:session.state.tick,acceptanceTime:session.state.time,reason:accepted?null:session.state.events.at(-1)?.effects?.reason??'Native command rejected'};
+  }else if(message.action==='arcade'){
+   if(activeChampionship(this.career.current).withdrawal)throw Error('Withdrawn player cannot race live');
+   session.apply({id:message.id,expectedRevision:session.record.authority.value.revision,tick:s.tick,phase:'arcade',ticks:0,commands:[message.outcome]});
+   this.capture(session.state,packet,session.record.authority.value.revision);
   }else throw Error('Unknown career viewer operation');
   this.complete(session.state,packet);return packet;
  }
