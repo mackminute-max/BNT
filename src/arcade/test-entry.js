@@ -14,6 +14,7 @@ const OPTS=[
  {key:'track',label:'Track',values:TEST_SHAPES.map(t=>[t.id,t.label])},
  {key:'surface',label:'Surface',values:[['','Course default'],...Object.entries(TERRAIN).map(([k,t])=>[k,t.label])]},
  {key:'venue',label:'Venue',values:Object.entries(VENUES).map(([k,v])=>[k,v.label])},
+ {key:'weather',label:'Weather',values:['Clear','Rain','Heavy Rain/Mud','Dust/Wind','Extreme Heat'].map(w=>[w,w])},
  {key:'laps',label:'Laps (loops)',values:[1,2,3,4,5].map(n=>[n,String(n)])},
  {key:'rivals',label:'Rivals',values:[1,2,3,4,5,6,7].map(n=>[n,String(n)])},
  {key:'skill',label:'Rival skill',values:SKILL.map(([n],i)=>[i,n])},
@@ -22,7 +23,7 @@ const OPTS=[
  {key:'condition',label:'Your turnout',values:[[100,'Fresh'],[75,'Worn'],[45,'Battered']]},
 ];
 const STORE='bnt-arcade-test-setup';
-let cfg={track:'oval',surface:'',venue:'classic',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100};
+let cfg={track:'oval',surface:'',venue:'classic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(cfg));}catch{}};
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -73,7 +74,7 @@ function setup(){
  let done=false;
  const go=()=>{if(done)return;done=true;save();removeEventListener('keydown',key);el.remove();
   const shape=shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=buildPath(shape);
-  globalThis.__bntArcade=startArcade({entrants:entrants(),laps:path.closed?cfg.laps:1,format:cfg.format,title:cfg.format+' race',trackName:shape.name+' · '+VENUES[cfg.venue].label,path,venue:cfg.venue,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
+  globalThis.__bntArcade=startArcade({entrants:entrants(),laps:path.closed?cfg.laps:1,format:cfg.format,weather:cfg.weather,title:cfg.format+' race',trackName:shape.name+' · '+VENUES[cfg.venue].label,path,venue:cfg.venue,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
    onFinish:async o=>{globalThis.__bntArcadeOutcome=o;return o;},onContinue:()=>location.reload(),onConfigure:()=>location.reload()});};
  const key=e=>{const k=e.key;
   if(k==='ArrowUp'||k==='w'){focus=(focus+OPTS.length)%(OPTS.length+1);draw();}

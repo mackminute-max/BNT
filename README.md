@@ -14,7 +14,7 @@ Open `dist/blood-and-thunder.html` in Chrome or Edge to play. The single HTML fi
 
 **Arcade build:** `npm run build:arcade` also writes `dist/blood-and-thunder-arcade.html`. It is the same management game, but each race (not jousts) is driven live with a controller or keyboard in a low-poly 3D race screen (`src/arcade/`). Tracks come from the sim course (shape, scaled up), its per-stretch surfaces, and the host nation's venue dressing (`src/arcade/tracks.js`). The live finish order, wrecks and the damage and fatigue each turnout took become the official result through the normal results path (`src/sim/arcade.js`). Its art comes from `assets-arcade/` first and falls back to `assets/` (see `assets-arcade/README.md`).
 
-**Arcade race test page:** `npm run build:arcade` (or `npm run build:arcade-test` on its own) also writes `dist/arcade-race-test.html`, a single race with no career: pick the track, surface, venue, Pure or Combat, laps, rivals, rival skill, beasts, colours and starting condition, race, then go back to the setup. Nothing is saved.
+**Arcade race test page:** `npm run build:arcade` (or `npm run build:arcade-test` on its own) also writes `dist/arcade-race-test.html`, a single race with no career: pick the track, surface, venue, weather, Pure or Combat, laps, rivals, rival skill, beasts, colours and starting condition, race, then go back to the setup. Nothing is saved.
 
 ## Layout
 
