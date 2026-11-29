@@ -26,5 +26,4 @@ export function arcadeField(packet){
    colors,species:SPECIES.includes(x.species)?x.species:'B01',handling:arcadeHandling(e.ru,mean),...fight(e.ru)};
  });
 }
-export function arcadeLaps(setup){const laps=Number(setup?.overrides?.laps);return setup?.course?3:Number.isInteger(laps)?Math.max(1,Math.min(5,laps)):3;}
 

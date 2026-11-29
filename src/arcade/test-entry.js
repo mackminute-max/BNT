@@ -2,6 +2,7 @@
 // settings, race, then go back to the setup screen. The result is shown on the
 // results screen but never written anywhere.
 import {startArcade} from './race.js';
+import {buildPath,shapeFromSetup,testSetup,TEST_SHAPES,TERRAIN,VENUES} from './tracks.js';
 
 const SPECIES=[['B01','Horse'],['B02','Storm Elk'],['B03','Crown Boar'],['B04','Meadowstrider'],['B05','Racing Ram'],['B06',"Grun'Jho"],['B07','Dire Wolf'],['B08','Wingless Drake'],['B09','Sunhorn']];
 const COLOURS=[['Royal purple','#5e2b82','#f0b030'],['Blood red','#7a1f1f','#d8c070'],['Deep blue','#1f3f7a','#e6dcc4'],['Forest','#2f5a2a','#c08a45'],['Teal','#16756e','#eadfc8'],['Amber','#c8781e','#1b1b1b'],['Black','#2a2a2a','#c0241e'],['Sky','#3c6a8a','#f0d070']];
@@ -10,7 +11,10 @@ const DRIVERS=['Drik Thornfell','Halgar Ironwood','Gren Greyvale','Mara Coldbroo
 const SKILL=[['Easy',-8],['Even',0],['Hard',8]];
 const OPTS=[
  {key:'format',label:'Race type',values:[['Pure','Pure (no rams)'],['Combat','Combat (rams, wrecks)']]},
- {key:'laps',label:'Laps',values:[1,2,3,4,5].map(n=>[n,String(n)])},
+ {key:'track',label:'Track',values:TEST_SHAPES.map(t=>[t.id,t.label])},
+ {key:'surface',label:'Surface',values:[['','Course default'],...Object.entries(TERRAIN).map(([k,t])=>[k,t.label])]},
+ {key:'venue',label:'Venue',values:Object.entries(VENUES).map(([k,v])=>[k,v.label])},
+ {key:'laps',label:'Laps (loops)',values:[1,2,3,4,5].map(n=>[n,String(n)])},
  {key:'rivals',label:'Rivals',values:[1,2,3,4,5,6,7].map(n=>[n,String(n)])},
  {key:'skill',label:'Rival skill',values:SKILL.map(([n],i)=>[i,n])},
  {key:'species',label:'Your beasts',values:SPECIES},
@@ -18,7 +22,7 @@ const OPTS=[
  {key:'condition',label:'Your turnout',values:[[100,'Fresh'],[75,'Worn'],[45,'Battered']]},
 ];
 const STORE='bnt-arcade-test-setup';
-let cfg={format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100};
+let cfg={track:'oval',surface:'',venue:'classic',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(cfg));}catch{}};
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -44,10 +48,10 @@ function entrants(){
 }
 
 const CSS=`#setup{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:radial-gradient(#3a2414,#120c08);color:#f6e8c8;font-family:Impact,"Arial Black",sans-serif;letter-spacing:.04em;z-index:50}
-#setup .panel{background:rgba(18,10,6,.9);border:4px solid #6b4a26;box-shadow:0 0 0 4px #000,8px 8px 0 #000;padding:20px 24px;max-width:560px;width:100%;box-sizing:border-box}
+#setup .panel{background:rgba(18,10,6,.9);border:4px solid #6b4a26;box-shadow:0 0 0 4px #000,8px 8px 0 #000;padding:18px 24px;max-width:560px;width:100%;box-sizing:border-box;max-height:100%;overflow-y:auto}
 #setup h1{margin:0 0 4px;font-size:44px;color:#c0241e;line-height:.95;text-shadow:2px 2px 0 #000}
 #setup h1 small{display:block;font-size:18px;color:#f0b030;letter-spacing:.25em}
-#setup .row{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;margin:5px 0;border:3px solid transparent;font-size:20px;cursor:pointer;background:rgba(255,255,255,.03)}
+#setup .row{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;margin:4px 0;border:3px solid transparent;font-size:18px;cursor:pointer;background:rgba(255,255,255,.03)}
 #setup .row.focus{border-color:#f0b030;background:rgba(240,176,48,.12)}
 #setup .row .v{color:#fff}#setup .row .a{color:#bfae8a;font-size:16px;margin:0 8px}
 #setup .go{justify-content:center;background:#c0241e;color:#fff;font-size:26px;margin-top:12px}
@@ -68,7 +72,8 @@ function setup(){
  const change=(i,dir)=>{const o=OPTS[i];if(!o)return;const k=o.values.findIndex(([v])=>v===cfg[o.key]);cfg[o.key]=o.values[(Math.max(0,k)+dir+o.values.length)%o.values.length][0];save();draw();};
  let done=false;
  const go=()=>{if(done)return;done=true;save();removeEventListener('keydown',key);el.remove();
-  globalThis.__bntArcade=startArcade({entrants:entrants(),laps:cfg.laps,format:cfg.format,title:cfg.format+' race',trackName:'Test oval',continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
+  const shape=shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=buildPath(shape);
+  globalThis.__bntArcade=startArcade({entrants:entrants(),laps:path.closed?cfg.laps:1,format:cfg.format,title:cfg.format+' race',trackName:shape.name+' · '+VENUES[cfg.venue].label,path,venue:cfg.venue,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
    onFinish:async o=>{globalThis.__bntArcadeOutcome=o;return o;},onContinue:()=>location.reload(),onConfigure:()=>location.reload()});};
  const key=e=>{const k=e.key;
   if(k==='ArrowUp'||k==='w'){focus=(focus+OPTS.length)%(OPTS.length+1);draw();}

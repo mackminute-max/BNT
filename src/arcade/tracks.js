@@ -1,0 +1,140 @@
+// Arcade tracks are made of three independent parts, so one layout can serve many
+// venues: the SHAPE (the sim's own course geometry, scaled up for arcade speeds),
+// the SURFACE of each stretch (dirt, stone, gravel, sand, mud), and the VENUE
+// dressing (biome and culture of the nation hosting the race).
+import {ovalPresets,circuitCatalog} from '../track/catalog.js';
+import {coursePresets,terrainProfiles} from '../track/course.js';
+
+// How each surface feels and looks in the arcade race.
+export const TERRAIN={
+ dirt:{label:'Dirt',grip:1,top:1,rough:0.12,road:['#a5794a','#966a3e'],dust:'#b08a5a'},
+ stone:{label:'Stone',grip:1.06,top:1.03,rough:0.03,road:['#a59d8c','#958d7c'],dust:'#c9c2b2'},
+ gravel:{label:'Gravel',grip:0.86,top:0.96,rough:0.3,road:['#8d877a','#7c766a'],dust:'#a09a8c'},
+ sand:{label:'Sand',grip:0.8,top:0.9,rough:0.4,road:['#d9bd84','#cdae74'],dust:'#e0c792'},
+ mud:{label:'Mud',grip:0.72,top:0.86,rough:0.5,road:['#5e4430','#523a28'],dust:'#6b4e36'},
+};
+export const TERRAIN_IDS=Object.keys(TERRAIN);
+
+// A surface patch from the sim (grip, rolling resistance...) maps to its nearest terrain.
+export function terrainOf(patch,fallback='dirt'){
+ if(typeof patch==='string')return TERRAIN[patch]?patch:fallback;
+ if(!patch||typeof patch!=='object')return fallback;
+ let best=fallback,bd=Infinity;
+ for(const [id,p] of Object.entries(terrainProfiles)){const d=Math.abs((patch.grip??1)-p.grip)+Math.abs((patch.rollingResistance??1)-p.rollingResistance)+Math.abs((patch.roughness??0)-p.roughness);if(d<bd){bd=d;best=id;}}
+ return best;
+}
+
+// Venue dressing by nation. Biome sets the land and sky; culture sets colours and props.
+export const VENUES={
+ classic:{label:'Imperial Circus',biome:'plains',banners:['#9e1b1b','#e6dcc4','#1f4fa8','#d8a636'],stone:'#cdbd97',awning:['#a3231c','#1f4fa8']},
+ N1:{label:'Northreach highlands',biome:'highland',banners:['#233947','#d5a447','#667d75','#8e2b22'],stone:'#9a9488',awning:['#233947','#8e2b22']},
+ N2:{label:'Frosthall north',biome:'frost',banners:['#2b4f7a','#e8eef2','#9fb8cc','#7a1f2a'],stone:'#c9ced2',awning:['#2b4f7a','#e8eef2']},
+ N3:{label:'Greenvale meadows',biome:'meadow',banners:['#3f6b2a','#e1b653','#b8562e','#efe2c4'],stone:'#c8b58c',awning:['#3f6b2a','#e1b653']},
+ N4:{label:'Ironhold mountains',biome:'mountain',banners:['#274e43','#d8b865','#68774b','#3a3a3a'],stone:'#6f6a64',awning:['#3a3a3a','#d8b865']},
+ N5:{label:'Sundaran coast',biome:'coast',banners:['#135963','#e1b653','#d27747','#f4efe2'],stone:'#efe6d2',awning:['#135963','#d27747']},
+ N6:{label:'Karthen steppe',biome:'steppe',banners:['#8a3b1e','#d8a24a','#4a3a2a','#c9b98a'],stone:'#a8936a',awning:['#8a3b1e','#d8a24a']},
+ N7:{label:'Velmora plains',biome:'plains',banners:['#493e5d','#c99751','#527478','#e6dcc4'],stone:'#d6c8a6',awning:['#493e5d','#c99751']},
+ N8:{label:'Zarashi desert',biome:'desert',banners:['#664e37','#e6cb79','#4f7b7a','#a3231c'],stone:'#d9b98a',awning:['#664e37','#4f7b7a']},
+};
+export const BIOMES={
+ plains:{ground:'#9b8a52',verge:'#7f8a45',sky:['#3f74c4','#9cc2ea','#ead9b4'],fog:'#d9c6a0',hills:['#8a7d6b','#7a7060','#9b8d74'],snow:true,trees:'cypress'},
+ highland:{ground:'#6f7d4e',verge:'#5e6e40',sky:['#4a6a8e','#a9bccc','#d8dcd6'],fog:'#c4ccc8',hills:['#6c6f66','#5d6058','#7a7b70'],snow:true,trees:'pine'},
+ frost:{ground:'#dfe5e8',verge:'#c9d2d6',sky:['#5a7896','#b8c8d6','#e8eef2'],fog:'#dfe6ea',hills:['#9aa4ac','#8a949c','#b4bcc2'],snow:true,trees:'snowpine'},
+ meadow:{ground:'#6f9a44',verge:'#5f8a3a',sky:['#3c78c8','#a2c8ec','#e2ecd6'],fog:'#cfe0c8',hills:['#5d7e40','#6b8c48','#4f6e38'],snow:false,trees:'oak'},
+ mountain:{ground:'#6b6458',verge:'#5c564c',sky:['#4f5f74','#9aa6b2','#c8c4ba'],fog:'#b4b0a6',hills:['#4e4a46','#5a5650','#3e3c3a'],snow:true,trees:'pine'},
+ coast:{ground:'#b9a878',verge:'#8fa058',sky:['#2f7ac8','#8ec4f0','#f0e6cc'],fog:'#d8e2e0',hills:['#8a8a6e','#9a9878','#7a7a62'],snow:false,trees:'palm',sea:'#2f6f8e'},
+ steppe:{ground:'#b5a46a',verge:'#a39458',sky:['#4a80c8','#b0cce8','#efe0b8'],fog:'#e0d2a8',hills:['#9a8a62','#8a7c58','#a8986c'],snow:false,trees:'shrub'},
+ desert:{ground:'#d9b47a',verge:'#cfa86c',sky:['#3d7ac0','#a8cce8','#f6dfae'],fog:'#efd8a8',hills:['#c99a5e','#b8874e','#d8a86a'],snow:false,trees:'palm',dunes:true},
+};
+
+const SCALE_MIN=2.2,SCALE_MAX=3,ARC_MIN=50;
+const deg=x=>x*Math.PI/180;
+
+// Shape pieces from the career setup: [{len, turn (radians, + = left), terrain}] in sim metres.
+function ovalPieces(setup,surfaces){
+ const preset=typeof setup?.course==='string'?ovalPresets[setup.course]:null,o={...preset?.overrides,...setup?.overrides};
+ const L=Number(o.straightLength)||160,R=(Number(o.innerRadius)||35)+6;
+ const t=id=>terrainOf(surfaces?.[id],'dirt');
+ return {kind:'Oval',name:preset?.name??'Oval',closed:true,pieces:[{len:L,turn:0,terrain:t('north')},{len:Math.PI*R,turn:Math.PI,terrain:t('east')},{len:L,turn:0,terrain:t('south')},{len:Math.PI*R,turn:Math.PI,terrain:t('west')}]};
+}
+function coursePieces(def,surfaces){
+ // sim turns are positive to the right
+ return {kind:def.kind==='Circuit'?'Circuit':'Rally',name:def.name,closed:!!def.closed,pieces:def.segments.map(s=>({len:s.length,turn:-deg(s.turn),terrain:terrainOf(surfaces?.[s.id]??s.surface,s.terrain&&TERRAIN[s.terrain]?s.terrain:'dirt')}))};
+}
+export function shapeFromSetup(setup){
+ let course=setup?.course;
+ if(typeof course==='string'){if(ovalPresets[course])return ovalPieces(setup,setup.surfaces);course=circuitCatalog[course]??coursePresets[course]??null;}
+ if(course&&typeof course==='object'&&Array.isArray(course.segments))return coursePieces(course,setup.surfaces);
+ return ovalPieces(setup,setup?.surfaces);
+}
+
+// Turns pieces into a path: tp(s) gives position, tangent, left normal and signed
+// curvature (+ bends left). Lengths are scaled so the tightest bend stays raceable.
+export function buildPath(shape,width=26){
+ const arcs=shape.pieces.filter(p=>p.turn).map(p=>p.len/Math.abs(p.turn));
+ const minR=arcs.length?Math.min(...arcs):Infinity;
+ const S=Math.min(SCALE_MAX,Math.max(SCALE_MIN,ARC_MIN/minR));
+ const segs=[];let x=0,z=0,h=0,s=0;
+ for(const p of shape.pieces){
+  const len=p.len*S,k=p.turn?p.turn/len:0,seg={s0:s,len,k,x,z,h,terrain:p.terrain};
+  segs.push(seg);
+  const e=at(seg,len);x=e.x;z=e.z;h=e.h;s+=len;
+ }
+ const LEN=s,closed=!!shape.closed;
+ function at(g,u){
+  if(!g.k)return {x:g.x+Math.cos(g.h)*u,z:g.z+Math.sin(g.h)*u,h:g.h};
+  const h2=g.h-g.k*u; // heading turns toward the left normal for k > 0
+  return {x:g.x-(Math.sin(h2)-Math.sin(g.h))/g.k,z:g.z+(Math.cos(h2)-Math.cos(g.h))/g.k,h:h2};
+ }
+ function find(s){let lo=0,hi=segs.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(segs[m].s0<=s)lo=m;else hi=m-1;}return segs[lo];}
+ function tp(s){
+  let g,u;
+  if(closed){s=((s%LEN)+LEN)%LEN;g=find(s);u=s-g.s0;}
+  else if(s<0){g=segs[0];u=s;}
+  else if(s>LEN){g=segs.at(-1);u=s-g.s0;if(g.k){const e=at(g,g.len);g={x:e.x,z:e.z,h:e.h,k:0,s0:LEN,terrain:g.terrain};u=s-LEN;}}
+  else{g=find(s);u=s-g.s0;}
+  const p=at(g,u),tx=Math.cos(p.h),tz=Math.sin(p.h);
+  return {x:p.x,z:p.z,tx,tz,nx:tz,nz:-tx,k:(u<0||u>g.len)?0:g.k,terrain:g.terrain};
+ }
+ // centre-line samples for scenery clearance and the minimap
+ const samples=[];for(let q=0;q<=LEN;q+=4){const p=tp(q);samples.push(p.x,p.z);}
+ let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+ for(let i=0;i<samples.length;i+=2){minX=Math.min(minX,samples[i]);maxX=Math.max(maxX,samples[i]);minZ=Math.min(minZ,samples[i+1]);maxZ=Math.max(maxZ,samples[i+1]);}
+ const cell=40,grid=new Map();
+ for(let i=0;i<samples.length;i+=2){const key=Math.floor(samples[i]/cell)+','+Math.floor(samples[i+1]/cell);if(!grid.has(key))grid.set(key,[]);grid.get(key).push(samples[i],samples[i+1]);}
+ // distance from a point to the nearest centre line (good to about 2 units)
+ function clearance(px,pz,limit=200){
+  const r=Math.ceil(limit/cell),cx=Math.floor(px/cell),cz=Math.floor(pz/cell);let best=Infinity;
+  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const list=grid.get((cx+i)+','+(cz+j));if(!list)continue;for(let n=0;n<list.length;n+=2){const d=Math.hypot(list[n]-px,list[n+1]-pz);if(d<best)best=d;}}
+  return best;
+ }
+ // the longest straights, for stands and the start
+ const straights=segs.filter(g=>!g.k).sort((a,b)=>b.len-a.len);
+ const totalTurn=shape.pieces.reduce((t,p)=>t+p.turn,0);
+ const startS=closed?segs[0].len/2:40;
+ return {LEN,closed,scale:S,width,segs,tp,samples,bounds:{minX,maxX,minZ,maxZ},clearance,straights,
+  outside:totalTurn>=0?-1:1, // the side away from the infield on a closed track
+  START_S:startS,LAP:closed?LEN:Math.max(200,LEN-startS-30),kind:shape.kind,name:shape.name};
+}
+
+// Laps for an arcade race: open tracks are run once; ovals keep the career's laps;
+// circuits run as many laps as make a race of about two and a half minutes.
+export function arcadeLapsFor(setup,shape,path=buildPath(shape)){
+ const laps=Number(setup?.overrides?.laps);
+ if(!shape.closed)return 1;
+ if(shape.kind==='Oval')return Number.isInteger(laps)?Math.max(1,Math.min(5,laps)):3;
+ return Math.max(1,Math.min(3,Math.round(5500/path.LEN)));
+}
+
+// Shapes offered on the race test page.
+export const TEST_SHAPES=[
+ ...Object.values(ovalPresets).map(o=>({id:o.id,label:o.name})),
+ ...Object.values(circuitCatalog).map(c=>({id:c.id,label:c.name})),
+ {id:'mixed-rally',label:'Mixed-Terrain Rally'},{id:'technical-rally',label:'Technical Rally'},{id:'drag',label:'Drag Strip'},
+];
+export function testSetup(shapeId,terrain){
+ if(shapeId==='drag'){const seg=(id,next)=>({id,length:300,tiles:38,turn:0,terrain:'dirt',next});return {course:{id:'drag',name:'Drag Strip',kind:'Rally',closed:false,segments:[seg('sector-0','sector-1'),seg('sector-1',null)]},surfaces:terrain?{'sector-0':terrain,'sector-1':terrain}:{}};}
+ const setup={course:shapeId,surfaces:{}};
+ if(terrain){const shape=shapeFromSetup(setup);const ids=ovalPresets[shapeId]?['north','east','south','west']:(circuitCatalog[shapeId]??coursePresets[shapeId]).segments.map(s=>s.id);for(const id of ids)setup.surfaces[id]=terrain;void shape;}
+ return setup;
+}
