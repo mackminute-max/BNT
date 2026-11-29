@@ -1,0 +1,22 @@
+// Builds the arcade field from the career's race setup and display data.
+import {arcadeHandling,fieldMean} from './handling.js';
+const SPECIES=['B01','B02','B03','B04','B05','B06','B07','B08','B09'];
+const hash=t=>{let h=2166136261;for(const c of String(t))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h;};
+const RIVAL_COLOURS=[['#7a1f1f','#d8c070'],['#1f3f7a','#e6dcc4'],['#2f5a2a','#c08a45'],['#4e2a6e','#e8b84a'],['#16756e','#eadfc8'],['#c8781e','#1b1b1b'],['#5a1a2a','#cfc3a6'],['#2a2a2a','#c0241e'],['#6b4a2b','#9fc0d8'],['#3c6a8a','#f0d070']];
+
+const near=(a,b)=>{const c=h=>[1,3,5].map(i=>parseInt(String(h).slice(i,i+2),16)||0),x=c(a),y=c(b);return Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])<90;};
+export function arcadeField(packet){
+ const d=packet.display??{},extra=d.arcade??{},entries=new Map((d.entries??[]).map(e=>[e.id,e]));
+ const playerId=packet.setup.playerId,used=[],mean=fieldMean(packet.setup.entrants.map(e=>e.ru));
+ const player=extra[playerId];if(player?.primary)used.push(player.primary);
+ return packet.setup.entrants.map((e,i)=>{
+  const id=e.ru.id,x=extra[id]??{},entry=entries.get(id)??{},isPlayer=id===playerId;
+  let colors;
+  if(x.primary)colors={p:x.primary,s:x.secondary??'#dfb863'};
+  else{let k=hash(entry.stableName??id)%RIVAL_COLOURS.length;for(let n=0;n<RIVAL_COLOURS.length&&used.some(u=>near(u,RIVAL_COLOURS[k][0]));n++)k=(k+1)%RIVAL_COLOURS.length;colors={p:RIVAL_COLOURS[k][0],s:RIVAL_COLOURS[k][1]};used.push(colors.p);}
+  return {id,player:isPlayer,house:entry.trackName??entry.stableName??entry.label??('Rival '+(i+1)),name:x.driver??(isPlayer?d.driverName:null)??'Driver',
+   colors,species:SPECIES.includes(x.species)?x.species:'B01',handling:arcadeHandling(e.ru,mean)};
+ });
+}
+export function arcadeLaps(setup){const laps=Number(setup?.overrides?.laps);return setup?.course?3:Number.isInteger(laps)?Math.max(1,Math.min(5,laps)):3;}
+

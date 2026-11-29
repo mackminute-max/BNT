@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blood and Thunder Arcade</title>
+<style>
+:root{--ink:#f6e8c8;--dim:#bfae8a;--blood:#c0241e;--gold:#f0b030;--panel:rgba(18,10,6,.82);--edge:#6b4a26}
+html,body{margin:0;height:100%;background:#120c08;overflow:hidden;color:var(--ink);
+  font-family:Impact,"Arial Black","Franklin Gothic Heavy",sans-serif;letter-spacing:.04em;user-select:none}
+#view{position:fixed;inset:0;width:100vw;height:100vh;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.hidden{display:none!important}
+.out{text-shadow:2px 2px 0 #000,-2px 2px 0 #000,2px -2px 0 #000,-2px -2px 0 #000,0 3px 0 #000}
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud .lbl{font-size:14px;color:var(--gold)}
+#posBox{position:absolute;left:18px;top:10px;font-size:64px;line-height:1}
+#posBox sup{font-size:26px;vertical-align:top;margin-left:2px}
+#posBox .sub{font-size:16px;color:var(--dim)}
+#lapBox{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;font-size:34px;line-height:1}
+#timeBox{position:absolute;right:18px;top:10px;text-align:right;font-size:28px;line-height:1.05}
+#timeBox .sub{font-size:15px;color:var(--dim)}
+#board{position:absolute;right:18px;top:96px;font-size:15px;line-height:1.5;text-align:right}
+#board .row{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+#board .chip{width:12px;height:12px;border:2px solid #000;display:inline-block}
+#board .me{color:var(--gold)}
+#speedBox{position:absolute;left:18px;bottom:16px;width:240px}
+#spd{font-size:46px;line-height:1}
+.bar{height:14px;border:3px solid #000;background:#2a1a10;margin-top:4px;box-shadow:0 2px 0 #000}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e0a526,#c0241e)}
+#map{position:absolute;right:14px;bottom:14px;width:200px;height:120px}
+#draft{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);font-size:22px;color:#9fe0ff;opacity:0;transition:opacity .2s}
+#warn{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);font-size:20px;color:#ffb070;opacity:0;transition:opacity .2s}
+#big{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:96px;color:var(--gold);opacity:0}
+#big.pop{animation:pop var(--dur,.9s) ease-out forwards}
+@keyframes pop{0%{transform:scale(2.2);opacity:0}25%{transform:scale(1);opacity:1}80%{opacity:1}100%{opacity:.0}}
+.tag{position:absolute;font-size:13px;transform:translate(-50%,-100%);white-space:nowrap;pointer-events:none}
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+.panel{background:var(--panel);border:4px solid var(--edge);box-shadow:0 0 0 4px #000,8px 8px 0 #000;padding:22px 28px;max-width:640px;width:100%;box-sizing:border-box}
+h1{margin:0;font-size:52px;color:var(--blood);line-height:.95}
+h1 small{display:block;font-size:22px;color:var(--gold);letter-spacing:.3em}
+h2{margin:0 0 12px;font-size:34px;color:var(--gold)}
+.opt{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;margin:6px 0;border:3px solid transparent;font-size:22px;cursor:pointer;background:rgba(255,255,255,.03)}
+.opt .val{display:flex;align-items:center;gap:10px;color:#fff}
+.opt .arrow{color:var(--dim);font-size:18px}
+.opt.focus{border-color:var(--gold);background:rgba(240,176,48,.12)}
+.opt.go{justify-content:center;background:var(--blood);color:#fff;font-size:28px;margin-top:14px}
+.opt.go.focus{border-color:#fff;background:#d8322a}
+.sw{width:22px;height:22px;border:3px solid #000;display:inline-block}
+.help{margin-top:14px;font-family:Verdana,Arial,sans-serif;font-size:12px;letter-spacing:0;color:var(--dim);line-height:1.6}
+.help b{color:var(--ink)}
+#menu .panel{position:absolute;left:4vw;max-width:560px}
+#results table{width:100%;border-collapse:collapse;font-size:20px;margin-bottom:6px}
+#results td{padding:6px 8px;border-bottom:2px solid rgba(255,255,255,.08)}
+#results tr.me td{color:var(--gold)}
+#results td.n{text-align:right;font-family:Verdana,Arial,sans-serif;font-size:15px;letter-spacing:0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--panel);border:3px solid var(--edge);padding:8px 16px;font-size:16px;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.show{opacity:1}
+@media (max-width:700px){#menu .panel{left:auto;position:relative}h1{font-size:38px}#posBox{font-size:44px}#big{font-size:60px}#board{display:none}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="posBox" class="out"><span id="pos">4</span><sup id="posSuf">th</sup><div class="sub" id="posOf">of 4</div></div>
+  <div id="lapBox" class="out"><div class="lbl">LAP</div><div id="lap">1/3</div></div>
+  <div id="timeBox" class="out"><div class="lbl">TIME</div><div id="time">0:00.00</div><div class="sub" id="best">BEST --</div></div>
+  <div id="board" class="out"></div>
+  <div id="speedBox" class="out"><div class="lbl">PACE</div><div id="spd">0</div><div class="bar"><i id="spdBar"></i></div></div>
+  <canvas id="map" width="200" height="120"></canvas>
+  <div id="draft" class="out">SLIPSTREAM</div>
+  <div id="warn" class="out">BEASTS SLIDING WIDE</div>
+  <div id="big" class="out"></div>
+  <div id="tags"></div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="panel">
+    <h1 class="out">BLOOD &amp; THUNDER<small>ARCADE PROTOTYPE</small></h1>
+    <div style="height:14px"></div>
+    <div class="opt" data-row="0"><span>Stable colours</span><span class="val"><span class="arrow">&#9664;</span><span class="sw" id="sw1"></span><span class="sw" id="sw2"></span><span id="colName"></span><span class="arrow">&#9654;</span></span></div>
+    <div class="opt" data-row="1"><span>Beasts</span><span class="val"><span class="arrow">&#9664;</span><span id="beastName"></span><span class="arrow">&#9654;</span></span></div>
+    <div class="opt" data-row="2"><span>Laps</span><span class="val"><span class="arrow">&#9664;</span><span id="lapsName"></span><span class="arrow">&#9654;</span></span></div>
+    <div class="opt" data-row="3"><span>Rivals</span><span class="val"><span class="arrow">&#9664;</span><span id="diffName"></span><span class="arrow">&#9654;</span></span></div>
+    <div class="opt" data-row="4"><span>Picture</span><span class="val"><span class="arrow">&#9664;</span><span id="picName"></span><span class="arrow">&#9654;</span></span></div>
+    <div class="opt go" data-row="5">TO THE GATE!</div>
+    <div class="help" id="beastHelp"></div>
+    <div class="help">
+      <b>Controller:</b> left stick steer &middot; RT or A drive &middot; LT or B rein in &middot; Y camera &middot; Start pause<br>
+      <b>Keyboard:</b> arrows or WASD &middot; C camera &middot; P picture &middot; M sound &middot; Esc pause
+    </div>
+  </div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="panel" style="max-width:380px">
+    <h2 class="out">PAUSED</h2>
+    <div class="opt focus" data-row="0">Resume</div>
+    <div class="opt" data-row="1">Restart race</div>
+    <div class="opt" data-row="2">Back to the stable</div>
+  </div>
+</div>
+
+<div id="results" class="screen hidden">
+  <div class="panel">
+    <h2 class="out" id="resTitle">RESULT</h2>
+    <table id="resTable"></table>
+    <div class="opt focus" data-row="0">Race again</div>
+    <div class="opt" data-row="1">Back to the stable</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>/*THREE*/</script>
+<script>/*GAME*/</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+// Arcade build: the full game (same management layer and saves code) with live,
+// controller-driven races. Writes dist/blood-and-thunder-arcade.html.
+// It runs the normal build, then embeds the arcade race viewer next to it.
+import {build} from 'esbuild';import {readFile,writeFile} from 'node:fs/promises';import {execFileSync} from 'node:child_process';import {verifyOffline} from './p2/assets.mjs';
+if(!process.argv.includes('--skip-base'))execFileSync(process.execPath,['scripts/build.mjs'],{stdio:'inherit'});
+const out=await build({bundle:true,format:'iife',platform:'browser',target:'es2020',write:false,legalComments:'none',minify:true,entryPoints:['src/arcade/viewer-entry.js']});
+const js=out.outputFiles[0].text;
+if(/\b(?:import\s*\(|fetch\s*\(|new\s+WebSocket\s*\()/m.test(js))throw Error('Arcade viewer has an external runtime dependency');
+const viewer=('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Arcade race</title><!-- CAREER TOKEN --></head><body><script>'+js.replace(/<\/script/gi,'<\\/script')+'</script></body></html>');
+let html=await readFile('dist/blood-and-thunder.html','utf8');
+const inject='<script>globalThis.__BNT_ARCADE_VIEWER_HTML__='+JSON.stringify(viewer).replace(/<\/script/gi,'<\\/script').replace(/<!--/g,'<\\!--')+';</script>';
+html=html.replace('<title>Blood and Thunder</title>','<title>Blood and Thunder Arcade</title>').replace('</head>',()=>inject+'</head>');
+verifyOffline(html,js);
+await writeFile('dist/blood-and-thunder-arcade.html',html);
+console.log(JSON.stringify({file:'dist/blood-and-thunder-arcade.html',bytes:Buffer.byteLength(html),arcadeViewerBytes:Buffer.byteLength(viewer)}));
