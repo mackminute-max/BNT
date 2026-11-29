@@ -3,6 +3,7 @@
 // results screen but never written anywhere.
 import {startArcade} from './race.js';
 import {ABILITIES,ABILITY_IDS,TIER_NAMES} from './abilities.js';
+import {LOOKS,LOOK_IDS} from './look.js';
 import {buildPath,shapeFromSetup,testSetup,TEST_SHAPES,TERRAIN,VENUES} from './tracks.js';
 
 const SPECIES=[['B01','Horse'],['B02','Storm Elk'],['B03','Crown Boar'],['B04','Meadowstrider'],['B05','Racing Ram'],['B06',"Grun'Jho"],['B07','Dire Wolf'],['B08','Wingless Drake'],['B09','Sunhorn']];
@@ -11,6 +12,7 @@ const HOUSES=['Ironwatch','Stormriders','Wayfarers','Red Lantern','Ashgate','Gre
 const DRIVERS=['Drik Thornfell','Halgar Ironwood','Gren Greyvale','Mara Coldbrook','Oskar Vane','Tilde Rook','Bram Ashby','Yselle Marr'];
 const SKILL=[['Easy',-8],['Even',0],['Hard',8]];
 const OPTS=[
+ {key:'look',label:'Look (T in race)',values:LOOK_IDS.map(id=>[id,LOOKS[id].name])},
  {key:'format',label:'Race type',values:[['Pure','Pure (no rams)'],['Combat','Combat (rams, wrecks)']]},
  {key:'track',label:'Track',values:TEST_SHAPES.map(t=>[t.id,t.label])},
  {key:'surface',label:'Surface',values:[['','Course default'],...Object.entries(TERRAIN).map(([k,t])=>[k,t.label])]},
@@ -28,7 +30,7 @@ const OPTS=[
  {key:'abUses',label:'Ability uses',values:[1,2,3].map(n=>[n,String(n)])},
 ];
 const STORE='bnt-arcade-test-setup';
-let cfg={track:'oval',surface:'',venue:'classic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',abTier:1,abUses:1,nerve:50};
+let cfg={look:'storybook',track:'oval',surface:'',venue:'classic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',abTier:1,abUses:1,nerve:50};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(cfg));}catch{}};
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -76,13 +78,13 @@ function setup(){
   ${OPTS.map((o,i)=>`<div class="row${focus===i?' focus':''}" data-i="${i}"><span>${o.label}</span><span><span class="a">&#9664;</span><span class="v">${label(o)}</span><span class="a">&#9654;</span></span></div>`).join('')}
   <div class="row go${focus===OPTS.length?' focus':''}" data-i="${OPTS.length}">TO THE GATE!</div>
   <div class="help">Test page only: nothing is saved to a career. Up/down or d-pad to choose, left/right to change, Enter or A to race.<br>
-  <b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat) &middot; LB / RB ram &middot; Y ability &middot; D-pad up/down strategy &middot; Back (View) camera &middot; Start pause<br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; F ability &middot; 1 / 2 strategy &middot; V radio &middot; C camera &middot; Esc pause</div></div>`;};
+  <b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat) &middot; LB / RB ram &middot; Y ability &middot; D-pad up/down strategy &middot; Back (View) camera &middot; Start pause<br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; F ability &middot; 1 / 2 strategy &middot; V radio &middot; C camera &middot; T look &middot; Esc pause</div></div>`;};
  const change=(i,dir)=>{const o=OPTS[i];if(!o)return;const k=o.values.findIndex(([v])=>v===cfg[o.key]);cfg[o.key]=o.values[(Math.max(0,k)+dir+o.values.length)%o.values.length][0];save();draw();};
  let done=false;
  const go=()=>{if(done)return;done=true;save();removeEventListener('keydown',key);el.remove();
   const shape=shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=buildPath(shape);
   const joust=path.kind==='Joust';
-  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):entrants(),laps:path.closed?cfg.laps:1,format:joust?'Combat':cfg.format,weather:cfg.weather,title:joust?'Joust':cfg.format+' race',trackName:shape.name+' · '+VENUES[cfg.venue].label,path,venue:cfg.venue,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
+  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):entrants(),laps:path.closed?cfg.laps:1,format:joust?'Combat':cfg.format,weather:cfg.weather,title:joust?'Joust':cfg.format+' race',trackName:shape.name+' · '+VENUES[cfg.venue].label,path,venue:cfg.venue,look:cfg.look,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
    onFinish:async o=>{globalThis.__bntArcadeOutcome=o;return o;},onContinue:()=>location.reload(),onConfigure:()=>location.reload()});};
  const key=e=>{const k=e.key;
   if(k==='ArrowUp'||k==='w'){focus=(focus+OPTS.length)%(OPTS.length+1);draw();}

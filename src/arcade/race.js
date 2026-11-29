@@ -7,6 +7,8 @@ import {ARCADE_CSS,ARCADE_HTML} from './markup.js';
 import {buildPath,shapeFromSetup,TERRAIN,VENUES,BIOMES} from './tracks.js';
 import {ABILITIES,abilityValue,TIER_NAMES} from './abilities.js';
 import {makeRadio} from './radio.js';
+import {LOOKS,LOOK_IDS,makeRamp,makePost} from './look.js';
+import {makeModels} from './models.js';
 import {STRATEGIES,STRATEGY_NAMES,STRATEGY_ICONS,strategyMods,randomPersonality} from './strategies.js';
 export function startArcade(opts) {
 document.head.insertAdjacentHTML('beforeend', '<style>' + ARCADE_CSS + '</style>');
@@ -19,14 +21,19 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const FLAG_COLS = ['#9e1b1b', '#e6dcc4', '#1f4fa8', '#2f6a2c', '#5e2b82', '#c8781e', '#16756e', '#1b1b1b'];
 const PICS = [
-  { name: 'Arcade 240', h: 240 },
-  { name: 'Arcade 360', h: 360 },
   { name: 'Sharp', h: 0 },
+  { name: 'Retro 360', h: 360 },
+  { name: 'Retro 240', h: 240 },
 ];
-const settings = { pic: 0 };
-try { Object.assign(settings, JSON.parse(localStorage.getItem('bnt-arcade-view') || '{}')); } catch (e) {}
+const settings = { pic: 0, look: 'storybook' };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('bnt-arcade-view2') || '{}')); } catch (e) {}
 if (!PICS[settings.pic]) settings.pic = 0;
-const saveSettings = () => { try { localStorage.setItem('bnt-arcade-view', JSON.stringify(settings)); } catch (e) {} };
+if (opts.look && LOOKS[opts.look]) settings.look = opts.look;
+if (!LOOKS[settings.look]) settings.look = 'storybook';
+const saveSettings = () => { try { localStorage.setItem('bnt-arcade-view2', JSON.stringify(settings)); } catch (e) {} };
+// every lit material is a toon material sharing one band texture, so the look can change live
+const RAMP = makeRamp();
+const LM = (params) => { const { flatShading, ...rest } = params; const m = new T.MeshToonMaterial(Object.assign({ gradientMap: RAMP }, rest)); m.flatShading = flatShading !== false; return m; };
 
 // ---------------------------------------------------------------- track
 // The track is a path built from the career's course shape (see tracks.js). s is
@@ -95,7 +102,7 @@ const GROUND = (() => {
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
     g.computeVertexNormals();
-    return new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    return new T.Mesh(g, LM({ vertexColors: true, flatShading: true }));
   }
   return { heightAt, mesh };
 })();
@@ -127,6 +134,8 @@ const mixColor = (a, b, t) => new T.Color(a).lerp(new T.Color(b), t).getStyle();
 const canvas = $('view');
 const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+const post = makePost(renderer);
 const scene = new T.Scene();
 const FOG = new T.Color(WX.tint ? mixColor(BIOME.fog, WX.tint, 0.75) : BIOME.fog);
 scene.fog = new T.Fog(FOG, 260 * WX.vis, 1500 * Math.pow(WX.vis, 1.6));
@@ -136,7 +145,7 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   const ph = PICS[settings.pic].h;
   if (ph) { renderer.setPixelRatio(1); renderer.setSize(Math.round(w * ph / h), ph, false); }
-  else { renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(w, h, false); }
+  else { renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1)); renderer.setSize(w, h, false); }
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 function resizeAll() { resize(); camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); }
@@ -145,16 +154,58 @@ window.addEventListener('resize', resizeAll);
 const matCache = {};
 function M(color, extra) {
   const key = color + (extra ? JSON.stringify(extra) : '');
-  if (!matCache[key]) matCache[key] = new T.MeshLambertMaterial(Object.assign({ color, flatShading: true }, extra || {}));
+  if (!matCache[key]) matCache[key] = LM(Object.assign({ color, flatShading: true }, extra || {}));
   return matCache[key];
 }
 function box(w, h, d, mat) { return new T.Mesh(new T.BoxGeometry(w, h, d), mat); }
 
 // lights
-scene.add(new T.HemisphereLight('#cfe0ff', '#6b5032', 1.6));
+const hemi = new T.HemisphereLight('#cfe0ff', '#6b5032', 1.6); scene.add(hemi);
 const sun = new T.DirectionalLight(WX.heat ? '#fff6dc' : '#fff1d6', 2.6 * (WX.sun || 1));
 sun.position.set(-300, 500, 200);
-scene.add(sun);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 600 });
+scene.add(sun, sun.target);
+// rim light from behind the scene, used by the darker look
+const rim = new T.DirectionalLight('#86b0ff', 0); scene.add(rim, rim.target);
+const SUN_DIR = new T.Vector3(), RIM_DIR = new T.Vector3();
+let sky = null;
+const BASE_FOG = FOG.clone(), BASE_NEAR = scene.fog.near, BASE_FAR = scene.fog.far;
+function skyColors() {
+  const L = LOOKS[settings.look];
+  return BIOME.sky.map((c, i) => { let x = WX.sky ? mixColor(c, WX.sky[i], 0.8) : c; return mixColor(x, L.sky.cols[i], L.sky.mix * (WX.sky ? 0.5 : 1)); });
+}
+function paintSky() {
+  if (!sky) return;
+  const skyC = skyColors(), top = new T.Color(skyC[0]), mid = new T.Color(skyC[1]), hor = new T.Color(skyC[2]);
+  const pa = sky.geometry.attributes.position, col = sky.geometry.attributes.color;
+  for (let i = 0; i < pa.count; i++) {
+    const y = pa.getY(i) / 3000;
+    const c = y > 0.25 ? mid.clone().lerp(top, (y - 0.25) / 0.75) : hor.clone().lerp(mid, clamp(y / 0.25, 0, 1));
+    col.setXYZ(i, c.r, c.g, c.b);
+  }
+  col.needsUpdate = true;
+}
+// apply a look: bands, lights, sky, haze and the screen pass
+function applyLook(id) {
+  settings.look = id; const L = LOOKS[id];
+  RAMP.set(L.ramp);
+  hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
+  sun.color.set(L.sun[0]); if (WX.heat) sun.color.lerp(new T.Color('#fff6dc'), 0.5); sun.intensity = L.sun[1] * (WX.sun || 1);
+  SUN_DIR.set(...L.sunDir).normalize();
+  rim.intensity = L.rim ? L.rim[1] * (WX.sun ? Math.max(0.6, WX.sun) : 1) : 0; if (L.rim) rim.color.set(L.rim[0]);
+  RIM_DIR.set(-SUN_DIR.x, 0.35, -SUN_DIR.z).normalize();
+  scene.fog.color.copy(BASE_FOG).lerp(new T.Color(L.fog.col), L.fog.mix * (WX.tint ? 0.5 : 1));
+  scene.fog.near = BASE_NEAR * L.fog.near; scene.fog.far = BASE_FAR * L.fog.far;
+  post.set(L.post); post.uniforms.inkFar.value = Math.min(320, scene.fog.far * 0.5);
+  for (const b of blobs) b.material.opacity = L.blob;
+  paintSky();
+}
+const blobs = [], _sunV = new T.Vector3();
+function followSun(x, z) {
+  sun.target.position.set(x, 0, z); sun.position.set(x + SUN_DIR.x * 300, SUN_DIR.y * 300, z + SUN_DIR.z * 300);
+  rim.target.position.set(x, 0, z); rim.position.set(x + RIM_DIR.x * 300, RIM_DIR.y * 300, z + RIM_DIR.z * 300);
+}
 
 // ---------------------------------------------------------------- world
 const tmpC = new T.Color();
@@ -178,8 +229,8 @@ function ribbon(o) {
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
-  const m = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
-  scene.add(m);
+  const m = new T.Mesh(g, LM({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
+  m.receiveShadow = true; scene.add(m);
   return m;
 }
 function placeAt(obj, s, d, y, faceOut) {
@@ -202,14 +253,14 @@ function buildWorld() {
     sc.push(c.r, c.g, c.b);
   }
   skyG.setAttribute('color', new T.Float32BufferAttribute(sc, 3));
-  const sky = new T.Mesh(skyG, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false }));
+  sky = new T.Mesh(skyG, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false }));
   scene.add(sky); skyFollow.push(sky);
 
   // ground, centred on the track
   const b = PATH.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
   const ground = new T.Mesh(new T.PlaneGeometry(9000, 9000), M(BIOME.ground));
   ground.rotation.x = -Math.PI / 2; ground.position.set(cx, -0.12, cz); scene.add(ground);
-  scene.add(GROUND.mesh());
+  const gm = GROUND.mesh(); gm.receiveShadow = true; scene.add(gm); ground.receiveShadow = true;
   if (BIOME.sea) {
     const sea = new T.Mesh(new T.PlaneGeometry(9000, 3000), M(BIOME.sea));
     sea.rotation.x = -Math.PI / 2; sea.position.set(cx, 0.0, b.maxZ + 420 + 1500); scene.add(sea);
@@ -224,7 +275,7 @@ function buildWorld() {
       if (s === 0) shape.moveTo(x, -z); else shape.lineTo(x, -z);
     }
     const inf = new T.Mesh(new T.ShapeGeometry(shape), M(BIOME.verge));
-    inf.rotation.x = -Math.PI / 2; inf.position.y = 0.01; scene.add(inf);
+    inf.rotation.x = -Math.PI / 2; inf.position.y = 0.01; inf.receiveShadow = true; scene.add(inf);
   }
   // verges either side
   for (const side of [-1, 1]) ribbon({ dA: side * (HALF + 1.2), dB: side * (HALF + 9), yA: 0.012, step: 4, color: () => BIOME.verge });
@@ -337,8 +388,8 @@ function buildStands(s0, s1, awningA, awningB, o = -1) {
     if (Math.random() < 0.18) continue;
     spots.push({ s: s + rand(-0.15, 0.15), d: o * (base + t * tw + 1.1 + rand(-0.2, 0.2)), y: (t + 1) * th + 0.45, ph: Math.random() * 6.28 });
   }
-  const bodies = new T.InstancedMesh(bodyG, new T.MeshLambertMaterial({ flatShading: true }), spots.length);
-  const heads = new T.InstancedMesh(headG, new T.MeshLambertMaterial({ flatShading: true }), spots.length);
+  const bodies = new T.InstancedMesh(bodyG, LM({ flatShading: true }), spots.length);
+  const heads = new T.InstancedMesh(headG, LM({ flatShading: true }), spots.length);
   const cloth = ['#9e1b1b', '#e6dcc4', '#1f4fa8', '#2f6a2c', '#c8781e', '#5e2b82', '#d8c070', '#6b4a2b', '#16756e', '#bbbbbb'];
   const skin = ['#e8c39e', '#c99a6e', '#8d5a3a', '#5c3a24', '#f0d2b4'];
   spots.forEach((sp, i) => {
@@ -530,7 +581,7 @@ function mergeStatics() {
     });
     scene.remove(g);
   }
-  for (const [mat, list] of byMat) { const merged = mergeGeometries(list); if (merged) scene.add(new T.Mesh(merged, mat)); list.forEach((x) => x.dispose()); }
+  for (const [mat, list] of byMat) { const merged = mergeGeometries(list); if (merged) { const mm = new T.Mesh(merged, mat); mm.castShadow = mm.receiveShadow = true; scene.add(mm); } list.forEach((x) => x.dispose()); }
   statics.length = 0;
 }
 const CULTURE = {
@@ -539,7 +590,7 @@ const CULTURE = {
 };
 
 function buildScenery() {
-  const kind = BIOME.trees, leafs = LEAFS[kind] || LEAFS.cypress;
+  const kind = BIOME.trees, leafs = (LEAFS[kind] || LEAFS.cypress).map((c) => M(c));
   const count = Math.min(760, Math.round(LEN / 3.5));
   for (let i = 0, tries = 0; i < count && tries < count * 4; tries++) {
     const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + 16 + Math.pow(Math.random(), 1.6) * 300);
@@ -585,7 +636,7 @@ function buildScenery() {
   for (let i = 0; i < clouds; i++) {
     const g = new T.Group(); const a = Math.random() * 6.28, dist = rand(700, 1600);
     for (let j = 0; j < 4; j++) {
-      const c = new T.Mesh(new T.IcosahedronGeometry(rand(18, 34), 0), new T.MeshLambertMaterial({ color: '#ffffff', flatShading: true, fog: false, emissive: '#bbbbbb' }));
+      const c = new T.Mesh(new T.IcosahedronGeometry(rand(18, 34), 0), LM({ color: '#ffffff', flatShading: true, fog: false, emissive: '#bbbbbb' }));
       c.position.set(j * 26 + rand(-6, 6), rand(-4, 6), rand(-8, 8)); c.scale.y = 0.55; g.add(c);
     }
     g.position.set(cx + Math.cos(a) * dist, rand(260, 420), cz + Math.sin(a) * dist); g.rotation.y = Math.random() * 6; scene.add(g);
@@ -686,34 +737,16 @@ function makeBeast(speciesId, coat, colP, colS) {
   return { group: g, body, legs, head, baseY: body.position.y };
 }
 
+const MODELS = makeModels(M);
 function makeTurnout(colors, speciesId) {
   const P = colors.p, S = colors.s;
   const root = new T.Group();
   const lean = new T.Group(); root.add(lean);
   const wood = M('#6b4526'), metal = M('#9da1a8');
-  // chariot
-  const floor = box(1.9, 0.16, 1.4, wood); floor.position.set(0, 0.78, 0); lean.add(floor);
-  const guardG = new T.CylinderGeometry(1, 1, 1.15, 8, 1, true, -Math.PI / 2, Math.PI);
-  const guard = new T.Mesh(guardG, new T.MeshLambertMaterial({ color: P, flatShading: true, side: T.DoubleSide }));
-  guard.scale.set(0.98, 1, 0.75); guard.position.set(0, 1.42, 0.05); lean.add(guard);
-  const rail = new T.Mesh(new T.TorusGeometry(0.98, 0.07, 3, 8, Math.PI), M(S)); rail.rotation.x = -Math.PI / 2; rail.rotation.z = -Math.PI; rail.scale.set(1, 0.75, 1); rail.position.set(0, 2.0, 0.05); lean.add(rail);
-  const emblem = box(0.5, 0.5, 0.06, M(S)); emblem.position.set(0, 1.45, 0.82); emblem.rotation.z = Math.PI / 4; lean.add(emblem);
-  const wheels = [];
-  for (const sx of [-1, 1]) {
-    const w = new T.Group(); w.position.set(sx * 1.12, 0.78, -0.05);
-    const rim = new T.Mesh(new T.CylinderGeometry(0.78, 0.78, 0.16, 9), wood); rim.rotation.z = Math.PI / 2; w.add(rim);
-    const tyre = new T.Mesh(new T.TorusGeometry(0.78, 0.07, 3, 9), metal); tyre.rotation.y = Math.PI / 2; w.add(tyre);
-    for (let k = 0; k < 3; k++) { const sp = box(0.2, 1.5, 0.08, M('#3b2416')); sp.rotation.x = k * Math.PI / 3; sp.position.x = sx * 0.04; w.add(sp); }
-    const hub = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 0.36, 6), M(S)); hub.rotation.z = Math.PI / 2; hub.position.x = sx * 0.16; w.add(hub);
-    const blade = new T.Mesh(new T.ConeGeometry(0.11, 0.7, 4), metal); blade.rotation.z = -sx * Math.PI / 2; blade.position.x = sx * 0.62; w.add(blade);
-    lean.add(w); wheels.push(w);
-  }
-  const pole = box(0.14, 0.14, 3.7, wood); pole.position.set(0, 1.05, 2.4); pole.rotation.x = -0.1; lean.add(pole);
-  const yoke = box(2.0, 0.14, 0.14, wood); yoke.position.set(0, 1.4, 4.15); lean.add(yoke);
-  // driver
-  const driver = makeFigure(M(P), M(S), M(pick(['#e8c39e', '#c99a6e', '#8d5a3a', '#5c3a24'])), M('#3b2a1e'));
+  // chariot and driver
+  const wheels = MODELS.chariot(P, S, lean);
+  const dv = MODELS.driver(P, S), driver = dv.group, cape = dv.cape;
   driver.position.set(0, 0.86, -0.1); lean.add(driver);
-  const cape = box(0.6, 0.9, 0.05, M(S)); cape.geometry.translate(0, -0.45, 0); cape.position.set(0, 2.22, -0.32); driver.add(cape);
   // flail on a long haft, held upright until it is swung (Combat races only)
   const weapon = new T.Group(); weapon.position.set(0, 1.3, 0.25); driver.add(weapon);
   const haft = box(0.08, 1.7, 0.08, M('#4a3020')); haft.geometry.translate(0, 0.85, 0); weapon.add(haft);
@@ -734,7 +767,7 @@ function makeTurnout(colors, speciesId) {
   const beasts = [];
   const coat = pick((SPECIES[speciesId] || SPECIES.B01).coats);
   for (const sx of [-1, 1]) {
-    const b = makeBeast(speciesId, coat, P, S);
+    const b = (speciesId || 'B01') === 'B01' ? MODELS.horse(coat, P, S) : makeBeast(speciesId, coat, P, S);
     b.group.position.set(sx * 0.82, 0, 4.85); root.add(b.group); beasts.push(b);
   }
   // reins
@@ -742,13 +775,14 @@ function makeTurnout(colors, speciesId) {
   const reins = new T.LineSegments(reinG, new T.LineBasicMaterial({ color: '#2a1a10' })); root.add(reins);
   // blob shadow
   const sh = new T.Mesh(new T.CircleGeometry(1, 12), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.32, depthWrite: false }));
-  sh.rotation.x = -Math.PI / 2; sh.scale.set(1.9, 4.2, 1); sh.position.set(0, 0.07, 2.4); root.add(sh);
+  sh.rotation.x = -Math.PI / 2; sh.scale.set(1.9, 4.2, 1); sh.position.set(0, 0.07, 2.4); root.add(sh); blobs.push(sh); sh.material.opacity = LOOKS[settings.look].blob;
+  root.traverse((o) => { if (o.isMesh && o !== sh && o !== aura) o.castShadow = true; });
   return { root, lean, wheels, beasts, driver, cape, reins, weapon, aura };
 }
 
 // ---------------------------------------------------------------- particles
 const PCOUNT = 260;
-const parts = new T.InstancedMesh(new T.TetrahedronGeometry(0.32, 0), new T.MeshLambertMaterial({ flatShading: true }), PCOUNT);
+const parts = new T.InstancedMesh(new T.TetrahedronGeometry(0.32, 0), LM({ flatShading: true }), PCOUNT);
 parts.instanceMatrix.setUsage(T.DynamicDrawUsage);
 scene.add(parts);
 const pData = Array.from({ length: PCOUNT }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 1, rot: 0 }));
@@ -927,7 +961,7 @@ const input = { steer: 0, throttle: 0, brake: 0, events: new Set() };
 function pollInput(dt) {
   const ev = input.events; ev.clear();
   const kmap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-    Enter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyC: 'cam', KeyP: 'pic', KeyM: 'mute', KeyR: 'restart', KeyQ: 'ramL', KeyE: 'ramR', KeyZ: 'wpnL', KeyX: 'wpnR', KeyF: 'ability', Digit1: 'stratPrev', Digit2: 'stratNext', KeyV: 'radio' };
+    Enter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyC: 'cam', KeyP: 'pic', KeyM: 'mute', KeyR: 'restart', KeyQ: 'ramL', KeyE: 'ramR', KeyZ: 'wpnL', KeyX: 'wpnR', KeyF: 'ability', Digit1: 'stratPrev', Digit2: 'stratNext', KeyV: 'radio', KeyT: 'look' };
   for (const c of pressedQ) if (kmap[c]) ev.add(kmap[c]);
   pressedQ.clear();
   let steerK = (keys.ArrowLeft || keys.KeyA ? 1 : 0) - (keys.ArrowRight || keys.KeyD ? 1 : 0);
@@ -1617,7 +1651,7 @@ function placeRacers(dt) {
       b.group.rotation.y = lerp(b.group.rotation.y, steerVis * 0.18, 0.15);
     });
     m.wheels.forEach((w) => { w.rotation.x += (r.v * dt) / 0.78; });
-    m.cape.rotation.x = -0.2 - Math.min(1.1, r.v / 30) + Math.sin(raceTime * 14 + r.phase) * 0.08;
+    m.cape.rotation.x = 0.15 + Math.min(1.1, r.v / 30) + Math.sin(raceTime * 14 + r.phase) * 0.08;
     // reins from driver's hands to the beasts' heads
     const pos = m.reins.geometry.attributes.position;
     m.beasts.forEach((b, bi) => {
@@ -1649,12 +1683,13 @@ function placeRacers(dt) {
 
 // ---------------------------------------------------------------- camera
 const camPos = new T.Vector3(), camLook = new T.Vector3();
+const introCam = { r: 13, h: 4.2, a: null, look: 3 };
 function updateCamera(dt, snap) {
   if (state === 'intro') {
-    const t = performance.now() / 1000 * 0.25;
+    const t = introCam.a ?? performance.now() / 1000 * 0.25;
     const p = player || (() => { const q = tp(START_S); return { wx: q.x + q.nx * HALF * 3, wz: q.z + q.nz * HALF * 3 }; })();
-    const cx = p.wx + Math.cos(t) * 13, cz = p.wz + Math.sin(t) * 13;
-    camera.position.set(cx, 4.2, cz); camera.lookAt(p.wx + (p.dx || 1) * 3, 1.8, p.wz + (p.dz || 0) * 3);
+    const cx = p.wx + Math.cos(t) * introCam.r, cz = p.wz + Math.sin(t) * introCam.r;
+    camera.position.set(cx, introCam.h, cz); camera.lookAt(p.wx + (p.dx || 1) * introCam.look, 1.8, p.wz + (p.dz || 0) * introCam.look);
     camera.fov = 52;
     camera.setViewOffset(window.innerWidth, window.innerHeight, window.innerWidth > 800 ? -window.innerWidth * 0.2 : 0, 0, window.innerWidth, window.innerHeight);
     camera.updateProjectionMatrix();
@@ -1904,6 +1939,7 @@ function handleEvents() {
   const ev = input.events;
   if (ev.has('mute')) toast(Sound.toggle() ? 'Sound off' : 'Sound on');
   if (ev.has('radio')) toast(radio.toggle() ? 'Radio on' : 'Radio off');
+  if (ev.has('look')) { applyLook(LOOK_IDS[(LOOK_IDS.indexOf(settings.look) + 1) % LOOK_IDS.length]); saveSettings(); toast('Look: ' + LOOKS[settings.look].name); }
   if (ev.has('pic')) { settings.pic = (settings.pic + 1) % PICS.length; saveSettings(); resizeAll(); toast('Picture: ' + PICS[settings.pic].name); }
   if (state === 'intro') { if (ev.has('ok') || ev.has('pause')) startRace(); }
   else if (state.startsWith('paused')) {
@@ -2004,11 +2040,13 @@ function tick(now) {
   }
   updateCamera(dt);
   if (state !== 'intro' && player) updateHUD();
-  renderer.render(scene, camera);
+  camera.getWorldDirection(_sunV); followSun(camera.position.x + _sunV.x * 45, camera.position.z + _sunV.z * 45);
+  post.render(scene, camera);
   requestAnimationFrame(tick);
 }
 
 buildWorld();
+applyLook(settings.look);
 resizeAll();
 openIntro();
 updateCamera(0, true);
@@ -2037,5 +2075,5 @@ function simulate({ playerPace = 1, maxTime = 900, sample = 0.1 } = {}) {
   return { time: +raceTime.toFixed(1), leadChanges, samples,
     field: order.map((x) => ({ house: x.house, player: x === player, time: x.finished ? +x.finishTime.toFixed(2) : null, wrecked: x.wrecked, hp: [Math.round(x.hp.chariot), Math.round(beastHp(x)), Math.round(x.hp.driver)], hits: x.st.hits, dealt: Math.round(x.st.dealt), passes: x.st.passes, strat: x.strat, ab: x.ab?.uses, strain: +x.strain.toFixed(2) })) };
 }
-return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, info: () => ({ ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input };
+return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, info: () => ({ ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input };
 }
