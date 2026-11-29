@@ -57,3 +57,21 @@ test('Arcade outcome cannot heal a turnout or put a wreck ahead of a finisher',(
  for(const bad of [heal,order])assert.throws(()=>v.execute(arcade(p,bad)));
  assert.deepEqual([...f.map],before);
 });
+
+// Arcade tracks: every sim shape becomes a raceable arcade path with its surfaces.
+import {buildPath,shapeFromSetup,testSetup,TEST_SHAPES,arcadeLapsFor,terrainOf} from '../src/arcade/tracks.js';
+test('arcade tracks: every course shape closes, keeps bends raceable and carries its surfaces', () => {
+  for (const {id} of TEST_SHAPES) {
+    const shape = shapeFromSetup(testSetup(id, null)), path = buildPath(shape);
+    if (path.closed) { const a = path.tp(0), b = path.tp(path.LEN - 1e-6); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 0.01, id + ' closes'); }
+    for (const g of path.segs) if (g.k) assert.ok(1 / Math.abs(g.k) >= 49, id + ' bend radius');
+    const laps = arcadeLapsFor({}, shape, path);
+    assert.ok(laps >= 1 && laps <= 5 && (path.closed || laps === 1), id + ' laps');
+  }
+  const mud = shapeFromSetup(testSetup('C05', 'mud'));
+  assert.ok(mud.pieces.every((p) => p.terrain === 'mud'));
+  assert.equal(terrainOf({ grip: 0.7, roughness: 0.4, rollingResistance: 1.2, hazardModifier: 0.9 }), 'sand');
+  // sim turns are positive to the right; arcade curvature is positive to the left
+  const c01 = buildPath(shapeFromSetup({ course: 'C01' }));
+  assert.ok(c01.segs.some((g) => g.k < 0));
+});
