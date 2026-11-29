@@ -5,6 +5,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {ARCADE_CSS,ARCADE_HTML} from './markup.js';
 import {buildPath,shapeFromSetup,TERRAIN,VENUES,BIOMES} from './tracks.js';
+import {ABILITIES,abilityValue,TIER_NAMES} from './abilities.js';
 export function startArcade(opts) {
 document.head.insertAdjacentHTML('beforeend', '<style>' + ARCADE_CSS + '</style>');
 document.body.insertAdjacentHTML('beforeend', ARCADE_HTML);
@@ -712,6 +713,9 @@ function makeTurnout(colors, speciesId) {
   const spikes = new T.Mesh(new T.IcosahedronGeometry(0.22, 0), M('#9da1a8')); spikes.position.y = 1.8; weapon.add(spikes);
   weapon.rotation.z = -0.25; weapon.visible = COMBAT() || JOUST;
   if (JOUST) weapon.scale.set(1, 1.9, 1); // a long lance for the lists
+  // glow on the ground while an ability is active
+  const aura = new T.Mesh(new T.RingGeometry(2.1, 2.9, 28), new T.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false, side: T.DoubleSide, toneMapped: false }));
+  aura.rotation.x = -Math.PI / 2; aura.position.set(0, 0.12, 2.5); aura.scale.set(1, 1.9, 1); aura.visible = false; root.add(aura);
   // beasts
   const beasts = [];
   const coat = pick((SPECIES[speciesId] || SPECIES.B01).coats);
@@ -725,7 +729,7 @@ function makeTurnout(colors, speciesId) {
   // blob shadow
   const sh = new T.Mesh(new T.CircleGeometry(1, 12), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.32, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; sh.scale.set(1.9, 4.2, 1); sh.position.set(0, 0.07, 2.4); root.add(sh);
-  return { root, lean, wheels, beasts, driver, cape, reins, weapon };
+  return { root, lean, wheels, beasts, driver, cape, reins, weapon, aura };
 }
 
 // ---------------------------------------------------------------- particles
@@ -742,7 +746,78 @@ function emit(x, y, z, vx, vy, vz, color, life, size) {
   parts.instanceColor.needsUpdate = true;
 }
 emit(0, -99, 0, 0, 0, 0, '#c9a36b', 0.01, 0.01);
+// glowing particles (sparks, ability motes) and wind streaks; these can stretch along their path
+function makePool(n, geo, mat, grav) {
+  const mesh = new T.InstancedMesh(geo, mat, n); mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.frustumCulled = false; scene.add(mesh);
+  const P = { mesh, grav, next: 0, data: Array.from({ length: n }, () => ({ life: 0 })) };
+  for (let i = 0; i < n; i++) { mesh.setColorAt(i, tmpC.set('#ffffff')); mesh.setMatrixAt(i, _m.makeScale(0, 0, 0)); }
+  return P;
+}
+const GLOW = makePool(320, new T.OctahedronGeometry(0.22, 0), new T.MeshBasicMaterial({ toneMapped: false }), 9);
+const STREAK = makePool(90, new T.BoxGeometry(0.05, 0.05, 1), new T.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }), 0);
+function poolEmit(P, x, y, z, vx, vy, vz, color, life, size, stretch = 0) {
+  const i = P.next; P.next = (i + 1) % P.data.length;
+  Object.assign(P.data[i], { x, y, z, vx, vy, vz, life, max: life, s: size, stretch });
+  P.mesh.setColorAt(i, tmpC.set(color)); P.mesh.instanceColor.needsUpdate = true;
+}
+const _zAx = new T.Vector3(0, 0, 1), _vel = new T.Vector3();
+function poolUpdate(P, dt) {
+  P.data.forEach((p, i) => {
+    if (p.life > 0) {
+      p.life -= dt; p.vy -= P.grav * dt; p.x += p.vx * dt; p.y = Math.max(0.05, p.y + p.vy * dt); p.z += p.vz * dt;
+      const k = Math.max(0, p.life / p.max) * p.s;
+      if (p.stretch) { _vel.set(p.vx, p.vy, p.vz); const sp = _vel.length() || 1; _q.setFromUnitVectors(_zAx, _vel.multiplyScalar(1 / sp)); _sc.set(k, k, p.stretch); }
+      else { _q.identity(); _sc.set(k, k, k); }
+      _m.compose(_v.set(p.x, p.y, p.z), _q, _sc);
+    } else _m.makeScale(0, 0, 0);
+    P.mesh.setMatrixAt(i, _m);
+  });
+  _sc.set(1, 1, 1);
+  P.mesh.instanceMatrix.needsUpdate = true;
+}
+const BLOOD = ['#8a0d0d', '#b01515', '#6a0808', '#c82020'], SPARK = ['#fff2a0', '#ffd040', '#ff9a20', '#ffffff'];
+const nearCam = (r, d = 140) => r.wx !== undefined && Math.hypot(r.wx - camera.position.x, r.wz - camera.position.z) < d;
+// damage shows on the turnout itself: blood from the driver or a beast, sparks from the chariot
+function fxHurt(r, part, amount, side) {
+  if (!nearCam(r)) return;
+  const n = Math.round(clamp(amount * 1.6, 3, 22)), lx = r.dz, lz = -r.dx, cx = r.dx * r.v * 0.75, cz = r.dz * r.v * 0.75;
+  let x = r.wx, z = r.wz, y = 1.1;
+  if (part === 'beasts') { const o = side === undefined ? rand(-0.8, 0.8) : side * 0.82; x += r.dx * 4.6 + lx * o; z += r.dz * 4.6 + lz * o; y = 1.4; }
+  else if (part === 'driver') y = 2.2;
+  for (let i = 0; i < n; i++) {
+    if (part === 'chariot') poolEmit(GLOW, x + rand(-0.9, 0.9), y + rand(-0.4, 0.4), z + rand(-0.9, 0.9), cx + rand(-8, 8), rand(2, 8), cz + rand(-8, 8), pick(SPARK), rand(0.2, 0.45), rand(0.5, 0.9), 0.9);
+    else emit(x + rand(-0.3, 0.3), y + rand(-0.2, 0.3), z + rand(-0.3, 0.3), cx + rand(-3.5, 3.5), rand(2.5, 6.5), cz + rand(-3.5, 3.5), pick(BLOOD), rand(0.5, 0.9), rand(0.45, 0.75));
+  }
+}
+// driving effects: wind streaks in the slipstream, dirt thrown wide in a slide, sparks off the wall,
+// and the glow of an active ability
+function fxDriving(dt) {
+  for (const r of racers) {
+    if (r.wrecked || !nearCam(r, 160)) continue;
+    const lx = r.dz, lz = -r.dx;
+    if (r === player && r.draft > 0.4 && Math.random() < r.draft * 60 * dt) {
+      for (let i = 0; i < 2; i++) { const side = rand(-5, 5); poolEmit(STREAK, r.wx + r.dx * rand(2, 22) + lx * side, rand(0.6, 4), r.wz + r.dz * rand(2, 22) + lz * side, -r.dx * (r.v + 30), 0, -r.dz * (r.v + 30), '#eaf6ff', 0.28, 1, 2.6); }
+    }
+    if (r.slide > 1.2 && Math.random() < 50 * dt) {
+      const out = -Math.sign(tp(r.s + START_S).k || 1), col = (TERRAIN[tp(r.s + START_S).terrain] || TERRAIN.dirt).road[0];
+      for (let i = 0; i < 3; i++) emit(r.wx + r.dx * rand(3, 6) + lx * out * 1.2, 0.4, r.wz + r.dz * rand(3, 6) + lz * out * 1.2, lx * out * rand(3, 7) + r.dx * r.v * 0.4, rand(1.5, 4), lz * out * rand(3, 7) + r.dz * r.v * 0.4, col, rand(0.4, 0.7), rand(0.5, 0.9));
+    }
+    if (r.wallHit > 3 && Math.random() < 40 * dt) {
+      const sd = Math.sign(r.d) || 1;
+      for (let i = 0; i < 3; i++) poolEmit(GLOW, r.wx + lx * sd * 1.2, rand(0.6, 1.2), r.wz + lz * sd * 1.2, r.dx * r.v * 0.5 - lx * sd * rand(0, 3) + rand(-2, 2), rand(1, 5), r.dz * r.v * 0.5 - lz * sd * rand(0, 3) + rand(-2, 2), pick(SPARK), rand(0.15, 0.35), rand(0.4, 0.8), 0.8);
+    }
+    if (r.ab && r.ab.t > 0 && Math.random() < 30 * dt) {
+      const c = ABILITIES[r.ab.id].color, f = rand(-1, 6);
+      poolEmit(GLOW, r.wx + r.dx * f + lx * rand(-1.6, 1.6), rand(0.3, 2.4), r.wz + r.dz * f + lz * rand(-1.6, 1.6), r.dx * r.v * 0.85, rand(1.5, 3.5), r.dz * r.v * 0.85, c, rand(0.5, 0.9), rand(0.5, 0.8));
+    }
+  }
+}
+function fxBurst(r, color) {
+  if (!nearCam(r, 200)) return;
+  for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; poolEmit(GLOW, r.wx + r.dx * 2.4, 1.2, r.wz + r.dz * 2.4, Math.cos(a) * 9 + r.dx * r.v, rand(1, 4), Math.sin(a) * 9 + r.dz * r.v, color, 0.6, 0.9); }
+}
 function updateParticles(dt) {
+  poolUpdate(GLOW, dt); poolUpdate(STREAK, dt);
   pData.forEach((p, i) => {
     if (p.life > 0) {
       p.life -= dt; p.vy -= 6 * dt; p.x += p.vx * dt; p.y = Math.max(0.1, p.y + p.vy * dt); p.z += p.vz * dt;
@@ -829,7 +904,7 @@ const input = { steer: 0, throttle: 0, brake: 0, events: new Set() };
 function pollInput(dt) {
   const ev = input.events; ev.clear();
   const kmap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-    Enter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyC: 'cam', KeyP: 'pic', KeyM: 'mute', KeyR: 'restart', KeyQ: 'ramL', KeyE: 'ramR', KeyZ: 'wpnL', KeyX: 'wpnR' };
+    Enter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyC: 'cam', KeyP: 'pic', KeyM: 'mute', KeyR: 'restart', KeyQ: 'ramL', KeyE: 'ramR', KeyZ: 'wpnL', KeyX: 'wpnR', KeyF: 'ability' };
   for (const c of pressedQ) if (kmap[c]) ev.add(kmap[c]);
   pressedQ.clear();
   let steerK = (keys.ArrowLeft || keys.KeyA ? 1 : 0) - (keys.ArrowRight || keys.KeyD ? 1 : 0);
@@ -852,7 +927,7 @@ function pollInput(dt) {
     whip = whip || b(0) > 0.5;
     const now = {
       up: b(12) > 0.5 || ay < -0.6, down: b(13) > 0.5 || ay > 0.6, left: b(14) > 0.5 || ax < -0.6, right: b(15) > 0.5 || ax > 0.6,
-      ok: b(0) > 0.5, back: b(1) > 0.5, cam: b(8) > 0.5, pause: b(9) > 0.5, pic: b(11) > 0.5, ramL: b(4) > 0.5, ramR: b(5) > 0.5, wpnL: b(2) > 0.5, wpnR: b(1) > 0.5,
+      ok: b(0) > 0.5, back: b(1) > 0.5, cam: b(8) > 0.5, pause: b(9) > 0.5, pic: b(11) > 0.5, ramL: b(4) > 0.5, ramR: b(5) > 0.5, wpnL: b(2) > 0.5, wpnR: b(1) > 0.5, ability: b(3) > 0.5,
     };
     for (const k in now) if (now[k] && !prevPad[k]) ev.add(k);
     prevPad = now;
@@ -860,7 +935,7 @@ function pollInput(dt) {
   } else input.pad = null;
   input.steer = steer; input.throttle = throttle; input.brake = brake; input.whip = whip;
   input.ramLeft = ev.has('ramL'); input.ramRight = ev.has('ramR');
-  input.wpnLeft = ev.has('wpnL'); input.wpnRight = ev.has('wpnR');
+  input.wpnLeft = ev.has('wpnL'); input.wpnRight = ev.has('wpnR'); input.ability = ev.has('ability');
 }
 function rumble(strong, weak, ms) {
   const a = input.pad && input.pad.vibrationActuator;
@@ -886,6 +961,8 @@ function makeRacer(o) {
   r.regen = 7 * (0.7 + (o.endurance ?? 50) / 166);
   r.combat = o.combat ?? 50; r.protection = o.protection ?? 50; r.toughness = o.toughness ?? 50;
   r.whipTime = 0; r.ramT = 0; r.ramCd = 0; r.ramDir = 0; r.wpnT = 0; r.wpnCd = 0; r.wpnDir = 0; r.wpnHit = true; r.hurtFlash = 0; r.wrecked = false; r.wallCd = 0;
+  const ab = o.ability && ABILITIES[o.ability.id] ? o.ability : null;
+  r.ab = ab ? { id: ab.id, tier: clamp(Math.round(ab.tier || 1), 1, 3), uses: Math.max(0, Math.round(ab.uses ?? 1)), t: 0, max: 0 } : null;
   r.model = makeTurnout(o.colors, o.species);
   scene.add(r.model.root);
   return r;
@@ -958,11 +1035,11 @@ function aiInput(r) {
   // in a Combat race, ram whoever is alongside, as often as nerve allows
   let ramLeft = false, ramRight = false;
   // rivals hold off in the crush off the gate, then pick their moments
-  if (COMBAT() && !r.finished && r.ramCd <= 0 && r.ai && raceTime > 4) {
+  if (!JOUST && !r.finished && r.ramCd <= 0 && r.ai && raceTime > 4) {
     for (const o of racers) {
       if (o === r || o.wrecked || o.finished) continue;
       const ds = o.s - r.s, dd = o.d - r.d;
-      if (Math.abs(ds) < 3.5 && Math.abs(dd) > 1.4 && Math.abs(dd) < 4.4 && Math.random() < (0.15 + r.aggro * 0.5) * (1 + (r.combat - 50) / 100) * STEP) { if (dd > 0) ramLeft = true; else ramRight = true; break; }
+      if (Math.abs(ds) < 3.5 && Math.abs(dd) > 1.4 && Math.abs(dd) < 4.4 && Math.random() < (0.15 + r.aggro * 0.5) * (1 + (r.combat - 50) / 100) * (COMBAT() ? 1 : 0.5) * STEP) { if (dd > 0) ramLeft = true; else ramRight = true; break; }
     }
   }
   // and swing the weapon at anyone in reach, more often with a good fighter aboard
@@ -978,15 +1055,34 @@ function aiInput(r) {
     if (strikeTarget(r, 1) && Math.random() < chance) wpnLeft = true;
     else if (strikeTarget(r, -1) && Math.random() < chance) wpnRight = true;
   }
-  return { steer, throttle, brake, whip, ramLeft, ramRight, wpnLeft, wpnRight };
+  // fire the ability when it pays
+  let ability = false;
+  if (r.ai && abUsable(r) && raceTime > 3) {
+    const late = JOUST || r.s > totalLaps * LAP * 0.5, roll = (rate) => Math.random() < rate * STEP;
+    const alongside = racers.some((o) => o !== r && !o.wrecked && Math.abs(gap(r.s, o.s)) < 7 && Math.abs(o.d - r.d) < 5);
+    switch (r.ab.id) {
+      case 'thunder': ability = kA === 0 && late && roll(0.4); break;
+      case 'secondwind': ability = whip && r.stamina < 60 && roll(0.6); break;
+      case 'brace': ability = alongside && (COMBAT() || JOUST) && roll(0.5); break;
+      case 'perfectline': ability = kA !== 0 && roll(0.3); break;
+      case 'savage': ability = !!(strikeTarget(r, 1) || strikeTarget(r, -1)) && roll(1.5); break;
+      case 'focus': ability = ((TERRAIN[tp(r.s + START_S).terrain] || TERRAIN.dirt).rough > 0.15 || late) && roll(0.2); break;
+      case 'breath': ability = r.stamina < 25 && roll(1); break;
+      case 'steady': ability = r.hurtFlash > 0 && roll(2); break;
+    }
+  }
+  return { steer, throttle, brake, whip, ramLeft, ramRight, wpnLeft, wpnRight, ability };
 }
-function steerRate(v, r) { return 1.5 * (r?.steer || 1) * (0.35 + 0.65 * Math.min(1, v / 14)); }
+function steerRate(v, r) { return 1.5 * (r?.steer || 1) * (0.35 + 0.65 * Math.min(1, v / 14)) * (r && abOn(r, 'perfectline') ? 1.15 : 1); }
 
 // ---- stamina, damage and wrecks
 const COMBAT = () => opts.format === 'Combat';
 const beastHp = (r) => r.hp.beasts.reduce((t, b) => t + b, 0) / r.hp.beasts.length;
-function hurt(r, part, amount, side) {
+function hurt(r, part, amount, side, src) {
   if (r.wrecked || amount <= 0 || (r.finished && r !== player)) return;
+  // Brace for Impact softens every collision (weapon blows are not collisions)
+  if (src !== 'weapon' && abOn(r, 'brace')) amount *= 0.7;
+  fxHurt(r, part, amount, side);
   if (part === 'chariot') r.hp.chariot = Math.max(0, r.hp.chariot - amount);
   else if (part === 'driver') r.hp.driver = Math.max(0, r.hp.driver - amount);
   else {
@@ -1019,12 +1115,26 @@ function wreck(r) {
   if (r === player) { big('WRECKED!', 2400); rumble(1, 1, 700); endTimer = 0; }
   else if (dist < 160) big(r.house.toUpperCase() + ' WRECKED', 1500);
 }
+// ---- Active Abilities
+const abOn = (r, id) => !!(r.ab && r.ab.t > 0 && r.ab.id === id);
+const abUsable = (r) => !!(r.ab && r.ab.uses > 0 && r.ab.t <= 0 && !r.wrecked && !r.finished && (!ABILITIES[r.ab.id].combat || COMBAT() || JOUST));
+function useAbility(r) {
+  if (!abUsable(r)) return;
+  const A = ABILITIES[r.ab.id], v = abilityValue(r.ab.id, r.ab.tier);
+  r.ab.uses--;
+  if (A.amount) { r.stamina = Math.min(100, r.stamina + v); r.ab.t = r.ab.max = 1.2; } // instant, with a short glow
+  else r.ab.t = r.ab.max = v;
+  fxBurst(r, A.color);
+  if (r === player) { Sound.burst(900, 'bandpass', 0.35, 0.6); Sound.beep(1180, 0.12); rumble(0.4, 0.6, 220); }
+}
 function startRam(r, dir) {
-  if (!COMBAT() || r.wrecked || r.finished || r.ramCd > 0 || r.v < 8) return;
+  if (JOUST || r.wrecked || r.finished || r.ramCd > 0 || r.v < 8) return;
   r.ramT = 0.38; r.ramDir = dir; r.ramCd = r === player ? 2.6 : rand(3.5, 6); r.ramHit = false;
   if (r === player) Sound.burst(300, 'lowpass', 0.25, 0.5);
 }
 // weapon strike: a short swing at whoever is alongside on that side
+// Pure races allow rams but no weapons; a ram there does 60% of a Combat ram, split evenly
+const PURE_RAM = 0.6;
 const WPN_SWING = 0.32, WPN_COST = 10, WPN_REACH = 1.5;
 // Each turnout has two hit boxes along the track, measured from the chariot axle:
 // the rear box holds the chariot and driver, the front box the pole and beasts.
@@ -1075,21 +1185,20 @@ function landStrike(att) {
   const dir = att.wpnDir;
   // a lance blow across the lists carries both turnouts' speed
   const speedPart = JOUST ? (att.v + def.v) * 0.09 : att.v * 0.05;
-  const dmg = Math.max(2, (5 + (att.combat - 50) * 0.12 + speedPart) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * (JOUST ? JOUST_BLOW : 1);
+  const dmg = Math.max(2, (5 + (att.combat - 50) * 0.12 + speedPart) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * (JOUST ? JOUST_BLOW : 1) * (abOn(att, 'savage') ? 1.2 : 1);
   // the box beside the attacker's driver takes it; a jousting lance is aimed at the rider
   const split = !JOUST && -gap(att.s, def.s) >= ZONE.front[0] ? HIT.weaponFront : HIT.weaponRear;
-  hurt(def, 'driver', dmg * split.driver); hurt(def, 'beasts', dmg * split.beasts, dir); hurt(def, 'chariot', dmg * split.chariot);
+  hurt(def, 'driver', dmg * split.driver, dir, 'weapon'); hurt(def, 'beasts', dmg * split.beasts, dir, 'weapon'); hurt(def, 'chariot', dmg * split.chariot, dir, 'weapon');
   def.a += dir * 0.06;
   const p = tp(def.s + START_S);
   for (let n = 0; n < 10; n++) emit(p.x + p.nx * def.d, 1.8, p.z + p.nz * def.d, rand(-4, 4), rand(2, 5), rand(-4, 4), pick(['#9e1b1b', '#c0241e', '#ffe070', '#9da1a8']), 0.5, 0.5);
   if (att === player || def === player) {
-    big(att === player ? 'STRUCK!' : 'HIT!', 600);
     Sound.thump(0.6); Sound.burst(2400, 'highpass', 0.08, 0.6); rumble(0.6, 0.4, 140);
     if (def === player) shake = Math.max(shake, 0.5);
   }
 }
 function ramDamage(att, def) {
-  const base = 6 + (att.combat - 50) * 0.1 + att.v * 0.12;
+  const base = (6 + (att.combat - 50) * 0.1 + att.v * 0.12) * (abOn(att, 'savage') ? 1.2 : 1);
   return Math.max(3, base * (1 - clamp((def.protection - 50) * 0.006, -0.3, 0.3)));
 }
 
@@ -1097,10 +1206,12 @@ function stepRacer(r, inp, dt) {
   const p = tp(r.s + START_S), k = p.k;
   r.ramCd = Math.max(0, r.ramCd - dt); r.hurtFlash = Math.max(0, r.hurtFlash - dt); r.wpnCd = Math.max(0, r.wpnCd - dt);
   if (r.wpnT > 0) { r.wpnT = Math.max(0, r.wpnT - dt); if (!r.wpnHit && r.wpnT <= WPN_SWING / 2) landStrike(r); }
+  if (r.ab && r.ab.t > 0) r.ab.t = Math.max(0, r.ab.t - dt);
   if (r.wrecked) { r.v = Math.max(0, r.v - 40 * dt); return; }
+  if (inp.ability && state === 'race') useAbility(r);
   // whip: extra speed that tires the beasts; tired beasts lose pace
   r.whip = !!inp.whip && r.stamina > 0 && inp.throttle > 0.3;
-  if (r.whip) { r.stamina = Math.max(0, r.stamina - 22 * WX_DRAIN * dt); r.whipTime += dt; }
+  if (r.whip) { r.stamina = Math.max(0, r.stamina - 22 * WX_DRAIN * (abOn(r, 'secondwind') ? 0.5 : 1) * dt); r.whipTime += dt; }
   else r.stamina = Math.min(100, r.stamina + r.regen * WX_REGEN * dt);
   if (inp.ramLeft) startRam(r, 1);
   if (inp.ramRight) startRam(r, -1);
@@ -1109,8 +1220,9 @@ function stepRacer(r, inp, dt) {
   const ter = TERRAIN[p.terrain] || TERRAIN.dirt;
   const tired = r.stamina < 20 ? 0.88 + 0.12 * (r.stamina / 20) : 1;
   const worn = (0.8 + 0.2 * Math.min(1, r.hp.chariot / 60)) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50));
-  const top = r.top * ter.top / WX_DRAG * (1 + r.draft * 0.08 + (r.whip ? 0.12 : 0)) * tired * worn;
-  const accel = r.accel * (r.whip ? 1.35 : 1) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50));
+  const burst = abOn(r, 'thunder');
+  const top = r.top * ter.top / WX_DRAG * (1 + r.draft * 0.08 + (r.whip ? 0.12 : 0)) * tired * worn * (burst ? 1.1 : 1);
+  const accel = r.accel * (r.whip ? 1.35 : 1) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50)) * (burst ? 1.15 : 1);
   r.v += inp.throttle * accel * Math.max(0, 1 - r.v / top) * dt;
   if (r.v > top) r.v -= (r.v - top) * 1.2 * dt;
   r.v -= inp.brake * 22 * dt;
@@ -1121,17 +1233,18 @@ function stepRacer(r, inp, dt) {
   const dsC = (r.v * Math.cos(r.a)) / Math.max(0.3, 1 - k * r.d);
   r.a += inp.steer * steerRate(r.v, r) * dt * Math.min(1, r.v / 3);
   r.a -= k * dsC * dt;
-  r.a -= r.a * (Math.abs(inp.steer) > 0.1 ? 0.35 : 1.4) * dt;
+  r.a -= r.a * (Math.abs(inp.steer) > 0.1 ? 0.35 : 1.4) * (abOn(r, 'steady') ? 1.25 : 1) * dt; // Steady the Team: quicker to settle
   r.a = clamp(r.a, -0.8, 0.8);
   r.d += r.v * Math.sin(r.a) * dt;
   // side ram: a hard lurch toward the chosen side
   if (r.ramT > 0) { r.ramT -= dt; r.d += r.ramDir * 10 * dt; }
   // beasts slide wide when a bend is taken too fast
-  const lat = r.v * r.v * kEff, grip = r.grip * ter.grip * WX_GRIP;
+  const lat = r.v * r.v * kEff, grip = r.grip * ter.grip * WX_GRIP * (abOn(r, 'perfectline') ? 1.15 : 1);
+  const focus = abOn(r, 'focus') ? 0.5 : 1; // Absolute Focus: slides and jolts (driver errors) halved
   r.slide = Math.max(0, Math.abs(lat) - grip);
-  if (r.slide > 0) { r.d -= Math.sign(lat) * r.slide * 0.55 * dt; r.v -= r.slide * 0.25 * dt; }
+  if (r.slide > 0) { r.d -= Math.sign(lat) * r.slide * 0.55 * focus * dt; r.v -= r.slide * 0.25 * focus * dt; }
   // rough ground jolts the wheels about
-  if (ter.rough > 0.1 && r.v > 8) r.a += (Math.random() - 0.5) * ter.rough * 0.9 * dt * (r.v / 40);
+  if (ter.rough > 0.1 && r.v > 8) r.a += (Math.random() - 0.5) * ter.rough * 0.9 * focus * dt * (r.v / 40);
   // walls
   const lim = HALF - 1.4;
   r.wallHit = 0;
@@ -1204,7 +1317,7 @@ function collide() {
       m.d += sd * (oD + 0.1);
       const hit = m.v;
       m.v *= 0.45;
-      if (hit > 8 && (m.debrisCd || 0) <= 0) { hurt(m, 'chariot', hit * (COMBAT() ? 0.35 : 0.2)); hurt(m, 'beasts', hit * 0.15); hurt(m, 'driver', hit * 0.08); m.debrisCd = 1; if (m === player) big('CRASHED!', 800); }
+      if (hit > 8 && (m.debrisCd || 0) <= 0) { hurt(m, 'chariot', hit * (COMBAT() ? 0.35 : 0.2)); if (COMBAT()) { hurt(m, 'beasts', hit * 0.15); hurt(m, 'driver', hit * 0.08); } m.debrisCd = 1; }
       strength = clamp(hit / 20, 0.2, 1);
     } else if (oD < oS * 0.6) {
       const push = oD / 2 + 0.05, sd = Math.sign(dd) || 1;
@@ -1224,14 +1337,19 @@ function collide() {
           const split = onFront > onRear ? HIT.ramBeasts : HIT.ramChariot;
           // chariot to chariot, the hub scythes bite
           const scythe = overlap(ZONE.rear[0], ZONE.rear[1], rel + ZONE.rear[0], rel + ZONE.rear[1]) > 1.2 ? 1.4 : 1;
-          const dmg = ramDamage(att, def) * scythe;
-          hurt(def, 'chariot', dmg * split.chariot); hurt(def, 'beasts', dmg * split.beasts, dir); hurt(def, 'driver', dmg * split.driver);
-          hurt(att, 'chariot', dmg * 0.2);
+          if (COMBAT()) {
+            const dmg = ramDamage(att, def) * scythe;
+            hurt(def, 'chariot', dmg * split.chariot, dir); hurt(def, 'beasts', dmg * split.beasts, dir); hurt(def, 'driver', dmg * split.driver);
+            hurt(att, 'chariot', dmg * 0.2, -dir);
+          } else {
+            // Pure racing: a softer knock, shared evenly by both chariots
+            const dmg = ramDamage(att, def) * PURE_RAM;
+            hurt(def, 'chariot', dmg * 0.5, dir); hurt(att, 'chariot', dmg * 0.5, -dir);
+          }
           def.d += dir * 1.6; def.a += dir * 0.18; def.v *= 0.92;
           strength = 1;
           const p = tp(def.s + START_S);
           for (let n = 0; n < 12; n++) emit(p.x + p.nx * def.d, 1, p.z + p.nz * def.d, rand(-5, 5), rand(2, 6), rand(-5, 5), pick(['#ffb030', '#ffe070', '#6b4526', '#9e1b1b']), 0.6, 0.7);
-          if (att === player || def === player) big(att === player ? (scythe > 1 ? 'SCYTHED!' : 'RAMMED!') : 'HIT!', 700);
         }
       }
       // a scrape wheel to wheel costs a little, once per contact rather than every frame
@@ -1243,7 +1361,7 @@ function collide() {
       const dv = back.v - front.v;
       if (dv > 0) { back.v -= dv * 0.7; front.v += dv * 0.35; }
       strength = clamp(Math.abs(dv) / 10, 0.15, 1);
-      if (dv > 8 && (back.bumpCd || 0) <= 0) { hurt(back, 'beasts', dv * 0.4); hurt(front, 'chariot', dv * (COMBAT() ? 0.6 : 0.3)); back.bumpCd = 0.6; }
+      if (dv > 8 && (back.bumpCd || 0) <= 0) { if (COMBAT()) hurt(back, 'beasts', dv * 0.4); else hurt(back, 'chariot', dv * 0.15); hurt(front, 'chariot', dv * (COMBAT() ? 0.6 : 0.3)); back.bumpCd = 0.6; }
     }
     if (A === player || B === player) {
       if (strength > 0.18 && Sound.lastThump < raceTime - 0.2) { Sound.thump(strength); Sound.lastThump = raceTime; rumble(strength, strength * 0.5, 160); }
@@ -1279,6 +1397,8 @@ function placeRacers(dt) {
     m.root.position.set(x, 0, z);
     m.root.rotation.y = Math.atan2(dx, dz);
     const steerVis = r === player ? input.steer : (r.lastSteer || 0);
+    m.aura.visible = !!(r.ab && r.ab.t > 0 && !r.wrecked);
+    if (m.aura.visible) { m.aura.material.color.set(ABILITIES[r.ab.id].color); m.aura.material.opacity = 0.35 + 0.3 * Math.sin(raceTime * 9) ** 2; }
     if (r.wrecked) {
       // tipped chariot, beasts down in the dirt
       m.lean.rotation.z = lerp(m.lean.rotation.z, 1.25, 0.08); m.lean.position.y = lerp(m.lean.position.y, 0.6, 0.08);
@@ -1413,6 +1533,18 @@ function buildTags() {
   tagEls = racers.filter((r) => r !== player).map((r) => { const el = document.createElement('div'); el.className = 'tag out'; el.textContent = r.house; box.appendChild(el); return { r, el }; });
 }
 const _pv = new T.Vector3();
+function updateAbilityHud() {
+  const box = $('ability'), a = player.ab;
+  box.classList.toggle('hidden', !a);
+  if (!a) return;
+  const A = ABILITIES[a.id], v = abilityValue(a.id, a.tier), combatOnly = A.combat && !(COMBAT() || JOUST);
+  if (box.dataset.id !== a.id) { box.dataset.id = a.id; $('abIcon').innerHTML = A.icon; $('abName').textContent = A.name.toUpperCase(); $('abDesc').textContent = A.text; }
+  $('abIcon').style.color = A.color;
+  box.style.setProperty('--ab', A.color);
+  box.classList.toggle('on', a.t > 0); box.classList.toggle('spent', a.t <= 0 && (a.uses <= 0 || combatOnly));
+  $('abMeta').textContent = 'TIER ' + TIER_NAMES[a.tier - 1] + ' · ' + (A.amount ? '+' + v + ' STAMINA' : v + ' S') + ' · ' + (combatOnly ? 'COMBAT ONLY' : a.uses + ' LEFT') + ' · Y';
+  $('abBar').style.width = (a.t > 0 && !A.amount ? (a.t / a.max) * 100 : a.uses > 0 && !combatOnly ? 100 : 0) + '%';
+}
 function updateHUD() {
   const st = standings();
   const pos = st.indexOf(player) + 1;
@@ -1429,9 +1561,10 @@ function updateHUD() {
   const hpBar = (id, v) => { const el = $(id); el.style.width = clamp(v, 0, 100) + '%'; el.style.background = v > 60 ? '#6fbf5a' : v > 30 ? '#e0a526' : '#c0241e'; };
   hpBar('hpChariot', player.hp.chariot); hpBar('hpBeasts', beastHp(player)); hpBar('hpDriver', player.hp.driver);
   $('dmg').classList.toggle('flash', player.hurtFlash > 0);
-  $('ramReady').textContent = COMBAT() ? (player.ramCd > 0.05 ? 'RAM ' + player.ramCd.toFixed(1) : 'RAM READY') + ' · ' + (player.wpnCd > 0.05 ? 'WEAPON ' + player.wpnCd.toFixed(1) : player.stamina < WPN_COST ? 'WEAPON: NO STAMINA' : 'WEAPON READY') : '';
-  $('draft').style.opacity = player.draft > 0.4 ? 1 : 0;
-  $('warn').style.opacity = player.slide > 1.2 ? 1 : 0;
+  const ramTxt = JOUST ? '' : player.ramCd > 0.05 ? 'RAM ' + player.ramCd.toFixed(1) : 'RAM READY';
+  const wpnTxt = COMBAT() ? (player.wpnCd > 0.05 ? 'WEAPON ' + player.wpnCd.toFixed(1) : player.stamina < WPN_COST ? 'WEAPON: NO STAMINA' : 'WEAPON READY') : '';
+  $('ramReady').textContent = [ramTxt, wpnTxt].filter(Boolean).join(' · ');
+  updateAbilityHud();
   const lead = st[0];
   $('board').innerHTML = st.map((r, i) => {
     let gap = '';
@@ -1639,6 +1772,7 @@ function tick(now) {
   }
   if (!state.startsWith('paused')) {
     placeRacers(state === 'race' ? dt : 0);
+    if (state === 'race') fxDriving(dt);
     updateParticles(dt);
     updateWeather(dt, now / 1000);
     flames.forEach((f, i) => { const s = 0.85 + Math.sin(now / 70 + i * 1.7) * 0.15 + Math.random() * 0.1; f.scale.set(1, s, 1); });
