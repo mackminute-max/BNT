@@ -38,6 +38,66 @@ const tp = PATH.tp;
 const terrainAt = (s) => TERRAIN[tp(s).terrain] || TERRAIN.dirt;
 const standRanges = [];
 
+// ---------------------------------------------------------------- rolling ground
+// The ground around the track rises into hills, dunes or drifts by biome. It stays
+// flat beside the track (stands, verges) and on an oval's infield, and ramps up
+// with distance from the track. heightAt(x, z) puts scenery on the ground.
+const RELIEF = { mountain: 80, highland: 50, frost: 34, desert: 26, meadow: 18, plains: 15, coast: 12, steppe: 10 };
+const GROUND = (() => {
+  const b = PATH.bounds, pad = 700, amp = RELIEF[VENUE.biome] ?? 15;
+  const x0 = b.minX - pad, z0 = b.minZ - pad, w = b.maxX - b.minX + pad * 2, d = b.maxZ - b.minZ + pad * 2;
+  const nx = Math.min(170, Math.ceil(w / 22)), nz = Math.min(170, Math.ceil(d / 22)), cw = w / nx, cd = d / nz;
+  const seed = Math.random() * 100, dunes = !!BIOME.dunes;
+  // centre-line polygon for the oval infield test
+  const poly = []; if (PATH.kind === 'Oval') for (let s = 0; s < LEN; s += 12) { const p = tp(s); poly.push([p.x, p.z]); }
+  const inside = (x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+  const noise = (x, z) => {
+    let n = Math.sin(x * 0.0061 + seed) * Math.cos(z * 0.0053 - seed * 0.7) * 0.5
+      + Math.sin((x + z) * 0.0117 + seed * 1.3) * 0.28 + Math.cos((x - z * 0.6) * 0.023 + seed * 2.1) * 0.14
+      + Math.sin(x * 0.047 - seed) * Math.sin(z * 0.041 + seed) * 0.08;
+    if (dunes) n = Math.abs(Math.sin(x * 0.009 + z * 0.004 + seed) * 0.7 + n * 0.5); // long ridges
+    return Math.max(0, n * 0.9 + 0.35);
+  };
+  const H = new Float32Array((nx + 1) * (nz + 1));
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const x = x0 + i * cw, z = z0 + j * cd;
+    const edge = Math.min(i, nx - i, j, nz - j) / 6; // fade to the flat plain at the edge
+    let h = 0;
+    if (!(poly.length && inside(x, z))) {
+      const c = PATH.clearance(x, z, HALF + 120), ramp = clamp((c - HALF - 34) / 80, 0, 1);
+      h = ramp * ramp * (3 - 2 * ramp) * amp * noise(x, z) * clamp(edge, 0, 1);
+      if (BIOME.sea) h *= clamp((b.maxZ + 380 - z) / 200, 0, 1);
+    }
+    H[j * (nx + 1) + i] = h;
+  }
+  function heightAt(x, z) {
+    const fi = (x - x0) / cw, fj = (z - z0) / cd;
+    if (fi < 0 || fj < 0 || fi >= nx || fj >= nz) return 0;
+    const i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j, r = nx + 1;
+    // matches the mesh's triangles (split along the i+1,j -> i,j+1 diagonal)
+    const a = H[j * r + i], bb = H[j * r + i + 1], c = H[(j + 1) * r + i], dd = H[(j + 1) * r + i + 1];
+    return u + v <= 1 ? a + (bb - a) * u + (c - a) * v : dd + (c - dd) * (1 - u) + (bb - dd) * (1 - v);
+  }
+  function mesh() {
+    const pos = [], col = [], r = nx + 1;
+    const lo = new T.Color(BIOME.ground), hi = new T.Color(BIOME.hills[0]).lerp(lo, 0.35), snow = new T.Color('#f2f4f4'), tmp = new T.Color();
+    const vert = (i, j) => {
+      const h = H[j * r + i]; pos.push(x0 + i * cw, h - 0.05, z0 + j * cd);
+      const t = clamp(h / amp, 0, 1); tmp.copy(lo).lerp(hi, t * 0.9);
+      if (BIOME.snow && amp >= 30 && t > 0.62) tmp.lerp(snow, clamp((t - 0.62) * 4, 0, 1));
+      const n = 0.94 + ((i * 7 + j * 13) % 5) * 0.03; col.push(tmp.r * n, tmp.g * n, tmp.b * n);
+    };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { vert(i, j); vert(i, j + 1); vert(i + 1, j); vert(i + 1, j); vert(i, j + 1); vert(i + 1, j + 1); }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    return new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  }
+  return { heightAt, mesh };
+})();
+const heightAt = GROUND.heightAt;
+
 // Weather uses the sim's presets: grip, visibility, how fast beasts tire and recover,
 // and rolling drag, softened a little for live racing, plus what you see and hear.
 const WEATHER = {
@@ -140,7 +200,8 @@ function buildWorld() {
   // ground, centred on the track
   const b = PATH.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
   const ground = new T.Mesh(new T.PlaneGeometry(9000, 9000), M(BIOME.ground));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(cx, -0.05, cz); scene.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.position.set(cx, -0.12, cz); scene.add(ground);
+  scene.add(GROUND.mesh());
   if (BIOME.sea) {
     const sea = new T.Mesh(new T.PlaneGeometry(9000, 3000), M(BIOME.sea));
     sea.rotation.x = -Math.PI / 2; sea.position.set(cx, 0.0, b.maxZ + 420 + 1500); scene.add(sea);
@@ -387,6 +448,65 @@ function landmark(kind) {
   return g;
 }
 const brazierLater = [], statics = [];
+// sit an object on the ground: the lowest point under its footprint, so it never floats
+function ground(g, r) {
+  const { x, z } = g.position;
+  g.position.y = Math.min(heightAt(x, z), heightAt(x + r, z), heightAt(x - r, z), heightAt(x, z + r), heightAt(x, z - r)) - 0.1;
+}
+// small things beside the track, by biome: rocks, bushes, grass, flowers, drifts,
+// and fences or dry-stone walls along some straights
+const DETAIL = {
+  plains: { kinds: ['tuft', 'tuft', 'rock', 'bush'], fence: 'wall', grass: '#a89a5a', bush: '#6b7a3a' },
+  highland: { kinds: ['rock', 'rock', 'heather', 'tuft'], fence: 'wall', grass: '#7f8a4a', bush: '#7a4a7a' },
+  frost: { kinds: ['drift', 'drift', 'rock', 'tuft'], grass: '#a8a88a', bush: '#e8eef2' },
+  meadow: { kinds: ['flowers', 'flowers', 'bush', 'tuft'], fence: 'wood', grass: '#7fae4a', bush: '#4f7d33' },
+  mountain: { kinds: ['boulder', 'rock', 'rock', 'tuft'], grass: '#7a7a5a', bush: '#4a5a3a' },
+  coast: { kinds: ['dunegrass', 'dunegrass', 'rock', 'bush'], fence: 'wood', grass: '#a8a860', bush: '#5e8a3c' },
+  steppe: { kinds: ['tuft', 'tuft', 'tuft', 'rock'], fence: 'wood', grass: '#b8a060', bush: '#8a8a4e' },
+  desert: { kinds: ['rock', 'dunegrass', 'bush', 'rock'], grass: '#c8b070', bush: '#8a7a48' },
+};
+function detailPiece(kind, D) {
+  const g = new T.Group(), rock = () => M(pick(BIOME.hills));
+  if (kind === 'rock') { for (let i = 0; i < 1 + Math.floor(rand(0, 3)); i++) { const r = at(new T.Mesh(new T.DodecahedronGeometry(rand(0.5, 1.4), 0), rock()), rand(-1.5, 1.5), 0.2, rand(-1.5, 1.5)); r.rotation.set(rand(0, 3), rand(0, 3), 0); r.scale.y = 0.6; g.add(r); } }
+  else if (kind === 'boulder') { const r = at(new T.Mesh(new T.DodecahedronGeometry(rand(2.2, 4.2), 0), rock()), 0, 0.8); r.rotation.set(rand(0, 3), rand(0, 3), 0); r.scale.y = 0.7; g.add(r); }
+  else if (kind === 'bush' || kind === 'heather') { for (let i = 0; i < 3; i++) g.add(at(new T.Mesh(new T.IcosahedronGeometry(rand(0.6, 1.2), 0), M(D.bush)), rand(-1, 1), 0.5, rand(-1, 1))); }
+  else if (kind === 'tuft' || kind === 'dunegrass') {
+    const n = kind === 'tuft' ? 4 : 6, h = kind === 'tuft' ? 1 : 1.8;
+    for (let i = 0; i < n; i++) { const b = at(new T.Mesh(new T.ConeGeometry(0.18, rand(h * 0.6, h * 1.2), 3), M(D.grass)), rand(-0.7, 0.7), h / 2, rand(-0.7, 0.7)); b.rotation.set(rand(-0.4, 0.4), 0, rand(-0.4, 0.4)); g.add(b); }
+  } else if (kind === 'flowers') {
+    for (let i = 0; i < 5; i++) {
+      const x = rand(-2, 2), z = rand(-2, 2);
+      g.add(at(new T.Mesh(new T.ConeGeometry(0.15, 0.9, 3), M(D.grass)), x, 0.45, z));
+      g.add(at(new T.Mesh(new T.OctahedronGeometry(0.32, 0), M(pick(['#e8d040', '#d84a4a', '#f2ece0', '#8a5ad0', '#e88ab0']))), x, 0.95, z));
+    }
+  } else if (kind === 'drift') { const m = at(new T.Mesh(new T.SphereGeometry(rand(2, 4), 6, 3), M('#f2f4f6')), 0, -0.4); m.scale.set(1.6, 0.35, 1); g.add(m); }
+  return g;
+}
+function buildDetail() {
+  const D = DETAIL[VENUE.biome] || DETAIL.plains, n = Math.min(900, Math.round(LEN / 4));
+  for (let i = 0, tries = 0; i < n && tries < n * 3; tries++) {
+    const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + 3 + Math.pow(Math.random(), 1.4) * 30);
+    if (!clear(s, d, HALF + 2.5)) continue;
+    if (standRanges.some(([a, b]) => s > a - 4 && s < b + 4) && Math.abs(d) < HALF + 20) continue;
+    const g = detailPiece(pick(D.kinds), D); placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+  }
+  if (!D.fence) return;
+  // fences or walls along some of the straights, away from the stands
+  const wood = M('#6b4a2b'), stone = M(new T.Color(VENUE.stone).multiplyScalar(0.8).getStyle()), stone2 = M(BIOME.hills[1]);
+  PATH.segs.filter((g) => !g.k && g.len > 90).forEach((seg, n) => {
+    for (const side of [-1, 1]) {
+      if ((n + (side > 0 ? 1 : 0)) % 3 === 2) continue;
+      const d = side * (HALF + 11);
+      for (let s = seg.s0 + 12; s < seg.s0 + seg.len - 12; s += 5) {
+        if (standRanges.some(([a, b]) => s > a - 6 && s < b + 6) || !clear(s, d, HALF + 9)) continue;
+        const g = new T.Group();
+        if (D.fence === 'wood') { g.add(at(box(0.35, 1.8, 0.35, wood), 0, 0.9, -2.5)); for (const y of [0.7, 1.4]) g.add(at(box(0.15, 0.2, 5, wood), 0, y)); }
+        else { const w = at(box(1.3, rand(1, 1.3), 5.2, Math.random() < 0.5 ? stone : stone2), 0, 0.55); w.rotation.y = rand(-0.03, 0.03); g.add(w); }
+        placeAt(g, s, d, 0); ground(g, 0.5); statics.push(g);
+      }
+    }
+  });
+}
 // scenery never moves, so it is merged into one mesh per material (far fewer draw calls)
 function mergeStatics() {
   const byMat = new Map();
@@ -412,11 +532,11 @@ const CULTURE = {
 
 function buildScenery() {
   const kind = BIOME.trees, leafs = LEAFS[kind] || LEAFS.cypress;
-  const count = Math.min(520, Math.round(LEN / 5));
+  const count = Math.min(760, Math.round(LEN / 3.5));
   for (let i = 0, tries = 0; i < count && tries < count * 4; tries++) {
-    const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + rand(16, 150));
+    const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + 16 + Math.pow(Math.random(), 1.6) * 300);
     if (!clear(s, d, HALF + 12)) continue;
-    const g = new T.Group(); (TREE[kind] || TREE.cypress)(g, leafs); placeAt(g, s, d, 0); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+    const g = new T.Group(); (TREE[kind] || TREE.cypress)(g, leafs); placeAt(g, s, d, 0); ground(g, 2); g.rotation.y = Math.random() * 6; statics.push(g); i++;
   }
   // landmarks of the host culture
   const kinds = CULTURE[VENUE.biome] || CULTURE.plains;
@@ -425,8 +545,9 @@ function buildScenery() {
     const s = (i + 0.5) / nMarks * LEN + rand(-40, 40), side = PATH.closed ? PATH.outside : (Math.random() < 0.5 ? -1 : 1);
     const d = side * (HALF + rand(40, 70));
     if (!clear(s, d, HALF + 30)) continue;
-    const g = landmark(kinds[i % kinds.length]); placeAt(g, s, d, 0, true); statics.push(g); i++;
+    const g = landmark(kinds[i % kinds.length]); placeAt(g, s, d, 0, true); ground(g, 12); statics.push(g); i++;
   }
+  buildDetail();
   for (const g of brazierLater) { g.updateMatrixWorld(); const w = new T.Vector3(5, 18.5, 0).applyMatrix4(g.matrixWorld); brazier(w.x, w.y, w.z); }
   // banner poles in the host's colours around the bends
   for (let s = 8; s < LEN; s += 26) {
@@ -1240,22 +1361,22 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 const mapCtx = $('map').getContext('2d');
 const mapPts = [];
 for (let s = 0; s <= LEN; s += 10) { const p = tp(s); mapPts.push([p.x, p.z]); }
-const MB = PATH.bounds, MS = Math.max((MB.maxX - MB.minX) / 180, (MB.maxZ - MB.minZ) / 100, 1);
-function mapXY(x, z) { return [100 + (x - (MB.minX + MB.maxX) / 2) / MS, 60 + (z - (MB.minZ + MB.maxZ) / 2) / MS]; }
+const MB = PATH.bounds, MS = Math.max((MB.maxX - MB.minX) / 270, (MB.maxZ - MB.minZ) / 150, 1);
+function mapXY(x, z) { return [150 + (x - (MB.minX + MB.maxX) / 2) / MS, 90 + (z - (MB.minZ + MB.maxZ) / 2) / MS]; }
 function drawMap() {
-  const g = mapCtx; g.clearRect(0, 0, 200, 120);
+  const g = mapCtx; g.clearRect(0, 0, 300, 180);
   g.lineJoin = 'round';
-  for (const [w, c] of [[11, '#000'], [7, '#c9a36b']]) {
+  for (const [w, c] of [[15, '#000'], [10, '#c9a36b']]) {
     g.strokeStyle = c; g.lineWidth = w; g.beginPath();
     mapPts.forEach(([x, z], i) => { const [mx, my] = mapXY(x, z); i ? g.lineTo(mx, my) : g.moveTo(mx, my); });
     if (PATH.closed) g.closePath(); g.stroke();
   }
-  for (const at of PATH.closed ? [START_S] : [START_S, FINISH_S]) { const sp = tp(at); const [fx, fy] = mapXY(sp.x, sp.z); g.fillStyle = '#fff'; g.fillRect(fx - 2, fy - 2, 5, 5); }
+  for (const at of PATH.closed ? [START_S] : [START_S, FINISH_S]) { const sp = tp(at); const [fx, fy] = mapXY(sp.x, sp.z); g.fillStyle = '#fff'; g.fillRect(fx - 3, fy - 3, 7, 7); }
   for (const r of racers.filter((x) => x !== player).concat([player])) {
     const [mx, my] = mapXY(r.wx, r.wz);
-    g.fillStyle = '#000'; g.fillRect(mx - 4, my - 4, 8, 8);
-    g.fillStyle = r.colors.p === '#1b1b1b' ? r.colors.s : r.colors.p; g.fillRect(mx - 3, my - 3, 6, 6);
-    if (r === player) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(mx - 5, my - 5, 10, 10); }
+    g.fillStyle = '#000'; g.fillRect(mx - 6, my - 6, 12, 12);
+    g.fillStyle = r.colors.p === '#1b1b1b' ? r.colors.s : r.colors.p; g.fillRect(mx - 4.5, my - 4.5, 9, 9);
+    if (r === player) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(mx - 7.5, my - 7.5, 15, 15); }
   }
 }
 let tagEls = [];

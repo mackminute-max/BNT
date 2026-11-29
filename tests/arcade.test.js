@@ -67,6 +67,8 @@ test('arcade tracks: every course shape closes, keeps bends raceable and carries
     for (const g of path.segs) if (g.k) assert.ok(1 / Math.abs(g.k) >= (shape.kind === 'Joust' ? 30 : 49), id + ' bend radius');
     const laps = arcadeLapsFor({}, shape, path);
     assert.ok(laps >= 1 && laps <= 5 && (path.closed || laps === 1), id + ' laps');
+    // arcade circuits are squeezed well below the sim's length and never cross themselves
+    if (shape.kind === 'Circuit') { assert.ok(path.LEN < 3200, id + ' length ' + path.LEN); assert.ok(path.squeeze > 0, id + ' squeezed'); }
   }
   const mud = shapeFromSetup(testSetup('C05', 'mud'));
   assert.ok(mud.pieces.every((p) => p.terrain === 'mud'));
