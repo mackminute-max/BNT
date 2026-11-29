@@ -12,7 +12,7 @@ async function main(){
  const rpc=new CareerRPC(),p=await rpc.call('read'),d=p.display??{};
  const view={tick:p.frames.at(-1).tick,time:p.frames.at(-1).time};
  globalThis.__bntArcade=startArcade({
-  entrants:arcadeField(p),laps:arcadeLaps(p.setup),title:d.raceKind??'Race day',trackName:d.trackName??p.base?.track?.name,
+  entrants:arcadeField(p),laps:arcadeLaps(p.setup),format:p.setup.format,title:d.raceKind??'Race day',trackName:d.trackName??p.base?.track?.name,
   continueLabel:'Return to the stable',
   onFinish:async outcome=>{const r=await rpc.call('arcade',{id:globalThis.__BNT_CAREER_TOKEN__+'-arcade',view,outcome});if(!r?.completion?.clearance?.cleared)throw Error('Race not cleared');return r;},
   onContinue:()=>{try{parent.document.getElementById('careerRaceContinue')?.click();}catch{}},

@@ -36,3 +36,24 @@ test('Arcade outcome through the unsaved-attempt worker path prepares and publis
  const state=parseEnvelope(new Map(pub.records).get(SAVE_KEY)).primary,x=state.championshipFoundation.instances[f.x.id];
  assert.deepEqual(x.raceResults[0].rows.map(r=>r.id),ids);
 });
+test('Arcade wrecks and damage become a DNF, injuries and chariot loss through the normal consequence path',()=>{
+ const f=fixture(),v=new ChampionshipViewer(f.runner,f.store),p=v.init('arcade-viewer'),ids=starters(p);
+ const player=f.x.entrants.find(e=>e.player).id,others=ids.filter(id=>id!==player);
+ const beasts=n=>p.setup.entrants.find(e=>e.ru.id===n).ru.beasts.map(b=>({condition:Math.min(b.condition,50),fatigue:Math.max(b.fatigue,40)}));
+ const placings=[{id:others[0],time:70},{id:player,time:71,condition:{driver:70,chariot:60,beasts:beasts(player)}},{id:others[1],time:73},{id:others[2],time:30,status:'Retired',progress:0.4,condition:{driver:3,chariot:2,beasts:beasts(others[2]).map(b=>({...b,condition:4}))}}];
+ v.execute(arcade(p,placings));
+ f.runner.publish('arcade-damage');
+ const rec=f.x.raceResults[0];
+ assert.deepEqual(rec.rows.map(r=>r.id),placings.map(r=>r.id));
+ assert.equal(rec.rows[3].status,'DNF');
+ const me=rec.mappings.find(m=>m.entrantId===player);assert.equal(me.chariotLoss,40);
+ assert.equal(f.x.conditionState[player].driver.injury,'Minor');
+ assert.ok(f.x.conditionState[player].beasts.every(b=>b.injury==='Major'));
+});
+test('Arcade outcome cannot heal a turnout or put a wreck ahead of a finisher',()=>{
+ const f=fixture(),v=new ChampionshipViewer(f.runner,f.store),p=v.init('arcade-viewer'),ids=starters(p),before=[...f.map];
+ const heal=ids.map((id,i)=>({id,time:10+i,...(i===0?{condition:{driver:100.5,chariot:50,beasts:p.setup.entrants[0].ru.beasts.map(()=>({condition:50,fatigue:0}))}}:{})}));
+ const order=ids.map((id,i)=>i===0?{id,time:5,status:'Retired',progress:0.2}:{id,time:10+i});
+ for(const bad of [heal,order])assert.throws(()=>v.execute(arcade(p,bad)));
+ assert.deepEqual([...f.map],before);
+});

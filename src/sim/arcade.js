@@ -1,7 +1,9 @@
 // Arcade build: the race is driven live by the player in the arcade race screen.
-// The arcade screen reports the finish order and times; this module closes the
-// native race with that outcome as one journaled, replayable input, so the
-// normal finalize -> official result -> career consequences path stays unchanged.
+// The arcade screen reports the finish order, any wrecks, and each turnout's
+// condition and fatigue at the end. This module closes the native race with that
+// outcome as one journaled, replayable input, so the normal finalize -> official
+// result -> career consequences path (injuries, chariot damage, wreck deaths)
+// stays unchanged.
 import {emit} from '../events/events.js';
 import {finishQ} from '../track/oval.js';
 import {step,classification} from './race.js';
@@ -9,21 +11,41 @@ import {isJoust} from './joust.js';
 
 export const ARCADE_OUTCOME_VERSION=1;
 const MAX_TIME=3600;
+const keys=o=>Object.keys(o).sort().join();
+const pct=v=>Number.isFinite(v)&&v>=0&&v<=100;
+
+function validateCondition(r,c){
+ if(c===undefined)return;
+ if(!c||keys(c)!=='beasts,chariot,driver'||!Array.isArray(c.beasts)||c.beasts.length!==r.ru.beasts.length)throw Error('Invalid arcade condition');
+ // Live racing can only wear a turnout down, never heal it.
+ if(!pct(c.driver)||c.driver>r.ru.driver.condition||!pct(c.chariot)||c.chariot>r.ru.chariot.condition)throw Error('Invalid arcade driver or chariot condition');
+ c.beasts.forEach((b,i)=>{if(!b||keys(b)!=='condition,fatigue'||!pct(b.condition)||b.condition>r.ru.beasts[i].condition||!pct(b.fatigue)||b.fatigue<r.ru.beasts[i].fatigue)throw Error('Invalid arcade beast condition');});
+}
 
 export function validateArcadeOutcome(s,o){
  if(!o||typeof o!=='object'||Array.isArray(o))throw Error('Invalid arcade outcome');
- const keys=Object.keys(o).sort().join();if(keys!=='placings,version')throw Error('Invalid arcade outcome fields');
+ if(keys(o)!=='placings,version')throw Error('Invalid arcade outcome fields');
  if(o.version!==ARCADE_OUTCOME_VERSION||!Array.isArray(o.placings))throw Error('Invalid arcade outcome version');
  const racing=s.entrants.filter(r=>r.status!=='DNS').map(r=>r.id).sort();
  const ids=o.placings.map(p=>p?.id);
  if(ids.length!==racing.length||new Set(ids).size!==ids.length||[...ids].sort().join()!==racing.join())throw Error('Arcade outcome must place every starter exactly once');
- let last=0;
+ let last=0,retired=false;
  for(const p of o.placings){
-  if(Object.keys(p).sort().join()!=='id,time')throw Error('Invalid arcade placing fields');
-  if(!Number.isFinite(p.time)||p.time<=0||p.time>MAX_TIME||p.time<last)throw Error('Arcade finish times must be positive and in finishing order');
-  last=p.time;
+  const k=keys(p),status=p.status??'Finished';
+  if(!['id,time','condition,id,time','id,status,time','condition,id,status,time','id,progress,status,time','condition,id,progress,status,time'].includes(k))throw Error('Invalid arcade placing fields');
+  if(!['Finished','Retired'].includes(status))throw Error('Invalid arcade placing status');
+  if(!Number.isFinite(p.time)||p.time<=0||p.time>MAX_TIME)throw Error('Arcade times must be positive');
+  if(status==='Finished'){if(retired||p.time<last||'progress' in p)throw Error('Finishers come first, in finishing order');last=p.time;}
+  else{retired=true;if(!(p.progress>=0&&p.progress<1))throw Error('Wrecked progress must be a fraction of the race');}
+  validateCondition(s.entrants.find(r=>r.id===p.id),p.condition);
  }
  return o;
+}
+
+function applyCondition(r,c){
+ if(!c)return;
+ r.ru.driver.condition=c.driver;r.ru.chariot.condition=c.chariot;
+ c.beasts.forEach((b,i)=>{r.ru.beasts[i].condition=b.condition;r.ru.beasts[i].fatigue=b.fatigue;});
 }
 
 export function concludeArcade(s,outcome){
@@ -32,13 +54,29 @@ export function concludeArcade(s,outcome){
  if(s.status==='Ready')step(s,[]);
  if(s.status!=='Running')throw Error('Arcade outcome needs a running race');
  const dt=s.config.dt,gapMin=Math.max(s.config.finishTolerance*2,dt);
- const fq=finishQ(s),laps=s.track.course&&!s.track.closed?0:s.config.laps;
+ const fq=finishQ(s),laps=s.track.course&&!s.track.closed?0:s.config.laps,cells=s.track.cells;
+ const finishers=outcome.placings.filter(p=>(p.status??'Finished')==='Finished');
+ const wrecks=outcome.placings.filter(p=>p.status==='Retired');
+ // Wrecks happen during the race, so they are recorded first, at their own times.
+ for(const p of wrecks){
+  const r=s.entrants.find(e=>e.id===p.id),t=Math.max(s.time,+(Math.round(p.time/dt)*dt).toFixed(6));
+  s.time=t;s.tick=Math.max(s.tick,Math.round(t/dt));
+  applyCondition(r,p.condition);
+  const q=Math.max(0,Math.min(fq-1,Math.floor(p.progress*fq)));
+  r.q=q;r.hasEnteredCourse=true;if(laps)r.completedLaps=Math.floor(q/cells);r.speed=0;
+  r.status='Retired';r.physical='Exited';
+  r.retirement={time:t,progress:q,reason:'Wrecked in the arcade race',cause:null};
+  if(s.championshipContext)r.progressEvidence={version:1,progress:q,firstTime:t,firstTick:s.tick};
+  if(r.signs)r.signs.pending=null;
+  emit(s,'RU_RETIRED',[r.id],{...r.retirement,arcade:true});
+ }
  // Finish times are snapped to native ticks, kept strictly apart so places never tie.
  let prev=s.time;
- const placed=outcome.placings.map(p=>{const t=Math.max(Math.round(p.time/dt)*dt,prev+gapMin);prev=t;return {id:p.id,time:+t.toFixed(6)};});
+ const placed=finishers.map(p=>{const t=Math.max(Math.round(p.time/dt)*dt,prev+gapMin);prev=t;return {...p,time:+t.toFixed(6)};});
  for(const p of placed){
   const r=s.entrants.find(e=>e.id===p.id);
   s.time=p.time;s.tick=Math.max(s.tick,Math.round(p.time/dt));
+  applyCondition(r,p.condition);
   r.q=fq;r.hasEnteredCourse=true;if(laps)r.completedLaps=laps;
   if(s.championshipContext)r.progressEvidence={version:1,progress:fq,firstTime:p.time,firstTick:s.tick};
   r.speed=0;r.finishTime=p.time;

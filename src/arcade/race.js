@@ -563,7 +563,7 @@ const input = { steer: 0, throttle: 0, brake: 0, events: new Set() };
 function pollInput(dt) {
   const ev = input.events; ev.clear();
   const kmap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-    Enter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyC: 'cam', KeyP: 'pic', KeyM: 'mute', KeyR: 'restart' };
+    Enter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyC: 'cam', KeyP: 'pic', KeyM: 'mute', KeyR: 'restart', KeyQ: 'ramL', KeyE: 'ramR' };
   for (const c of pressedQ) if (kmap[c]) ev.add(kmap[c]);
   pressedQ.clear();
   let steerK = (keys.ArrowLeft || keys.KeyA ? 1 : 0) - (keys.ArrowRight || keys.KeyD ? 1 : 0);
@@ -571,6 +571,7 @@ function pollInput(dt) {
   let steer = kbSteer;
   let throttle = keys.ArrowUp || keys.KeyW ? 1 : 0;
   let brake = keys.ArrowDown || keys.KeyS ? 1 : 0;
+  let whip = !!(keys.ShiftLeft || keys.ShiftRight || keys.Space);
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const gp = Array.from(pads || []).find((p) => p && p.connected);
   if (gp) {
@@ -581,15 +582,17 @@ function pollInput(dt) {
     if (Math.abs(sx) > Math.abs(steer)) steer = -clamp(sx, -1, 1);
     throttle = Math.max(throttle, b(7), b(0));
     brake = Math.max(brake, b(6), b(1));
+    whip = whip || b(2) > 0.5;
     const now = {
       up: b(12) > 0.5 || ay < -0.6, down: b(13) > 0.5 || ay > 0.6, left: b(14) > 0.5 || ax < -0.6, right: b(15) > 0.5 || ax > 0.6,
-      ok: b(0) > 0.5, back: b(1) > 0.5, cam: b(3) > 0.5, pause: b(9) > 0.5, pic: b(8) > 0.5,
+      ok: b(0) > 0.5, back: b(1) > 0.5, cam: b(3) > 0.5, pause: b(9) > 0.5, pic: b(8) > 0.5, ramL: b(4) > 0.5, ramR: b(5) > 0.5,
     };
     for (const k in now) if (now[k] && !prevPad[k]) ev.add(k);
     prevPad = now;
     input.pad = gp;
   } else input.pad = null;
-  input.steer = steer; input.throttle = throttle; input.brake = brake;
+  input.steer = steer; input.throttle = throttle; input.brake = brake; input.whip = whip;
+  input.ramLeft = ev.has('ramL'); input.ramRight = ev.has('ramR');
 }
 function rumble(strong, weak, ms) {
   const a = input.pad && input.pad.vibrationActuator;
@@ -597,7 +600,7 @@ function rumble(strong, weak, ms) {
 }
 
 // ---------------------------------------------------------------- racers
-let racers = [], player = null;
+let racers = [], player = null, wrecks = [], debris = [];
 let state = 'intro', raceTime = 0, countdown = 0, finishOrder = [], endTimer = 0, totalLaps = 3, camMode = 0;
 let shake = 0, lastPos = 4, msgTimer = 0;
 
@@ -606,6 +609,15 @@ function makeRacer(o) {
     s: 0, d: 0, a: 0, v: 0, draft: 0, slide: 0, phase: Math.random() * 6, lap: 0, lapStart: 0, best: Infinity,
     finished: false, finishTime: 0, lastHoof: 0, wallHit: 0, lane: rand(-6, 6), aggro: rand(0.2, 1),
   }, o, o.handling);
+  // live condition starts from the career's condition; fatigue costs some starting stamina
+  const st = o.start || { driver: 100, chariot: 100, beasts: [{ condition: 100, fatigue: 0 }, { condition: 100, fatigue: 0 }] };
+  r.hp = { driver: st.driver, chariot: st.chariot, beasts: st.beasts.map((b) => b.condition) };
+  r.startCond = st;
+  const fat = st.beasts.reduce((t, b) => t + b.fatigue, 0) / st.beasts.length;
+  r.stamina = clamp(100 - fat * 0.5, 30, 100);
+  r.regen = 7 * (0.7 + (o.endurance ?? 50) / 166);
+  r.combat = o.combat ?? 50; r.protection = o.protection ?? 50; r.toughness = o.toughness ?? 50;
+  r.whipTime = 0; r.ramT = 0; r.ramCd = 0; r.ramDir = 0; r.hurtFlash = 0; r.wrecked = false; r.wallCd = 0;
   r.model = makeTurnout(o.colors, o.species);
   scene.add(r.model.root);
   return r;
@@ -614,7 +626,8 @@ function makeRacer(o) {
 // Grid: two abreast, in the order the career's setup gives.
 function setupRace() {
   for (const r of racers) scene.remove(r.model.root);
-  racers = [];
+  for (const d of debris) scene.remove(d);
+  racers = []; wrecks = []; debris = [];
   totalLaps = opts.laps;
   opts.entrants.forEach((e, i) => {
     const row = Math.floor(i / 2), side = i % 2 ? 4.5 : -4.5;
@@ -649,20 +662,88 @@ function aiInput(r) {
   // gentle rubber band so the pack stays close
   let band = 1;
   if (player && !player.finished) { const gap = r.s - player.s; band = clamp(1 - gap * 0.00035, 0.95, 1.05); }
-  const want = Math.min(r.top * r.pace * band * (1 + r.draft * 0.08), safe);
-  const throttle = r.v < want ? 1 : r.v < want + 1 ? 0.3 : 0;
+  // whip on the straights when there is stamina to spare, harder on the last lap
+  const lastLap = r.lap >= totalLaps - 1;
+  const whip = !r.finished && !r.wrecked && kA === 0 && r.stamina > (r.whip ? 2 : lastLap ? 15 : 45 - r.aggro * 15);
+  const want = Math.min(r.top * r.pace * band * (1 + r.draft * 0.08) * (whip ? 1.12 : 1), safe);
+  const throttle = whip ? 1 : r.v < want ? 1 : r.v < want + 1 ? 0.3 : 0;
   const brake = r.v > want + 3 ? 0.5 : 0;
   const tpk = tp(r.s + START_S).k;
   const desiredA = clamp((target - r.d) * 0.05, -0.22, 0.22);
   const steer = clamp((desiredA - r.a) * 4 + (tpk * r.v) / steerRate(r.v, r), -1, 1);
-  return { steer, throttle, brake };
+  if (r.wrecked) return { steer: 0, throttle: 0, brake: 1 };
+  // in a Combat race, ram whoever is alongside, as often as nerve allows
+  let ramLeft = false, ramRight = false;
+  // rivals hold off in the crush off the gate, then pick their moments
+  if (COMBAT() && !r.finished && r.ramCd <= 0 && r.ai && raceTime > 4) {
+    for (const o of racers) {
+      if (o === r || o.wrecked || o.finished) continue;
+      const ds = o.s - r.s, dd = o.d - r.d;
+      if (Math.abs(ds) < 3.5 && Math.abs(dd) > 1.4 && Math.abs(dd) < 4.4 && Math.random() < (0.15 + r.aggro * 0.5) * (1 + (r.combat - 50) / 100) * STEP) { if (dd > 0) ramLeft = true; else ramRight = true; break; }
+    }
+  }
+  return { steer, throttle, brake, whip, ramLeft, ramRight };
 }
 function steerRate(v, r) { return 1.5 * (r?.steer || 1) * (0.35 + 0.65 * Math.min(1, v / 14)); }
 
+// ---- stamina, damage and wrecks
+const COMBAT = () => opts.format === 'Combat';
+const beastHp = (r) => r.hp.beasts.reduce((t, b) => t + b, 0) / r.hp.beasts.length;
+function hurt(r, part, amount, side) {
+  if (r.wrecked || amount <= 0 || (r.finished && r !== player)) return;
+  if (part === 'chariot') r.hp.chariot = Math.max(0, r.hp.chariot - amount);
+  else if (part === 'driver') r.hp.driver = Math.max(0, r.hp.driver - amount);
+  else {
+    // the beast on the struck side takes most of it; tough beasts shrug some off
+    const t = 1 - clamp((r.toughness - 50) * 0.006, -0.3, 0.3);
+    r.hp.beasts = r.hp.beasts.map((b, i) => Math.max(0, b - amount * t * (side === undefined ? 0.5 : (i === (side > 0 ? 0 : 1) ? 0.75 : 0.25))));
+  }
+  r.hurtFlash = 0.4;
+  if (r.hp.chariot <= 5 || r.hp.driver <= 5 || r.hp.beasts.every((b) => b <= 10)) wreck(r);
+}
+function wreck(r) {
+  if (r.wrecked || r.finished) return;
+  r.wrecked = true; r.wreckTime = raceTime; r.wreckProgress = clamp(r.s / (totalLaps * LEN), 0, 0.999);
+  r.v = 0; r.whip = false; r.ramT = 0;
+  wrecks.push(r);
+  const p = tp(r.s + START_S);
+  const x = p.x + p.nx * r.d, z = p.z + p.nz * r.d;
+  for (let i = 0; i < 40; i++) emit(x + rand(-2, 2), rand(0.5, 2), z + rand(-2, 2), rand(-6, 6), rand(3, 9), rand(-6, 6), pick(['#6b4526', '#3b2416', '#9da1a8', r.colors.p, '#ffb030']), rand(0.8, 1.6), rand(0.8, 1.6));
+  // splintered planks stay on the track as debris
+  for (let i = 0; i < 6; i++) {
+    const plank = box(rand(0.2, 0.5), 0.12, rand(0.8, 1.8), M(pick(['#6b4526', '#3b2416', r.colors.p])));
+    plank.position.set(x + rand(-3, 3), 0.1, z + rand(-3, 3)); plank.rotation.y = Math.random() * 6; scene.add(plank); debris.push(plank);
+  }
+  const dist = Math.hypot(x - camera.position.x, z - camera.position.z);
+  if (dist < 120) { Sound.thump(1); Sound.scrape(1); shake = Math.max(shake, r === player ? 1.4 : 0.6 * (1 - dist / 120)); }
+  if (r === player) { big('WRECKED!', 2400); rumble(1, 1, 700); endTimer = 0; }
+  else if (dist < 160) big(r.house.toUpperCase() + ' WRECKED', 1500);
+}
+function startRam(r, dir) {
+  if (!COMBAT() || r.wrecked || r.finished || r.ramCd > 0 || r.v < 8) return;
+  r.ramT = 0.38; r.ramDir = dir; r.ramCd = r === player ? 2.6 : rand(3.5, 6); r.ramHit = false;
+  if (r === player) Sound.burst(300, 'lowpass', 0.25, 0.5);
+}
+function ramDamage(att, def) {
+  const base = 6 + (att.combat - 50) * 0.1 + att.v * 0.12;
+  return Math.max(3, base * (1 - clamp((def.protection - 50) * 0.006, -0.3, 0.3)));
+}
+
 function stepRacer(r, inp, dt) {
   const p = tp(r.s + START_S), k = p.k;
-  const top = r.top * (1 + r.draft * 0.08);
-  r.v += inp.throttle * r.accel * Math.max(0, 1 - r.v / top) * dt;
+  r.ramCd = Math.max(0, r.ramCd - dt); r.hurtFlash = Math.max(0, r.hurtFlash - dt);
+  if (r.wrecked) { r.v = Math.max(0, r.v - 40 * dt); return; }
+  // whip: extra speed that tires the beasts; tired beasts lose pace
+  r.whip = !!inp.whip && r.stamina > 0 && inp.throttle > 0.3;
+  if (r.whip) { r.stamina = Math.max(0, r.stamina - 22 * dt); r.whipTime += dt; }
+  else r.stamina = Math.min(100, r.stamina + r.regen * dt);
+  if (inp.ramLeft) startRam(r, 1);
+  if (inp.ramRight) startRam(r, -1);
+  const tired = r.stamina < 20 ? 0.88 + 0.12 * (r.stamina / 20) : 1;
+  const worn = (0.8 + 0.2 * Math.min(1, r.hp.chariot / 60)) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50));
+  const top = r.top * (1 + r.draft * 0.08 + (r.whip ? 0.12 : 0)) * tired * worn;
+  const accel = r.accel * (r.whip ? 1.35 : 1) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50));
+  r.v += inp.throttle * accel * Math.max(0, 1 - r.v / top) * dt;
   if (r.v > top) r.v -= (r.v - top) * 1.2 * dt;
   r.v -= inp.brake * 22 * dt;
   if (inp.throttle < 0.05) r.v -= 2.5 * dt;
@@ -675,6 +756,8 @@ function stepRacer(r, inp, dt) {
   r.a -= r.a * (Math.abs(inp.steer) > 0.1 ? 0.35 : 1.4) * dt;
   r.a = clamp(r.a, -0.8, 0.8);
   r.d += r.v * Math.sin(r.a) * dt;
+  // side ram: a hard lurch toward the chosen side
+  if (r.ramT > 0) { r.ramT -= dt; r.d += r.ramDir * 10 * dt; }
   // beasts slide wide when a bend is taken too fast
   const lat = r.v * r.v * kEff;
   r.slide = Math.max(0, lat - r.grip);
@@ -685,11 +768,14 @@ function stepRacer(r, inp, dt) {
   if (r.d > lim || r.d < -lim) {
     const side = Math.sign(r.d);
     r.d = side * lim;
-    const impact = Math.abs(Math.sin(r.a)) * r.v + 2;
+    const impact = Math.abs(Math.sin(r.a)) * r.v + 2 + (r.ramT > 0 ? 4 : 0);
     if (Math.sign(r.a) === side) r.a = -r.a * 0.35;
     r.v *= 1 - clamp(0.5 * dt + impact * 0.004, 0, 0.2);
     r.wallHit = impact;
+    // a hard smash into the wall splinters the chariot
+    if (impact > 9 && r.wallCd <= 0) { hurt(r, 'chariot', (impact - 9) * (COMBAT() ? 0.9 : 0.6)); hurt(r, 'driver', (impact - 9) * 0.25); r.wallCd = 0.5; }
   }
+  r.wallCd = Math.max(0, (r.wallCd || 0) - dt);
   r.s += dsC * dt;
   // laps
   const lapNow = Math.floor(r.s / LEN);
@@ -705,16 +791,43 @@ function collide() {
   const LENC = 7.6, WID = 2.7;
   for (let i = 0; i < racers.length; i++) for (let j = i + 1; j < racers.length; j++) {
     const A = racers[i], B = racers[j];
+    if (A.wrecked && B.wrecked) continue;
     const ds = B.s - A.s, dd = B.d - A.d;
     if (Math.abs(ds) >= LENC || Math.abs(dd) >= WID) continue;
     const oS = LENC - Math.abs(ds), oD = WID - Math.abs(dd);
     let strength;
-    if (oD < oS * 0.6) {
+    if (A.wrecked || B.wrecked) {
+      // running into a wreck: it does not move, you do
+      const w = A.wrecked ? A : B, m = A.wrecked ? B : A, sd = Math.sign(m.d - w.d) || 1;
+      m.d += sd * (oD + 0.1);
+      const hit = m.v;
+      m.v *= 0.45;
+      if (hit > 8 && (m.debrisCd || 0) <= 0) { hurt(m, 'chariot', hit * (COMBAT() ? 0.35 : 0.2)); hurt(m, 'beasts', hit * 0.15); m.debrisCd = 1; }
+      strength = clamp(hit / 20, 0.2, 1);
+    } else if (oD < oS * 0.6) {
       const push = oD / 2 + 0.05, sd = Math.sign(dd) || 1;
       A.d -= sd * push; B.d += sd * push;
       const rel = Math.abs(A.a - B.a) * (A.v + B.v) * 0.5 + 1;
       A.a -= sd * 0.08; B.a += sd * 0.08;
       strength = clamp(rel / 10, 0.15, 1);
+      // a ram that lands: B is to A's side sd, so A rams B when A.ramDir === sd
+      for (const [att, def, dir] of [[A, B, sd], [B, A, -sd]]) {
+        if (att.ramT > 0 && !att.ramHit && att.ramDir === dir) {
+          att.ramHit = true; att.ramT = 0;
+          // wheel to wheel, the hub scythes bite
+          const scythe = Math.abs(ds) < 2.6 ? 1.4 : 1;
+          const dmg = ramDamage(att, def) * scythe;
+          hurt(def, 'chariot', dmg); hurt(def, 'beasts', dmg * 0.45, dir); hurt(def, 'driver', dmg * 0.3);
+          hurt(att, 'chariot', dmg * 0.2);
+          def.d += dir * 1.6; def.a += dir * 0.18; def.v *= 0.92;
+          strength = 1;
+          const p = tp(def.s + START_S);
+          for (let n = 0; n < 12; n++) emit(p.x + p.nx * def.d, 1, p.z + p.nz * def.d, rand(-5, 5), rand(2, 6), rand(-5, 5), pick(['#ffb030', '#ffe070', '#6b4526', '#9e1b1b']), 0.6, 0.7);
+          if (att === player || def === player) big(att === player ? (scythe > 1 ? 'SCYTHED!' : 'RAMMED!') : 'HIT!', 700);
+        }
+      }
+      // a scrape wheel to wheel costs a little, once per contact rather than every frame
+      if (strength < 1 && strength > (COMBAT() ? 0.4 : 0.6)) for (const r of [A, B]) if ((r.bumpCd || 0) <= 0) { hurt(r, 'chariot', strength * (COMBAT() ? 2 : 1.2)); r.bumpCd = 0.6; }
     } else {
       const back = ds > 0 ? A : B, front = ds > 0 ? B : A;
       const push = oS / 2 + 0.05;
@@ -722,12 +835,14 @@ function collide() {
       const dv = back.v - front.v;
       if (dv > 0) { back.v -= dv * 0.7; front.v += dv * 0.35; }
       strength = clamp(Math.abs(dv) / 10, 0.15, 1);
+      if (dv > 8 && (back.bumpCd || 0) <= 0) { hurt(back, 'beasts', dv * 0.4); hurt(front, 'chariot', dv * (COMBAT() ? 0.6 : 0.3)); back.bumpCd = 0.6; }
     }
     if (A === player || B === player) {
       if (strength > 0.18 && Sound.lastThump < raceTime - 0.2) { Sound.thump(strength); Sound.lastThump = raceTime; rumble(strength, strength * 0.5, 160); }
       shake = Math.max(shake, strength * 0.7);
     }
   }
+  for (const r of racers) { r.debrisCd = Math.max(0, (r.debrisCd || 0) - STEP); r.bumpCd = Math.max(0, (r.bumpCd || 0) - STEP); }
 }
 Sound.lastThump = -9;
 
@@ -737,7 +852,7 @@ function updateDrafts(dt) {
     for (const o of racers) {
       if (o === r) continue;
       const ds = o.s - r.s;
-      if (ds > 7 && ds < 26 && Math.abs(o.d - r.d) < 2.2 && r.v > 18) on = 1;
+      if (!o.wrecked && ds > 7 && ds < 26 && Math.abs(o.d - r.d) < 2.2 && r.v > 18) on = 1;
     }
     r.draft = lerp(r.draft, on, 1 - Math.exp(-dt * (on ? 1.2 : 3)));
   }
@@ -756,7 +871,15 @@ function placeRacers(dt) {
     m.root.position.set(x, 0, z);
     m.root.rotation.y = Math.atan2(dx, dz);
     const steerVis = r === player ? input.steer : (r.lastSteer || 0);
-    m.lean.rotation.z = lerp(m.lean.rotation.z, -steerVis * 0.06 * Math.min(1, r.v / 20) - r.slide * 0.02, 0.2);
+    if (r.wrecked) {
+      // tipped chariot, beasts down in the dirt
+      m.lean.rotation.z = lerp(m.lean.rotation.z, 1.25, 0.08); m.lean.position.y = lerp(m.lean.position.y, 0.6, 0.08);
+      m.beasts.forEach((b, bi) => { b.group.rotation.z = lerp(b.group.rotation.z, bi ? -1.4 : 1.4, 0.06); b.group.position.y = lerp(b.group.position.y, 0.5, 0.06); });
+      m.reins.visible = false;
+      continue;
+    }
+    m.lean.rotation.z = lerp(m.lean.rotation.z, -steerVis * 0.06 * Math.min(1, r.v / 20) - r.slide * 0.02 - (r.ramT > 0 ? r.ramDir * 0.12 : 0), 0.2);
+    m.driver.rotation.x = r.whip ? Math.sin(raceTime * 18) * 0.12 : 0;
     r.phase += r.v * dt * 0.42;
     const amp = 0.12 + 0.6 * Math.min(1, r.v / 22);
     m.beasts.forEach((b, bi) => {
@@ -839,8 +962,9 @@ const ORD = (n) => (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 const fmt = (t) => { if (!isFinite(t)) return '--'; const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); };
 function standings() {
   const done = finishOrder.slice();
-  const rest = racers.filter((r) => !r.finished).sort((a, b) => b.s - a.s);
-  return done.concat(rest);
+  const rest = racers.filter((r) => !r.finished && !r.wrecked).sort((a, b) => b.s - a.s);
+  const out = racers.filter((r) => r.wrecked).sort((a, b) => b.wreckProgress - a.wreckProgress);
+  return done.concat(rest, out);
 }
 function big(text, ms) {
   const el = $('big'); el.textContent = text; el.style.setProperty('--dur', (ms || 900) / 1000 + 's'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
@@ -886,6 +1010,12 @@ function updateHUD() {
   $('best').textContent = 'BEST ' + fmt(player.best);
   $('spd').textContent = Math.round(player.v * 2.4);
   $('spdBar').style.width = clamp(player.v / 44, 0, 1) * 100 + '%';
+  $('stamBar').style.width = player.stamina + '%';
+  $('stamBar').style.background = player.stamina < 20 ? '#c0241e' : player.whip ? '#ffe070' : '#7fc6e8';
+  const hpBar = (id, v) => { const el = $(id); el.style.width = clamp(v, 0, 100) + '%'; el.style.background = v > 60 ? '#6fbf5a' : v > 30 ? '#e0a526' : '#c0241e'; };
+  hpBar('hpChariot', player.hp.chariot); hpBar('hpBeasts', beastHp(player)); hpBar('hpDriver', player.hp.driver);
+  $('dmg').classList.toggle('flash', player.hurtFlash > 0);
+  $('ramReady').textContent = COMBAT() ? (player.ramCd > 0 ? 'RAM ' + player.ramCd.toFixed(1) : 'RAM READY') : '';
   $('draft').style.opacity = player.draft > 0.4 ? 1 : 0;
   $('warn').style.opacity = player.slide > 1.2 ? 1 : 0;
   const lead = st[0];
@@ -901,6 +1031,7 @@ function updateHUD() {
     const dist = _pv.distanceTo(camera.position);
     _pv.project(camera);
     if (_pv.z > 1 || dist > 90 || dist < 4) { t.el.style.display = 'none'; continue; }
+    t.el.innerHTML = esc(t.r.house) + (COMBAT() || t.r.wrecked ? `<i class="tagHp" style="width:${Math.round(clamp(Math.min(t.r.hp.chariot, beastHp(t.r)), 0, 100) * 0.5)}px"></i>` : '');
     t.el.style.display = ''; t.el.style.left = ((_pv.x + 1) / 2) * w + 'px'; t.el.style.top = ((1 - _pv.y) / 2) * h + 'px';
   }
 }
@@ -937,12 +1068,27 @@ function setPause(on) {
   else if (!on && state.startsWith('paused:')) { state = state.slice(7); $('pause').classList.add('hidden'); }
 }
 let saving = false, saved = false;
+// What the career records: finishers in order, then wrecks, each with the
+// condition and fatigue the turnout ends on (never better than it started).
+function finalCondition(r) {
+  const st = r.startCond, used = r.whipTime * 0.6 + (r.wrecked ? r.wreckTime : r.finished ? r.finishTime : raceTime) * 0.08;
+  return {
+    driver: +Math.min(st.driver, r.hp.driver).toFixed(2), chariot: +Math.min(st.chariot, r.hp.chariot).toFixed(2),
+    beasts: st.beasts.map((b, i) => ({ condition: +Math.min(b.condition, r.hp.beasts[i]).toFixed(2), fatigue: +Math.min(100, Math.max(b.fatigue, b.fatigue + used)).toFixed(2) })),
+  };
+}
+function outcome() {
+  const done = finishOrder.filter((r) => !r.wrecked).map((r) => ({ id: r.id, time: +Math.max(0.05, r.finishTime).toFixed(3), condition: finalCondition(r) }));
+  const out = racers.filter((r) => r.wrecked).sort((a, b) => b.wreckProgress - a.wreckProgress)
+    .map((r) => ({ id: r.id, status: 'Retired', progress: +r.wreckProgress.toFixed(4), time: +Math.max(0.05, r.wreckTime).toFixed(3), condition: finalCondition(r) }));
+  return { version: 1, placings: done.concat(out) };
+}
 async function submit() {
   if (saving || saved) return;
   saving = true; $('resStatus').textContent = 'Saving the official result…'; $('resAction').classList.add('hidden');
   try {
-    await opts.onFinish({ version: 1, placings: finishOrder.map((r) => ({ id: r.id, time: +r.finishTime.toFixed(3) })) });
-    saved = true; $('resStatus').textContent = 'Official result saved.';
+    await opts.onFinish(outcome());
+    saved = true; $('resStatus').textContent = opts.savedLabel ?? 'Official result saved.';
     $('resAction').textContent = opts.continueLabel || 'Return to the stable'; $('resAction').classList.remove('hidden');
   } catch (e) {
     $('resStatus').textContent = 'Result not saved: ' + e.message; $('resAction').textContent = 'Try again'; $('resAction').classList.remove('hidden');
@@ -952,11 +1098,13 @@ function resAction() { if (saving) return; if (saved) opts.onContinue?.(); else 
 function showResults() {
   state = 'results';
   // anyone still running gets an estimated time from their remaining distance
-  for (const r of racers) if (!r.finished) { r.finished = true; r.finishTime = raceTime + (totalLaps * LEN - r.s) / Math.max(12, r.v); finishOrder.push(r); }
+  for (const r of racers) if (!r.finished && !r.wrecked) { r.finished = true; r.finishTime = raceTime + (totalLaps * LEN - r.s) / Math.max(12, r.v); finishOrder.push(r); }
   finishOrder.sort((a, b) => a.finishTime - b.finishTime);
-  const pos = finishOrder.indexOf(player) + 1;
-  $('resTitle').textContent = pos === 1 ? 'VICTORY!' : 'FINISHED ' + pos + ORD(pos).toUpperCase();
-  $('resTable').innerHTML = finishOrder.map((r, i) => `<tr class="${r === player ? 'me' : ''}"><td>${i + 1}${ORD(i + 1)}</td><td><span class="sw" style="background:${r.colors.p}"></span> ${esc(r.house)}</td><td>${esc(r.name)}</td><td class="n">${fmt(r.finishTime)}</td><td class="n">best ${fmt(r.best)}</td></tr>`).join('');
+  const order = finishOrder.concat(racers.filter((r) => r.wrecked).sort((a, b) => b.wreckProgress - a.wreckProgress));
+  const pos = order.indexOf(player) + 1;
+  $('resTitle').textContent = player.wrecked ? 'WRECKED' : pos === 1 ? 'VICTORY!' : 'FINISHED ' + pos + ORD(pos).toUpperCase();
+  const cond = (r) => `<span class="cond">Chariot ${Math.round(r.hp.chariot)} · Beasts ${Math.round(beastHp(r))} · Driver ${Math.round(r.hp.driver)}</span>`;
+  $('resTable').innerHTML = order.map((r, i) => `<tr class="${r === player ? 'me' : ''}"><td>${r.wrecked ? 'DNF' : i + 1 + ORD(i + 1)}</td><td><span class="sw" style="background:${r.colors.p}"></span> ${esc(r.house)}<br>${cond(r)}</td><td>${esc(r.name)}</td><td class="n">${r.wrecked ? 'WRECKED' : fmt(r.finishTime)}</td><td class="n">best ${fmt(r.best)}</td></tr>`).join('');
   $('results').classList.remove('hidden'); $('hud').classList.add('hidden');
   submit();
 }
@@ -1003,7 +1151,10 @@ function tick(now) {
       updateDrafts(STEP);
     }
     if (player.wallHit > 0 && frame % 6 === 0) { Sound.scrape(clamp(player.wallHit / 10, 0.2, 1)); shake = Math.max(shake, 0.2); rumble(0.1, 0.4, 80); }
-    if (player.finished) { endTimer += dt; if (endTimer > 6 || finishOrder.length === racers.length && endTimer > 2.5) showResults(); }
+    if (player.finished || player.wrecked) { endTimer += dt; if (endTimer > 6 || finishOrder.length + wrecks.length === racers.length && endTimer > 2.5) showResults(); }
+    if (player.whip && !player.wasWhip) Sound.burst(3200, 'highpass', 0.06, 0.7);
+    if (player.whip && Math.floor(raceTime / 0.55) !== Math.floor((raceTime - dt) / 0.55)) Sound.burst(3000, 'highpass', 0.05, 0.5);
+    player.wasWhip = player.whip;
     Sound.set(Sound.rumble, Math.min(0.35, player.v / 120));
     const nearStand = Math.abs(player.wz) > TRACK.R - 20 && Math.abs(player.wx) < TRACK.L / 2;
     Sound.set(Sound.crowd, (nearStand ? 0.12 : 0.04) + (player.finished ? 0.1 : 0));
