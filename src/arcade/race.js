@@ -7,9 +7,10 @@ import {ARCADE_CSS,ARCADE_HTML} from './markup.js';
 import {buildPath,shapeFromSetup,TERRAIN,VENUES,BIOMES} from './tracks.js';
 import {ABILITIES,abilityValue,TIER_NAMES} from './abilities.js';
 import {makeRadio} from './radio.js';
-import {LOOKS,LOOK_IDS,makeRamp,makePost} from './look.js';
+import {LOOKS,LOOK_IDS,TIMES,pickTime,makeRamp,makePost} from './look.js';
 import {makeModels} from './models.js';
-import {STRATEGIES,STRATEGY_NAMES,STRATEGY_ICONS,strategyMods,randomPersonality} from './strategies.js';
+import {makeDriver} from './people.js';
+import {ARCADE_STRATEGIES as STRATEGIES,strategyLadder,STRATEGY_ICONS,strategyMods,randomPersonality} from './strategies.js';
 export function startArcade(opts) {
 document.head.insertAdjacentHTML('beforeend', '<style>' + ARCADE_CSS + '</style>');
 document.body.insertAdjacentHTML('beforeend', ARCADE_HTML);
@@ -25,12 +26,13 @@ const PICS = [
   { name: 'Retro 360', h: 360 },
   { name: 'Retro 240', h: 240 },
 ];
-const settings = { pic: 0, look: 'storybook' };
-try { Object.assign(settings, JSON.parse(localStorage.getItem('bnt-arcade-view2') || '{}')); } catch (e) {}
+const settings = { pic: 0, look: 'saturday' };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('bnt-arcade-view3') || '{}')); } catch (e) {}
 if (!PICS[settings.pic]) settings.pic = 0;
 if (opts.look && LOOKS[opts.look]) settings.look = opts.look;
-if (!LOOKS[settings.look]) settings.look = 'storybook';
-const saveSettings = () => { try { localStorage.setItem('bnt-arcade-view2', JSON.stringify(settings)); } catch (e) {} };
+if (!LOOKS[settings.look]) settings.look = 'saturday';
+const TOD = pickTime(opts.tod), TD = TIMES[TOD];
+const saveSettings = () => { try { localStorage.setItem('bnt-arcade-view3', JSON.stringify(settings)); } catch (e) {} };
 // every lit material is a toon material sharing one band texture, so the look can change live
 const RAMP = makeRamp();
 const LM = (params) => { const { flatShading, ...rest } = params; const m = new T.MeshToonMaterial(Object.assign({ gradientMap: RAMP }, rest)); m.flatShading = flatShading !== false; return m; };
@@ -173,7 +175,7 @@ let sky = null;
 const BASE_FOG = FOG.clone(), BASE_NEAR = scene.fog.near, BASE_FAR = scene.fog.far;
 function skyColors() {
   const L = LOOKS[settings.look];
-  return BIOME.sky.map((c, i) => { let x = WX.sky ? mixColor(c, WX.sky[i], 0.8) : c; return mixColor(x, L.sky.cols[i], L.sky.mix * (WX.sky ? 0.5 : 1)); });
+  return BIOME.sky.map((c, i) => { let x = WX.sky ? mixColor(c, WX.sky[i], 0.8) : c; x = mixColor(x, L.sky.cols[i], L.sky.mix * (WX.sky ? 0.5 : 1)); return TD.sky ? mixColor(x, TD.sky.cols[i], TD.sky.mix * (WX.sky ? 0.7 : 1)) : x; });
 }
 function paintSky() {
   if (!sky) return;
@@ -197,7 +199,15 @@ function applyLook(id) {
   RIM_DIR.set(-SUN_DIR.x, 0.35, -SUN_DIR.z).normalize();
   scene.fog.color.copy(BASE_FOG).lerp(new T.Color(L.fog.col), L.fog.mix * (WX.tint ? 0.5 : 1));
   scene.fog.near = BASE_NEAR * L.fog.near; scene.fog.far = BASE_FAR * L.fog.far;
-  post.set(L.post); post.uniforms.inkFar.value = Math.min(320, scene.fog.far * 0.5);
+  if (TD.sun) {
+    SUN_DIR.set(...TD.sunDir).normalize(); RIM_DIR.set(-SUN_DIR.x, 0.35, -SUN_DIR.z).normalize();
+    sun.color.multiply(new T.Color(TD.sun[0])).lerp(new T.Color(TD.sun[0]), 0.5); sun.intensity *= TD.sun[1];
+    hemi.color.lerp(new T.Color(TD.hemi[0]), 0.7); hemi.groundColor.lerp(new T.Color(TD.hemi[1]), 0.7); hemi.intensity *= TD.hemi[2];
+    if (TOD === 'night') { rim.color.set('#7aa0ff'); rim.intensity = Math.max(rim.intensity, 1.1); }
+    scene.fog.color.lerp(new T.Color(TD.fog.col), TD.fog.mix); scene.fog.far *= TD.fog.far || 1;
+  }
+  post.set(TD.grade ? { ...L.post, ...TD.grade, gain: '#' + new T.Color(L.post.gain).multiply(new T.Color(TD.grade.gain)).getHexString(), sat: L.post.sat * TD.grade.sat, bright: L.post.bright * TD.grade.bright } : L.post);
+  post.uniforms.inkFar.value = Math.min(320, scene.fog.far * 0.5);
   for (const b of blobs) b.material.opacity = L.blob;
   paintSky();
 }
@@ -303,7 +313,7 @@ function buildWorld() {
   // start / finish chequers
   const chequer = (at) => { for (let c = 0; c < 13; c++) for (let r = 0; r < 2; r++) ribbon({ s0: at - 1 + r, s1: at + r, step: 1, dA: -HALF + c * TRACK.W / 13, dB: -HALF + (c + 1) * TRACK.W / 13, yA: 0.06, color: () => ((r + c) % 2 ? '#111' : '#f4f0e6') }); };
   chequer(START_S); if (!PATH.closed) chequer(FINISH_S);
-  buildGantry(START_S, 'BLOOD  &  THUNDER');
+  buildGantry(START_S, String(opts.banner || opts.trackName || 'Blood & Thunder').toUpperCase());
   if (!PATH.closed) buildGantry(FINISH_S, 'FINISH');
   buildAllStands();
   if (PATH.kind === 'Oval') buildSpina();
@@ -336,14 +346,45 @@ function buildAllStands() {
     if (z - a > 40) { buildStands(a, z, i % 2 ? B : A, '#efe2c4', side); standRanges.push([a, z]); }
   });
 }
-function textTexture(text, w, h, bg, fg) {
+// Venue lettering: each nation's banner uses its own typeface and finish (carved wood or
+// stone, heraldic, painted, gilded or bronze). Fonts are embedded in the page; once one has
+// loaded, the banner redraws in it.
+function textTexture(text, w, h, bg, fg, L = null) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d');
-  g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
-  g.fillStyle = fg; g.font = `bold ${Math.floor(h * 0.56)}px Impact, Arial Black, sans-serif`;
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 2);
-  const t = new T.CanvasTexture(c); t.magFilter = T.NearestFilter; t.colorSpace = T.SRGBColorSpace;
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+  const draw = () => {
+    const g = c.getContext('2d'), st = L?.style || 'plain', edge = L?.edge || '#1a0c08';
+    const fam = L?.font ? `'${L.font}', Impact, Arial Black, sans-serif` : 'Impact, Arial Black, sans-serif', wt = L?.w || (L?.font ? 400 : 700);
+    // board
+    const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, new T.Color(bg).multiplyScalar(1.18).getStyle()); grd.addColorStop(1, new T.Color(bg).multiplyScalar(0.72).getStyle());
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    if (st === 'carved') { g.globalAlpha = 0.16; for (let i = 0; i < 26; i++) { g.fillStyle = i % 2 ? '#000' : '#fff'; g.fillRect(0, (i * 37) % h, w, 1 + (i % 3)); } g.globalAlpha = 1; }
+    if (st === 'painted') { g.globalAlpha = 0.12; for (let i = 0; i < 60; i++) { g.fillStyle = i % 2 ? '#000' : '#fff'; g.fillRect((i * 97) % w, (i * 53) % h, 14 + (i % 5) * 6, 3); } g.globalAlpha = 1; }
+    // frame
+    if (st === 'heraldic' || st === 'gilded' || st === 'bronze') {
+      g.strokeStyle = edge; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+      g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(12, 12, w - 24, h - 24);
+      g.fillStyle = fg; for (const x of [22, w - 22]) { g.save(); g.translate(x, h / 2); g.rotate(Math.PI / 4); g.fillRect(-7, -7, 14, 14); g.restore(); }
+    } else if (st === 'comic') { g.strokeStyle = edge; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(11, 11, w - 22, h - 22); }
+    else { g.strokeStyle = edge; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = edge; for (const x of [16, w - 16]) for (const y of [16, h - 16]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } }
+    // text
+    let fs = Math.floor(h * 0.6); const font = () => `${wt} ${fs}px ${fam}`; g.font = font();
+    const room = w - (st === 'heraldic' || st === 'gilded' || st === 'bronze' ? 80 : 44);
+    while (fs > 12 && g.measureText(text).width > room) { fs -= 2; g.font = font(); }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const x = w / 2, y = h / 2 + fs * 0.04;
+    if (st === 'carved') { g.fillStyle = 'rgba(255,240,210,0.35)'; g.fillText(text, x + 2, y + 2); g.fillStyle = edge; g.fillText(text, x - 1, y - 1); g.fillStyle = fg; g.globalAlpha = 0.85; g.fillText(text, x, y); g.globalAlpha = 1; }
+    else if (st === 'gilded' || st === 'bronze') {
+      g.lineJoin = 'round'; g.strokeStyle = edge; g.lineWidth = Math.max(3, fs * 0.12); g.strokeText(text, x, y + 2);
+      const gg = g.createLinearGradient(0, y - fs / 2, 0, y + fs / 2); const f = new T.Color(fg);
+      gg.addColorStop(0, f.clone().lerp(new T.Color('#fff'), st === 'gilded' ? 0.55 : 0.3).getStyle()); gg.addColorStop(0.5, fg); gg.addColorStop(0.55, f.clone().multiplyScalar(0.62).getStyle()); gg.addColorStop(1, f.clone().multiplyScalar(0.9).getStyle());
+      g.fillStyle = gg; g.fillText(text, x, y);
+    } else if (st === 'comic') { g.lineJoin = 'round'; g.fillStyle = edge; g.fillText(text, x + 3, y + 3); g.strokeStyle = edge; g.lineWidth = Math.max(3, fs * 0.1); g.strokeText(text, x, y); g.fillStyle = fg; g.fillText(text, x, y); }
+    else { g.lineJoin = 'round'; g.strokeStyle = edge; g.lineWidth = Math.max(2, fs * (st === 'heraldic' ? 0.06 : 0.09)); g.strokeText(text, x, y); g.fillStyle = fg; g.fillText(text, x, y); }
+    t.needsUpdate = true;
+  };
+  draw();
+  if (L?.font && document.fonts?.load) document.fonts.load(`${L.w || 400} 40px '${L.font}'`).then(draw, () => {});
   return t;
 }
 
@@ -356,7 +397,7 @@ function buildGantry(at, label) {
   const beam = box(TRACK.W + 5.4, 2.6, 1.2, M('#3b2416'));
   placeAt(beam, at, 0, 9.6, true);
   beam.rotation.y += Math.PI / 2;
-  const tex = textTexture(label, 512, 64, VENUE.banners[0], '#f0c040');
+  const L = VENUE.letter || {}, tex = textTexture(label, 1024, 128, L.bg || VENUE.banners[0], L.fg || '#f0c040', L);
   for (const f of [-1, 1]) {
     const pl = new T.Mesh(new T.PlaneGeometry(TRACK.W + 4, 2.2), new T.MeshBasicMaterial({ map: tex }));
     const p = tp(at);
@@ -738,17 +779,19 @@ function makeBeast(speciesId, coat, colP, colS) {
 }
 
 const MODELS = makeModels(M);
-function makeTurnout(colors, speciesId) {
+const VC = LM({ vertexColors: true });
+function makeTurnout(colors, speciesId, o = {}) {
   const P = colors.p, S = colors.s;
   const root = new T.Group();
   const lean = new T.Group(); root.add(lean);
   const wood = M('#6b4526'), metal = M('#9da1a8');
   // chariot and driver
   const wheels = MODELS.chariot(P, S, lean);
-  const dv = MODELS.driver(P, S), driver = dv.group, cape = dv.cape;
-  driver.position.set(0, 0.86, -0.1); lean.add(driver);
+  const dv = makeDriver({ ancestry: o.ancestry || 'A01', sex: o.sex || 'male', P, S, emblem: o.emblem }, VC, LM), driver = dv.group, cape = dv.cape;
+  driver.position.set(0, 0.86 + dv.step, -0.1); lean.add(driver);
+  if (dv.step > 0.05) { const st = new T.Mesh(new T.BoxGeometry(0.9, dv.step, 0.8), M('#5a3a24')); st.position.set(0, 0.86 + dv.step / 2, -0.1); st.castShadow = true; lean.add(st); }
   // flail on a long haft, held upright until it is swung (Combat races only)
-  const weapon = new T.Group(); weapon.position.set(0, 1.3, 0.25); driver.add(weapon);
+  const weapon = new T.Group(); weapon.position.set(0, Math.max(0.9, driver.userData.height * 0.62), 0.25); driver.add(weapon);
   const haft = box(0.08, 1.7, 0.08, M('#4a3020')); haft.geometry.translate(0, 0.85, 0); weapon.add(haft);
   const spikes = new T.Mesh(new T.IcosahedronGeometry(0.22, 0), M('#9da1a8')); spikes.position.y = 1.8; weapon.add(spikes);
   weapon.rotation.z = -0.25; weapon.visible = COMBAT() || JOUST;
@@ -994,12 +1037,12 @@ function pollInput(dt) {
   input.ramLeft = ev.has('ramL'); input.ramRight = ev.has('ramR');
   input.wpnLeft = ev.has('wpnL'); input.wpnRight = ev.has('wpnR'); input.ability = ev.has('ability');
   input.lance = !!(keys.KeyZ || keys.KeyX || (gp && ((gp.buttons[2]?.value || 0) > 0.5 || (gp.buttons[1]?.value || 0) > 0.5)));
-  // d-pad up/down (or 1 and 2) pick the next or previous Strategy; it reaches the driver a moment later
-  input.strategy = undefined;
+  // d-pad up/down (or 2 and 1) scroll Offensive / Neutral / Defensive; the highlighted
+  // setting is called once you stop pressing for a moment
   if (state === 'race' && player && (ev.has('dUp') || ev.has('dDown') || ev.has('stratNext') || ev.has('stratPrev'))) {
-    const list = [null, ...STRATEGY_NAMES.filter((n) => stratOk(n))], cur = list.indexOf(player.stratNext ?? player.strat);
-    const step = ev.has('dDown') || ev.has('stratNext') ? 1 : -1;
-    input.strategy = list[(Math.max(0, cur) + step + list.length) % list.length];
+    const L = LADDER(), cur = L.indexOf(player.stratHi === undefined ? (player.stratNext ?? player.strat) : player.stratHi);
+    const step = ev.has('dUp') || ev.has('stratNext') ? 1 : -1;
+    player.stratHi = L[clamp(Math.max(0, cur) + step, 0, L.length - 1)]; player.stratHiT = STRAT_SETTLE;
   }
 }
 function rumble(strong, weak, ms) {
@@ -1038,7 +1081,7 @@ function makeRacer(o) {
   r.strat = null; r.stratNext = null; r.stratAt = 0; r.stratCd = 0; r.coachT = rand(4, 9); r.mods = strategyMods(null);
   r.lance = 0; r.lanceHit = false;
   r.st = { hits: 0, dealt: 0, taken: 0, passes: 0, top: 0, abilities: 0 };
-  r.model = makeTurnout(o.colors, o.species);
+  r.model = makeTurnout(o.colors, o.species, o);
   scene.add(r.model.root);
   return r;
 }
@@ -1143,7 +1186,7 @@ function aiInput(r) {
   }
   // the coach calls a Strategy now and then
   let strategy;
-  if (r.ai && !r.finished && raceTime > 2) { r.coachT -= STEP; if (r.coachT <= 0) { r.coachT = rand(6, 11) - P.td * 2; const pick = P.td < -0.4 && Math.random() < 0.3 ? pick1(STRATEGY_NAMES) : coachPick(r); if (pick !== r.strat && stratOk(pick)) strategy = pick; } }
+  if (r.ai && !r.finished && raceTime > 2) { r.coachT -= STEP; if (r.coachT <= 0) { r.coachT = rand(6, 11) - P.td * 2; const pick = P.td < -0.4 && Math.random() < 0.3 ? pick1(LADDER()) : coachPick(r); if (pick !== r.strat) strategy = pick; } }
   // fire the ability when it pays; disciplined drivers wait for the moment, wild ones fire early
   let ability = false;
   if (r.ai && abUsable(r) && raceTime > 3 && P.td < -0.3 && Math.random() < -P.td * 0.02 * STEP) ability = true;
@@ -1264,8 +1307,9 @@ function watchOrder(dt) {
   if (radio.quietFor(raceTime) > 13 && raceTime > 6) radio.say(pick1(['quiet', 'lore', 'sponsor', 'quiet', crowdExcite > 0.5 ? 'carnage' : 'lore']), tok(player), raceTime, 1);
 }
 // ---- Strategies: a new call reaches the driver a moment later; calls can't be spammed
-const STRAT_DELAY = 0.8, STRAT_CD = 3;
-const stratOk = (name) => !name || !STRATEGIES[name].combatOnly || COMBAT() || JOUST;
+const STRAT_DELAY = 0.8, STRAT_CD = 3, STRAT_SETTLE = 1;
+const LADDER = () => strategyLadder(COMBAT() || JOUST);
+const stratOk = (name) => LADDER().includes(name);
 function callStrategy(r, name) {
   if (r.stratCd > 0 || r.wrecked || r.finished || !stratOk(name) || name === (r.stratNext ?? r.strat)) return false;
   r.stratNext = name ?? ''; r.stratAt = STRAT_DELAY; r.stratCd = STRAT_CD;
@@ -1273,8 +1317,10 @@ function callStrategy(r, name) {
 }
 function stepStrategy(r, dt) {
   r.stratCd = Math.max(0, r.stratCd - dt);
+  // the player's highlighted setting is called after a moment without presses (and once any lock ends)
+  if (r.stratHi !== undefined) { r.stratHiT -= dt; if (r.stratHiT <= 0 && r.stratCd <= 0) { if (r.stratHi !== (r.stratNext ?? r.strat)) callStrategy(r, r.stratHi); r.stratHi = undefined; } }
   if (r.stratNext !== null) { r.stratAt -= dt; if (r.stratAt <= 0) { r.strat = r.stratNext || null; r.stratNext = null; onStrategy(r); } }
-  r.mods = strategyMods(r.strat, { combat: COMBAT() || JOUST, drafting: r.draft > 0.4 });
+  r.mods = strategyMods(r.strat, { drafting: r.draft > 0.4 });
 }
 // rival coaches call Strategies by situation, leaning on the driver's temperament
 function coachPick(r) {
@@ -1283,13 +1329,13 @@ function coachPick(r) {
   const ahead = st[place - 1], behind = st[place + 1];
   const gapAhead = ahead ? gap(r.s, ahead.s) : 999, gapBehind = behind ? gap(behind.s, r.s) : 999;
   const near = racers.some((o) => o !== r && !o.wrecked && Math.abs(gap(r.s, o.s)) < 12);
-  if (hp < 45 + p.ca * 10) return combat ? 'Race Defensively' : 'Play It Safe';
-  if (r.stamina < 30 + p.sm * 10 && !late) return 'Conserve Strength';
-  if (late) return place === 0 && gapBehind < 40 ? 'Hold Position' : gapAhead < 60 + p.ag * 20 ? 'Push the Pace' : 'Conserve Strength';
-  if (combat && near && p.ag + p.op * 0.5 > 0.2) return 'Engage Rivals';
-  if (gapAhead < 22) return p.pa > 0 ? 'Ride the Slipstream' : 'Seek Open Track';
-  if (WX.grip < 0.7 || terrainAt(r.s + START_S).rough > 0.2) return p.ca > 0 ? 'Play It Safe' : null;
-  return p.pa > 0.4 ? 'Conserve Strength' : null;
+  const [DEF, , OFF] = LADDER();
+  if (hp < 45 + p.ca * 10) return DEF;
+  if (!combat && r.stamina < 30 + p.sm * 10 && !late) return DEF;
+  if (late) return place === 0 && gapBehind < 40 ? DEF : gapAhead < 60 + p.ag * 20 && r.stamina > 25 ? OFF : null;
+  if (combat && near && p.ag + p.op * 0.5 > 0.2) return OFF;
+  if (!combat && gapAhead < 22 && p.pa > 0) return OFF;
+  return null;
 }
 // ---- Active Abilities
 const abOn = (r, id) => !!(r.ab && r.ab.t > 0 && r.ab.id === id);
@@ -1684,9 +1730,26 @@ function placeRacers(dt) {
 // ---------------------------------------------------------------- camera
 const camPos = new T.Vector3(), camLook = new T.Vector3();
 const introCam = { r: 13, h: 4.2, a: null, look: 3 };
+// test aid: line up models beside the start for a look (see the scratch screenshot scripts)
+function showcase(kind, list, gap = 2.4) {
+  const p = tp(START_S), objs = [];
+  for (const o of racers) o.model.root.visible = false;
+  list.forEach((who, i) => {
+    let obj;
+    if (kind === 'driver') obj = makeDriver({ P: '#7a1f1f', S: '#d8c070', emblem: 'wheel', ...who }, VC, LM).group;
+    else if (kind === 'turnout') { obj = makeTurnout(who.colors || { p: '#16756e', s: '#eadfc8' }, who.species, who).root; }
+    else obj = SHOWCASE[kind](who);
+    const d = (i - (list.length - 1) / 2) * gap;
+    obj.position.set(p.x + p.nx * d, 0, p.z + p.nz * d); obj.rotation.y = Math.atan2(p.tx, p.tz) + (who.turn || 0);
+    scene.add(obj); objs.push(obj);
+  });
+  return { x: p.x, z: p.z, tx: p.tx, tz: p.tz, nx: p.nx, nz: p.nz };
+}
+const SHOWCASE = {};
 function updateCamera(dt, snap) {
   if (state === 'intro') {
     const t = introCam.a ?? performance.now() / 1000 * 0.25;
+    if (introCam.at) { const [x, y, z, lx, ly, lz] = introCam.at; camera.position.set(x, y, z); camera.lookAt(lx, ly, lz); camera.fov = introCam.fov || 40; camera.clearViewOffset(); camera.updateProjectionMatrix(); return; }
     const p = player || (() => { const q = tp(START_S); return { wx: q.x + q.nx * HALF * 3, wz: q.z + q.nz * HALF * 3 }; })();
     const cx = p.wx + Math.cos(t) * introCam.r, cz = p.wz + Math.sin(t) * introCam.r;
     camera.position.set(cx, introCam.h, cz); camera.lookAt(p.wx + (p.dx || 1) * introCam.look, 1.8, p.wz + (p.dz || 0) * introCam.look);
@@ -1765,14 +1828,16 @@ function buildTags() {
 }
 const _pv = new T.Vector3();
 function updateStrategyHud() {
-  const box = $('strat'), cur = player.strat, next = player.stratNext;
+  const box = $('strat'), cur = player.strat, hi = player.stratHi !== undefined;
+  const next = hi ? (player.stratHi ?? '') : player.stratNext;
   const shown = next !== null ? (next || null) : cur, st = shown ? STRATEGIES[shown] : null;
-  const key = (shown || '') + '|' + (next !== null);
+  const key = (shown || '') + '|' + (next !== null) + hi;
   if (box.dataset.k !== key) {
     box.dataset.k = key;
     $('stratIcon').innerHTML = st ? STRATEGY_ICONS[st.icon] || '' : '';
-    $('stratName').textContent = (next !== null ? 'CALLING: ' : '') + (shown ? shown.toUpperCase() : 'NO STRATEGY');
-    $('stratGain').textContent = st ? '+ ' + st.gain : 'D-pad up/down (1/2) to call one';
+    const side = st ? (st.side === 'off' ? 'OFFENSIVE · ' : 'DEFENSIVE · ') : '';
+    $('stratName').textContent = (hi ? '▲▼ ' : next !== null ? 'CALLING: ' : '') + (shown ? side + shown.toUpperCase() : 'NEUTRAL');
+    $('stratGain').textContent = st ? '+ ' + st.gain : 'D-pad up: offensive · down: defensive (2/1)';
     $('stratCost').textContent = st ? '− ' + st.cost : '';
   }
   box.classList.toggle('pending', next !== null);
@@ -1845,7 +1910,7 @@ function openIntro() {
   state = 'intro';
   setupRace();
   $('introTitle').textContent = opts.title || 'Race day';
-  $('introSub').textContent = [opts.trackName, JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), opts.weather && opts.weather !== 'Clear' ? opts.weather : null].filter(Boolean).join(' · ') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
+  $('introSub').textContent = [opts.trackName, JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), TOD !== 'day' ? TD.name : null, opts.weather && opts.weather !== 'Clear' ? opts.weather : null].filter(Boolean).join(' · ') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
   $('introField').innerHTML = racers.map((r, i) => `<tr class="${r.player ? 'me' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${r.colors.p}"></span><span class="sw" style="background:${r.colors.s}"></span></td><td>${esc(r.house)}</td><td>${esc(r.name)}</td><td>${esc((SPECIES[r.species] || SPECIES.B01).label)}</td></tr>`).join('');
   $('intro').classList.remove('hidden');
 }
@@ -2075,5 +2140,5 @@ function simulate({ playerPace = 1, maxTime = 900, sample = 0.1 } = {}) {
   return { time: +raceTime.toFixed(1), leadChanges, samples,
     field: order.map((x) => ({ house: x.house, player: x === player, time: x.finished ? +x.finishTime.toFixed(2) : null, wrecked: x.wrecked, hp: [Math.round(x.hp.chariot), Math.round(beastHp(x)), Math.round(x.hp.driver)], hits: x.st.hits, dealt: Math.round(x.st.dealt), passes: x.st.passes, strat: x.strat, ab: x.ab?.uses, strain: +x.strain.toFixed(2) })) };
 }
-return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, info: () => ({ ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input };
+return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input };
 }

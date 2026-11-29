@@ -15,5 +15,15 @@
     "esbuild": "0.28.2",
     "playwright-core": "1.65.1",
     "three": "^0.170.0"
+  },
+  "dependencies": {
+    "@fontsource/almendra": "^5.3.0",
+    "@fontsource/cinzel": "^5.3.0",
+    "@fontsource/cinzel-decorative": "^5.3.0",
+    "@fontsource/germania-one": "^5.3.0",
+    "@fontsource/marcellus-sc": "^5.3.0",
+    "@fontsource/metal-mania": "^5.3.0",
+    "@fontsource/new-rocker": "^5.3.0",
+    "@fontsource/uncial-antiqua": "^5.3.0"
   }
 }

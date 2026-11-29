@@ -3,7 +3,8 @@
 // results screen but never written anywhere.
 import {startArcade} from './race.js';
 import {ABILITIES,ABILITY_IDS,TIER_NAMES} from './abilities.js';
-import {LOOKS,LOOK_IDS} from './look.js';
+import {LOOKS,LOOK_IDS,TIMES,TIME_IDS} from './look.js';
+import {ANCESTRIES,ANCESTRY_IDS,EMBLEM_IDS} from './people.js';
 import {buildPath,shapeFromSetup,testSetup,TEST_SHAPES,TERRAIN,VENUES} from './tracks.js';
 
 const SPECIES=[['B01','Horse'],['B02','Storm Elk'],['B03','Crown Boar'],['B04','Meadowstrider'],['B05','Racing Ram'],['B06',"Grun'Jho"],['B07','Dire Wolf'],['B08','Wingless Drake'],['B09','Sunhorn']];
@@ -13,7 +14,8 @@ const DRIVERS=['Drik Thornfell','Halgar Ironwood','Gren Greyvale','Mara Coldbroo
 const SKILL=[['Easy',-8],['Even',0],['Hard',8]];
 const OPTS=[
  {key:'look',label:'Look (T in race)',values:LOOK_IDS.map(id=>[id,LOOKS[id].name])},
- {key:'format',label:'Race type',values:[['Pure','Pure (no rams)'],['Combat','Combat (rams, wrecks)']]},
+ {key:'tod',label:'Time of day',values:[['random','Random'],...TIME_IDS.map(id=>[id,TIMES[id].name])]},
+ {key:'format',label:'Race type',values:[['Pure','Honors Racing (clean: rams, no weapons)'],['Combat','Combat (weapons, wrecks)']]},
  {key:'track',label:'Track',values:TEST_SHAPES.map(t=>[t.id,t.label])},
  {key:'surface',label:'Surface',values:[['','Course default'],...Object.entries(TERRAIN).map(([k,t])=>[k,t.label])]},
  {key:'venue',label:'Venue',values:Object.entries(VENUES).map(([k,v])=>[k,v.label])},
@@ -21,7 +23,10 @@ const OPTS=[
  {key:'laps',label:'Laps (loops)',values:[1,2,3,4,5].map(n=>[n,String(n)])},
  {key:'rivals',label:'Rivals',values:[1,2,3,4,5,6,7].map(n=>[n,String(n)])},
  {key:'skill',label:'Rival skill',values:SKILL.map(([n],i)=>[i,n])},
+ {key:'ancestry',label:'Your driver',values:ANCESTRY_IDS.map(id=>[id,ANCESTRIES[id].label])},
+ {key:'sex',label:'Driver sex',values:[['male','Male'],['female','Female']]},
  {key:'species',label:'Your beasts',values:SPECIES},
+ {key:'emblem',label:'Your emblem',values:EMBLEM_IDS.map(e=>[e,e[0].toUpperCase()+e.slice(1)])},
  {key:'colour',label:'Your colours',values:COLOURS.map(([n],i)=>[i,n])},
  {key:'condition',label:'Your turnout',values:[[100,'Fresh'],[75,'Worn'],[45,'Battered']]},
  {key:'nerve',label:'Your driver\'s nerve',values:[[25,'Shaky'],[50,'Steady'],[80,'Iron']]},
@@ -29,8 +34,8 @@ const OPTS=[
  {key:'abTier',label:'Ability tier',values:[1,2,3].map(n=>[n,TIER_NAMES[n-1]])},
  {key:'abUses',label:'Ability uses',values:[1,2,3].map(n=>[n,String(n)])},
 ];
-const STORE='bnt-arcade-test-setup';
-let cfg={look:'storybook',track:'oval',surface:'',venue:'classic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',abTier:1,abUses:1,nerve:50};
+const STORE='bnt-arcade-test-setup2';
+let cfg={ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',abTier:1,abUses:1,nerve:50};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(cfg));}catch{}};
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -38,14 +43,14 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 function entrants(){
  const bias=SKILL[cfg.skill]?.[1]??0,list=[];
  const pc=COLOURS[cfg.colour]??COLOURS[0],cond=cfg.condition;
- list.push({id:'P',player:true,house:'Your stable',name:'Your driver',colors:{p:pc[1],s:pc[2]},species:cfg.species,
+ list.push({id:'P',player:true,house:'Your stable',name:'Your driver',colors:{p:pc[1],s:pc[2]},species:cfg.species,ancestry:cfg.ancestry,sex:cfg.sex,emblem:cfg.emblem,
   handling:{top:40,accel:14,grip:18,steer:1,pace:0.97,aggro:0.5},
   start:{driver:cond,chariot:cond,beasts:[{condition:cond,fatigue:100-cond>0?(100-cond)/2:5},{condition:cond,fatigue:100-cond>0?(100-cond)/2:5}]},
   endurance:50,combat:55,protection:50,toughness:50,nerve:cfg.nerve,ability:cfg.ability?{id:cfg.ability,tier:cfg.abTier,uses:cfg.abUses}:null});
  const colours=COLOURS.filter((_,i)=>i!==cfg.colour);
  for(let i=0;i<cfg.rivals;i++){
   const c=colours[i%colours.length],lvl=bias+rnd(-6,6);
-  list.push({id:'R'+i,player:false,house:HOUSES[i],name:DRIVERS[i],colors:{p:c[1],s:c[2]},species:SPECIES[Math.floor(Math.random()*SPECIES.length)][0],
+  list.push({id:'R'+i,player:false,house:HOUSES[i],name:DRIVERS[i],colors:{p:c[1],s:c[2]},species:SPECIES[Math.floor(Math.random()*SPECIES.length)][0],ancestry:ANCESTRY_IDS[Math.floor(Math.random()*ANCESTRY_IDS.length)],sex:Math.random()<0.5?'male':'female',emblem:EMBLEM_IDS[Math.floor(Math.random()*EMBLEM_IDS.length)],
    handling:{top:+(40+lvl*0.14).toFixed(2),accel:+(14+lvl*0.1).toFixed(2),grip:+(18+lvl*0.08).toFixed(2),steer:1,pace:+(0.95+lvl*0.003).toFixed(3),aggro:+rnd(0.25,0.8).toFixed(2)},
    start:{driver:100,chariot:100,beasts:[{condition:100,fatigue:5},{condition:100,fatigue:5}]},
    nerve:Math.round(rnd(25,85)),endurance:50+lvl,combat:Math.round(50+lvl+rnd(-10,10)),protection:Math.round(50+rnd(-10,10)),toughness:50+lvl,
@@ -78,13 +83,13 @@ function setup(){
   ${OPTS.map((o,i)=>`<div class="row${focus===i?' focus':''}" data-i="${i}"><span>${o.label}</span><span><span class="a">&#9664;</span><span class="v">${label(o)}</span><span class="a">&#9654;</span></span></div>`).join('')}
   <div class="row go${focus===OPTS.length?' focus':''}" data-i="${OPTS.length}">TO THE GATE!</div>
   <div class="help">Test page only: nothing is saved to a career. Up/down or d-pad to choose, left/right to change, Enter or A to race.<br>
-  <b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat) &middot; LB / RB ram &middot; Y ability &middot; D-pad up/down strategy &middot; Back (View) camera &middot; Start pause<br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; F ability &middot; 1 / 2 strategy &middot; V radio &middot; C camera &middot; T look &middot; Esc pause</div></div>`;};
+  <b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat) &middot; LB / RB ram &middot; Y ability &middot; D-pad up/down strategy (offensive / defensive) &middot; Back (View) camera &middot; Start pause<br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; F ability &middot; 1 / 2 strategy &middot; V radio &middot; C camera &middot; T look &middot; Esc pause</div></div>`;};
  const change=(i,dir)=>{const o=OPTS[i];if(!o)return;const k=o.values.findIndex(([v])=>v===cfg[o.key]);cfg[o.key]=o.values[(Math.max(0,k)+dir+o.values.length)%o.values.length][0];save();draw();};
  let done=false;
  const go=()=>{if(done)return;done=true;save();removeEventListener('keydown',key);el.remove();
   const shape=shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=buildPath(shape);
   const joust=path.kind==='Joust';
-  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):entrants(),laps:path.closed?cfg.laps:1,format:joust?'Combat':cfg.format,weather:cfg.weather,title:joust?'Joust':cfg.format+' race',trackName:shape.name+' · '+VENUES[cfg.venue].label,path,venue:cfg.venue,look:cfg.look,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
+  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):entrants(),laps:path.closed?cfg.laps:1,format:joust?'Combat':cfg.format,weather:cfg.weather,title:joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:shape.name+' · '+VENUES[cfg.venue].label,banner:shape.name,path,venue:cfg.venue,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
    onFinish:async o=>{globalThis.__bntArcadeOutcome=o;return o;},onContinue:()=>location.reload(),onConfigure:()=>location.reload()});};
  const key=e=>{const k=e.key;
   if(k==='ArrowUp'||k==='w'){focus=(focus+OPTS.length)%(OPTS.length+1);draw();}

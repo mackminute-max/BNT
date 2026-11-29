@@ -26,15 +26,15 @@ export function terrainOf(patch,fallback='dirt'){
 
 // Venue dressing by nation. Biome sets the land and sky; culture sets colours and props.
 export const VENUES={
- classic:{label:'Imperial Circus',biome:'plains',banners:['#9e1b1b','#e6dcc4','#1f4fa8','#d8a636'],stone:'#cdbd97',awning:['#a3231c','#1f4fa8']},
- N1:{label:'Northreach highlands',biome:'highland',banners:['#233947','#d5a447','#667d75','#8e2b22'],stone:'#9a9488',awning:['#233947','#8e2b22']},
- N2:{label:'Frosthall north',biome:'frost',banners:['#2b4f7a','#e8eef2','#9fb8cc','#7a1f2a'],stone:'#c9ced2',awning:['#2b4f7a','#e8eef2']},
- N3:{label:'Greenvale meadows',biome:'meadow',banners:['#3f6b2a','#e1b653','#b8562e','#efe2c4'],stone:'#c8b58c',awning:['#3f6b2a','#e1b653']},
- N4:{label:'Ironhold mountains',biome:'mountain',banners:['#274e43','#d8b865','#68774b','#3a3a3a'],stone:'#6f6a64',awning:['#3a3a3a','#d8b865']},
- N5:{label:'Sundaran coast',biome:'coast',banners:['#135963','#e1b653','#d27747','#f4efe2'],stone:'#efe6d2',awning:['#135963','#d27747']},
- N6:{label:'Karthen steppe',biome:'steppe',banners:['#8a3b1e','#d8a24a','#4a3a2a','#c9b98a'],stone:'#a8936a',awning:['#8a3b1e','#d8a24a']},
- N7:{label:'Velmora plains',biome:'plains',banners:['#493e5d','#c99751','#527478','#e6dcc4'],stone:'#d6c8a6',awning:['#493e5d','#c99751']},
- N8:{label:'Zarashi desert',biome:'desert',banners:['#664e37','#e6cb79','#4f7b7a','#a3231c'],stone:'#d9b98a',awning:['#664e37','#4f7b7a']},
+ classic:{label:'Imperial Circus',biome:'plains',banners:['#9e1b1b','#e6dcc4','#1f4fa8','#d8a636'],stone:'#cdbd97',awning:['#a3231c','#1f4fa8'],letter:{font:'Bangers',style:'comic',bg:'#9e1b1b',fg:'#f0c040',edge:'#1a0c08'}},
+ N1:{label:'Northreach highlands',biome:'highland',banners:['#233947','#d5a447','#667d75','#8e2b22'],stone:'#9a9488',awning:['#233947','#8e2b22'],letter:{font:'New Rocker',style:'carved',bg:'#5a3b22',fg:'#e6c27a',edge:'#2a180c'}},
+ N2:{label:'Frosthall north',biome:'frost',banners:['#2b4f7a','#e8eef2','#9fb8cc','#7a1f2a'],stone:'#c9ced2',awning:['#2b4f7a','#e8eef2'],letter:{font:'Cinzel',w:700,style:'heraldic',bg:'#2b4f7a',fg:'#e8eef2',edge:'#7a1f2a'}},
+ N3:{label:'Greenvale meadows',biome:'meadow',banners:['#3f6b2a','#e1b653','#b8562e','#efe2c4'],stone:'#c8b58c',awning:['#3f6b2a','#e1b653'],letter:{font:'Uncial Antiqua',style:'painted',bg:'#3f6b2a',fg:'#f4e2a8',edge:'#b8562e'}},
+ N4:{label:'Ironhold mountains',biome:'mountain',banners:['#274e43','#d8b865','#68774b','#3a3a3a'],stone:'#6f6a64',awning:['#3a3a3a','#d8b865'],letter:{font:'Germania One',style:'carved',bg:'#3a3a3a',fg:'#d8b865',edge:'#120d0a'}},
+ N5:{label:'Sundaran coast',biome:'coast',banners:['#135963','#e1b653','#d27747','#f4efe2'],stone:'#efe6d2',awning:['#135963','#d27747'],letter:{font:'Cinzel Decorative',w:700,style:'gilded',bg:'#135963',fg:'#f2cf6a',edge:'#5a3a10'}},
+ N6:{label:'Karthen steppe',biome:'steppe',banners:['#8a3b1e','#d8a24a','#4a3a2a','#c9b98a'],stone:'#a8936a',awning:['#8a3b1e','#d8a24a'],letter:{font:'Metal Mania',style:'painted',bg:'#c9b98a',fg:'#8a3b1e',edge:'#2a1a10'}},
+ N7:{label:'Velmora plains',biome:'plains',banners:['#493e5d','#c99751','#527478','#e6dcc4'],stone:'#d6c8a6',awning:['#493e5d','#c99751'],letter:{font:'Marcellus SC',style:'bronze',bg:'#493e5d',fg:'#d9a35a',edge:'#22182c'}},
+ N8:{label:'Zarashi desert',biome:'desert',banners:['#664e37','#e6cb79','#4f7b7a','#a3231c'],stone:'#d9b98a',awning:['#664e37','#4f7b7a'],letter:{font:'Almendra',w:700,style:'gilded',bg:'#4f7b7a',fg:'#f0d78a',edge:'#2c2416'}},
 };
 export const BIOMES={
  plains:{ground:'#9b8a52',verge:'#7f8a45',sky:['#3f74c4','#9cc2ea','#ead9b4'],fog:'#d9c6a0',hills:['#8a7d6b','#7a7060','#9b8d74'],snow:true,trees:'cypress'},
@@ -127,7 +127,12 @@ export function buildPath(shape,width=26){
     if(ds>need*3&&Math.hypot(pts[i]-pts[j],pts[i+1]-pts[j+1])<need)return true;}}
   return false;
  }
- const {segs,LEN}=laid;
+ const segs=laid.segs,RACE_LEN=laid.LEN;
+ // rally runout (Mack 2026-11-29): open tracks carry on past the finish, so the
+ // race ends well before the road does
+ const RUNOUT=closed||shape.kind==='Joust'?0:320;
+ if(RUNOUT){const g=segs.at(-1),e=at(g,g.len);segs.push({s0:RACE_LEN,len:RUNOUT,k:0,x:e.x,z:e.z,h:e.h,terrain:g.terrain});}
+ const LEN=RACE_LEN+RUNOUT;
  function at(g,u){
   if(!g.k)return {x:g.x+Math.cos(g.h)*u,z:g.z+Math.sin(g.h)*u,h:g.h};
   const h2=g.h-g.k*u; // heading turns toward the left normal for k > 0
@@ -161,7 +166,7 @@ export function buildPath(shape,width=26){
  const startS=shape.startS??(closed?segs[0].len/2:40);
  return {LEN,closed,scale:S,width,segs,tp,samples,bounds:{minX,maxX,minZ,maxZ},clearance,straights,
   outside:totalTurn>=0?-1:1, // the side away from the infield on a closed track
-  squeeze:laid.strength??0,START_S:startS,LAP:closed?LEN:Math.max(200,LEN-startS-30),kind:shape.kind,name:shape.name};
+  squeeze:laid.strength??0,START_S:startS,LAP:closed?LEN:Math.max(200,RACE_LEN-startS-30),kind:shape.kind,name:shape.name};
 }
 
 // Jousting lists for the live race: two long straights side by side with a low

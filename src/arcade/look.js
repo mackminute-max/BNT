@@ -19,7 +19,7 @@ export const LOOKS = {
     ramp: [0.5, 0.78, 1], // three flat bands, cel style
     hemi: ['#dcefff', '#6b5032', 1.45], sun: ['#fff4dc', 2.9], sunDir: [-0.45, 0.82, 0.35], rim: null,
     sky: { mix: 0.55, cols: ['#2a72dc', '#6cb8ff', '#d6f0ff'] }, fog: { col: '#cfe6ff', mix: 0.3, near: 1.2, far: 1.15 },
-    post: { outline: 1, width: 1.8, inner: 0.8, sat: 1.28, contrast: 1.08, bright: 1.02, lift: '#101830', liftAmt: 0.0, gain: '#ffffff', vignette: 0.14, tilt: 0.35 },
+    post: { outline: 0.72, width: 1.35, inner: 0.55, sat: 1.28, contrast: 1.08, bright: 1.02, lift: '#101830', liftAmt: 0.0, gain: '#ffffff', vignette: 0.14, tilt: 0.35 },
     blob: 0.18,
   },
   deco: {
@@ -32,6 +32,27 @@ export const LOOKS = {
   },
 };
 export const LOOK_IDS = Object.keys(LOOKS);
+
+// Time of day, layered over whichever look is active. Each one sets the sun's angle,
+// tints and scales the lights, recolours the sky and haze and nudges the grade. Night
+// stays readable: a strong blue moon and a lifted ambient rather than true darkness.
+export const TIMES = {
+  day: { name: 'Midday' },
+  dawn: {
+    name: 'Dawn', sunDir: [0.75, 0.32, -0.35], sun: ['#ffc49a', 0.85], hemi: ['#ffd8e4', '#4a3a5a', 0.9],
+    sky: { mix: 0.75, cols: ['#5a6fb4', '#f0a6b4', '#ffd2a0'] }, fog: { col: '#e8b8b8', mix: 0.55 }, grade: { gain: '#ffe8e0', sat: 0.95, bright: 1 },
+  },
+  dusk: {
+    name: 'Dusk', sunDir: [-0.8, 0.24, 0.3], sun: ['#ff9a52', 0.95], hemi: ['#ffb68a', '#3a2440', 0.85],
+    sky: { mix: 0.82, cols: ['#2c2a6a', '#c8507a', '#ffa04a'] }, fog: { col: '#c46a5a', mix: 0.6 }, grade: { gain: '#ffd8b8', sat: 1.05, bright: 0.97 },
+  },
+  night: {
+    name: 'Night', sunDir: [0.35, 0.7, -0.4], sun: ['#9ab8ff', 0.5], hemi: ['#5a74b8', '#1a1830', 0.75],
+    sky: { mix: 0.92, cols: ['#060a1e', '#14204a', '#2c3a6a'] }, fog: { col: '#1c2648', mix: 0.75, far: 0.7 }, grade: { gain: '#c8d8ff', sat: 0.82, bright: 1.08 },
+  },
+};
+export const TIME_IDS = Object.keys(TIMES);
+export const pickTime = (want, seed = Math.random()) => TIMES[want] ? want : TIME_IDS[Math.floor(seed * TIME_IDS.length) % TIME_IDS.length];
 
 // A small band texture for the toon materials. Every material shares it, so a
 // change of look only rewrites its pixels.

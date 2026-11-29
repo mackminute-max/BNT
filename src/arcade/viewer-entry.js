@@ -14,7 +14,7 @@ async function main(){
  const shape=shapeFromSetup(p.setup),nation=d.arcade?.$venue?.nationId;
  const view={tick:p.frames.at(-1).tick,time:p.frames.at(-1).time};
  globalThis.__bntArcade=startArcade({
-  entrants:arcadeField(p),laps:arcadeLapsFor(p.setup,shape),format:p.setup.format,weather:p.setup.weather,path:buildPath(shape),venue:VENUES[nation]?nation:'classic',title:d.raceKind??'Race day',trackName:d.trackName??p.base?.track?.name,
+  entrants:arcadeField(p),laps:arcadeLapsFor(p.setup,shape),format:p.setup.format,weather:p.setup.weather,path:buildPath(shape),venue:VENUES[nation]?nation:'classic',title:d.raceKind??'Race day',banner:d.arcade?.$venue?.series??null,tod:d.arcade?.$venue?.tod??'random',trackName:d.trackName??p.base?.track?.name,
   continueLabel:'Return to the stable',
   onFinish:async outcome=>{const r=await rpc.call('arcade',{id:globalThis.__BNT_CAREER_TOKEN__+'-arcade',view,outcome});if(!r?.completion?.clearance?.cleared)throw Error('Race not cleared');return r;},
   onContinue:()=>{try{parent.document.getElementById('careerRaceContinue')?.click();}catch{}},
