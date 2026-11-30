@@ -7,9 +7,13 @@ import {ARCADE_CSS,ARCADE_HTML} from './markup.js';
 import {buildPath,shapeFromSetup,TERRAIN,VENUES,BIOMES} from './tracks.js';
 import {ABILITIES,abilityValue,TIER_NAMES} from './abilities.js';
 import {makeRadio} from './radio.js';
-import {LOOKS,LOOK_IDS,makeRamp,makePost} from './look.js';
+import {LOOKS,LOOK_IDS,TIMES,pickTime,makeRamp,makePost} from './look.js';
 import {makeModels} from './models.js';
-import {STRATEGIES,STRATEGY_NAMES,STRATEGY_ICONS,strategyMods,randomPersonality} from './strategies.js';
+import {makeDriver} from './people.js';
+import {makeBeast as buildBeast} from './beasts.js';
+import {makeChariot} from './chariots.js';
+import {settingFor,buildArch,buildProp,PROPS,FOOT} from './venues.js';
+import {ARCADE_STRATEGIES as STRATEGIES,strategyLadder,STRATEGY_ICONS,strategyMods,randomPersonality} from './strategies.js';
 export function startArcade(opts) {
 document.head.insertAdjacentHTML('beforeend', '<style>' + ARCADE_CSS + '</style>');
 document.body.insertAdjacentHTML('beforeend', ARCADE_HTML);
@@ -25,12 +29,12 @@ const PICS = [
   { name: 'Retro 360', h: 360 },
   { name: 'Retro 240', h: 240 },
 ];
-const settings = { pic: 0, look: 'storybook' };
-try { Object.assign(settings, JSON.parse(localStorage.getItem('bnt-arcade-view2') || '{}')); } catch (e) {}
+const settings = { pic: 0, look: 'saturday' };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('bnt-arcade-view3') || '{}')); } catch (e) {}
 if (!PICS[settings.pic]) settings.pic = 0;
 if (opts.look && LOOKS[opts.look]) settings.look = opts.look;
-if (!LOOKS[settings.look]) settings.look = 'storybook';
-const saveSettings = () => { try { localStorage.setItem('bnt-arcade-view2', JSON.stringify(settings)); } catch (e) {} };
+if (!LOOKS[settings.look]) settings.look = 'saturday';
+const saveSettings = () => { try { localStorage.setItem('bnt-arcade-view3', JSON.stringify(settings)); } catch (e) {} };
 // every lit material is a toon material sharing one band texture, so the look can change live
 const RAMP = makeRamp();
 const LM = (params) => { const { flatShading, ...rest } = params; const m = new T.MeshToonMaterial(Object.assign({ gradientMap: RAMP }, rest)); m.flatShading = flatShading !== false; return m; };
@@ -40,7 +44,12 @@ const LM = (params) => { const { flatShading, ...rest } = params; const m = new 
 // distance along the centre line; d is lateral offset, positive to the left.
 // Curvature k is signed: positive bends left, negative bends right.
 const PATH = opts.path || buildPath(shapeFromSetup(null));
-const VENUE = VENUES[opts.venue] || VENUES.classic, BIOME = BIOMES[VENUE.biome] || BIOMES.plains;
+const VENUE = VENUES[opts.venue] || VENUES.classic, SET = settingFor(opts.venue, opts.setting);
+const BIOME_ID = BIOMES[SET.biome] ? SET.biome : VENUE.biome;
+const BIOME = { ...(BIOMES[BIOME_ID] || BIOMES.plains), ...(SET.biomeOver || {}) };
+if (SET.paved) { BIOME.verge = SET.paved; BIOME.ground = '#' + new T.Color(BIOME.ground).lerp(new T.Color(SET.paved), 0.55).getHexString(); }
+const SEA_OFF = SET.seaNear ? 150 : 420;
+const TOD = SET.cavern ? 'cavern' : pickTime(opts.tod), TD = TIMES[TOD];
 const TRACK = { W: PATH.width };
 const LEN = PATH.LEN, LAP = PATH.LAP, START_S = PATH.START_S, FINISH_S = PATH.closed ? START_S : START_S + LAP;
 const HALF = TRACK.W / 2;
@@ -52,9 +61,9 @@ const standRanges = [];
 // The ground around the track rises into hills, dunes or drifts by biome. It stays
 // flat beside the track (stands, verges) and on an oval's infield, and ramps up
 // with distance from the track. heightAt(x, z) puts scenery on the ground.
-const RELIEF = { mountain: 80, highland: 50, frost: 34, desert: 26, meadow: 18, plains: 15, coast: 12, steppe: 10 };
+const RELIEF = { cavern: 36, mountain: 80, highland: 50, frost: 34, desert: 26, meadow: 18, plains: 15, coast: 12, steppe: 10 };
 const GROUND = (() => {
-  const b = PATH.bounds, pad = 700, amp = RELIEF[VENUE.biome] ?? 15;
+  const b = PATH.bounds, pad = 700, amp = RELIEF[BIOME_ID] ?? 15;
   const x0 = b.minX - pad, z0 = b.minZ - pad, w = b.maxX - b.minX + pad * 2, d = b.maxZ - b.minZ + pad * 2;
   const nx = Math.min(170, Math.ceil(w / 22)), nz = Math.min(170, Math.ceil(d / 22)), cw = w / nx, cd = d / nz;
   const seed = Math.random() * 100, dunes = !!BIOME.dunes;
@@ -76,7 +85,7 @@ const GROUND = (() => {
     if (!(poly.length && inside(x, z))) {
       const c = PATH.clearance(x, z, HALF + 120), ramp = clamp((c - HALF - 34) / 80, 0, 1);
       h = ramp * ramp * (3 - 2 * ramp) * amp * noise(x, z) * clamp(edge, 0, 1);
-      if (BIOME.sea) h *= clamp((b.maxZ + 380 - z) / 200, 0, 1);
+      if (BIOME.sea) h *= clamp((b.maxZ + SEA_OFF - 40 - z) / 200, 0, 1);
     }
     H[j * (nx + 1) + i] = h;
   }
@@ -173,7 +182,7 @@ let sky = null;
 const BASE_FOG = FOG.clone(), BASE_NEAR = scene.fog.near, BASE_FAR = scene.fog.far;
 function skyColors() {
   const L = LOOKS[settings.look];
-  return BIOME.sky.map((c, i) => { let x = WX.sky ? mixColor(c, WX.sky[i], 0.8) : c; return mixColor(x, L.sky.cols[i], L.sky.mix * (WX.sky ? 0.5 : 1)); });
+  return BIOME.sky.map((c, i) => { let x = WX.sky ? mixColor(c, WX.sky[i], 0.8) : c; x = mixColor(x, L.sky.cols[i], L.sky.mix * (WX.sky ? 0.5 : 1)); return TD.sky ? mixColor(x, TD.sky.cols[i], TD.sky.mix * (WX.sky ? 0.7 : 1)) : x; });
 }
 function paintSky() {
   if (!sky) return;
@@ -197,7 +206,15 @@ function applyLook(id) {
   RIM_DIR.set(-SUN_DIR.x, 0.35, -SUN_DIR.z).normalize();
   scene.fog.color.copy(BASE_FOG).lerp(new T.Color(L.fog.col), L.fog.mix * (WX.tint ? 0.5 : 1));
   scene.fog.near = BASE_NEAR * L.fog.near; scene.fog.far = BASE_FAR * L.fog.far;
-  post.set(L.post); post.uniforms.inkFar.value = Math.min(320, scene.fog.far * 0.5);
+  if (TD.sun) {
+    SUN_DIR.set(...TD.sunDir).normalize(); RIM_DIR.set(-SUN_DIR.x, 0.35, -SUN_DIR.z).normalize();
+    sun.color.multiply(new T.Color(TD.sun[0])).lerp(new T.Color(TD.sun[0]), 0.5); sun.intensity *= TD.sun[1];
+    hemi.color.lerp(new T.Color(TD.hemi[0]), 0.7); hemi.groundColor.lerp(new T.Color(TD.hemi[1]), 0.7); hemi.intensity *= TD.hemi[2];
+    if (TOD === 'night') { rim.color.set('#7aa0ff'); rim.intensity = Math.max(rim.intensity, 1.1); }
+    scene.fog.color.lerp(new T.Color(TD.fog.col), TD.fog.mix); scene.fog.far *= TD.fog.far || 1;
+  }
+  post.set(TD.grade ? { ...L.post, ...TD.grade, gain: '#' + new T.Color(L.post.gain).multiply(new T.Color(TD.grade.gain)).getHexString(), sat: L.post.sat * TD.grade.sat, bright: L.post.bright * TD.grade.bright } : L.post);
+  post.uniforms.inkFar.value = Math.min(320, scene.fog.far * 0.5);
   for (const b of blobs) b.material.opacity = L.blob;
   paintSky();
 }
@@ -229,7 +246,7 @@ function ribbon(o) {
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
-  const m = new T.Mesh(g, LM({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
+  const m = new T.Mesh(g, o.mat || LM({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
   m.receiveShadow = true; scene.add(m);
   return m;
 }
@@ -263,7 +280,7 @@ function buildWorld() {
   const gm = GROUND.mesh(); gm.receiveShadow = true; scene.add(gm); ground.receiveShadow = true;
   if (BIOME.sea) {
     const sea = new T.Mesh(new T.PlaneGeometry(9000, 3000), M(BIOME.sea));
-    sea.rotation.x = -Math.PI / 2; sea.position.set(cx, 0.0, b.maxZ + 420 + 1500); scene.add(sea);
+    sea.rotation.x = -Math.PI / 2; sea.position.set(cx, 0.0, b.maxZ + SEA_OFF + 1500); scene.add(sea);
   }
 
   // infield on an oval
@@ -303,7 +320,7 @@ function buildWorld() {
   // start / finish chequers
   const chequer = (at) => { for (let c = 0; c < 13; c++) for (let r = 0; r < 2; r++) ribbon({ s0: at - 1 + r, s1: at + r, step: 1, dA: -HALF + c * TRACK.W / 13, dB: -HALF + (c + 1) * TRACK.W / 13, yA: 0.06, color: () => ((r + c) % 2 ? '#111' : '#f4f0e6') }); };
   chequer(START_S); if (!PATH.closed) chequer(FINISH_S);
-  buildGantry(START_S, 'BLOOD  &  THUNDER');
+  buildGantry(START_S, String(opts.banner || opts.trackName || 'Blood & Thunder').toUpperCase());
   if (!PATH.closed) buildGantry(FINISH_S, 'FINISH');
   buildAllStands();
   if (PATH.kind === 'Oval') buildSpina();
@@ -336,14 +353,45 @@ function buildAllStands() {
     if (z - a > 40) { buildStands(a, z, i % 2 ? B : A, '#efe2c4', side); standRanges.push([a, z]); }
   });
 }
-function textTexture(text, w, h, bg, fg) {
+// Venue lettering: each nation's banner uses its own typeface and finish (carved wood or
+// stone, heraldic, painted, gilded or bronze). Fonts are embedded in the page; once one has
+// loaded, the banner redraws in it.
+function textTexture(text, w, h, bg, fg, L = null) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d');
-  g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
-  g.fillStyle = fg; g.font = `bold ${Math.floor(h * 0.56)}px Impact, Arial Black, sans-serif`;
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 2);
-  const t = new T.CanvasTexture(c); t.magFilter = T.NearestFilter; t.colorSpace = T.SRGBColorSpace;
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+  const draw = () => {
+    const g = c.getContext('2d'), st = L?.style || 'plain', edge = L?.edge || '#1a0c08';
+    const fam = L?.font ? `'${L.font}', Impact, Arial Black, sans-serif` : 'Impact, Arial Black, sans-serif', wt = L?.w || (L?.font ? 400 : 700);
+    // board
+    const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, new T.Color(bg).multiplyScalar(1.18).getStyle()); grd.addColorStop(1, new T.Color(bg).multiplyScalar(0.72).getStyle());
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    if (st === 'carved') { g.globalAlpha = 0.16; for (let i = 0; i < 26; i++) { g.fillStyle = i % 2 ? '#000' : '#fff'; g.fillRect(0, (i * 37) % h, w, 1 + (i % 3)); } g.globalAlpha = 1; }
+    if (st === 'painted') { g.globalAlpha = 0.12; for (let i = 0; i < 60; i++) { g.fillStyle = i % 2 ? '#000' : '#fff'; g.fillRect((i * 97) % w, (i * 53) % h, 14 + (i % 5) * 6, 3); } g.globalAlpha = 1; }
+    // frame
+    if (st === 'heraldic' || st === 'gilded' || st === 'bronze') {
+      g.strokeStyle = edge; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+      g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(12, 12, w - 24, h - 24);
+      g.fillStyle = fg; for (const x of [22, w - 22]) { g.save(); g.translate(x, h / 2); g.rotate(Math.PI / 4); g.fillRect(-7, -7, 14, 14); g.restore(); }
+    } else if (st === 'comic') { g.strokeStyle = edge; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(11, 11, w - 22, h - 22); }
+    else { g.strokeStyle = edge; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = edge; for (const x of [16, w - 16]) for (const y of [16, h - 16]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } }
+    // text
+    let fs = Math.floor(h * 0.6); const font = () => `${wt} ${fs}px ${fam}`; g.font = font();
+    const room = w - (st === 'heraldic' || st === 'gilded' || st === 'bronze' ? 80 : 44);
+    while (fs > 12 && g.measureText(text).width > room) { fs -= 2; g.font = font(); }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const x = w / 2, y = h / 2 + fs * 0.04;
+    if (st === 'carved') { g.fillStyle = 'rgba(255,240,210,0.35)'; g.fillText(text, x + 2, y + 2); g.fillStyle = edge; g.fillText(text, x - 1, y - 1); g.fillStyle = fg; g.globalAlpha = 0.85; g.fillText(text, x, y); g.globalAlpha = 1; }
+    else if (st === 'gilded' || st === 'bronze') {
+      g.lineJoin = 'round'; g.strokeStyle = edge; g.lineWidth = Math.max(3, fs * 0.12); g.strokeText(text, x, y + 2);
+      const gg = g.createLinearGradient(0, y - fs / 2, 0, y + fs / 2); const f = new T.Color(fg);
+      gg.addColorStop(0, f.clone().lerp(new T.Color('#fff'), st === 'gilded' ? 0.55 : 0.3).getStyle()); gg.addColorStop(0.5, fg); gg.addColorStop(0.55, f.clone().multiplyScalar(0.62).getStyle()); gg.addColorStop(1, f.clone().multiplyScalar(0.9).getStyle());
+      g.fillStyle = gg; g.fillText(text, x, y);
+    } else if (st === 'comic') { g.lineJoin = 'round'; g.fillStyle = edge; g.fillText(text, x + 3, y + 3); g.strokeStyle = edge; g.lineWidth = Math.max(3, fs * 0.1); g.strokeText(text, x, y); g.fillStyle = fg; g.fillText(text, x, y); }
+    else { g.lineJoin = 'round'; g.strokeStyle = edge; g.lineWidth = Math.max(2, fs * (st === 'heraldic' ? 0.06 : 0.09)); g.strokeText(text, x, y); g.fillStyle = fg; g.fillText(text, x, y); }
+    t.needsUpdate = true;
+  };
+  draw();
+  if (L?.font && document.fonts?.load) document.fonts.load(`${L.w || 400} 40px '${L.font}'`).then(draw, () => {});
   return t;
 }
 
@@ -356,7 +404,7 @@ function buildGantry(at, label) {
   const beam = box(TRACK.W + 5.4, 2.6, 1.2, M('#3b2416'));
   placeAt(beam, at, 0, 9.6, true);
   beam.rotation.y += Math.PI / 2;
-  const tex = textTexture(label, 512, 64, VENUE.banners[0], '#f0c040');
+  const L = VENUE.letter || {}, tex = textTexture(label, 1024, 128, L.bg || VENUE.banners[0], L.fg || '#f0c040', L);
   for (const f of [-1, 1]) {
     const pl = new T.Mesh(new T.PlaneGeometry(TRACK.W + 4, 2.2), new T.MeshBasicMaterial({ map: tex }));
     const p = tp(at);
@@ -437,8 +485,8 @@ function buildSpina() {
   for (const x of [-L * 0.46, 0, L * 0.46]) {
     add(box(5, 3, 5, stone), x, 3.2);
     const tall = x === 0 ? 30 : 20;
-    if (VENUE.biome === 'steppe') { const pole = add(box(1.2, tall, 1.2, M('#5b4126')), x, 4.7 + tall / 2); void pole; add(box(5, 3, 0.4, M(VENUE.banners[0])), x, 4.7 + tall - 3, 0.8); }
-    else if (VENUE.biome === 'frost' || VENUE.biome === 'highland') { add(new T.Mesh(new T.CylinderGeometry(2.4, 2.8, tall * 0.7, 6), stone), x, 4.7 + tall * 0.35); add(new T.Mesh(new T.ConeGeometry(3.4, 6, 6), M(VENUE.banners[0])), x, 4.7 + tall * 0.7 + 3); }
+    if (BIOME_ID === 'steppe') { const pole = add(box(1.2, tall, 1.2, M('#5b4126')), x, 4.7 + tall / 2); void pole; add(box(5, 3, 0.4, M(VENUE.banners[0])), x, 4.7 + tall - 3, 0.8); }
+    else if (BIOME_ID === 'frost' || BIOME_ID === 'highland') { add(new T.Mesh(new T.CylinderGeometry(2.4, 2.8, tall * 0.7, 6), stone), x, 4.7 + tall * 0.35); add(new T.Mesh(new T.ConeGeometry(3.4, 6, 6), M(VENUE.banners[0])), x, 4.7 + tall * 0.7 + 3); }
     else { const ob = add(new T.Mesh(new T.CylinderGeometry(0.9, 1.9, tall, 4), M(VENUE.stone)), x, 4.7 + tall / 2); ob.rotation.y = Math.PI / 4; const tip = add(new T.Mesh(new T.ConeGeometry(1.3, 2.4, 4), gold), x, 4.7 + tall + 1.2); tip.rotation.y = Math.PI / 4; }
   }
   for (const x of [-L / 3, -L / 6, L / 6, L / 3]) {
@@ -458,13 +506,15 @@ const TREE = {
   pine: (g, leafs) => { g.add(at(box(0.6, 2, 0.6, M('#4a3420')), 0, 1)); for (let i = 0; i < 3; i++) g.add(at(new T.Mesh(new T.ConeGeometry(3.2 - i * 0.8, 4.5, 6), pick(leafs)), 0, 3.5 + i * 2.6)); },
   snowpine: (g, leafs) => { g.add(at(box(0.6, 2, 0.6, M('#4a3420')), 0, 1)); for (let i = 0; i < 3; i++) { g.add(at(new T.Mesh(new T.ConeGeometry(3.2 - i * 0.8, 4.5, 6), pick(leafs)), 0, 3.5 + i * 2.6)); g.add(at(new T.Mesh(new T.ConeGeometry(1.6 - i * 0.4, 1.6, 6), M('#f4f6f8')), 0, 5 + i * 2.6)); } },
   palm: (g, leafs) => { const h = rand(8, 13); const t = at(box(0.6, h, 0.6, M('#7a5a36')), 0, h / 2); t.rotation.z = rand(-0.15, 0.15); g.add(t); for (let i = 0; i < 6; i++) { const f = box(0.3, 0.15, 4.5, pick(leafs)); f.geometry.translate(0, 0, 2.2); f.position.y = h; f.rotation.y = i * 1.05; f.rotation.x = 0.35; g.add(f); } },
+  olive: (g, leafs) => { const t = at(box(0.7, 3, 0.7, M('#6a5a48')), 0, 1.5); t.rotation.z = rand(-0.2, 0.2); g.add(t); for (let i = 0; i < 3; i++) { const c = at(new T.Mesh(new T.IcosahedronGeometry(rand(2, 2.8), 0), pick(leafs)), rand(-1.4, 1.4), 3.8 + rand(0, 1), rand(-1.4, 1.4)); c.scale.y = 0.6; g.add(c); } },
   shrub: (g, leafs) => { for (let i = 0; i < 3; i++) g.add(at(new T.Mesh(new T.IcosahedronGeometry(rand(0.8, 1.6), 0), pick(leafs)), rand(-1, 1), 0.8, rand(-1, 1))); },
 };
 function at(m, x, y, z = 0) { m.position.set(x, y, z); return m; }
-const LEAFS = { cypress: ['#2f4a26', '#3c5a2c', '#4f6b33'], oak: ['#3f6b2a', '#4f7d33', '#5e8a3c'], pine: ['#24402c', '#2c4a32', '#1f3826'], snowpine: ['#2c4a3a', '#36564a'], palm: ['#3f7a2e', '#4f8a36', '#5e9a3c'], shrub: ['#8a8a4e', '#7a7a44', '#9a8f58'] };
+const LEAFS = { cypress: ['#2f4a26', '#3c5a2c', '#4f6b33'], oak: ['#3f6b2a', '#4f7d33', '#5e8a3c'], pine: ['#24402c', '#2c4a32', '#1f3826'], snowpine: ['#2c4a3a', '#36564a'], palm: ['#3f7a2e', '#4f8a36', '#5e9a3c'], shrub: ['#8a8a4e', '#7a7a44', '#9a8f58'], olive: ['#7a8a62', '#6a7a56', '#8a9a70'] };
 
 // landmarks for each culture, set back from the track
 function landmark(kind) {
+  const painted = buildArch(kind, VENUE, kind === 'ih_lava' ? LAVA : VC); if (painted) return painted;
   const g = new T.Group(), stone = M(VENUE.stone), c1 = M(VENUE.banners[0]), c2 = M(VENUE.banners[1]);
   if (kind === 'temple') {
     g.add(at(box(26, 2, 16, stone), 0, 1));
@@ -542,12 +592,13 @@ function detailPiece(kind, D) {
   return g;
 }
 function buildDetail() {
-  const D = DETAIL[VENUE.biome] || DETAIL.plains, n = Math.min(900, Math.round(LEN / 4));
+  const D = DETAIL[BIOME_ID] || DETAIL.plains, n = Math.min(900, Math.round(LEN / 4));
   for (let i = 0, tries = 0; i < n && tries < n * 3; tries++) {
     const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + 3 + Math.pow(Math.random(), 1.4) * 30);
     if (!clear(s, d, HALF + 2.5)) continue;
     if (standRanges.some(([a, b]) => s > a - 4 && s < b + 4) && Math.abs(d) < HALF + 20) continue;
-    const g = detailPiece(pick(D.kinds), D); placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+    const want = SET.props && Math.random() < 0.6 ? pick(SET.props) : pick(D.kinds);
+    const g = (PROPS[want] && buildProp(want, VENUE, want === 'crystal' ? LAVA : VC)) || detailPiece(want, D); placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g); i++;
   }
   if (!D.fence) return;
   // fences or walls along some of the straights, away from the stands
@@ -574,7 +625,8 @@ function mergeStatics() {
     g.traverse((o) => {
       if (!o.isMesh) return;
       const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-      for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal') geo.deleteAttribute(k);
+      for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'color' && o.material.vertexColors)) geo.deleteAttribute(k);
+      if (!geo.attributes.normal) geo.computeVertexNormals();
       geo.applyMatrix4(o.matrixWorld);
       if (!byMat.has(o.material)) byMat.set(o.material, []);
       byMat.get(o.material).push(geo);
@@ -589,22 +641,71 @@ const CULTURE = {
   mountain: ['forge', 'rocks'], coast: ['house', 'lighthouse'], steppe: ['yurt', 'yurt', 'rocks'], desert: ['obelisk', 'tent', 'dune'],
 };
 
+// Urban courses: a street of the host's buildings lines the track behind the walls,
+// fronts turned to the racing, with gaps where the stands are.
+function buildStreet() {
+  if (!SET.street) return;
+  for (const side of [-1, 1]) {
+    let s = rand(0, 20), n = 0;
+    while (s < LEN) {
+      const kind = SET.street[n % SET.street.length], foot = FOOT[kind] || 7, d = side * (HALF + 16 + foot * 0.7 + rand(0, 6));
+      s += foot;
+      if (standRanges.some(([a, b]) => s > a - foot && s < b + foot) || !clear(s, d, HALF + 6 + foot * 0.6)) { s += 6; continue; }
+      const g = buildArch(kind, VENUE, kind === 'ih_lava' ? LAVA : VC, Math.random);
+      if (g) { const p = tp(s); placeAt(g, s, d, 0); g.rotation.y = Math.atan2(-side * p.nx, -side * p.nz); ground(g, foot * 0.5); statics.push(g); }
+      s += foot + rand(2, 8); n++;
+    }
+  }
+}
+// The settings that need more than buildings: the docks and the sea coast get piers and
+// ships on the water; the deep hall gets a rock roof, hanging stone and lava channels.
+function buildSpecial() {
+  const b = PATH.bounds, cx = (b.minX + b.maxX) / 2;
+  if (SET.seaNear) {
+    const shore = b.maxZ + SEA_OFF - 10, dock = (SET.marks || []).includes('sd_pier');
+    for (let x = b.minX - 100, i = 0; x < b.maxX + 100; x += dock ? 70 : 160, i++) {
+      if (dock) { const p = buildArch('sd_pier', VENUE, VC); p.position.set(x, 0, shore + 20); scene.add(p); statics.push(p); }
+      if (dock || i % 2 === 0) { const sh = buildArch('sd_ship', VENUE, VC); sh.position.set(x + (dock ? 12 : 0), -0.6, shore + (dock ? 22 : rand(80, 260))); sh.rotation.y = dock ? 0 : rand(0, 6); scene.add(sh); statics.push(sh); }
+    }
+  }
+  if (SET.cavern) {
+    const rad = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) / 2 + 300, cz = (b.minZ + b.maxZ) / 2;
+    const rock = M('#2a2422'), rock2 = M('#352e2a');
+    // walls of the hall, and stone hanging from the roof
+    for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, m = new T.Mesh(new T.CylinderGeometry(rand(60, 120), rand(90, 160), 700, 6), i % 2 ? rock : rock2); m.position.set(cx + Math.cos(a) * (rad + 200), 300, cz + Math.sin(a) * (rad + 200)); scene.add(m); }
+    const roof = new T.Mesh(new T.PlaneGeometry(rad * 4, rad * 4), M('#1a1412')); roof.rotation.x = Math.PI / 2; roof.position.set(cx, 240, cz); scene.add(roof);
+    for (let i = 0; i < 90; i++) { const h = rand(30, 110), m = new T.Mesh(new T.ConeGeometry(rand(6, 22), h, 6), i % 2 ? rock : rock2); m.rotation.x = Math.PI; m.position.set(cx + rand(-rad, rad), 240 - h / 2, cz + rand(-rad, rad)); scene.add(m); }
+    // lava channels running beside the long stretches
+    for (const g of PATH.segs.filter((x) => !x.k && x.len > 120)) for (const side of [-1, 1]) {
+      if (Math.random() < 0.35) continue;
+      const d = side * (HALF + 26);
+      ribbon({ s0: g.s0 + 20, s1: g.s0 + g.len - 20, step: 6, dA: d - 4, dB: d + 4, yA: 0.2, mat: LAVA, color: (i) => (i % 3 ? '#ff6a1a' : '#ffb030') });
+      ribbon({ s0: g.s0 + 20, s1: g.s0 + g.len - 20, step: 6, dA: d - 5.2, dB: d - 4, yA: 0.8, yB: 0.1, color: () => '#2a2220' });
+      ribbon({ s0: g.s0 + 20, s1: g.s0 + g.len - 20, step: 6, dA: d + 4, dB: d + 5.2, yA: 0.1, yB: 0.8, color: () => '#2a2220' });
+    }
+    // braziers along the walls so the hall reads in the dark
+    for (let s = 10; s < LEN; s += 60) for (const side of [-1, 1]) { const p = tp(s), d = side * (HALF + 4); if (clear(s, d, HALF + 2)) brazier(p.x + p.nx * d, 2.6, p.z + p.nz * d); }
+  }
+}
+
 function buildScenery() {
-  const kind = BIOME.trees, leafs = (LEAFS[kind] || LEAFS.cypress).map((c) => M(c));
-  const count = Math.min(760, Math.round(LEN / 3.5));
+  const kind = SET.trees === undefined ? BIOME.trees : SET.trees, leafs = (LEAFS[kind] || LEAFS.cypress).map((c) => M(c));
+  const count = kind ? Math.min(900, Math.round(LEN / 3.5 * (SET.treeK ?? 1))) : 0;
   for (let i = 0, tries = 0; i < count && tries < count * 4; tries++) {
     const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + 16 + Math.pow(Math.random(), 1.6) * 300);
     if (!clear(s, d, HALF + 12)) continue;
     const g = new T.Group(); (TREE[kind] || TREE.cypress)(g, leafs); placeAt(g, s, d, 0); ground(g, 2); g.rotation.y = Math.random() * 6; statics.push(g); i++;
   }
   // landmarks of the host culture
-  const kinds = CULTURE[VENUE.biome] || CULTURE.plains;
+  const kinds = SET.marks || CULTURE[BIOME_ID] || CULTURE.plains;
+  buildStreet(); buildSpecial();
   const nMarks = Math.max(3, Math.round(LEN / 450));
   for (let i = 0, tries = 0; i < nMarks && tries < 60; tries++) {
     const s = (i + 0.5) / nMarks * LEN + rand(-40, 40), side = PATH.closed ? PATH.outside : (Math.random() < 0.5 ? -1 : 1);
     const d = side * (HALF + rand(40, 70));
     if (!clear(s, d, HALF + 30)) continue;
-    const g = landmark(kinds[i % kinds.length]); placeAt(g, s, d, 0, true); ground(g, 12); statics.push(g); i++;
+    const k = kinds[i % kinds.length]; if (k === 'sd_ship' || k === 'sd_pier') { i++; continue; }
+    const g = landmark(k); placeAt(g, s, d, 0, true); g.rotation.y += side > 0 ? Math.PI : 0; ground(g, 12); statics.push(g); i++;
   }
   buildDetail();
   for (const g of brazierLater) { g.updateMatrixWorld(); const w = new T.Vector3(5, 18.5, 0).applyMatrix4(g.matrixWorld); brazier(w.x, w.y, w.z); }
@@ -620,9 +721,10 @@ function buildScenery() {
   // distant hills or mountains
   const b = PATH.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2, rad = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) / 2;
   for (let i = 0; i < 34; i++) {
+    if (SET.cavern) break;
     const a = (i / 34) * Math.PI * 2 + rand(-0.05, 0.05), dist = rad + rand(1100, 1600);
     if (BIOME.sea && Math.sin(a) > 0.3) continue; // open water on the sea side
-    const low = BIOME.dunes || VENUE.biome === 'meadow' || VENUE.biome === 'steppe';
+    const low = BIOME.dunes || BIOME_ID === 'meadow' || BIOME_ID === 'steppe';
     const h = low ? rand(60, 160) : rand(140, 380), r = low ? rand(260, 460) : rand(180, 360);
     const m = new T.Mesh(new T.ConeGeometry(r, h, Math.floor(rand(5, 8))), M(pick(BIOME.hills)));
     m.position.set(cx + Math.cos(a) * dist, h / 2 - 10, cz + Math.sin(a) * dist); m.rotation.y = Math.random() * 6; scene.add(m);
@@ -632,7 +734,7 @@ function buildScenery() {
     }
   }
   // clouds
-  const clouds = VENUE.biome === 'desert' ? 8 : VENUE.biome === 'frost' || VENUE.biome === 'highland' ? 34 : 22;
+  const clouds = SET.cavern ? 0 : BIOME_ID === 'desert' ? 8 : BIOME_ID === 'frost' || BIOME_ID === 'highland' ? 34 : 22;
   for (let i = 0; i < clouds; i++) {
     const g = new T.Group(); const a = Math.random() * 6.28, dist = rand(700, 1600);
     for (let j = 0; j < 4; j++) {
@@ -738,17 +840,19 @@ function makeBeast(speciesId, coat, colP, colS) {
 }
 
 const MODELS = makeModels(M);
-function makeTurnout(colors, speciesId) {
+const VC = LM({ vertexColors: true }), LAVA = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+function makeTurnout(colors, speciesId, o = {}) {
   const P = colors.p, S = colors.s;
   const root = new T.Group();
   const lean = new T.Group(); root.add(lean);
   const wood = M('#6b4526'), metal = M('#9da1a8');
   // chariot and driver
-  const wheels = MODELS.chariot(P, S, lean);
-  const dv = MODELS.driver(P, S), driver = dv.group, cape = dv.cape;
-  driver.position.set(0, 0.86, -0.1); lean.add(driver);
+  const wheels = makeChariot(o.chariot || 'basic', P, S, lean, VC);
+  const dv = makeDriver({ ancestry: o.ancestry || 'A01', sex: o.sex || 'male', P, S, emblem: o.emblem }, VC, LM), driver = dv.group, cape = dv.cape;
+  driver.position.set(0, 0.86 + dv.step, -0.1); lean.add(driver);
+  if (dv.step > 0.05) { const st = new T.Mesh(new T.BoxGeometry(0.9, dv.step, 0.8), M('#5a3a24')); st.position.set(0, 0.86 + dv.step / 2, -0.1); st.castShadow = true; lean.add(st); }
   // flail on a long haft, held upright until it is swung (Combat races only)
-  const weapon = new T.Group(); weapon.position.set(0, 1.3, 0.25); driver.add(weapon);
+  const weapon = new T.Group(); weapon.position.set(0, Math.max(0.9, driver.userData.height * 0.62), 0.25); driver.add(weapon);
   const haft = box(0.08, 1.7, 0.08, M('#4a3020')); haft.geometry.translate(0, 0.85, 0); weapon.add(haft);
   const spikes = new T.Mesh(new T.IcosahedronGeometry(0.22, 0), M('#9da1a8')); spikes.position.y = 1.8; weapon.add(spikes);
   weapon.rotation.z = -0.25; weapon.visible = COMBAT() || JOUST;
@@ -765,9 +869,9 @@ function makeTurnout(colors, speciesId) {
   aura.rotation.x = -Math.PI / 2; aura.position.set(0, 0.12, 2.5); aura.scale.set(1, 1.9, 1); aura.visible = false; root.add(aura);
   // beasts
   const beasts = [];
-  const coat = pick((SPECIES[speciesId] || SPECIES.B01).coats);
+  const coat = o.coat ?? Math.floor(Math.random() * 3);
   for (const sx of [-1, 1]) {
-    const b = (speciesId || 'B01') === 'B01' ? MODELS.horse(coat, P, S) : makeBeast(speciesId, coat, P, S);
+    const b = buildBeast(SPECIES[speciesId] ? speciesId : 'B01', coat, P, S, VC);
     b.group.position.set(sx * 0.82, 0, 4.85); root.add(b.group); beasts.push(b);
   }
   // reins
@@ -994,12 +1098,12 @@ function pollInput(dt) {
   input.ramLeft = ev.has('ramL'); input.ramRight = ev.has('ramR');
   input.wpnLeft = ev.has('wpnL'); input.wpnRight = ev.has('wpnR'); input.ability = ev.has('ability');
   input.lance = !!(keys.KeyZ || keys.KeyX || (gp && ((gp.buttons[2]?.value || 0) > 0.5 || (gp.buttons[1]?.value || 0) > 0.5)));
-  // d-pad up/down (or 1 and 2) pick the next or previous Strategy; it reaches the driver a moment later
-  input.strategy = undefined;
+  // d-pad up/down (or 2 and 1) scroll Offensive / Neutral / Defensive; the highlighted
+  // setting is called once you stop pressing for a moment
   if (state === 'race' && player && (ev.has('dUp') || ev.has('dDown') || ev.has('stratNext') || ev.has('stratPrev'))) {
-    const list = [null, ...STRATEGY_NAMES.filter((n) => stratOk(n))], cur = list.indexOf(player.stratNext ?? player.strat);
-    const step = ev.has('dDown') || ev.has('stratNext') ? 1 : -1;
-    input.strategy = list[(Math.max(0, cur) + step + list.length) % list.length];
+    const L = LADDER(), cur = L.indexOf(player.stratHi === undefined ? (player.stratNext ?? player.strat) : player.stratHi);
+    const step = ev.has('dUp') || ev.has('stratNext') ? 1 : -1;
+    player.stratHi = L[clamp(Math.max(0, cur) + step, 0, L.length - 1)]; player.stratHiT = STRAT_SETTLE;
   }
 }
 function rumble(strong, weak, ms) {
@@ -1038,7 +1142,7 @@ function makeRacer(o) {
   r.strat = null; r.stratNext = null; r.stratAt = 0; r.stratCd = 0; r.coachT = rand(4, 9); r.mods = strategyMods(null);
   r.lance = 0; r.lanceHit = false;
   r.st = { hits: 0, dealt: 0, taken: 0, passes: 0, top: 0, abilities: 0 };
-  r.model = makeTurnout(o.colors, o.species);
+  r.model = makeTurnout(o.colors, o.species, o);
   scene.add(r.model.root);
   return r;
 }
@@ -1143,7 +1247,7 @@ function aiInput(r) {
   }
   // the coach calls a Strategy now and then
   let strategy;
-  if (r.ai && !r.finished && raceTime > 2) { r.coachT -= STEP; if (r.coachT <= 0) { r.coachT = rand(6, 11) - P.td * 2; const pick = P.td < -0.4 && Math.random() < 0.3 ? pick1(STRATEGY_NAMES) : coachPick(r); if (pick !== r.strat && stratOk(pick)) strategy = pick; } }
+  if (r.ai && !r.finished && raceTime > 2) { r.coachT -= STEP; if (r.coachT <= 0) { r.coachT = rand(6, 11) - P.td * 2; const pick = P.td < -0.4 && Math.random() < 0.3 ? pick1(LADDER()) : coachPick(r); if (pick !== r.strat) strategy = pick; } }
   // fire the ability when it pays; disciplined drivers wait for the moment, wild ones fire early
   let ability = false;
   if (r.ai && abUsable(r) && raceTime > 3 && P.td < -0.3 && Math.random() < -P.td * 0.02 * STEP) ability = true;
@@ -1264,8 +1368,9 @@ function watchOrder(dt) {
   if (radio.quietFor(raceTime) > 13 && raceTime > 6) radio.say(pick1(['quiet', 'lore', 'sponsor', 'quiet', crowdExcite > 0.5 ? 'carnage' : 'lore']), tok(player), raceTime, 1);
 }
 // ---- Strategies: a new call reaches the driver a moment later; calls can't be spammed
-const STRAT_DELAY = 0.8, STRAT_CD = 3;
-const stratOk = (name) => !name || !STRATEGIES[name].combatOnly || COMBAT() || JOUST;
+const STRAT_DELAY = 0.8, STRAT_CD = 3, STRAT_SETTLE = 1;
+const LADDER = () => strategyLadder(COMBAT() || JOUST);
+const stratOk = (name) => LADDER().includes(name);
 function callStrategy(r, name) {
   if (r.stratCd > 0 || r.wrecked || r.finished || !stratOk(name) || name === (r.stratNext ?? r.strat)) return false;
   r.stratNext = name ?? ''; r.stratAt = STRAT_DELAY; r.stratCd = STRAT_CD;
@@ -1273,8 +1378,10 @@ function callStrategy(r, name) {
 }
 function stepStrategy(r, dt) {
   r.stratCd = Math.max(0, r.stratCd - dt);
+  // the player's highlighted setting is called after a moment without presses (and once any lock ends)
+  if (r.stratHi !== undefined) { r.stratHiT -= dt; if (r.stratHiT <= 0 && r.stratCd <= 0) { if (r.stratHi !== (r.stratNext ?? r.strat)) callStrategy(r, r.stratHi); r.stratHi = undefined; } }
   if (r.stratNext !== null) { r.stratAt -= dt; if (r.stratAt <= 0) { r.strat = r.stratNext || null; r.stratNext = null; onStrategy(r); } }
-  r.mods = strategyMods(r.strat, { combat: COMBAT() || JOUST, drafting: r.draft > 0.4 });
+  r.mods = strategyMods(r.strat, { drafting: r.draft > 0.4 });
 }
 // rival coaches call Strategies by situation, leaning on the driver's temperament
 function coachPick(r) {
@@ -1283,13 +1390,13 @@ function coachPick(r) {
   const ahead = st[place - 1], behind = st[place + 1];
   const gapAhead = ahead ? gap(r.s, ahead.s) : 999, gapBehind = behind ? gap(behind.s, r.s) : 999;
   const near = racers.some((o) => o !== r && !o.wrecked && Math.abs(gap(r.s, o.s)) < 12);
-  if (hp < 45 + p.ca * 10) return combat ? 'Race Defensively' : 'Play It Safe';
-  if (r.stamina < 30 + p.sm * 10 && !late) return 'Conserve Strength';
-  if (late) return place === 0 && gapBehind < 40 ? 'Hold Position' : gapAhead < 60 + p.ag * 20 ? 'Push the Pace' : 'Conserve Strength';
-  if (combat && near && p.ag + p.op * 0.5 > 0.2) return 'Engage Rivals';
-  if (gapAhead < 22) return p.pa > 0 ? 'Ride the Slipstream' : 'Seek Open Track';
-  if (WX.grip < 0.7 || terrainAt(r.s + START_S).rough > 0.2) return p.ca > 0 ? 'Play It Safe' : null;
-  return p.pa > 0.4 ? 'Conserve Strength' : null;
+  const [DEF, , OFF] = LADDER();
+  if (hp < 45 + p.ca * 10) return DEF;
+  if (!combat && r.stamina < 30 + p.sm * 10 && !late) return DEF;
+  if (late) return place === 0 && gapBehind < 40 ? DEF : gapAhead < 60 + p.ag * 20 && r.stamina > 25 ? OFF : null;
+  if (combat && near && p.ag + p.op * 0.5 > 0.2) return OFF;
+  if (!combat && gapAhead < 22 && p.pa > 0) return OFF;
+  return null;
 }
 // ---- Active Abilities
 const abOn = (r, id) => !!(r.ab && r.ab.t > 0 && r.ab.id === id);
@@ -1684,9 +1791,28 @@ function placeRacers(dt) {
 // ---------------------------------------------------------------- camera
 const camPos = new T.Vector3(), camLook = new T.Vector3();
 const introCam = { r: 13, h: 4.2, a: null, look: 3 };
+// test aid: line up models beside the start for a look (see the scratch screenshot scripts)
+function showcase(kind, list, gap = 2.4) {
+  const p = tp(START_S), objs = [];
+  for (const o of racers) o.model.root.visible = false;
+  list.forEach((who, i) => {
+    let obj;
+    if (kind === 'driver') obj = makeDriver({ P: '#7a1f1f', S: '#d8c070', emblem: 'wheel', ...who }, VC, LM).group;
+    else if (kind === 'turnout') { obj = makeTurnout(who.colors || { p: '#16756e', s: '#eadfc8' }, who.species, who).root; }
+    else obj = SHOWCASE[kind](who);
+    const d = (i - (list.length - 1) / 2) * gap;
+    obj.position.set(p.x + p.nx * d, 0, p.z + p.nz * d); obj.rotation.y = Math.atan2(p.tx, p.tz) + (who.turn || 0);
+    scene.add(obj); objs.push(obj);
+  });
+  return { x: p.x, z: p.z, tx: p.tx, tz: p.tz, nx: p.nx, nz: p.nz };
+}
+const SHOWCASE = {
+  beast: (w) => buildBeast(w.species || 'B01', w.coat || 0, w.P || '#8e2b22', w.S || '#d8a636', VC).group,
+};
 function updateCamera(dt, snap) {
   if (state === 'intro') {
     const t = introCam.a ?? performance.now() / 1000 * 0.25;
+    if (introCam.at) { const [x, y, z, lx, ly, lz] = introCam.at; camera.position.set(x, y, z); camera.lookAt(lx, ly, lz); camera.fov = introCam.fov || 40; camera.clearViewOffset(); camera.updateProjectionMatrix(); return; }
     const p = player || (() => { const q = tp(START_S); return { wx: q.x + q.nx * HALF * 3, wz: q.z + q.nz * HALF * 3 }; })();
     const cx = p.wx + Math.cos(t) * introCam.r, cz = p.wz + Math.sin(t) * introCam.r;
     camera.position.set(cx, introCam.h, cz); camera.lookAt(p.wx + (p.dx || 1) * introCam.look, 1.8, p.wz + (p.dz || 0) * introCam.look);
@@ -1765,14 +1891,16 @@ function buildTags() {
 }
 const _pv = new T.Vector3();
 function updateStrategyHud() {
-  const box = $('strat'), cur = player.strat, next = player.stratNext;
+  const box = $('strat'), cur = player.strat, hi = player.stratHi !== undefined;
+  const next = hi ? (player.stratHi ?? '') : player.stratNext;
   const shown = next !== null ? (next || null) : cur, st = shown ? STRATEGIES[shown] : null;
-  const key = (shown || '') + '|' + (next !== null);
+  const key = (shown || '') + '|' + (next !== null) + hi;
   if (box.dataset.k !== key) {
     box.dataset.k = key;
     $('stratIcon').innerHTML = st ? STRATEGY_ICONS[st.icon] || '' : '';
-    $('stratName').textContent = (next !== null ? 'CALLING: ' : '') + (shown ? shown.toUpperCase() : 'NO STRATEGY');
-    $('stratGain').textContent = st ? '+ ' + st.gain : 'D-pad up/down (1/2) to call one';
+    const side = st ? (st.side === 'off' ? 'OFFENSIVE · ' : 'DEFENSIVE · ') : '';
+    $('stratName').textContent = (hi ? '▲▼ ' : next !== null ? 'CALLING: ' : '') + (shown ? side + shown.toUpperCase() : 'NEUTRAL');
+    $('stratGain').textContent = st ? '+ ' + st.gain : 'D-pad up: offensive · down: defensive (2/1)';
     $('stratCost').textContent = st ? '− ' + st.cost : '';
   }
   box.classList.toggle('pending', next !== null);
@@ -1845,7 +1973,7 @@ function openIntro() {
   state = 'intro';
   setupRace();
   $('introTitle').textContent = opts.title || 'Race day';
-  $('introSub').textContent = [opts.trackName, JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), opts.weather && opts.weather !== 'Clear' ? opts.weather : null].filter(Boolean).join(' · ') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
+  $('introSub').textContent = [opts.trackName, JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), TOD !== 'day' ? TD.name : null, opts.weather && opts.weather !== 'Clear' ? opts.weather : null].filter(Boolean).join(' · ') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
   $('introField').innerHTML = racers.map((r, i) => `<tr class="${r.player ? 'me' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${r.colors.p}"></span><span class="sw" style="background:${r.colors.s}"></span></td><td>${esc(r.house)}</td><td>${esc(r.name)}</td><td>${esc((SPECIES[r.species] || SPECIES.B01).label)}</td></tr>`).join('');
   $('intro').classList.remove('hidden');
 }
@@ -2075,5 +2203,5 @@ function simulate({ playerPace = 1, maxTime = 900, sample = 0.1 } = {}) {
   return { time: +raceTime.toFixed(1), leadChanges, samples,
     field: order.map((x) => ({ house: x.house, player: x === player, time: x.finished ? +x.finishTime.toFixed(2) : null, wrecked: x.wrecked, hp: [Math.round(x.hp.chariot), Math.round(beastHp(x)), Math.round(x.hp.driver)], hits: x.st.hits, dealt: Math.round(x.st.dealt), passes: x.st.passes, strat: x.strat, ab: x.ab?.uses, strain: +x.strain.toFixed(2) })) };
 }
-return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, info: () => ({ ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input };
+return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input };
 }

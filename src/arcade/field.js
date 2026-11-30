@@ -1,5 +1,8 @@
 // Builds the arcade field from the career's race setup and display data.
 import {arcadeHandling,fieldMean} from './handling.js';
+const ANCESTRIES=['A01','A02','A03','A04','A05','A06','A07','A08','A09','A10','A11','A12','A13'],EMBLEMS=['wheel','shield','bolt','crown','skull','flame','star','sun','hammer','horseshoe','moon','tower','spears'];
+// the chariot build from its ratings, as the management art picks it (see buildVariant in portraits.js)
+const chariotKind=c=>{const n=k=>Number(c?.[k])||0,d=n('rollingEfficiency')+n('maneuverability')-n('protection')-n('durability');return d>=6?'speed':d<=-6?'combat':'basic';};
 const SPECIES=['B01','B02','B03','B04','B05','B06','B07','B08','B09'];
 const hash=t=>{let h=2166136261;for(const c of String(t))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h;};
 const RIVAL_COLOURS=[['#7a1f1f','#d8c070'],['#1f3f7a','#e6dcc4'],['#2f5a2a','#c08a45'],['#4e2a6e','#e8b84a'],['#16756e','#eadfc8'],['#c8781e','#1b1b1b'],['#5a1a2a','#cfc3a6'],['#2a2a2a','#c0241e'],['#6b4a2b','#9fc0d8'],['#3c6a8a','#f0d070']];
@@ -25,7 +28,9 @@ export function arcadeField(packet){
   if(x.primary)colors={p:x.primary,s:x.secondary??'#dfb863'};
   else{let k=hash(entry.stableName??id)%RIVAL_COLOURS.length;for(let n=0;n<RIVAL_COLOURS.length&&used.some(u=>near(u,RIVAL_COLOURS[k][0]));n++)k=(k+1)%RIVAL_COLOURS.length;colors={p:RIVAL_COLOURS[k][0],s:RIVAL_COLOURS[k][1]};used.push(colors.p);}
   return {id,player:isPlayer,house:entry.trackName??entry.stableName??entry.label??('Rival '+(i+1)),name:x.driver??(isPlayer?d.driverName:null)??'Driver',
-   colors,species:SPECIES.includes(x.species)?x.species:'B01',handling:arcadeHandling(e.ru,mean),...fight(e.ru)};
+   colors,species:SPECIES.includes(x.species)?x.species:'B01',
+   ancestry:ANCESTRIES.includes(x.ancestry)?x.ancestry:ANCESTRIES[hash('a:'+id)%ANCESTRIES.length],sex:x.sex==='female'||x.sex==='male'?x.sex:(hash('s:'+id)%2?'female':'male'),
+   emblem:EMBLEMS.includes(x.emblem)?x.emblem:EMBLEMS[hash('e:'+(entry.stableName??id))%EMBLEMS.length],coat:hash('c:'+id)%3,chariot:chariotKind(e.ru.chariot),handling:arcadeHandling(e.ru,mean),...fight(e.ru)};
  });
 }
 
