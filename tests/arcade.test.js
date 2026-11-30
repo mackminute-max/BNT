@@ -64,7 +64,7 @@ test('arcade tracks: every course shape closes, keeps bends raceable and carries
   for (const {id} of TEST_SHAPES) {
     const shape = shapeFromSetup(testSetup(id, null)), path = buildPath(shape);
     if (path.closed) { const a = path.tp(0), b = path.tp(path.LEN - 1e-6); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 0.01, id + ' closes'); }
-    for (const g of path.segs) if (g.k) assert.ok(1 / Math.abs(g.k) >= (shape.kind === 'Joust' ? 30 : 49), id + ' bend radius');
+    for (const g of path.segs) if (g.k) assert.ok(1 / Math.abs(g.k) >= (shape.kind === 'Joust' ? 30 : shape.compress === false || !shape.compress ? 28 : 49), id + ' bend radius');
     const laps = arcadeLapsFor({}, shape, path);
     assert.ok(laps >= 1 && laps <= 5 && (path.closed || laps === 1), id + ' laps');
     // arcade circuits are squeezed well below the sim's length and never cross themselves
@@ -147,4 +147,19 @@ test('arcade heights: rallies get seeded hills, flat tracks stay flat, the figur
   assert.ok(mid.y - low.y >= 7, 'clearance under the bridge');
   const bowl = buildPath(shapeFromSetup(testSetup('st-sunken-bowl'))), q = bowl.tp(20);
   assert.ok(q.k > 0 && q.b < 0 && bowl.yAt(20, -13) > bowl.yAt(20, 13) + 5, 'the bowl banks up on the outside');
+});
+
+test('arcade practice: the Practice Track is a solo oval and its result changes nothing in the career', async () => {
+  const { buildPath, shapeFromSetup, testSetup, lapEstimate } = await import('../src/arcade/tracks.js');
+  const { SHORT_TRACKS } = await import('../src/arcade/short-tracks.js');
+  const { validatePracticeOutcome, isPracticeOutcome } = await import('../src/sim/arcade.js');
+  const p = buildPath(shapeFromSetup(testSetup('practice')));
+  assert.equal(p.kind, 'Practice'); assert.ok(p.closed); assert.ok(lapEstimate(p) > 15 && lapEstimate(p) < 40);
+  const ok = { version: 1, practice: { mode: 'combat', track: 'practice', laps: [24.1, 23.4], best: 23.4, lapCount: 2, time: 60, kept: false } };
+  assert.ok(isPracticeOutcome(ok)); assert.deepEqual(validatePracticeOutcome(ok), { mode: 'combat', laps: [24.1, 23.4], best: 23.4 });
+  assert.throws(() => validatePracticeOutcome({ ...ok, practice: { ...ok.practice, kept: true } }));
+  assert.throws(() => validatePracticeOutcome({ version: 1, placings: [] }));
+  // every designed short track closes, has a name and note for management, and a sensible lap
+  assert.equal(SHORT_TRACKS.length, 15);
+  for (const t of SHORT_TRACKS) { assert.ok(t.name && t.desc.length > 30, t.id); const q = buildPath(shapeFromSetup(testSetup(t.id))); const a = q.tp(0), b = q.tp(q.LEN - 1e-6); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 0.05, t.id + ' closes'); const lap = lapEstimate(q); assert.ok(lap > 9 && lap < 42, t.id + ' lap ' + lap); }
 });

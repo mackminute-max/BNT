@@ -58,7 +58,7 @@ export const SHORT_TRACKS=[
  {id:'st-sunken-bowl',name:'The Sunken Bowl',desc:'A small round bowl with steep earthen banks. The tilt holds you in, so you can stay on the reins far harder than on flat ground.',build:()=>bankedCircle()},
  {id:'st-crossed-bridges',name:'Crossed Bridges',desc:'A tight figure 8. The road climbs through the first loop and crosses over itself on a timber bridge, then drops back down to the start.',build:()=>figureEight()},
  {id:'st-boneyard',name:'The Boneyard',desc:'Two bulbous hairpins pinched together in the middle, joined by long straights, with a footbridge over the back one. Brake early for the bulb, then fire out of it.',build:()=>layout('gravel',[S(260),L(240,40),R(60,30),S(260,{foot:true}),L(240,40),R(60,30)])},
- {id:'st-switchback-row',name:'Switchback Row',desc:'A run of hairpins, left, right, left, up a hillside lane and back round. Keep the beasts fresh for the climb out of each turn.',build:()=>layout('dirt',[S(30),L(90,30),S(30),R(90,30),S(30),L(90,30),S(30),R(90,30),S(30),L(90,30),S(30),L(90,30),S(71),L(90,30),S(67),R(90,30),S(75),L(90,30),S(80),L(90,30)])},
+ {id:'st-switchback-row',name:'Switchback Row',desc:'A run of tight hairpins, left, right, left, right, then a sweep round to the start. Slow, busy and tiring: save stamina for the long run home.',build:()=>layout('dirt',[S(30),L(90,30),S(30),R(90,30),S(30),L(90,30),S(30),R(90,30),S(30),L(90,30),S(30),L(90,30),S(71),L(90,30),S(67),R(90,30),S(75),L(90,30),S(80),L(90,30)])},
  {id:'st-sweeping-fields',name:'Sweeping Fields',desc:'Wide bends that open and tighten, with room to pass anywhere. The bend that opens up is the one to carry speed through.',build:()=>layout('dirt',[S(200),L(90,50),S(90),L(90,80),S(130),L(90,60),S(90),L(90,100)])},
  {id:'st-chicane-run',name:'Chicane Run',desc:'Two long straights, each broken by a flick of a chicane, joined by wide turns. Take it clean or lose speed to the walls.',build:()=>layout('stone',[S(275),L(30,45),R(30,45),S(55),L(180,40),S(225),R(30,45),L(30,45),S(105),L(180,52.06)])},
  {id:'st-double-apex',name:'Twin Apex Corner',desc:'A rounded square where the first corner has two apexes. Brake once, hold the inside through both, and you leave it fast.',build:()=>layout('dirt',[S(224),L(90,70),L(90,70),S(256),L(90,59),S(45),L(90,36),S(54)])},
@@ -77,4 +77,11 @@ export function shortTrackShape(id,terrain){
  const sh=t.build();
  if(terrain)sh.pieces=sh.pieces.map(p=>({...p,terrain}));
  return {...sh,name:t.name,id:t.id};
+}
+
+// The Practice Track (Mack 2026-11-30): a small solo dirt oval for testing a build. Its own
+// venue (a barn, railings, no audience) is built by the race; nothing from it is kept.
+export function practiceShape(terrain='dirt'){
+ const ps=closeUp([S(230),L(180,40),S(230),L(180,40)]).map(({free,...p})=>({...p,terrain:terrain||'dirt'}));
+ return {kind:'Practice',name:'Practice Track',closed:true,scale:1,startS:115,pieces:ps};
 }

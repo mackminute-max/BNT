@@ -73,7 +73,7 @@ const GROUND = (() => {
   const cell = HILLY ? 12 : 22, cap = HILLY ? 230 : 170, nx = Math.min(cap, Math.ceil(w / cell)), nz = Math.min(cap, Math.ceil(d / cell)), cw = w / nx, cd = d / nz;
   const seed = Math.random() * 100, dunes = !!BIOME.dunes;
   // centre-line polygon for the oval infield test
-  const poly = []; if (PATH.kind === 'Oval' && !HILLY) for (let s = 0; s < LEN; s += 12) { const p = tp(s); poly.push([p.x, p.z]); }
+  const poly = []; if ((PATH.kind === 'Oval' || PATH.kind === 'Practice') && !HILLY) for (let s = 0; s < LEN; s += 12) { const p = tp(s); poly.push([p.x, p.z]); }
   const inside = (x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
   const noise = (x, z) => {
     let n = Math.sin(x * 0.0061 + seed) * Math.cos(z * 0.0053 - seed * 0.7) * 0.5
@@ -148,6 +148,9 @@ const JOUST = PATH.kind === 'Joust', JOUST_TIME = 180, JOUST_REACH = 16, JOUST_B
 // Arena Death Match (Mack 2026-11-29): freeform ground, no laps; the last turnout standing
 // wins. With respawns (test page only) it runs ARENA_TIME and the most kills wins.
 // In an arena, s and d are plain world coordinates (x and -z) and a is a free heading.
+// Practice Track (Mack 2026-11-30): a solo run to test a build, Honors or Combat rules, with no
+// audience and nothing kept. It never ends by itself: the player ends it from the pause menu.
+const PRACTICE = PATH.kind === 'Practice' ? (opts.practice === 'combat' ? 'combat' : 'honors') : null;
 const ARENA = PATH.kind === 'Arena' ? PATH.arena : null, RESPAWN = !!(ARENA && opts.respawn), ARENA_TIME = 180, ARENA_LIMIT = 300;
 const wrapA = (a) => ((((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
 // The lance: held lowered (X or B) it reaches diagonally over the partition and drains
@@ -359,7 +362,7 @@ function buildWorld() {
 
   if (ARENA) { buildArenaWorld(); return; }
   // infield on an oval
-  if (PATH.kind === 'Oval' && !HILLY) {
+  if ((PATH.kind === 'Oval' || PATH.kind === 'Practice') && !HILLY) {
     const shape = new T.Shape();
     for (let s = 0; s <= LEN; s += 4) {
       const p = tp(s), d = HALF + 1.2;
@@ -405,13 +408,30 @@ function buildWorld() {
   const chequer = (at) => { for (let c = 0; c < 13; c++) for (let r = 0; r < 2; r++) ribbon({ s0: at - 1 + r, s1: at + r, step: 1, dA: -HALF + c * TRACK.W / 13, dB: -HALF + (c + 1) * TRACK.W / 13, yA: 0.06, color: () => ((r + c) % 2 ? '#111' : '#f4f0e6') }); };
   chequer(START_S); if (!PATH.closed) chequer(FINISH_S);
   buildPools();
-  buildGantry(START_S, String(opts.banner || opts.trackName || 'Blood & Thunder').toUpperCase());
+  buildGantry(START_S, String(PRACTICE ? 'PRACTICE' : opts.banner || opts.trackName || 'Blood & Thunder').toUpperCase());
   if (!PATH.closed) buildGantry(FINISH_S, 'FINISH');
-  buildAllStands();
-  if (PATH.kind === 'Oval') buildSpina();
+  if (PRACTICE) buildPracticeVenue(); else { buildAllStands(); if (PATH.kind === 'Oval') buildSpina(); }
   buildScenery();
 }
 const skyFollow = [];
+// The practice yard: a timber barn on the outside of the track, a rail fence round it, hay
+// bales and a water trough. No stands, no crowd.
+function buildPracticeVenue() {
+  const wood = M('#7a5230'), dark = M('#4a3220'), roof = M('#5a3b26'), hay = M('#d8b85a'), out = PATH.outside || -1;
+  // the rail fence: posts every 14 units and two rails along the outside edge
+  for (let s = 0; s < LEN; s += 14) { const p = tp(s), d = out * (HALF + 3.2); const post = box(0.5, 2.2, 0.5, dark); post.position.set(p.x + p.nx * d, 1.1, p.z + p.nz * d); scene.add(post); statics.push(post); }
+  for (const [y, h] of [[0.9, 0.18], [1.6, 0.18]]) ribbon({ dA: out * (HALF + 3.2), dB: out * (HALF + 3.2), yA: y - h, yB: y + h, step: 7, color: () => '#8a6038' });
+  // the barn, with a pitched roof and open doors, a little way from the straight
+  const sMid = PATH.segs[0].s0 + PATH.segs[0].len * 0.5, p = tp(sMid), d = out * (HALF + 40), g = new T.Group();
+  g.position.set(p.x + p.nx * d, 0, p.z + p.nz * d); g.rotation.y = Math.atan2(p.tx, p.tz);
+  const body = box(34, 11, 18, wood); body.position.y = 5.5; g.add(body);
+  for (const sd of [-1, 1]) { const slope = box(20, 0.8, 38, roof); slope.position.set(sd * 8.2, 12.6, 0); slope.rotation.z = sd * -0.52; g.add(slope); }
+  const door = box(10, 8, 0.4, dark); door.position.set(0, 4, -out * 9.1); g.add(door);
+  const cross = box(10.4, 0.5, 0.5, hay); cross.position.set(0, 8.3, -out * 9.3); g.add(cross);
+  scene.add(g); statics.push(g);
+  // hay bales and a trough by the fence
+  for (let i = 0; i < 9; i++) { const s = (i * 83 + 40) % LEN, q = tp(s), dd = out * (HALF + 6 + (i % 3) * 3); if (!clear(s, dd, 12)) continue; const b = box(2.2, 1.4, 1.5, hay); b.position.set(q.x + q.nx * dd, 0.7, q.z + q.nz * dd); b.rotation.y = rand(0, 3); scene.add(b); statics.push(b); }
+}
 // a stretch of road carried on a bridge (an overpass): no verge or bank under it
 const BRIDGES = PATH.segs ? PATH.segs.filter((g) => g.bridge) : [];
 function onBridge(s) { if (!BRIDGES.length) return false; const q = PATH.closed ? ((s % LEN) + LEN) % LEN : s; return BRIDGES.some((g) => q >= g.s0 - 2 && q < g.s0 + g.len + 2); }
@@ -1329,6 +1349,7 @@ function makeRacer(o) {
   const st = o.start || { driver: 100, chariot: 100, beasts: [{ condition: 100, fatigue: 0 }, { condition: 100, fatigue: 0 }] };
   r.hp = { driver: st.driver, chariot: st.chariot, beasts: st.beasts.map((b) => b.condition) };
   r.startCond = st;
+  if (o.sparring) { r.pace = 0.32; r.sparring = true; }
   const fat = st.beasts.reduce((t, b) => t + b.fatigue, 0) / st.beasts.length;
   r.stamina = clamp(100 - fat * 0.5, 30, 100);
   r.regen = 7 * (0.7 + (o.endurance ?? 50) / 166);
@@ -1361,7 +1382,7 @@ function setupRace() {
   for (const r of racers) scene.remove(r.model.root);
   for (const d of debris) scene.remove(d.mesh);
   racers = []; wrecks = []; debris = [];
-  totalLaps = JOUST ? 99 : ARENA ? 1 : opts.laps;
+  totalLaps = PRACTICE ? 9999 : JOUST ? 99 : ARENA ? 1 : opts.laps;
   $('lapBox').querySelector('.lbl').textContent = JOUST || RESPAWN ? 'TIME LEFT' : ARENA ? 'STANDING' : 'LAP';
   const SP = ARENA ? ARENA.spawns(opts.entrants.length) : null;
   opts.entrants.forEach((e, i) => {
@@ -1436,6 +1457,8 @@ function aiInput(r) {
 function aiTail(r, steer, throttle, brake, whip, kA, lastLap) {
   const P = r.pers;
   if (r.wrecked) return { steer: 0, throttle: 0, brake: 1 };
+  // a sparring partner (Combat Practice): drives a slow lap, never rams, strikes or uses anything
+  if (r.sparring) return { item: false, steer, throttle, brake, whip: false, ramLeft: false, ramRight: false, wpnLeft: false, wpnRight: false, ability: null, strategy: undefined, lance: false, holdL: false, holdR: false };
   // in a Combat race, ram whoever is alongside, as often as nerve allows
   let ramLeft = false, ramRight = false;
   // rivals hold off in the crush off the gate, then pick their moments
@@ -1530,7 +1553,7 @@ const BAND_MAX = 0.035;
 function steerRate(v, r) { return 1.5 * (r?.steer || 1) * (0.35 + 0.65 * Math.min(1, v / 14)) * Math.max(0.45, 1 - Math.max(0, v - 12) * 0.022) * (r && abOn(r, 'perfectline') ? 1.15 : 1) * (r?.mods?.handle ?? 1) * (r ? 1 + bb(r, 'handling') * 0.5 : 1); }
 
 // ---- stamina, damage and wrecks
-const COMBAT = () => opts.format === 'Combat';
+const COMBAT = () => (PRACTICE ? PRACTICE === 'combat' : opts.format === 'Combat');
 const beastHp = (r) => r.hp.beasts.reduce((t, b) => t + b, 0) / r.hp.beasts.length;
 function hurt(r, part, amount, side, src) {
   if (r.wrecked || amount <= 0 || (r.finished && r !== player) || r.spawnT > 0) return;
@@ -1551,6 +1574,8 @@ function hurt(r, part, amount, side, src) {
     r.hp.beasts = r.hp.beasts.map((b, i) => Math.max(0, b - amount * t * (side === undefined ? 0.5 : (i === (side > 0 ? 0 : 1) ? 0.75 : 0.25))));
   }
   r.hurtFlash = 0.4;
+  // practice: damage is shown but never ends the run, and none of it is kept
+  if (PRACTICE) { r.hp.chariot = Math.max(15, r.hp.chariot); r.hp.driver = Math.max(15, r.hp.driver); r.hp.beasts = r.hp.beasts.map((b) => Math.max(20, b)); return; }
   if (r.hp.chariot <= 5 || r.hp.driver <= 5 || r.hp.beasts.every((b) => b <= 10)) wreck(r);
 }
 function wreck(r) {
@@ -1587,10 +1612,11 @@ let crowdExcite = 0;
 // Mack 2026-11-29: radio captions are hidden for now; the calls still run in the background
 // (kept in radioLog) so a text-to-speech voice can be hooked up later.
 const radioLog = [];
-const radio = makeRadio((line) => { if (line) { radioLog.push({ t: raceTime, who: line.who, text: line.text }); if (radioLog.length > 60) radioLog.shift(); } });
+const radio = PRACTICE ? { say() {}, tick() {}, quietFor() { return true; } } : makeRadio((line) => { if (line) { radioLog.push({ t: raceTime, who: line.who, text: line.text }); if (radioLog.length > 60) radioLog.shift(); } });
 const tok = (a, b) => ({ a: a?.house, b: b?.house, da: a?.name, db: b?.name, venue: opts.trackName?.split(' · ')[0], laps: totalLaps });
 const nearStandOf = (r) => { const ps = (((r.s + START_S) % LEN) + LEN) % LEN; return standRanges.some(([a, b]) => ps > a - 30 && ps < b + 30); };
 function cheer(strength, r, ooh) {
+  if (PRACTICE) return; // no audience
   crowdExcite = Math.min(1.5, crowdExcite + strength);
   if (!r || nearCam(r, 120) || nearStandOf(r)) Sound.cheer(clamp(strength, 0.2, 1), ooh);
 }
@@ -1936,6 +1962,7 @@ function hillGrip(p, v) { return p.cy ? clamp(1 + (v * v * p.cy) / G_ACC, 0.6, 1
 function bankGrip(p, lat) { return p.b ? -Math.sign(lat) * p.b * G_ACC * 1.2 : 0; }
 function stepRacer(r, inp, dt) {
   const p = tp(r.s + START_S), k = p.k;
+  if (r.sparring && r.hp.chariot < 100) { r.hp.chariot = Math.min(100, r.hp.chariot + 12 * dt); r.hp.driver = Math.min(100, r.hp.driver + 12 * dt); r.hp.beasts = r.hp.beasts.map((b) => Math.min(100, b + 12 * dt)); }
   r.ramCd = Math.max(0, r.ramCd - dt); r.hurtFlash = Math.max(0, r.hurtFlash - dt); r.wpnCd = Math.max(0, r.wpnCd - dt);
   if (r.wpnT > 0) { r.wpnT = Math.max(0, r.wpnT - dt); if (!r.wpnHit && r.wpnT <= WPN_SWING / 2) landStrike(r); }
   for (const a of r.abs) if (a.t > 0) a.t = Math.max(0, a.t - dt);
@@ -2836,12 +2863,13 @@ function updateAbilityHud() {
 function updateHUD() {
   const st = standings();
   const pos = st.indexOf(player) + 1;
+  $('posBox').style.display = PRACTICE ? 'none' : ''; $('board').style.display = PRACTICE ? 'none' : '';
   $('pos').textContent = pos; $('posSuf').textContent = ORD(pos);
   if (state === 'race' && pos < lastPos && raceTime > 2) Sound.beep(880, 0.08);
   lastPos = pos;
-  $('lap').textContent = ARENA ? (RESPAWN ? fmt(Math.max(0, ARENA_TIME - raceTime)).replace(/\.\d+$/, '') : racers.filter((x) => !x.wrecked).length + '/' + racers.length) : JOUST ? fmt(Math.max(0, JOUST_TIME - raceTime)).replace(/\.\d+$/, '') : Math.min(totalLaps, Math.max(1, player.lap + 1)) + '/' + totalLaps;
+  $('lap').textContent = PRACTICE ? String(player.lap + 1) : ARENA ? (RESPAWN ? fmt(Math.max(0, ARENA_TIME - raceTime)).replace(/\.\d+$/, '') : racers.filter((x) => !x.wrecked).length + '/' + racers.length) : JOUST ? fmt(Math.max(0, JOUST_TIME - raceTime)).replace(/\.\d+$/, '') : Math.min(totalLaps, Math.max(1, player.lap + 1)) + '/' + totalLaps;
   $('time').textContent = fmt(raceTime);
-  $('best').textContent = ARENA ? 'KILLS ' + (player.st.wrecks || 0) + (RESPAWN ? ' · DEATHS ' + (player.st.deaths || 0) : '') : 'BEST ' + fmt(player.best);
+  $('best').textContent = PRACTICE ? 'BEST ' + fmt(player.best) + (player.lastLap ? ' · LAST ' + fmt(player.lastLap) : '') : ARENA ? 'KILLS ' + (player.st.wrecks || 0) + (RESPAWN ? ' · DEATHS ' + (player.st.deaths || 0) : '') : 'BEST ' + fmt(player.best);
   $('spd').textContent = Math.round(player.v * 2.4);
   $('spdBar').style.width = clamp(player.v / 44, 0, 1) * 100 + '%';
   $('stamBar').style.width = player.stamina + '%';
@@ -2877,6 +2905,7 @@ function updateHUD() {
 }
 
 function onPlayerLap(lt) {
+  if (PRACTICE) { player.lastLap = lt; practiceLaps.push(+lt.toFixed(3)); big('LAP ' + fmt(lt) + (lt <= player.best ? ' · BEST' : ''), 1400); Sound.beep(660, 0.1); return; }
   if (player.lap === totalLaps - 1) { big('FINAL LAP', 1400); Sound.beep(660, 0.15); }
   else if (player.lap < totalLaps) big('LAP ' + fmt(lt), 1200);
 }
@@ -2897,8 +2926,9 @@ function kitLine(r) {
 function openIntro() {
   state = 'intro';
   setupRace();
-  $('introTitle').textContent = opts.title || 'Race day';
-  $('introSub').textContent = [opts.trackName, ARENA ? (RESPAWN ? 'Death Match with respawns: most kills in ' + ARENA_TIME / 60 + ' minutes' : 'Death Match: the last turnout standing wins') : JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), TOD !== 'day' && TOD !== 'cavern' ? TD.name : null, opts.weather && opts.weather !== 'Clear' ? (SNOW ? (WX.mud ? 'Blizzard' : 'Snow') : opts.weather) : null].filter(Boolean).join(' · ') + (ARENA ? '. No laps and no line: hunt them down. Ram with your beasts or your sides, strike as you pass, and break away when you are hurt.' : '') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
+  $('introTitle').textContent = PRACTICE ? (PRACTICE === 'combat' ? 'COMBAT PRACTICE' : 'HONORS PRACTICE') : opts.title || 'Race day';
+  if (PRACTICE) $('introSub').textContent = 'Practice Track · a solo run to test your build. Damage and fatigue are not kept. Laps run on until you end the practice from the pause menu.' + (PRACTICE === 'combat' ? ' Two sparring turnouts drift round slowly to try your weapons and rams on; they do not fight back.' : ' Clean racing rules: no weapons.');
+  else $('introSub').textContent = [opts.trackName, ARENA ? (RESPAWN ? 'Death Match with respawns: most kills in ' + ARENA_TIME / 60 + ' minutes' : 'Death Match: the last turnout standing wins') : JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), TOD !== 'day' && TOD !== 'cavern' ? TD.name : null, opts.weather && opts.weather !== 'Clear' ? (SNOW ? (WX.mud ? 'Blizzard' : 'Snow') : opts.weather) : null].filter(Boolean).join(' · ') + (ARENA ? '. No laps and no line: hunt them down. Ram with your beasts or your sides, strike as you pass, and break away when you are hurt.' : '') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
   $('introField').innerHTML = racers.map((r, i) => `<tr class="${r.player ? 'me' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${r.colors.p}"></span><span class="sw" style="background:${r.colors.s}"></span></td><td>${esc(r.house)}</td><td>${esc(r.name)}</td><td>${esc((SPECIES[r.species] || SPECIES.B01).label)}</td><td><span class="cond">${esc(kitLine(r))}</span></td></tr>`).join('');
   $('intro').classList.remove('hidden');
 }
@@ -2910,14 +2940,21 @@ function startRace() {
 }
 let lastBeep = 4;
 let pauseFocus = 0;
-function pauseOpts() { return [$('pauseResume'), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
+function pauseOpts() { return [$('pauseResume'), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
 function drawPause() { pauseOpts().forEach((el, i) => el.classList.toggle('focus', i === pauseFocus)); }
-function pauseChoose() { if (pauseFocus === 1 && opts.onConfigure) opts.onConfigure(); else setPause(false); }
+function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
 function setPause(on) {
   if (on && (state === 'race' || state === 'countdown')) { state = 'paused:' + state; pauseFocus = 0; drawPause(); $('pause').classList.remove('hidden'); Sound.set(Sound.rumble, 0); }
   else if (!on && state.startsWith('paused:')) { state = state.slice(7); $('pause').classList.add('hidden'); }
 }
 let saving = false, saved = false;
+// Practice: lap times in order. Ending the run shows them and hands back a result that changes nothing.
+const practiceLaps = [];
+function endPractice() { setPause(false); if (state === 'race') showResults(); }
+function practiceOutcome() {
+  const laps = practiceLaps.slice(), best = laps.length ? Math.min(...laps) : null;
+  return { version: 1, practice: { mode: PRACTICE, track: 'practice', laps, best, lapCount: laps.length, time: +raceTime.toFixed(2), kept: false } };
+}
 // What the career records: finishers in order, then wrecks, each with the
 // condition and fatigue the turnout ends on (never better than it started).
 function finalCondition(r) {
@@ -2928,6 +2965,7 @@ function finalCondition(r) {
   };
 }
 function outcome() {
+  if (PRACTICE) return practiceOutcome();
   const done = finishOrder.filter((r) => !r.wrecked).map((r) => ({ id: r.id, time: +Math.max(0.05, r.finishTime).toFixed(3), condition: finalCondition(r) }));
   const out = racers.filter((r) => r.wrecked).sort((a, b) => b.wreckProgress - a.wreckProgress)
     .map((r) => ({ id: r.id, status: 'Retired', progress: +r.wreckProgress.toFixed(4), time: +Math.max(0.05, r.wreckTime).toFixed(3), condition: finalCondition(r) }));
@@ -2962,6 +3000,15 @@ function joustCheck() {
 }
 function showResults() {
   state = 'results';
+  if (PRACTICE) {
+    const laps = practiceLaps, best = laps.length ? Math.min(...laps) : null, avg = laps.length ? laps.reduce((t, x) => t + x, 0) / laps.length : null;
+    $('resTitle').textContent = (PRACTICE === 'combat' ? 'COMBAT PRACTICE' : 'HONORS PRACTICE') + ' · DONE';
+    $('resTable').innerHTML = `<tr class="hd"><td>Lap</td><td class="n">Time</td><td class="n">Against best</td></tr>` + (laps.length ? laps.map((t, i) => `<tr class="${t === best ? 'me' : ''}"><td>${i + 1}</td><td class="n">${fmt(t)}</td><td class="n">${t === best ? 'BEST' : '+' + (t - best).toFixed(2)}</td></tr>`).join('') : '<tr><td colspan="3">No laps completed.</td></tr>');
+    $('resHigh').innerHTML = [best != null ? `<b>Best lap</b> ${fmt(best)}` : null, avg != null ? `<b>Average</b> ${fmt(avg)}` : null, `<b>Time on track</b> ${fmt(raceTime)}`, player.st.hits ? `<b>Hits landed</b> ${player.st.hits}` : null, player.st.passes ? `<b>Passes</b> ${player.st.passes}` : null, `<b>Your top pace</b> ${Math.round(player.st.top * 2.4)}`].filter(Boolean).join(' &middot; ');
+    $('results').classList.remove('hidden'); $('hud').classList.add('hidden');
+    submit();
+    return;
+  }
   // anyone still running gets an estimated time from their remaining distance
   if (ARENA) arenaStandings().forEach((r, i) => { if (!r.finished && !r.wrecked) { r.finished = true; r.finishTime = raceTime + 0.5 + i; finishOrder.push(r); } });
   else for (const r of racers) if (!r.finished && !r.wrecked) { r.finished = true; r.finishTime = raceTime + (totalLaps * LAP - r.s) / Math.max(12, r.v); finishOrder.push(r); }
@@ -2992,6 +3039,8 @@ function showResults() {
 $('introGo').addEventListener('click', () => { Sound.init(); startRace(); });
 $('pauseResume').addEventListener('click', () => setPause(false));
 $('pauseSetup').addEventListener('click', () => opts.onConfigure?.());
+$('pauseEnd').addEventListener('click', () => endPractice());
+if (PRACTICE) $('pauseEnd').classList.remove('hidden');
 if (opts.onConfigure) { $('pauseSetup').classList.remove('hidden'); $('pauseHelp').classList.add('hidden'); }
 $('resAction').addEventListener('click', resAction);
 
@@ -3096,7 +3145,7 @@ function tick(now) {
     player.wasWhip = player.whip;
     Sound.set(Sound.rumble, Math.min(0.35, player.v / 120));
     const ps = (((player.s + START_S) % LEN) + LEN) % LEN, nearStand = standRanges.some(([a, b]) => ps > a && ps < b);
-    Sound.set(Sound.crowd, (nearStand || ARENA ? 0.12 : 0.04) + (player.finished ? 0.1 : 0) + crowdExcite * 0.06);
+    Sound.set(Sound.crowd, PRACTICE ? 0 : (nearStand || ARENA ? 0.12 : 0.04) + (player.finished ? 0.1 : 0) + crowdExcite * 0.06);
   } else if (state === 'results' || state === 'intro') {
     Sound.set(Sound.crowd, 0.03); Sound.set(Sound.rumble, 0);
   }

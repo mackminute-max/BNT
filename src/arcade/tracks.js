@@ -4,7 +4,7 @@
 // dressing (biome and culture of the nation hosting the race).
 import {ovalPresets,circuitCatalog} from '../track/catalog.js';
 import {coursePresets,terrainProfiles} from '../track/course.js';
-import {SHORT_TRACKS,shortTrackShape} from './short-tracks.js';
+import {SHORT_TRACKS,shortTrackShape,practiceShape} from './short-tracks.js';
 
 // How each surface feels and looks in the arcade race.
 export const TERRAIN={
@@ -112,6 +112,7 @@ function coursePieces(def,surfaces){
 export function shapeFromSetup(setup){
  let course=setup?.course;
  if(isJoustSetup(setup)){const segs=course?.segments??[];return joustShape(terrainOf(setup.surfaces?.[segs[0]?.id]??segs[0]?.surface,segs[0]?.terrain&&TERRAIN[segs[0].terrain]?segs[0].terrain:'dirt'));}
+ if(course==='practice')return practiceShape(setup.surfaces?.all);
  if(typeof course==='string'&&course.startsWith('st-')){const sh=shortTrackShape(course,setup.surfaces?.all);if(sh)return sh;}
  if(typeof course==='string'){if(ovalPresets[course])return ovalPieces(setup,setup.surfaces);course=circuitCatalog[course]??coursePresets[course]??null;}
  if(course&&typeof course==='object'&&Array.isArray(course.segments)){const sh=coursePieces(course,setup.surfaces);if(Number.isFinite(setup.hills))sh.hills=setup.hills;if(setup.name)sh.name=setup.name;return sh;}
@@ -309,10 +310,12 @@ export const TEST_SHAPES=[
  ...Object.values(ovalPresets).map(o=>({id:o.id,label:o.name})),
  ...Object.values(circuitCatalog).map(c=>({id:c.id,label:c.name})),
  ...SHORT_TRACKS.map(t=>({id:t.id,label:t.name+' (new)'})),
+ {id:'practice',label:'Practice Track (solo dirt oval)'},
  {id:'mixed-rally',label:'Mixed-Terrain Rally'},{id:'technical-rally',label:'Technical Rally'},{id:'hill-rally',label:'Hill Country Rally (steeper hills)'},{id:'drag',label:'Drag Strip'},
 ];
 export function testSetup(shapeId,terrain){
  if(shapeId==='joust'){const shape={id:'joust-test',segments:[{id:'straight-0',terrain:terrain||'dirt'}]};return {course:shape,surfaces:{}};}
+ if(shapeId==='practice')return {course:'practice',surfaces:terrain?{all:terrain}:{}};
  if(shapeId.startsWith('st-'))return {course:shapeId,surfaces:terrain?{all:terrain}:{}};
  if(shapeId==='hill-rally'){const def=coursePresets['mixed-rally'];return {course:{...def,id:'hill-rally',name:'Hill Country Rally'},hills:RALLY_HILLS*2,name:'Hill Country Rally',surfaces:terrain?Object.fromEntries(def.segments.map(x=>[x.id,terrain])):{}};}
  if(shapeId==='drag'){const seg=(id,next)=>({id,length:300,tiles:38,turn:0,terrain:'dirt',next});return {course:{id:'drag',name:'Drag Strip',kind:'Rally',closed:false,segments:[seg('sector-0','sector-1'),seg('sector-1',null)]},surfaces:terrain?{'sector-0':terrain,'sector-1':terrain}:{}};}

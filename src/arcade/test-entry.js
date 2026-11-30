@@ -21,12 +21,13 @@ const DRIVERS=['Drik Thornfell','Halgar Ironwood','Gren Greyvale','Mara Coldbroo
 const SKILL=[['Easy',46,12],['Even',55,15],['Hard',66,13]];
 const PLAYER_LEVEL=[['Starter (all 50, a new career)',50,0],['Seasoned (about 62)',62,6],['Elite (about 75)',75,6]];
 const BOON_OPTS=[['','None'],...BOON_IDS.map(id=>[id,BOONS[id].name+' ('+BOONS[id].style+')'])];
-const WEAPON_OPTS=[['mace','Flail-mace (default)'],['lance','Lance (combat, either side)'],['sword','Sword (driver and beasts only)'],['javelin','Javelins (3, hold to aim)']];
+const WEAPON_OPTS=[['mace','Flail-mace (default)'],['lance','Lance (combat, either side)'],['sword','Sword (driver and beasts only)'],['javelin','Javelins (5, hold to aim)']];
 const OPTS=[
  {key:'look',label:'Look (T in race)',values:LOOK_IDS.map(id=>[id,LOOKS[id].name])},
  {key:'tod',label:'Time of day',values:[['random','Random'],...TIME_IDS.map(id=>[id,TIMES[id].name])]},
  {key:'format',label:'Race type',values:[['Pure','Honors Racing (clean: rams, no weapons)'],['Combat','Combat (weapons, wrecks)']]},
  {key:'track',label:'Track',values:[...TEST_SHAPES,...TEST_ARENAS].map(t=>[t.id,t.label])},
+ {key:'practice',label:'Practice mode (Practice Track)',values:[['honors','Honors Practice (clean racing)'],['combat','Combat Practice (weapons, rams, 2 sparring turnouts)']]},
  {key:'respawn',label:'Arena respawns',values:[[0,'Off (last one standing wins)'],[1,'On (3 minutes, most kills wins)']]},
  {key:'surface',label:'Surface',values:[['','Course default'],...Object.entries(TERRAIN).map(([k,t])=>[k,t.label])]},
  {key:'venue',label:'Venue',values:Object.entries(VENUES).map(([k,v])=>[k,v.label])},
@@ -61,7 +62,7 @@ const OPTS=[
  {key:'rivalBoons',label:'Rival Boons and abilities',values:[[0,'None'],[1,'Some (1-2 Boons, 1 ability)'],[2,'Many (3-5 Boons, 2-3 abilities)']]},
 ];
 const STORE='bnt-arcade-test-setup2';
-let cfg={respawn:0,item:'',weapon:'mace',rivalWeapon:'mace',ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',ability2:'',ability3:'',abTier:1,abUses:1,nerve:50,level:0,boon1:'',boon2:'',boon3:'',boonLv:1,boonRarity:'Common',rivalBoons:1};
+let cfg={practice:'honors',respawn:0,item:'',weapon:'mace',rivalWeapon:'mace',ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',ability2:'',ability3:'',abTier:1,abUses:1,nerve:50,level:0,boon1:'',boon2:'',boon3:'',boonLv:1,boonRarity:'Common',rivalBoons:1};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(cfg));}catch{}};
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -74,6 +75,12 @@ function makeRu(id,level,spread,cond=100){
  return {id,driver:{driving:v(),beastHandling:v(),combat:v(),awareness:v(),nerve:v(),condition:cond,strain:0,personality:randomPersonality()},
   beasts:[0,1].map(()=>({speed:v(),power:v(),agility:v(),endurance:v(),discipline:v(),toughness:v(),condition:cond,fatigue:cond<100?(100-cond)/2:0})),
   chariot:{stability:c,durability:c,protection:c,rollingEfficiency:c,maneuverability:c,condition:cond},equipment:{mass:0,combat:0}};
+}
+// the Practice Track is solo; Combat Practice adds two slow sparring turnouts to hit
+function practiceField(){
+ const all=entrants(),me=all.filter(e=>e.player);
+ if(cfg.practice!=='combat')return me;
+ return me.concat(all.filter(e=>!e.player).slice(0,2).map(e=>({...e,sparring:true,weapon:'mace',item:null,abilities:[],boons:[]})));
 }
 function entrants(){
  const [,lvl,spread]=SKILL[cfg.skill]??SKILL[1],[,plvl,pspread]=PLAYER_LEVEL[cfg.level]??PLAYER_LEVEL[0],list=[];
@@ -128,8 +135,8 @@ function setup(){
   // Arena Death Match: freeform ground, Combat rules; the surface follows the setting unless picked
   const arenaId=String(cfg.track).startsWith('arena-')?cfg.track.slice(6):null;
   const shape=arenaId?null:shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=arenaId?buildArena(arenaId,cfg.surface||(cfg.setting==='urban'?'stone':'dirt')):buildPath(shape);
-  const joust=path.kind==='Joust',arena=path.kind==='Arena';
-  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):entrants(),laps:path.closed?cfg.laps:1,format:joust||arena?'Combat':cfg.format,respawn:arena&&!!+cfg.respawn,weather:cfg.weather,title:arena?'Arena Death Match':joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:path.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:path.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
+  const joust=path.kind==='Joust',arena=path.kind==='Arena',practice=path.kind==='Practice';
+  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):practice?practiceField():entrants(),practice:practice?cfg.practice:undefined,laps:path.closed?cfg.laps:1,format:joust||arena?'Combat':cfg.format,respawn:arena&&!!+cfg.respawn,weather:cfg.weather,title:arena?'Arena Death Match':joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:path.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:path.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
    onFinish:async o=>{globalThis.__bntArcadeOutcome=o;return o;},onContinue:()=>location.reload(),onConfigure:()=>location.reload()});};
  const key=e=>{const k=e.key;
   if(k==='ArrowUp'||k==='w'){focus=(focus+OPTS.length)%(OPTS.length+1);draw();}

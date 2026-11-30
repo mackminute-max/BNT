@@ -91,3 +91,14 @@ export function concludeArcade(s,outcome){
  emit(s,'RACE_ENDED',[],{classification:classification(s),arcade:true});
  return s;
 }
+
+// A Practice Track run (Mack 2026-11-30) never reaches the career: it is a test of a build, and
+// damage and fatigue are not kept. The race hands back this note of lap times so management can
+// show them; this check only confirms the shape, and nothing is written to the career.
+export function validatePracticeOutcome(o){
+ if(!o||typeof o!=='object'||Array.isArray(o)||keys(o)!=='practice,version'||o.version!==ARCADE_OUTCOME_VERSION)throw Error('Invalid practice outcome');
+ const p=o.practice;
+ if(!p||typeof p!=='object'||!['honors','combat'].includes(p.mode)||p.track!=='practice'||!Array.isArray(p.laps)||!p.laps.every(t=>Number.isFinite(t)&&t>0)||p.kept!==false)throw Error('Invalid practice result');
+ return {mode:p.mode,laps:p.laps,best:p.laps.length?Math.min(...p.laps):null};
+}
+export const isPracticeOutcome=o=>!!o&&typeof o==='object'&&'practice' in o;
