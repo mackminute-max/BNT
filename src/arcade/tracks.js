@@ -128,7 +128,7 @@ export function buildPath(shape,width=26){
  const S=shape.scale??Math.min(SCALE_MAX,Math.max(SCALE_MIN,ARC_MIN/minR));
  const closed=!!shape.closed;
  const lay=lens=>{const segs=[];let x=0,z=0,h=0,s=0;
-  shape.pieces.forEach((p,i)=>{const len=lens[i],k=p.turn?p.turn/len:0,seg={s0:s,len,k,x,z,h,terrain:p.terrain,rise:p.rise||0,bank:p.bank||0,bridge:!!p.bridge};segs.push(seg);const e=at(seg,len);x=e.x;z=e.z;h=e.h;s+=len;});
+  shape.pieces.forEach((p,i)=>{const len=lens[i],k=p.turn?p.turn/len:0,seg={s0:s,len,k,x,z,h,terrain:p.terrain,rise:p.rise||0,bank:p.bank||0,bridge:!!p.bridge,foot:!!p.foot};segs.push(seg);const e=at(seg,len);x=e.x;z=e.z;h=e.h;s+=len;});
   return {segs,x,z,LEN:s};};
  // tight (short arcade) layouts also ease the widest sweepers in a little
  const base=shape.pieces.map(p=>{const l=p.len*S;if(!shape.tight||!p.turn)return l;const R=l/Math.abs(p.turn);return R>90?(90+(R-90)*0.55)*Math.abs(p.turn):l;});
@@ -172,7 +172,7 @@ export function buildPath(shape,width=26){
  // rally runout (Mack 2026-11-29): open tracks carry on past the finish, so the
  // race ends well before the road does
  const RUNOUT=closed||shape.kind==='Joust'?0:320;
- if(RUNOUT){const g=segs.at(-1),e=at(g,g.len);segs.push({s0:RACE_LEN,len:RUNOUT,k:0,x:e.x,z:e.z,h:e.h,terrain:g.terrain,rise:0,bank:0,bridge:false});}
+ if(RUNOUT){const g=segs.at(-1),e=at(g,g.len);segs.push({s0:RACE_LEN,len:RUNOUT,k:0,x:e.x,z:e.z,h:e.h,terrain:g.terrain,rise:0,bank:0,bridge:false,foot:false});}
  const LEN=RACE_LEN+RUNOUT;
  function at(g,u){
   if(!g.k)return {x:g.x+Math.cos(g.h)*u,z:g.z+Math.sin(g.h)*u,h:g.h};

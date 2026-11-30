@@ -5,7 +5,7 @@
 const PI=Math.PI;
 
 // A small banked circle: one long bend tilted inward, so it holds more speed than a flat one.
-function bankedCircle(R=62,bank=0.3,terrain='dirt'){
+function bankedCircle(R=80,bank=0.3,terrain='dirt'){
  const q=PI/2;
  return {kind:'Circuit',closed:true,scale:1,startS:R*q*0.5,pieces:[0,1,2,3].map(()=>({len:R*q,turn:q,terrain,bank}))};
 }
@@ -24,9 +24,52 @@ function figureEight(R=60,over=true,terrain='dirt',H=8){
  ]};
 }
 
+
+// ---- a small language for laying tracks out ------------------------------------------
+// S(len), L(deg, radius), R(deg, radius): a straight, a left bend, a right bend. Options:
+// t (surface), rise (units up over the piece), bank (tilt), bridge, foot (a footbridge over
+// the road). A layout is closed by stretching its straights the least it takes, so the
+// loop meets itself again.
+const S=(len,o={})=>({len,turn:0,free:true,...o});
+const L=(deg,r,o={})=>({len:r*Math.abs(deg)*PI/180,turn:deg*PI/180,...o});
+const R=(deg,r,o={})=>L(-deg,r,o);
+function endOf(ps){let x=0,z=0,h=0;for(const p of ps){const k=p.turn?p.turn/p.len:0;if(!k){x+=Math.cos(h)*p.len;z+=Math.sin(h)*p.len;}else{const h2=h-k*p.len;x+=-(Math.sin(h2)-Math.sin(h))/k;z+=(Math.cos(h2)-Math.cos(h))/k;h=h2;}}return{x,z,h};}
+function closeUp(ps,min=30){
+ ps=ps.map(p=>({...p}));
+ for(let it=0;it<30;it++){
+  const e=endOf(ps);if(Math.hypot(e.x,e.z)<0.01)break;
+  let a=0,b=0,c=0;const us=[];let h=0;
+  for(const p of ps){if(p.free&&p.len>min+0.01){us.push([p,Math.cos(h),Math.sin(h)]);a+=Math.cos(h)**2;b+=Math.cos(h)*Math.sin(h);c+=Math.sin(h)**2;}h-=p.turn;}
+  const det=a*c-b*b;let wx,wz;
+  if(Math.abs(det)>1e-9){wx=(c*-e.x-b*-e.z)/det;wz=(a*-e.z-b*-e.x)/det;}
+  else if(a>1e-9&&c<1e-9){wx=-e.x/a;wz=0;}else if(c>1e-9&&a<1e-9){wx=0;wz=-e.z/c;}else break;
+  for(const [p,ux,uz] of us)p.len=Math.max(min,p.len+ux*wx+uz*wz);
+ }
+ return ps;
+}
+function layout(t,pieces,o={}){
+ const ps=closeUp(pieces.map(p=>({...p,terrain:p.t||t})));
+ return {kind:'Circuit',closed:true,scale:1,startS:o.startS,pieces:ps.map(({free,t:_,...p})=>p)};
+}
+
+// The names and notes below are for the management layer's course list. Every one is a
+// short circuit (about 25 to 40 s a lap) and is meant to be driven: a few have hills or banks.
 export const SHORT_TRACKS=[
  {id:'st-sunken-bowl',name:'The Sunken Bowl',desc:'A small round bowl with steep earthen banks. The tilt holds you in, so you can stay on the reins far harder than on flat ground.',build:()=>bankedCircle()},
  {id:'st-crossed-bridges',name:'Crossed Bridges',desc:'A tight figure 8. The road climbs through the first loop and crosses over itself on a timber bridge, then drops back down to the start.',build:()=>figureEight()},
+ {id:'st-boneyard',name:'The Boneyard',desc:'Two bulbous hairpins pinched together in the middle, joined by long straights, with a footbridge over the back one. Brake early for the bulb, then fire out of it.',build:()=>layout('gravel',[S(260),L(240,40),R(60,30),S(260,{foot:true}),L(240,40),R(60,30)])},
+ {id:'st-switchback-row',name:'Switchback Row',desc:'A run of hairpins, left, right, left, up a hillside lane and back round. Keep the beasts fresh for the climb out of each turn.',build:()=>layout('dirt',[S(30),L(90,30),S(30),R(90,30),S(30),L(90,30),S(30),R(90,30),S(30),L(90,30),S(30),L(90,30),S(71),L(90,30),S(67),R(90,30),S(75),L(90,30),S(80),L(90,30)])},
+ {id:'st-sweeping-fields',name:'Sweeping Fields',desc:'Wide bends that open and tighten, with room to pass anywhere. The bend that opens up is the one to carry speed through.',build:()=>layout('dirt',[S(200),L(90,50),S(90),L(90,80),S(130),L(90,60),S(90),L(90,100)])},
+ {id:'st-chicane-run',name:'Chicane Run',desc:'Two long straights, each broken by a flick of a chicane, joined by wide turns. Take it clean or lose speed to the walls.',build:()=>layout('stone',[S(275),L(30,45),R(30,45),S(55),L(180,40),S(225),R(30,45),L(30,45),S(105),L(180,52.06)])},
+ {id:'st-double-apex',name:'Twin Apex Corner',desc:'A rounded square where the first corner has two apexes. Brake once, hold the inside through both, and you leave it fast.',build:()=>layout('dirt',[S(224),L(90,70),L(90,70),S(256),L(90,59),S(45),L(90,36),S(54)])},
+ {id:'st-brackish-oval',name:'Brackish Oval',desc:'A short, muddy oval beside the marsh. Everyone slides; the winner is whoever drives the line that is still firm.',build:()=>layout('mud',[S(300),L(180,42),S(300),L(180,42)])},
+ {id:'st-hippodrome-ring',name:'The Hippodrome Ring',desc:'A broad paved oval with long straights and wide, easy turns. Pure drafting: stay behind the leader and slingshot at the end.',build:()=>layout('stone',[S(280),L(180,60),S(280),L(180,60)])},
+ {id:'st-crosstown-dirt',name:'Crosstown Dirt',desc:'A dirt figure 8 with a level crossing in the middle. Whoever arrives at the crossing first owns it; Combat races get nasty here.',build:()=>figureEight(60,false,'dirt',0)},
+ {id:'st-camber-ridge',name:'Camber Ridge',desc:'A rounded rectangle over a ridge: a steady climb on one straight and a long drop on the other. Keep speed over the crest and the beasts will not light up.',build:()=>layout('dirt',[S(260,{rise:7}),L(90,40),S(70),L(90,40),S(260,{rise:-7}),L(90,40),S(70),L(90,40)],{startS:80})},
+ {id:'st-quarry-loop',name:'The Quarry',desc:'An L-shaped circuit cut into old quarry walls, with a rise through the middle and a tight right-hand kink at the bottom.',build:()=>layout('gravel',[S(200),L(90,40),S(150,{rise:5}),L(90,40),S(110,{rise:-5}),L(90,40),S(100),R(90,38),S(170),L(90,40),S(80),L(90,40)])},
+ {id:'st-velodrome',name:'The Velodrome',desc:'A steeply banked paved oval. The banks hold you in so hard that the fastest line is right up against the wall.',build:()=>layout('stone',[S(290),L(180,50,{bank:0.34}),S(290),L(180,50,{bank:0.34})])},
+ {id:'st-ravenspire-climb',name:'Ravenspire Climb',desc:'A hill circuit with a steep climb up one side and a fast drop down the other, joined by tight turns at the top and bottom.',build:()=>layout('gravel',[S(310,{rise:12}),L(180,34),S(310,{rise:-12}),L(180,34)],{startS:60})},
+ {id:'st-three-pillars',name:'Three Pillars',desc:'A rounded triangle with three even corners, each a little banked. A rhythm track: the same turn three times, and the third decides the lap.',build:()=>layout('dirt',[S(190),L(120,42,{bank:0.16}),S(190),L(120,42,{bank:0.16}),S(190),L(120,42,{bank:0.16})])},
 ];
 export const shortTrack=id=>SHORT_TRACKS.find(t=>t.id===id);
 export function shortTrackShape(id,terrain){

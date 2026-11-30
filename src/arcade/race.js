@@ -393,6 +393,7 @@ function buildWorld() {
   ribbon({ dA: -HALF - 0.2, dB: -HALF - 0.2, yA: 0, yB: 1.5, step: 4, color: (i) => (i % 2 ? wallA : wallB) });
   ribbon({ dA: -HALF - 0.2, dB: -HALF - 1.4, yA: 1.5, step: 4, color: () => VENUE.stone });
   if (HILLY) buildEarthworks();
+  buildFootbridges();
 
   // the tilt: a low painted partition between the two straights of the lists
   if (JOUST) for (const g of PATH.segs.filter((x) => !x.k)) {
@@ -422,6 +423,21 @@ function roadBelow(x, z, s) {
   const S = PATH.samples;
   for (let i = 0; i < S.length; i += 2) { const si = i * 2; let ds = Math.abs(si - s); if (PATH.closed) ds = Math.min(ds, LEN - ds); if (ds > 60 && Math.hypot(S[i] - x, S[i + 1] - z) < HALF + 4) return true; }
   return false;
+}
+// a footbridge over the road (scenery only): two stone abutments, a timber deck and rails,
+// high enough to drive under
+function buildFootbridges() {
+  for (const g of PATH.segs.filter((x) => x.foot)) {
+    const s = g.s0 + g.len / 2, p = tp(s), wood = M('#6b4a2c'), stone = M(VENUE.stone), span = TRACK.W + 14;
+    const root = new T.Group(); root.position.set(p.x, PY(s, 0), p.z); root.rotation.y = Math.atan2(-p.nz, p.nx);
+    for (const sd of [-1, 1]) {
+      const post = box(2.4, 8, 2.4, stone); post.position.set(sd * (HALF + 3.4), 4, 0); root.add(post);
+      const ramp = box(5, 0.5, 2.2, wood); ramp.position.set(sd * (HALF + 7), 5.6, 0); ramp.rotation.z = sd * -0.5; root.add(ramp);
+    }
+    const deck = box(span - 6, 0.5, 2.6, wood); deck.position.set(0, 8.1, 0); root.add(deck);
+    for (const z of [-1.2, 1.2]) { const rail = box(span - 6, 0.9, 0.18, wood); rail.position.set(0, 8.8, z); root.add(rail); }
+    scene.add(root); statics.push(root);
+  }
 }
 function buildEarthworks() {
   const bank = new T.Color(BIOME.verge).multiplyScalar(0.78).getStyle(), bank2 = new T.Color(BIOME.ground).multiplyScalar(0.85).getStyle();
