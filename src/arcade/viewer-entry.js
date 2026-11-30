@@ -10,7 +10,7 @@ class CareerRPC {
 }
 
 async function main(){
- const rpc=new CareerRPC(),p=await rpc.call('read'),d=p.display??{};
+ const rpc=new CareerRPC(),p=await rpc.call('read'),d=p.display??{};globalThis.__bntPacket=p;
  const shape=shapeFromSetup(p.setup),nation=d.arcade?.$venue?.nationId;
  const view={tick:p.frames.at(-1).tick,time:p.frames.at(-1).time};
  globalThis.__bntArcade=startArcade({

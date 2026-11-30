@@ -11,7 +11,14 @@ const near=(a,b)=>{const c=h=>[1,3,5].map(i=>parseInt(String(h).slice(i,i+2),16)
 const num=(v,d=50)=>Number.isFinite(Number(v))?Number(v):d;
 const mean=(list,k)=>list.length?list.reduce((t,b)=>t+num(b?.[k]),0)/list.length:50;
 // Starting condition and the ratings that matter when turnouts collide.
-function fight(ru){
+// the career's Active Abilities (sim ids, levels 1-3) as arcade abilities, one use each
+const AB_MAP={'thunder-burst':'thunder','second-wind':'secondwind',brace:'brace','perfect-line':'perfectline','savage-assault':'savage','absolute-focus':'focus','catch-breath':'breath','steady-team':'steady'};
+export function careerAbilities(pc){
+ const list=pc?.abilities??(pc?.abilityId?[{id:pc.abilityId,level:1}]:[]);
+ return list.map(a=>({id:AB_MAP[a?.id],tier:Math.max(1,Math.min(3,Math.round(Number(a?.level)||1))),uses:1})).filter(a=>a.id).slice(0,3);
+}
+export const careerBoons=e=>(e?.boons??[]).map(b=>({id:b.id,level:b.level,rarity:b.rarity}));
+export function fight(ru){
  const beasts=ru.beasts??[];
  return {start:{driver:num(ru.driver?.condition,100),chariot:num(ru.chariot?.condition,100),beasts:beasts.map(b=>({condition:num(b.condition,100),fatigue:num(b.fatigue,0)}))},
   endurance:mean(beasts,'endurance'),toughness:mean(beasts,'toughness'),combat:num(ru.driver?.combat)+num(ru.equipment?.combat,0)*0.2,protection:num(ru.chariot?.protection),
@@ -30,7 +37,8 @@ export function arcadeField(packet){
   return {id,player:isPlayer,house:entry.trackName??entry.stableName??entry.label??('Rival '+(i+1)),name:x.driver??(isPlayer?d.driverName:null)??'Driver',
    colors,species:SPECIES.includes(x.species)?x.species:'B01',
    ancestry:ANCESTRIES.includes(x.ancestry)?x.ancestry:ANCESTRIES[hash('a:'+id)%ANCESTRIES.length],sex:x.sex==='female'||x.sex==='male'?x.sex:(hash('s:'+id)%2?'female':'male'),
-   emblem:EMBLEMS.includes(x.emblem)?x.emblem:EMBLEMS[hash('e:'+(entry.stableName??id))%EMBLEMS.length],coat:hash('c:'+id)%3,chariot:chariotKind(e.ru.chariot),handling:arcadeHandling(e.ru,mean),...fight(e.ru)};
+   emblem:EMBLEMS.includes(x.emblem)?x.emblem:EMBLEMS[hash('e:'+(entry.stableName??id))%EMBLEMS.length],coat:hash('c:'+id)%3,chariot:chariotKind(e.ru.chariot),handling:arcadeHandling(e.ru,mean),...fight(e.ru),
+   abilities:careerAbilities(e.progressionContext),boons:careerBoons(e.endowments)};
  });
 }
 

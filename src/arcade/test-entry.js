@@ -6,13 +6,20 @@ import {ABILITIES,ABILITY_IDS,TIER_NAMES} from './abilities.js';
 import {LOOKS,LOOK_IDS,TIMES,TIME_IDS} from './look.js';
 import {ANCESTRIES,ANCESTRY_IDS,EMBLEM_IDS} from './people.js';
 import {settingFor} from './venues.js';
+import {arcadeHandling,fieldMean} from './handling.js';
+import {fight} from './field.js';
+import {BOONS,BOON_IDS,boonLabel,randomBoons} from './boons.js';
+import {randomPersonality} from './strategies.js';
 import {buildPath,shapeFromSetup,testSetup,TEST_SHAPES,TERRAIN,VENUES} from './tracks.js';
 
 const SPECIES=[['B01','Horse'],['B02','Storm Elk'],['B03','Crown Boar'],['B04','Meadowstrider'],['B05','Racing Ram'],['B06',"Grun'Jho"],['B07','Dire Wolf'],['B08','Wingless Drake'],['B09','Sunhorn']];
 const COLOURS=[['Royal purple','#5e2b82','#f0b030'],['Blood red','#7a1f1f','#d8c070'],['Deep blue','#1f3f7a','#e6dcc4'],['Forest','#2f5a2a','#c08a45'],['Teal','#16756e','#eadfc8'],['Amber','#c8781e','#1b1b1b'],['Black','#2a2a2a','#c0241e'],['Sky','#3c6a8a','#f0d070']];
 const HOUSES=['Ironwatch','Stormriders','Wayfarers','Red Lantern','Ashgate','Grey Wardens','Sunreach','Hollow Crown'];
 const DRIVERS=['Drik Thornfell','Halgar Ironwood','Gren Greyvale','Mara Coldbrook','Oskar Vane','Tilde Rook','Bram Ashby','Yselle Marr'];
-const SKILL=[['Easy',-8],['Even',0],['Hard',8]];
+// rival fields: the spread of ratings the career deals out (a first Series runs about 55 +/- 15)
+const SKILL=[['Easy',46,12],['Even',55,15],['Hard',66,13]];
+const PLAYER_LEVEL=[['Starter (all 50, a new career)',50,0],['Seasoned (about 62)',62,6],['Elite (about 75)',75,6]];
+const BOON_OPTS=[['','None'],...BOON_IDS.map(id=>[id,BOONS[id].name+' ('+BOONS[id].style+')'])];
 const OPTS=[
  {key:'look',label:'Look (T in race)',values:LOOK_IDS.map(id=>[id,LOOKS[id].name])},
  {key:'tod',label:'Time of day',values:[['random','Random'],...TIME_IDS.map(id=>[id,TIMES[id].name])]},
@@ -32,35 +39,56 @@ const OPTS=[
  {key:'chariot',label:'Your chariot',values:[['basic','Basic'],['speed','Speed'],['combat','Combat']]},
  {key:'emblem',label:'Your emblem',values:EMBLEM_IDS.map(e=>[e,e[0].toUpperCase()+e.slice(1)])},
  {key:'colour',label:'Your colours',values:COLOURS.map(([n],i)=>[i,n])},
- {key:'condition',label:'Your turnout',values:[[100,'Fresh'],[75,'Worn'],[45,'Battered']]},
+ {key:'level',label:'Your turnout ratings',values:PLAYER_LEVEL.map(([n],i)=>[i,n])},
+ {key:'condition',label:'Your turnout condition',values:[[100,'Fresh'],[75,'Worn'],[45,'Battered']]},
  {key:'nerve',label:'Your driver\'s nerve',values:[[25,'Shaky'],[50,'Steady'],[80,'Iron']]},
- {key:'ability',label:'Your ability',values:[['','None'],...ABILITY_IDS.map(id=>[id,ABILITIES[id].name])]},
+ {key:'ability',label:'Your ability 1',values:[['','None'],...ABILITY_IDS.map(id=>[id,ABILITIES[id].name])]},
+ {key:'ability2',label:'Your ability 2',values:[['','None'],...ABILITY_IDS.map(id=>[id,ABILITIES[id].name])]},
+ {key:'ability3',label:'Your ability 3',values:[['','None'],...ABILITY_IDS.map(id=>[id,ABILITIES[id].name])]},
  {key:'abTier',label:'Ability tier',values:[1,2,3].map(n=>[n,TIER_NAMES[n-1]])},
- {key:'abUses',label:'Ability uses',values:[1,2,3].map(n=>[n,String(n)])},
+ {key:'abUses',label:'Uses of each ability',values:[1,2,3].map(n=>[n,String(n)])},
+ {key:'boon1',label:'Your Boon 1',values:BOON_OPTS},
+ {key:'boon2',label:'Your Boon 2',values:BOON_OPTS},
+ {key:'boon3',label:'Your Boon 3',values:BOON_OPTS},
+ {key:'boonLv',label:'Boon level',values:[1,2,3,4].map(n=>[n,['I','II','III','IV'][n-1]])},
+ {key:'boonRarity',label:'Boon rarity',values:['Common','Rare','Epic'].map(r=>[r,r])},
+ {key:'rivalBoons',label:'Rival Boons and abilities',values:[[0,'None'],[1,'Some (1-2 Boons, 1 ability)'],[2,'Many (3-5 Boons, 2-3 abilities)']]},
 ];
 const STORE='bnt-arcade-test-setup2';
-let cfg={ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',abTier:1,abUses:1,nerve:50};
+let cfg={ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',ability2:'',ability3:'',abTier:1,abUses:1,nerve:50,level:0,boon1:'',boon2:'',boon3:'',boonLv:1,boonRarity:'Common',rivalBoons:1};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(cfg));}catch{}};
 const rnd=(a,b)=>a+Math.random()*(b-a);
 
+const clampN=(v,a,b)=>Math.max(a,Math.min(b,v));
+// a turnout as the career deals it out: driver, two beasts and a chariot, with ratings
+// around a level (the same ratings the career race reads)
+function makeRu(id,level,spread,cond=100){
+ const v=()=>Math.round(clampN(level+rnd(-spread,spread),15,95)),c=v();
+ return {id,driver:{driving:v(),beastHandling:v(),combat:v(),awareness:v(),nerve:v(),condition:cond,strain:0,personality:randomPersonality()},
+  beasts:[0,1].map(()=>({speed:v(),power:v(),agility:v(),endurance:v(),discipline:v(),toughness:v(),condition:cond,fatigue:cond<100?(100-cond)/2:0})),
+  chariot:{stability:c,durability:c,protection:c,rollingEfficiency:c,maneuverability:c,condition:cond},equipment:{mass:0,combat:0}};
+}
 function entrants(){
- const bias=SKILL[cfg.skill]?.[1]??0,list=[];
+ const [,lvl,spread]=SKILL[cfg.skill]??SKILL[1],[,plvl,pspread]=PLAYER_LEVEL[cfg.level]??PLAYER_LEVEL[0],list=[];
  const pc=COLOURS[cfg.colour]??COLOURS[0],cond=cfg.condition;
+ const pru=makeRu('P',plvl,pspread,cond);pru.driver.nerve=cfg.nerve;
+ const rrus=Array.from({length:cfg.rivals},(_,i)=>makeRu('R'+i,lvl,spread));
+ const mean=fieldMean([pru,...rrus]);
+ const abil=[cfg.ability,cfg.ability2,cfg.ability3].filter((id,i,a)=>id&&ABILITIES[id]&&a.indexOf(id)===i).map(id=>({id,tier:cfg.abTier,uses:cfg.abUses}));
+ const boons=[cfg.boon1,cfg.boon2,cfg.boon3].filter((id,i,a)=>id&&BOONS[id]&&a.indexOf(id)===i).map(id=>({id,level:cfg.boonLv,rarity:cfg.boonRarity}));
  list.push({id:'P',player:true,house:'Your stable',name:'Your driver',colors:{p:pc[1],s:pc[2]},species:cfg.species,coat:+cfg.coat,chariot:cfg.chariot,ancestry:cfg.ancestry,sex:cfg.sex,emblem:cfg.emblem,
-  handling:{top:40,accel:14,grip:18,steer:1,pace:0.97,aggro:0.5},
-  start:{driver:cond,chariot:cond,beasts:[{condition:cond,fatigue:100-cond>0?(100-cond)/2:5},{condition:cond,fatigue:100-cond>0?(100-cond)/2:5}]},
-  endurance:50,combat:55,protection:50,toughness:50,nerve:cfg.nerve,ability:cfg.ability?{id:cfg.ability,tier:cfg.abTier,uses:cfg.abUses}:null});
+  handling:arcadeHandling(pru,mean),...fight(pru),personality:null,abilities:abil,boons});
  const colours=COLOURS.filter((_,i)=>i!==cfg.colour);
- for(let i=0;i<cfg.rivals;i++){
-  const c=colours[i%colours.length],lvl=bias+rnd(-6,6);
-  list.push({id:'R'+i,player:false,house:HOUSES[i],name:DRIVERS[i],colors:{p:c[1],s:c[2]},species:SPECIES[Math.floor(Math.random()*SPECIES.length)][0],ancestry:ANCESTRY_IDS[Math.floor(Math.random()*ANCESTRY_IDS.length)],sex:Math.random()<0.5?'male':'female',emblem:EMBLEM_IDS[Math.floor(Math.random()*EMBLEM_IDS.length)],coat:Math.floor(Math.random()*3),chariot:['basic','speed','combat'][Math.floor(Math.random()*3)],
-   handling:{top:+(40+lvl*0.14).toFixed(2),accel:+(14+lvl*0.1).toFixed(2),grip:+(18+lvl*0.08).toFixed(2),steer:1,pace:+(0.95+lvl*0.003).toFixed(3),aggro:+rnd(0.25,0.8).toFixed(2)},
-   start:{driver:100,chariot:100,beasts:[{condition:100,fatigue:5},{condition:100,fatigue:5}]},
-   nerve:Math.round(rnd(25,85)),endurance:50+lvl,combat:Math.round(50+lvl+rnd(-10,10)),protection:Math.round(50+rnd(-10,10)),toughness:50+lvl,
-   // rivals carry a random ability; harder rivals have better tiers
-   ability:{id:ABILITY_IDS[Math.floor(Math.random()*ABILITY_IDS.length)],tier:Math.max(1,Math.min(3,cfg.skill+Math.round(rnd(0,1)))),uses:1}});
- }
+ rrus.forEach((ru,i)=>{
+  const c=colours[i%colours.length],rb=+cfg.rivalBoons;
+  // rivals carry Boons and abilities like the career's rival loadouts; harder fields have better tiers
+  const nAb=rb===0?0:rb===1?1:2+(Math.random()<0.5?1:0),ids=ABILITY_IDS.slice().sort(()=>Math.random()-0.5).slice(0,nAb);
+  list.push({id:ru.id,player:false,house:HOUSES[i],name:DRIVERS[i],colors:{p:c[1],s:c[2]},species:SPECIES[Math.floor(Math.random()*SPECIES.length)][0],ancestry:ANCESTRY_IDS[Math.floor(Math.random()*ANCESTRY_IDS.length)],sex:Math.random()<0.5?'male':'female',emblem:EMBLEM_IDS[Math.floor(Math.random()*EMBLEM_IDS.length)],coat:Math.floor(Math.random()*3),chariot:['basic','speed','combat'][Math.floor(Math.random()*3)],
+   handling:arcadeHandling(ru,mean),...fight(ru),
+   abilities:ids.map(id=>({id,tier:Math.max(1,Math.min(3,cfg.skill+Math.round(rnd(0,1)))),uses:1})),
+   boons:rb===0?[]:randomBoons(rb===1?1+Math.floor(Math.random()*2):3+Math.floor(Math.random()*3),cfg.skill)});
+ });
  // shuffle the grid
  for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}
  return list;
@@ -87,7 +115,7 @@ function setup(){
   ${OPTS.map((o,i)=>`<div class="row${focus===i?' focus':''}" data-i="${i}"><span>${o.label}</span><span><span class="a">&#9664;</span><span class="v">${label(o)}</span><span class="a">&#9654;</span></span></div>`).join('')}
   <div class="row go${focus===OPTS.length?' focus':''}" data-i="${OPTS.length}">TO THE GATE!</div>
   <div class="help">Test page only: nothing is saved to a career. Up/down or d-pad to choose, left/right to change, Enter or A to race.<br>
-  <b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat) &middot; LB / RB ram &middot; Y ability &middot; D-pad up/down strategy (offensive / defensive) &middot; Back (View) camera &middot; Start pause<br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; F ability &middot; 1 / 2 strategy &middot; C camera &middot; T look &middot; Esc pause</div></div>`;};
+  <b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat) &middot; LB / RB ram &middot; Y ability (hold Y: next ability) &middot; D-pad up/down strategy (offensive / defensive) &middot; Back (View) camera &middot; Start pause<br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; F ability (G: next) &middot; 1 / 2 strategy &middot; C camera &middot; T look &middot; Esc pause</div></div>`;};
  const change=(i,dir)=>{const o=OPTS[i];if(!o)return;const k=o.values.findIndex(([v])=>v===cfg[o.key]);cfg[o.key]=o.values[(Math.max(0,k)+dir+o.values.length)%o.values.length][0];save();draw();};
  let done=false;
  const go=()=>{if(done)return;done=true;save();removeEventListener('keydown',key);el.remove();

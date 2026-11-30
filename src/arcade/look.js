@@ -43,8 +43,9 @@ export const TIMES = {
     sky: { mix: 0.75, cols: ['#5a6fb4', '#f0a6b4', '#ffd2a0'] }, fog: { col: '#e8b8b8', mix: 0.55 }, grade: { gain: '#ffe8e0', sat: 0.95, bright: 1 },
   },
   dusk: {
-    name: 'Dusk', sunDir: [-0.8, 0.24, 0.3], sun: ['#ff9a52', 0.95], hemi: ['#ffb68a', '#3a2440', 0.85],
-    sky: { mix: 0.82, cols: ['#2c2a6a', '#c8507a', '#ffa04a'] }, fog: { col: '#c46a5a', mix: 0.6 }, grade: { gain: '#ffd8b8', sat: 1.05, bright: 0.97 },
+    // Mack 2026-11-29: the same warm hue, toned down (softer sky and haze, a paler sun, a lighter grade)
+    name: 'Dusk', sunDir: [-0.8, 0.3, 0.3], sun: ['#ffb684', 1.05], hemi: ['#ffcfb0', '#3e3044', 0.92],
+    sky: { mix: 0.6, cols: ['#46508a', '#d08890', '#ffc082'] }, fog: { col: '#d29a88', mix: 0.42 }, grade: { gain: '#ffeadc', sat: 1.0, bright: 0.99 },
   },
   night: {
     name: 'Night', sunDir: [0.35, 0.7, -0.4], sun: ['#9ab8ff', 0.5], hemi: ['#5a74b8', '#1a1830', 0.75],
