@@ -153,6 +153,9 @@ const wrapA = (a) => ((((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI
 // The lance: held lowered (X or B) it reaches diagonally over the partition and drains
 // stamina like the whip. Couched just before the meeting it takes the rider; held down
 // too long the tip sags and takes the beasts instead.
+// The Combat lance (Mack 2026-11-30) works like the joust's: held lowered to either side (X or B),
+// angled forward, it drains stamina and strikes whatever its tip meets.
+const CL_ANGLE = 0.62, CL_DRAIN = 12, CL_CD = 1.1;
 const LANCE_LEN = 8, COMBAT_LANCE_LEN = 5, LANCE_ANGLE = 0.96, LANCE_DRAIN = 16, LANCE_COUCH = 0.7;
 const LANCE_FWD = Math.cos(LANCE_ANGLE) * (LANCE_LEN - 0.8), LANCE_SIDE = Math.sin(LANCE_ANGLE) * (LANCE_LEN - 0.8) + 2.4;
 const mixColor = (a, b, t) => new T.Color(a).lerp(new T.Color(b), t).getStyle();
@@ -1429,7 +1432,7 @@ function aiTail(r, steer, throttle, brake, whip, kA, lastLap) {
   }
   // and swing the weapon at anyone in reach, more often with a good fighter aboard
   let wpnLeft = false, wpnRight = false;
-  let lance = false;
+  let lance = false, holdL = false, holdR = false;
   if (JOUST && r.ai && !r.finished) {
     // one decision per pass: a skilled jouster commits to the lance more often, and lowers it in time
     const o = racers.find((x) => x !== r && !x.wrecked), dist = o ? Math.hypot(o.wx - r.wx, o.wz - r.wz) : 999;
@@ -1439,6 +1442,18 @@ function aiTail(r, steer, throttle, brake, whip, kA, lastLap) {
     if (coming && !r.passSeen) { r.passSeen = true; r.passStrike = Math.random() < clamp(0.6 + (r.combat - 50) / 100 + P.ag * 0.1, 0.3, 0.95); }
     if (!coming) r.passSeen = false;
     lance = coming && r.passStrike;
+  } else if (COMBAT() && r.weapon === 'lance' && !r.finished && r.ai) {
+    // lower the lance toward a rival coming into its reach; good fighters commit more and hold it
+    // through the pass, everyone lets it up again to save stamina once nobody is near
+    let side = 0;
+    if (raceTime > 4 && r.stamina > (r.clance > 0 ? 6 : 22)) for (const o of racers) {
+      if (o === r || o.wrecked || o.wx === undefined || r.wx === undefined || ((r.clCd || {})[o.id] || 0) > raceTime + 0.3) continue;
+      const ex = o.wx - r.wx, ez = o.wz - r.wz, f = ex * r.dx + ez * r.dz, l = ex * r.dz - ez * r.dx;
+      if (f > -2 && f < 9 && Math.abs(l) > 1.4 && Math.abs(l) < 6.5) { side = Math.sign(l); break; }
+    }
+    if (side && side !== r.clWant) { r.clWant = side; r.clGo = Math.random() < clamp(0.35 + (r.combat - 50) / 100 + P.ag * 0.2, 0.15, 0.9) * prey(r, racers.find((o) => o !== r) || r) * AI.attack; }
+    if (!side) r.clWant = 0;
+    holdL = !!(side > 0 && r.clGo); holdR = !!(side < 0 && r.clGo);
   } else if (COMBAT() && !r.finished && r.ai && raceTime > 4 && r.wpnCd <= 0 && r.stamina > 25) {
     const chance = (0.2 + r.aggro * 0.5) * (1 + (r.combat - 50) / 100) * AI.attack * (ARENA ? 2.2 : 1) * STEP, L = strikeTarget(r, 1), R = strikeTarget(r, -1);
     if (L && Math.random() < chance * prey(r, L)) wpnLeft = true;
@@ -1472,7 +1487,7 @@ function aiTail(r, steer, throttle, brake, whip, kA, lastLap) {
     }
   }
   const item = !!r.item && !r.itemUsed && (r.item === 'potion' ? r.hp.driver < 50 : r.item === 'salve' ? Math.min(...r.hp.beasts) < 50 : lastLap && r.v > 10 && kA === 0);
-  return { item, steer, throttle, brake, whip, ramLeft, ramRight, wpnLeft, wpnRight, ability, strategy, lance };
+  return { item, steer, throttle, brake, whip, ramLeft, ramRight, wpnLeft, wpnRight, ability, strategy, lance, holdL, holdR };
 }
 // where o is as seen from r: f ahead along r's heading, l to r's left. On a track that is
 // just the gap along it and across it; in an arena it turns with r's heading.
@@ -1713,7 +1728,7 @@ const WPN_SWING = 0.32, WPN_COST = 10, WPN_REACH = 1.5;
 // Damage here is before the blow's usual rating, protection and Boon scaling.
 const WEAPONS = {
   mace: { name: 'Mace', dmg: 6.5, reach: 1.5, side: 5.5, cost: 10, sp: 0.05 },
-  lance: { name: 'Lance', dmg: 8.5, reach: 2.6, side: 6.5, cost: 12, sp: 0 },
+  lance: { name: 'Lance', dmg: 5.5, reach: 2.6, side: 3.6, cost: 12, sp: 0, held: true },
   sword: { name: 'Sword', dmg: 7.5, reach: 0.7, side: 4.4, cost: 8, sp: 0, rear: { driver: 1, beasts: 0, chariot: 0 }, front: { driver: 0, beasts: 1, chariot: 0 } },
   javelin: { name: 'Javelins', dmg: 13.5, cost: 5, split: { driver: 0.5, beasts: 0.5, chariot: 0 } },
 };
@@ -1748,6 +1763,43 @@ function stepLance(r, inp, dt) {
   if (!r.lanceHit && r.lance > 0.8 && f < LANCE_FWD + 1.2 && f > -2 && side < LANCE_SIDE) { r.lanceHit = true; landLance(r, o, r.lanceHeld > LANCE_COUCH ? 'front' : 'rear'); }
   else if (!r.lanceHit && f < -2) r.lanceHit = true; // passed without a strike
 }
+// the Combat lance: lowered to one side while X (left) or B (right) is held. Changing sides
+// raises it first. The tip strikes the first rival it meets (each one no more than once a
+// second), then is knocked back up; it also glances off walls.
+function lanceTip(r) {
+  const side = r.clDir || 1, fwd = 0.25 + Math.cos(CL_ANGLE) * COMBAT_LANCE_LEN, lat = side * (0.6 + Math.sin(CL_ANGLE) * COMBAT_LANCE_LEN);
+  return { x: r.wx + r.dx * fwd + r.dz * lat, z: r.wz + r.dz * fwd - r.dx * lat, fwd, lat };
+}
+function stepCombatLance(r, inp, dt) {
+  const want = r.wrecked || r.finished || r.stamina <= 0.5 ? 0 : inp.holdL ? 1 : inp.holdR ? -1 : 0;
+  if (want && (want === r.clDir || !(r.clance > 0))) { r.clDir = want; r.clance = Math.min(1, (r.clance || 0) + 4 * dt); }
+  else r.clance = Math.max(0, (r.clance || 0) - 3 * dt);
+  r.clHeld = r.clance >= 1 ? (r.clHeld || 0) + dt : 0;
+  if (want && r.clance > 0) r.stamina = Math.max(0, r.stamina - CL_DRAIN * WX_DRAIN * (abOn(r, 'secondwind') ? 0.5 : 1) * r.mods.drain * dt);
+  if (r.clance < 0.8 || r.wx === undefined) return;
+  const t = lanceTip(r);
+  // a wall or an obstacle knocks the tip up
+  const wall = ARENA ? ARENA.free(t.x, -t.z) > 0 : Math.abs(r.d + t.fwd * Math.sin(r.a) + t.lat * Math.cos(r.a)) > HALF + 0.4;
+  if (wall) { r.clance = 0.35; r.stamina = Math.max(0, r.stamina - 2); if (nearCam(r)) for (let n = 0; n < 4; n++) poolEmit(GLOW, t.x, 1.4, t.z, rand(-3, 3), rand(1, 4), rand(-3, 3), pick(SPARK), 0.3, 0.8); if (r === player) Sound.burst(900, 'bandpass', 0.06, 0.3); return; }
+  r.clCd = r.clCd || {};
+  for (const o of racers) {
+    if (o === r || o.wrecked || o.wx === undefined || (r.clCd[o.id] || 0) > raceTime || (ARENA && o.spawnT > 0)) continue;
+    const ex = t.x - o.wx, ez = t.z - o.wz, f = ex * o.dx + ez * o.dz, l = ex * o.dz - ez * o.dx;
+    if (f > ZONE.rear[0] - 0.3 && f < ZONE.front[1] && Math.abs(l) < 1.45) { landCombatLance(r, o, f >= ZONE.front[0], t); break; }
+  }
+}
+function landCombatLance(att, def, front, t) {
+  // a lance thrust in from behind or as you close up hits harder; a freshly lowered (couched) lance too
+  const closing = Math.max(0, att.v - def.v * (att.dx * def.dx + att.dz * def.dz)), couched = att.clHeld < LANCE_COUCH;
+  const dmg = Math.max(2, (WEAPONS.lance.dmg + (att.combat - 50) * 0.12 + closing * 0.35 + (couched ? 2.5 : 0)) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * (abOn(att, 'savage') ? 1.2 : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
+  const split = front ? HIT.weaponFront : HIT.weaponRear, dir = att.clDir || 1;
+  att.st.hits++; att.st.dealt += dmg;
+  onHit(att, def, 'weapon', dmg);
+  hurt(def, 'driver', dmg * split.driver, dir, 'weapon'); hurt(def, 'beasts', dmg * split.beasts, dir, 'weapon'); hurt(def, 'chariot', dmg * split.chariot, dir, 'weapon');
+  def.a += dir * 0.05; att.clCd[def.id] = raceTime + CL_CD; att.clance = 0.45;
+  if (nearCam(att) || nearCam(def)) for (let n = 0; n < 10; n++) emit(t.x, 1.6, t.z, rand(-4, 4), rand(2, 5), rand(-4, 4), pick(['#9e1b1b', '#c0241e', '#ffe070', '#9da1a8']), 0.5, 0.5);
+  if (att === player || def === player) { Sound.thump(0.75); Sound.burst(2200, 'highpass', 0.09, 0.6); rumble(0.7, 0.5, 160); if (def === player) shake = Math.max(shake, 0.6); }
+}
 function landLance(att, def, zone) {
   const dmg = Math.max(2, (6.5 + (att.combat - 50) * 0.12 + (att.v + def.v) * 0.14) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * JOUST_BLOW * (abOn(att, 'savage') ? 1.2 : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
   const split = zone === 'front' ? HIT.weaponFront : HIT.weaponRear, dir = 1;
@@ -1759,6 +1811,7 @@ function landLance(att, def, zone) {
 }
 function startStrike(r, dir) {
   if (r.weapon === 'javelin') { if (r.ai) throwJav(r, dir); return; } // a player's throw is made on release
+  if (r.weapon === 'lance' && !JOUST) return; // the Combat lance is held, not swung
   if (!COMBAT() || JOUST || r.wrecked || r.finished || r.wpnCd > 0 || r.wpnT > 0 || r.stamina < wOf(r).cost) return;
   r.wpnT = WPN_SWING; r.wpnDir = dir; r.wpnHit = false; r.wpnCd = JOUST ? 1.2 : r === player ? 1.4 : rand(1.6, 2.8);
   r.stamina -= wOf(r).cost;
@@ -1890,8 +1943,9 @@ function stepRacer(r, inp, dt) {
   // whip: extra speed that tires the beasts; tired beasts lose pace
   r.whip = !!inp.whip && r.stamina > 0 && inp.throttle > 0.3;
   if (r.whip) { r.stamina = Math.max(0, r.stamina - 22 * WX_DRAIN * (abOn(r, 'secondwind') ? 0.5 : 1) * r.mods.drain * dt); r.whipTime += dt; }
-  else if (r.lance <= 0) r.stamina = Math.min(100, r.stamina + r.regen * WX_REGEN * r.mods.regen * dt);
+  else if (r.lance <= 0 && !(r.clance > 0)) r.stamina = Math.min(100, r.stamina + r.regen * WX_REGEN * r.mods.regen * dt);
   if (JOUST) stepLance(r, inp, dt);
+  else if (r.weapon === 'lance' && COMBAT()) stepCombatLance(r, inp, dt);
   if (inp.ramLeft) startRam(r, 1);
   if (inp.ramRight) startRam(r, -1);
   if (r.weapon === 'javelin' && !r.ai && !r.finished) { const aim = inp.holdL ? 1 : inp.holdR ? -1 : 0; if (r.javAim && !aim) throwJav(r, r.javAim); r.javAim = aim; }
@@ -2141,6 +2195,12 @@ function placeRacers(dt) {
       const droop = clamp(((r.lanceHeld || 0) - LANCE_COUCH) / 1.5, 0, 1) * 0.3;
       _lanceUp.set(0.25, 0.75, -0.65).normalize(); _lanceDown.set(Math.sin(LANCE_ANGLE), 0.02 - droop, Math.cos(LANCE_ANGLE)).normalize();
       _lanceDir.copy(_lanceUp).lerp(_lanceDown, r.lance).normalize();
+      m.weapon.quaternion.setFromUnitVectors(_yAx, _lanceDir);
+    } else if (m.weapon.visible && r.weapon === 'lance') {
+      // the Combat lance: upright, or lowered forward-diagonal to the side it is held
+      const sd = r.clDir || 1, droop = clamp(((r.clHeld || 0) - 1.5) / 3, 0, 1) * 0.12;
+      _lanceUp.set(0.25, 0.75, -0.65).normalize(); _lanceDown.set(Math.sin(CL_ANGLE) * sd, 0.05 - droop, Math.cos(CL_ANGLE)).normalize();
+      _lanceDir.copy(_lanceUp).lerp(_lanceDown, r.clance || 0).normalize();
       m.weapon.quaternion.setFromUnitVectors(_yAx, _lanceDir);
     } else if (m.weapon.visible) { if (r.weapon === 'javelin') m.weapon.visible = r.javs > 0 && !r.wrecked; m.weapon.rotation.z = r.wpnT > 0 ? -r.wpnDir * Math.sin((1 - r.wpnT / WPN_SWING) * Math.PI) * 1.75 : lerp(m.weapon.rotation.z, -0.25, 0.2); }
     r.phase += r.v * dt * 0.42;
@@ -2410,7 +2470,7 @@ function respawn(r) {
     if (d > bd) { bd = d; best = p; }
   }
   r.wrecked = false; r.s = best.u; r.d = best.v; r.a = best.a; r.v = 0; r.slide = 0; r.spawnT = 2;
-  r.hp = { driver: 100, chariot: 100, beasts: r.hp.beasts.map(() => 100) }; r.stamina = 100; r.javs = JAV_COUNT; r.lowchariot = r.lowdriver = false;
+  r.hp = { driver: 100, chariot: 100, beasts: r.hp.beasts.map(() => 100) }; r.stamina = 100; r.javs = JAV_COUNT; r.clance = 0; r.clHeld = 0; r.lowchariot = r.lowdriver = false;
   r.st.deaths = (r.st.deaths || 0) + 1; r.lastHitBy = null; r.killedBy = null; r.tgt = null; r.retreatT = 0;
   const w = wrecks.indexOf(r); if (w >= 0) wrecks.splice(w, 1);
   const m = r.model; m.lean.rotation.z = 0; m.lean.position.y = 0; m.beasts.forEach((b) => { b.group.rotation.z = 0; b.group.position.y = 0; }); m.reins.visible = true; m.weapon.visible = COMBAT();
@@ -2774,7 +2834,7 @@ function updateHUD() {
   hpBar('hpChariot', player.hp.chariot); hpBar('hpBeasts', beastHp(player)); hpBar('hpDriver', player.hp.driver);
   $('dmg').classList.toggle('flash', player.hurtFlash > 0);
   const ramTxt = JOUST ? '' : player.ramCd > 0.05 ? 'RAM ' + player.ramCd.toFixed(1) : 'RAM READY';
-  const wpnTxt = JOUST ? (player.lance > 0.8 ? 'LANCE DOWN' : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE UP') : COMBAT() ? (player.weapon === 'javelin' ? (player.javs <= 0 ? 'NO JAVELINS' : 'JAVELINS ' + player.javs + (player.wpnCd > 0.05 ? ' · ' + player.wpnCd.toFixed(1) : ' · HOLD TO AIM')) : player.wpnCd > 0.05 ? wOf(player).name.toUpperCase() + ' ' + player.wpnCd.toFixed(1) : player.stamina < wOf(player).cost ? 'WEAPON: NO STAMINA' : wOf(player).name.toUpperCase() + ' READY') : '';
+  const wpnTxt = JOUST ? (player.lance > 0.8 ? 'LANCE DOWN' : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE UP') : COMBAT() ? (player.weapon === 'lance' ? (player.clance > 0.8 ? 'LANCE DOWN ' + (player.clDir > 0 ? 'LEFT' : 'RIGHT') : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE: HOLD X / B') : player.weapon === 'javelin' ? (player.javs <= 0 ? 'NO JAVELINS' : 'JAVELINS ' + player.javs + (player.wpnCd > 0.05 ? ' · ' + player.wpnCd.toFixed(1) : ' · HOLD TO AIM')) : player.wpnCd > 0.05 ? wOf(player).name.toUpperCase() + ' ' + player.wpnCd.toFixed(1) : player.stamina < wOf(player).cost ? 'WEAPON: NO STAMINA' : wOf(player).name.toUpperCase() + ' READY') : '';
   updateAim();
   const itemTxt = player.item ? (player.itemUsed ? (player.stimT > 0 ? 'STIMULANT ' + player.stimT.toFixed(1) : '') : ITEMS[player.item].name.toUpperCase() + ' (D-PAD RIGHT)') : '';
   $('ramReady').textContent = [ramTxt, wpnTxt, itemTxt].filter(Boolean).join(' · ');
