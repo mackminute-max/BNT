@@ -126,9 +126,14 @@ const WEATHER = {
   'Dust/Wind': { grip: 0.9, vis: 0.45, fatigue: 1.15, recovery: 0.9, rolling: 1.1, dust: 600, sky: ['#9a8562', '#c4aa7e', '#d4b98c'], tint: '#c2a678', sun: 0.7, wind: 0.12 },
   'Extreme Heat': { grip: 0.95, vis: 0.9, fatigue: 1.7, recovery: 0.55, rolling: 1.05, sky: ['#6a94cc', '#dcdcc8', '#fff0c4'], tint: '#f4e2b4', sun: 1.35, heat: true },
 };
-const WX = WEATHER[opts.weather] || WEATHER.Clear;
+const WX = { ...(WEATHER[opts.weather] || WEATHER.Clear) };
+// in the frozen north the rain comes down as snow (same effect on the race)
+const SNOW = !!WX.rain && BIOME_ID === 'frost';
+if (SNOW) Object.assign(WX, { sky: ['#8a96a4', '#b8c2cc', '#dce2e8'], tint: '#dfe6ea', hiss: 0.02, wet: 0.92 });
 const WX_GRIP = 1 - (1 - WX.grip) * 0.8, WX_DRAG = 1 + (WX.rolling - 1) * 0.6;
 const WX_DRAIN = 1 + (WX.fatigue - 1) * 0.6, WX_REGEN = 1 - (1 - WX.recovery) * 0.6;
+let GUST = 0; // sideways push from the wind, m/s (Dust/Wind)
+const POOLS = []; // standing water or mud on wet days: {s, d, r, mud}
 // Jousting: two turnouts half a lap apart on the lists, striking across the partition
 // each time they pass. It ends at a wreck, or on points when time runs out.
 const JOUST = PATH.kind === 'Joust', JOUST_TIME = 180, JOUST_REACH = 16, JOUST_BLOW = 2.4;
@@ -210,11 +215,12 @@ function applyLook(id) {
     SUN_DIR.set(...TD.sunDir).normalize(); RIM_DIR.set(-SUN_DIR.x, 0.35, -SUN_DIR.z).normalize();
     sun.color.multiply(new T.Color(TD.sun[0])).lerp(new T.Color(TD.sun[0]), 0.5); sun.intensity *= TD.sun[1];
     hemi.color.lerp(new T.Color(TD.hemi[0]), 0.7); hemi.groundColor.lerp(new T.Color(TD.hemi[1]), 0.7); hemi.intensity *= TD.hemi[2];
-    if (TOD === 'night') { rim.color.set('#7aa0ff'); rim.intensity = Math.max(rim.intensity, 1.1); }
+    if (TOD === 'night' || TOD === 'cavern') { rim.color.set('#7aa0ff'); rim.intensity = Math.max(rim.intensity, 1.1); }
     scene.fog.color.lerp(new T.Color(TD.fog.col), TD.fog.mix); scene.fog.far *= TD.fog.far || 1;
   }
   post.set(TD.grade ? { ...L.post, ...TD.grade, gain: '#' + new T.Color(L.post.gain).multiply(new T.Color(TD.grade.gain)).getHexString(), sat: L.post.sat * TD.grade.sat, bright: L.post.bright * TD.grade.bright } : L.post);
-  post.uniforms.inkFar.value = Math.min(320, scene.fog.far * 0.5);
+  post.uniforms.haze.value = WX.heat ? 1 : 0;
+  post.uniforms.inkFar.value = Math.min(1100, scene.fog.far * 0.85); // ink the venue buildings and hills too, not just the field
   for (const b of blobs) b.material.opacity = L.blob;
   paintSky();
 }
@@ -229,7 +235,7 @@ const tmpC = new T.Color();
 function ribbon(o) {
   const s0 = o.s0 || 0, s1 = o.s1 == null ? LEN : o.s1, step = o.step || 2;
   const yA = o.yA || 0, yB = o.yB == null ? yA : o.yB;
-  const pos = [], col = [];
+  const pos = [], col = [], uv = [], U = o.uv || 0;
   const n = Math.ceil((s1 - s0) / step - 1e-6);
   for (let i = 0; i < n; i++) {
     const sa = s0 + i * step, sb = Math.min(s1, sa + step);
@@ -239,16 +245,54 @@ function ribbon(o) {
     const p3 = [B.x + B.nx * o.dA, yA, B.z + B.nz * o.dA];
     const p4 = [B.x + B.nx * o.dB, yB, B.z + B.nz * o.dB];
     pos.push(...p1, ...p3, ...p2, ...p2, ...p3, ...p4);
+    if (U) { const ua = o.dA / U, ub = o.dB / U, va = sa / U, vb = sb / U; uv.push(ua, va, ua, vb, ub, va, ub, va, ua, vb, ub, vb); }
     tmpC.set(o.color(i, sa));
     for (let v = 0; v < 6; v++) col.push(tmpC.r, tmpC.g, tmpC.b);
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+  if (U) g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
   const m = new T.Mesh(g, o.mat || LM({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
   m.receiveShadow = true; scene.add(m);
   return m;
+}
+// Painted racing surfaces (Mack 2026-11-29): a tiling texture per surface type, drawn for
+// the race's conditions. Vertex colours on the road still band and tint it.
+const roadMats = {};
+function roadMat(id) {
+  if (roadMats[id]) return roadMats[id];
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  const R = (a, b) => a + Math.random() * (b - a), wet = !!WX.wet && !SNOW, mud = SNOW ? 0 : WX.mud || (id === 'mud' ? 0.6 : 0);
+  const dot = (x, y, r, col, a = 1) => { g.globalAlpha = a; g.fillStyle = col; for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { g.beginPath(); g.ellipse(x + ox, y + oy, r, r * R(0.6, 1), R(0, 3), 0, 7); g.fill(); } g.globalAlpha = 1; };
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, N, N);
+  if (id === 'stone') {
+    // cobbles: rounded setts in staggered rows, dark joints
+    g.fillStyle = '#8a8478'; g.fillRect(0, 0, N, N);
+    for (let row = 0; row < 8; row++) for (let k = 0; k < 9; k++) { const x = k * 32 + (row % 2) * 16, y = row * 32 + 16; g.fillStyle = `hsl(40,${R(4, 10)}%,${R(82, 98)}%)`; g.beginPath(); g.roundRect?.(x - 14 - (x > N ? N : 0), y - 13, 28, 26, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x - 10, y - 10, 12, 3); }
+  } else if (id === 'gravel') {
+    for (let i = 0; i < 900; i++) dot(R(0, N), R(0, N), R(1.5, 4.5), `hsl(35,${R(0, 12)}%,${R(55, 100)}%)`);
+  } else if (id === 'sand') {
+    for (let y = 0; y < N; y += 10) { g.strokeStyle = 'rgba(120,90,40,0.18)'; g.lineWidth = 3; g.beginPath(); for (let x = 0; x <= N; x += 8) g.lineTo(x, y + Math.sin(x / N * Math.PI * 4 + y) * 3); g.stroke(); }
+    for (let i = 0; i < 300; i++) dot(R(0, N), R(0, N), R(0.8, 1.6), '#fff8e0', 0.5);
+  } else {
+    // dirt and mud: clods, small stones and wheel ruts along the racing line
+    for (let i = 0; i < 260; i++) dot(R(0, N), R(0, N), R(2, 6), `hsl(28,${R(15, 30)}%,${R(72, 92)}%)`, 0.4);
+    for (let i = 0; i < 120; i++) dot(R(0, N), R(0, N), R(1, 2.4), '#d8ccb8', 0.6);
+  }
+  // ruts: worn grooves where wheels run (stronger on soft ground)
+  const rut = id === 'stone' ? 0.08 : id === 'sand' ? 0.16 : 0.22 + mud * 0.3;
+  for (const x of [N * 0.3, N * 0.38, N * 0.62, N * 0.7]) { g.fillStyle = `rgba(60,40,20,${rut})`; g.fillRect(x - 4, 0, 8, N); }
+  if (wet) for (let i = 0; i < (mud ? 16 : 9); i++) {
+    // puddles: dark with a pale sky sheen
+    const x = R(0, N), y = R(0, N), r = R(10, mud ? 30 : 20);
+    dot(x, y, r, mud ? '#3a2a1a' : '#4a4a50', 0.55); dot(x - r * 0.2, y - r * 0.25, r * 0.45, '#c8d4e0', 0.25);
+  }
+  if (mud) { for (let i = 0; i < 50; i++) dot(R(0, N), R(0, N), R(3, 9), '#6a4a2c', 0.25 * (0.5 + mud)); g.fillStyle = `rgba(70,48,28,${mud * 0.35})`; g.fillRect(0, 0, N, N); }
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.magFilter = T.NearestFilter;
+  const m = LM({ vertexColors: true, map: t, side: T.DoubleSide }); m.flatShading = true;
+  return (roadMats[id] = m);
 }
 function placeAt(obj, s, d, y, faceOut) {
   const p = tp(s);
@@ -258,6 +302,18 @@ function placeAt(obj, s, d, y, faceOut) {
   return obj;
 }
 
+function buildPools() {
+  if (!WX.wet || SNOW || JOUST) return;
+  const n = Math.round(LEN / (WX.mud ? 70 : 120)), mat = new T.MeshBasicMaterial({ color: WX.mud ? '#3a2818' : '#4e5660', transparent: true, opacity: 0.78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+  const sheen = new T.MeshBasicMaterial({ color: '#d8e4ee', transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  for (let i = 0; i < n; i++) {
+    const s = rand(40, LEN - 20); if (Math.abs(s - START_S) < 60) continue;
+    const d = rand(-HALF + 2, HALF - 2), r = rand(2.2, WX.mud ? 5 : 3.6), mud = !!WX.mud && Math.random() < 0.6, p = tp(s);
+    POOLS.push({ s, d, r, mud });
+    const m = new T.Mesh(new T.CircleGeometry(1, 12).rotateX(-Math.PI / 2), mud ? mat : mat); m.position.set(p.x + p.nx * d, 0.07, p.z + p.nz * d); m.scale.set(r * 0.7, 1, r); m.rotation.y = Math.atan2(p.tx, p.tz); scene.add(m);
+    if (!mud) { const h = new T.Mesh(m.geometry, sheen); h.position.copy(m.position).add(new T.Vector3(0, 0.01, 0)); h.scale.set(r * 0.3, 1, r * 0.5); h.rotation.y = m.rotation.y; scene.add(h); }
+  }
+}
 function buildWorld() {
   // sky dome with a vertical gradient
   const skyG = new T.SphereGeometry(3000, 16, 12);
@@ -299,7 +355,14 @@ function buildWorld() {
   // racing surface: each stretch shows its own surface, banded for a sense of speed
   // wet weather darkens the surface; a downpour churns it toward mud
   const roadColor = (c) => { let x = new T.Color(c); if (WX.mud) x.lerp(new T.Color(TERRAIN.mud.road[0]), WX.mud); if (WX.wet) x.multiplyScalar(WX.wet); return x.getStyle(); };
-  ribbon({ dA: -HALF, dB: HALF, yA: 0.02, color: (i, sa) => roadColor(terrainAt(sa).road[Math.floor(i / 5) % 2]) });
+  // each run of one surface gets its own painted texture: the surface type, and its
+  // condition in this weather (dry, damp with puddles, or churned to mud)
+  for (let a = 0; a < LEN;) {
+    const id = tp(a).terrain || 'dirt'; let b = a; while (b < LEN && (tp(b).terrain || 'dirt') === id) b += 2;
+    b = Math.min(LEN, b);
+    ribbon({ s0: a, s1: b, dA: -HALF, dB: HALF, yA: 0.02, uv: 12, mat: roadMat(id), color: (i, sa) => roadColor(terrainAt(sa).road[Math.floor(i / 5) % 2]) });
+    a = b;
+  }
   // kerbs in the host's colours
   const kerb = VENUE.banners[0];
   ribbon({ dA: HALF - 1.1, dB: HALF, yA: 0.05, color: (i) => (i % 2 ? '#e9e0cc' : kerb) });
@@ -320,6 +383,7 @@ function buildWorld() {
   // start / finish chequers
   const chequer = (at) => { for (let c = 0; c < 13; c++) for (let r = 0; r < 2; r++) ribbon({ s0: at - 1 + r, s1: at + r, step: 1, dA: -HALF + c * TRACK.W / 13, dB: -HALF + (c + 1) * TRACK.W / 13, yA: 0.06, color: () => ((r + c) % 2 ? '#111' : '#f4f0e6') }); };
   chequer(START_S); if (!PATH.closed) chequer(FINISH_S);
+  buildPools();
   buildGantry(START_S, String(opts.banner || opts.trackName || 'Blood & Thunder').toUpperCase());
   if (!PATH.closed) buildGantry(FINISH_S, 'FINISH');
   buildAllStands();
@@ -464,7 +528,33 @@ function updateCrowd(time, excite) {
 }
 
 const flames = [];
+// Light from fire and lava (Mack 2026-11-29): a soft additive halo on every source, and a
+// small pool of shadowless point lights that follow the sources nearest the camera, so
+// flames and lava light the turnouts and walls around them. Stronger after dark.
+const GLOW_K = { day: 0.45, dawn: 0.7, dusk: 0.8, night: 1, cavern: 1 }[TOD] ?? 0.6;
+const glowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,0.55)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+})();
+const halos = [], lightSources = [];
+function glow(x, y, z, size, color, light = 1) {
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: 0.75 * GLOW_K, blending: T.AdditiveBlending, depthWrite: false }));
+  sp.position.set(x, y, z); sp.scale.setScalar(size); sp.userData.size = size; scene.add(sp); halos.push(sp);
+  if (light) lightSources.push({ x, y: y + 1, z, color: new T.Color(color), k: light });
+}
+const LIGHTS = Array.from({ length: 6 }, () => { const l = new T.PointLight('#ff9a40', 0, 34, 1.4); l.castShadow = false; scene.add(l); return l; });
+let lightTick = 0;
+function updateGlows(dt, now) {
+  halos.forEach((h, i) => h.scale.setScalar(h.userData.size * (0.9 + Math.sin(now / 90 + i * 2.1) * 0.06 + Math.random() * 0.05)));
+  if ((lightTick -= dt) > 0 && lightTick < 1) return;
+  lightTick = 0.25;
+  const cx = camera.position.x, cz = camera.position.z;
+  const near = lightSources.map((s) => [s, (s.x - cx) ** 2 + (s.z - cz) ** 2]).sort((a, b) => a[1] - b[1]);
+  LIGHTS.forEach((l, i) => { const e = near[i]; if (!e || e[1] > 160 * 160) { l.intensity = 0; return; } const src = e[0]; l.position.set(src.x, src.y, src.z); l.color.copy(src.color); l.intensity = 26 * src.k * GLOW_K * (0.9 + Math.random() * 0.2); });
+}
 function brazier(x, y, z) {
+  glow(x, y + 1.6, z, 7, '#ff9a3a');
   const bowl = new T.Mesh(new T.CylinderGeometry(1.1, 0.5, 0.9, 6), M('#4a3a2a'));
   bowl.position.set(x, y, z); scene.add(bowl);
   const fl = new T.Mesh(new T.ConeGeometry(0.8, 2.2, 5), new T.MeshBasicMaterial({ color: '#ff8a20' }));
@@ -652,7 +742,7 @@ function buildStreet() {
       s += foot;
       if (standRanges.some(([a, b]) => s > a - foot && s < b + foot) || !clear(s, d, HALF + 6 + foot * 0.6)) { s += 6; continue; }
       const g = buildArch(kind, VENUE, kind === 'ih_lava' ? LAVA : VC, Math.random);
-      if (g) { const p = tp(s); placeAt(g, s, d, 0); g.rotation.y = Math.atan2(-side * p.nx, -side * p.nz); ground(g, foot * 0.5); statics.push(g); }
+      if (g) { const p = tp(s); placeAt(g, s, d, 0); g.rotation.y = Math.atan2(-side * p.nx, -side * p.nz); ground(g, foot * 0.5); statics.push(g); if (kind === 'ih_lava') glow(g.position.x, g.position.y + 2, g.position.z, 34, '#ff6a20', 1.6); }
       s += foot + rand(2, 8); n++;
     }
   }
@@ -680,6 +770,7 @@ function buildSpecial() {
       if (Math.random() < 0.35) continue;
       const d = side * (HALF + 26);
       ribbon({ s0: g.s0 + 20, s1: g.s0 + g.len - 20, step: 6, dA: d - 4, dB: d + 4, yA: 0.2, mat: LAVA, color: (i) => (i % 3 ? '#ff6a1a' : '#ffb030') });
+      for (let s = g.s0 + 30; s < g.s0 + g.len - 20; s += 22) { const p = tp(s); glow(p.x + p.nx * d, 1.5, p.z + p.nz * d, 16, '#ff6a20', (s - g.s0) % 44 < 22 ? 1.3 : 0); }
       ribbon({ s0: g.s0 + 20, s1: g.s0 + g.len - 20, step: 6, dA: d - 5.2, dB: d - 4, yA: 0.8, yB: 0.1, color: () => '#2a2220' });
       ribbon({ s0: g.s0 + 20, s1: g.s0 + g.len - 20, step: 6, dA: d + 4, dB: d + 5.2, yA: 0.1, yB: 0.8, color: () => '#2a2220' });
     }
@@ -708,6 +799,12 @@ function buildScenery() {
     const g = landmark(k); placeAt(g, s, d, 0, true); g.rotation.y += side > 0 ? Math.PI : 0; ground(g, 12); statics.push(g); i++;
   }
   buildDetail();
+  if ((TOD === 'night' || TOD === 'dusk') && !SET.cavern) for (let s = 20; s < LEN; s += 70) for (const side of [-1, 1]) {
+    const d = side * (HALF + 3.2); if (!clear(s, d, HALF + 1.5) || standRanges.some(([a, b]) => s > a && s < b)) continue;
+    const p = tp(s), x = p.x + p.nx * d, z = p.z + p.nz * d, pole = box(0.25, 4, 0.25, M('#3b2416')); pole.position.set(x, 2, z); scene.add(pole);
+    const fl = new T.Mesh(new T.ConeGeometry(0.35, 1.1, 5), new T.MeshBasicMaterial({ color: '#ffb040' })); fl.position.set(x, 4.5, z); scene.add(fl); flames.push(fl);
+    glow(x, 4.6, z, 5, '#ffa040', 0.8);
+  }
   for (const g of brazierLater) { g.updateMatrixWorld(); const w = new T.Vector3(5, 18.5, 0).applyMatrix4(g.matrixWorld); brazier(w.x, w.y, w.z); }
   // banner poles in the host's colours around the bends
   for (let s = 8; s < LEN; s += 26) {
@@ -885,7 +982,7 @@ function makeTurnout(colors, speciesId, o = {}) {
 }
 
 // ---------------------------------------------------------------- particles
-const PCOUNT = 260;
+const PCOUNT = 700;
 const parts = new T.InstancedMesh(new T.TetrahedronGeometry(0.32, 0), LM({ flatShading: true }), PCOUNT);
 parts.instanceMatrix.setUsage(T.DynamicDrawUsage);
 scene.add(parts);
@@ -905,7 +1002,7 @@ function makePool(n, geo, mat, grav) {
   for (let i = 0; i < n; i++) { mesh.setColorAt(i, tmpC.set('#ffffff')); mesh.setMatrixAt(i, _m.makeScale(0, 0, 0)); }
   return P;
 }
-const GLOW = makePool(320, new T.OctahedronGeometry(0.22, 0), new T.MeshBasicMaterial({ toneMapped: false }), 9);
+const GLOW = makePool(700, new T.OctahedronGeometry(0.22, 0), new T.MeshBasicMaterial({ toneMapped: false }), 9);
 const STREAK = makePool(90, new T.BoxGeometry(0.05, 0.05, 1), new T.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }), 0);
 function poolEmit(P, x, y, z, vx, vy, vz, color, life, size, stretch = 0) {
   const i = P.next; P.next = (i + 1) % P.data.length;
@@ -932,14 +1029,16 @@ const nearCam = (r, d = 140) => r.wx !== undefined && Math.hypot(r.wx - camera.p
 // damage shows on the turnout itself: blood from the driver or a beast, sparks from the chariot
 function fxHurt(r, part, amount, side) {
   if (!nearCam(r)) return;
-  const n = Math.round(clamp(amount * 1.6, 3, 22)), lx = r.dz, lz = -r.dx, cx = r.dx * r.v * 0.75, cz = r.dz * r.v * 0.75;
+  // Mack 2026-11-29: bigger, more plentiful blood and sparks
+  const n = Math.round(clamp(amount * 3.4, 8, 48)), lx = r.dz, lz = -r.dx, cx = r.dx * r.v * 0.75, cz = r.dz * r.v * 0.75;
   let x = r.wx, z = r.wz, y = 1.1;
   if (part === 'beasts') { const o = side === undefined ? rand(-0.8, 0.8) : side * 0.82; x += r.dx * 4.6 + lx * o; z += r.dz * 4.6 + lz * o; y = 1.4; }
   else if (part === 'driver') y = 2.2;
   for (let i = 0; i < n; i++) {
-    if (part === 'chariot') poolEmit(GLOW, x + rand(-0.9, 0.9), y + rand(-0.4, 0.4), z + rand(-0.9, 0.9), cx + rand(-8, 8), rand(2, 8), cz + rand(-8, 8), pick(SPARK), rand(0.2, 0.45), rand(0.5, 0.9), 0.9);
-    else emit(x + rand(-0.3, 0.3), y + rand(-0.2, 0.3), z + rand(-0.3, 0.3), cx + rand(-3.5, 3.5), rand(2.5, 6.5), cz + rand(-3.5, 3.5), pick(BLOOD), rand(0.5, 0.9), rand(0.45, 0.75));
+    if (part === 'chariot') poolEmit(GLOW, x + rand(-0.9, 0.9), y + rand(-0.4, 0.4), z + rand(-0.9, 0.9), cx + rand(-11, 11), rand(3, 11), cz + rand(-11, 11), pick(SPARK), rand(0.25, 0.6), rand(0.8, 1.5), 1.1);
+    else emit(x + rand(-0.4, 0.4), y + rand(-0.2, 0.4), z + rand(-0.4, 0.4), cx + rand(-5, 5), rand(3, 8.5), cz + rand(-5, 5), pick(BLOOD), rand(0.6, 1.1), rand(0.7, 1.2));
   }
+  if (part !== 'chariot') for (let i = 0; i < Math.min(4, 1 + Math.floor(amount / 6)); i++) splat(x + rand(-1.4, 1.4) + cx * 0.15, z + rand(-1.4, 1.4) + cz * 0.15, rand(0.6, 1.4) * clamp(amount / 8, 0.7, 1.8));
 }
 // driving effects: wind streaks in the slipstream, dirt thrown wide in a slide, sparks off the wall,
 // and the glow of an active ability
@@ -953,6 +1052,10 @@ function fxDriving(dt) {
     if (r.slide > 1.2 && Math.random() < 50 * dt) {
       const out = -Math.sign(tp(r.s + START_S).k || 1), col = (TERRAIN[tp(r.s + START_S).terrain] || TERRAIN.dirt).road[0];
       for (let i = 0; i < 3; i++) emit(r.wx + r.dx * rand(3, 6) + lx * out * 1.2, 0.4, r.wz + r.dz * rand(3, 6) + lz * out * 1.2, lx * out * rand(3, 7) + r.dx * r.v * 0.4, rand(1.5, 4), lz * out * rand(3, 7) + r.dz * r.v * 0.4, col, rand(0.4, 0.7), rand(0.5, 0.9));
+    }
+    if (WX.wet && !SNOW && r.v > 14 && Math.random() < 26 * dt) {
+      // spray thrown up behind the wheels on a wet track
+      for (const sd of [-1, 1]) emit(r.wx - r.dx * 0.4 + lx * sd * 1.15, 0.3, r.wz - r.dz * 0.4 + lz * sd * 1.15, -r.dx * rand(2, 5) + lx * sd * rand(0, 2), rand(1.5, 3.5), -r.dz * rand(2, 5) + lz * sd * rand(0, 2), WX.mud ? '#5a4430' : '#b8c4cc', rand(0.25, 0.5), rand(0.35, 0.6));
     }
     if (r.wallHit > 3 && Math.random() < 40 * dt) {
       const sd = Math.sign(r.d) || 1;
@@ -968,8 +1071,18 @@ function fxBurst(r, color) {
   if (!nearCam(r, 200)) return;
   for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; poolEmit(GLOW, r.wx + r.dx * 2.4, 1.2, r.wz + r.dz * 2.4, Math.cos(a) * 9 + r.dx * r.v, rand(1, 4), Math.sin(a) * 9 + r.dz * r.v, color, 0.6, 0.9); }
 }
+// blood left on the ground, fading over a few seconds
+const SPLATS = [], splatGeo = new T.CircleGeometry(1, 9).rotateX(-Math.PI / 2);
+let splatNext = 0;
+function splat(x, z, size) {
+  let m = SPLATS[splatNext];
+  if (!m) { m = new T.Mesh(splatGeo, new T.MeshBasicMaterial({ color: '#5a0606', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); scene.add(m); SPLATS.push(m); }
+  splatNext = (splatNext + 1) % 90;
+  m.position.set(x, 0.09, z); m.scale.set(size * rand(0.8, 1.3), 1, size * rand(0.8, 1.3)); m.rotation.y = rand(0, 6); m.userData.life = 9; m.material.opacity = 0.85; m.visible = true;
+}
 function updateParticles(dt) {
   poolUpdate(GLOW, dt); poolUpdate(STREAK, dt);
+  for (const m of SPLATS) if (m.visible) { m.userData.life -= dt; m.material.opacity = Math.min(0.85, m.userData.life / 3); if (m.userData.life <= 0) m.visible = false; }
   pData.forEach((p, i) => {
     if (p.life > 0) {
       p.life -= dt; p.vy -= 6 * dt; p.x += p.vx * dt; p.y = Math.max(0.1, p.y + p.vy * dt); p.z += p.vz * dt;
@@ -1325,7 +1438,10 @@ function wreck(r) {
 }
 // ---- race calls: radio, crowd and stats
 let crowdExcite = 0;
-const radio = makeRadio((line) => { const el = $('radio'); if (!line) { el.classList.remove('show'); return; } el.innerHTML = `<b>${esc(line.who.toUpperCase())}</b> ${esc(line.text)}`; el.classList.add('show'); });
+// Mack 2026-11-29: radio captions are hidden for now; the calls still run in the background
+// (kept in radioLog) so a text-to-speech voice can be hooked up later.
+const radioLog = [];
+const radio = makeRadio((line) => { if (line) { radioLog.push({ t: raceTime, who: line.who, text: line.text }); if (radioLog.length > 60) radioLog.shift(); } });
 const tok = (a, b) => ({ a: a?.house, b: b?.house, da: a?.name, db: b?.name, venue: opts.trackName?.split(' · ')[0], laps: totalLaps });
 const nearStandOf = (r) => { const ps = (((r.s + START_S) % LEN) + LEN) % LEN; return standRanges.some(([a, b]) => ps > a - 30 && ps < b + 30); };
 function cheer(strength, r, ooh) {
@@ -1561,6 +1677,18 @@ function stepRacer(r, inp, dt) {
   const focus = (abOn(r, 'focus') ? 0.5 : 1) * r.mods.slide; // Absolute Focus / Play It Safe: slides, jolts and driver errors cut
   r.slide = Math.max(0, Math.abs(lat) - grip);
   if (r.slide > 0) { r.d -= Math.sign(lat) * r.slide * 0.55 * focus * dt; r.v -= r.slide * 0.25 * focus * dt; }
+  // weather (Mack 2026-11-29): wind gusts shove turnouts across the track; standing water
+  // and mud pits on wet days snatch at the wheels and scrub speed
+  if (GUST && r.v > 6) r.d += GUST * (0.6 + 0.4 * Math.sin(raceTime * 0.9 + r.phase)) * dt * (r.mods.handle > 1 ? 0.8 : 1);
+  if (POOLS.length && r.v > 10) {
+    const here2 = (r.s + START_S) % LEN;
+    for (const pl of POOLS) if (Math.abs(here2 - pl.s) < pl.r && Math.abs(r.d - pl.d) < pl.r * 0.7) {
+      r.v -= (pl.mud ? 9 : 4) * dt * (r.v / 30);
+      if (Math.random() < (pl.mud ? 3 : 1.6) * dt) r.a += (Math.random() - 0.5) * (pl.mud ? 0.22 : 0.14) * focus;
+      if (nearCam(r) && Math.random() < 30 * dt) for (let i = 0; i < 2; i++) emit(r.wx + rand(-1.2, 1.2), 0.3, r.wz + rand(-1.2, 1.2), rand(-3, 3), rand(2, 5), rand(-3, 3), pl.mud ? '#4a3420' : '#9aa8b4', rand(0.3, 0.6), rand(0.5, 0.9));
+      break;
+    }
+  }
   // rough ground jolts the wheels about
   if (ter.rough > 0.1 && r.v > 8) r.a += (Math.random() - 0.5) * ter.rough * 0.9 * focus * dt * (r.v / 40);
   // a strained driver makes small errors at the reins
@@ -1828,8 +1956,9 @@ function updateCamera(dt, snap) {
   const hx = lerp(p.tx, r.dx, 0.45), hz = lerp(p.tz, r.dz, 0.45);
   let want, look;
   if (camMode === 0) {
-    want = _v.set(r.wx - hx * 11, 5.4, r.wz - hz * 11);
-    look = new T.Vector3(r.wx + hx * 12, 2.0, r.wz + hz * 12);
+    // Mack 2026-11-29: the standard chase sits a little closer to the chariot
+    want = _v.set(r.wx - hx * 8.6, 4.6, r.wz - hz * 8.6);
+    look = new T.Vector3(r.wx + hx * 11, 2.0, r.wz + hz * 11);
   } else if (camMode === 1) {
     // further back and higher, to see the pack around you
     want = _v.set(r.wx - hx * 21, 9.5, r.wz - hz * 21);
@@ -1973,7 +2102,7 @@ function openIntro() {
   state = 'intro';
   setupRace();
   $('introTitle').textContent = opts.title || 'Race day';
-  $('introSub').textContent = [opts.trackName, JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), TOD !== 'day' ? TD.name : null, opts.weather && opts.weather !== 'Clear' ? opts.weather : null].filter(Boolean).join(' · ') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
+  $('introSub').textContent = [opts.trackName, JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), TOD !== 'day' && TOD !== 'cavern' ? TD.name : null, opts.weather && opts.weather !== 'Clear' ? (SNOW ? (WX.mud ? 'Blizzard' : 'Snow') : opts.weather) : null].filter(Boolean).join(' · ') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
   $('introField').innerHTML = racers.map((r, i) => `<tr class="${r.player ? 'me' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${r.colors.p}"></span><span class="sw" style="background:${r.colors.s}"></span></td><td>${esc(r.house)}</td><td>${esc(r.name)}</td><td>${esc((SPECIES[r.species] || SPECIES.B01).label)}</td></tr>`).join('');
   $('intro').classList.remove('hidden');
 }
@@ -2066,7 +2195,6 @@ $('resAction').addEventListener('click', resAction);
 function handleEvents() {
   const ev = input.events;
   if (ev.has('mute')) toast(Sound.toggle() ? 'Sound off' : 'Sound on');
-  if (ev.has('radio')) toast(radio.toggle() ? 'Radio on' : 'Radio off');
   if (ev.has('look')) { applyLook(LOOK_IDS[(LOOK_IDS.indexOf(settings.look) + 1) % LOOK_IDS.length]); saveSettings(); toast('Look: ' + LOOKS[settings.look].name); }
   if (ev.has('pic')) { settings.pic = (settings.pic + 1) % PICS.length; saveSettings(); resizeAll(); toast('Picture: ' + PICS[settings.pic].name); }
   if (state === 'intro') { if (ev.has('ok') || ev.has('pause')) startRace(); }
@@ -2095,11 +2223,19 @@ if (WX.rain || WX.dust) {
     wxPos.set([x, y, z, x, y, z], i * 6); wxVel[i] = WX.rain ? rand(38, 52) : rand(6, 14);
   }
   g.setAttribute('position', new T.BufferAttribute(wxPos, 3));
-  wxMesh = new T.LineSegments(g, new T.LineBasicMaterial({ color: WX.rain ? '#c8d4e0' : '#9c7c50', transparent: true, opacity: WX.rain ? 0.55 : 0.75, fog: false }));
+  wxMesh = SNOW ? new T.Points(g, new T.PointsMaterial({ color: '#ffffff', size: 0.6, transparent: true, opacity: 0.95 })) : new T.LineSegments(g, new T.LineBasicMaterial({ color: SNOW ? '#ffffff' : WX.rain ? '#c8d4e0' : '#9c7c50', transparent: true, opacity: SNOW ? 0.95 : WX.rain ? 0.55 : 0.75, fog: false }));
   wxMesh.frustumCulled = false; scene.add(wxMesh);
 }
+let flashT = 0, flashNext = rand(6, 14);
 function updateWeather(dt, time) {
   for (const s of skyFollow) s.position.set(camera.position.x, 0, camera.position.z);
+  // gusts come and go every few seconds
+  GUST = WX.wind ? (Math.sin(time * 0.13) > 0 ? 1 : -1) * Math.max(0, Math.sin(time * 0.37) * 0.7 + Math.sin(time * 1.1) * 0.3) * 4.2 : 0;
+  // lightning in a downpour: a white flash, then thunder
+  if (WX.mud && state === 'race') {
+    if ((flashNext -= dt) < 0) { flashT = 0.22; flashNext = rand(8, 20); setTimeout(() => { try { Sound.thump(1); rumble(0.5, 0.8, 500); } catch {} }, rand(300, 1400)); }
+    if (flashT > 0) { flashT -= dt; post.uniforms.bright.value = LOOKS[settings.look].post.bright * (1 + (flashT > 0.12 || flashT < 0.05 ? 0.9 : 0.2)); if (flashT <= 0) applyLook(settings.look); }
+  }
   Sound.set(Sound.rain, WX.hiss || 0); Sound.set(Sound.wind, WX.wind ? WX.wind * (0.7 + 0.3 * Math.sin(time * 0.7)) : 0);
   if (!wxMesh) return;
   const cx = camera.position.x, cz = camera.position.z, n = wxVel.length;
@@ -2107,14 +2243,16 @@ function updateWeather(dt, time) {
   for (let i = 0; i < n; i++) {
     const o = i * 6;
     let x = wxPos[o], y = wxPos[o + 1], z = wxPos[o + 2];
-    if (WX.rain) { y -= wxVel[i] * dt; x += gust * dt * 0.3; }
+    if (SNOW) { y -= wxVel[i] * 0.12 * dt; x += Math.sin(time + i) * dt * 2 + gust * dt * 0.2; z += Math.cos(time * 0.8 + i) * dt * 1.5; }
+    else if (WX.rain) { y -= wxVel[i] * dt; x += gust * dt * 0.3; }
     else { x += (gust + wxVel[i]) * dt; y += Math.sin(time * 2 + i) * dt * 2; z += Math.cos(time + i) * dt * 3; }
     // recycle streaks that leave the box around the camera
     if (y < 0 || y > 45) y = WX.rain ? rand(30, 40) : rand(0.3, 8);
     if (x - cx > WX_BOX) x -= 2 * WX_BOX; else if (x - cx < -WX_BOX) x += 2 * WX_BOX;
     if (z - cz > WX_BOX) z -= 2 * WX_BOX; else if (z - cz < -WX_BOX) z += 2 * WX_BOX;
     wxPos[o] = x; wxPos[o + 1] = y; wxPos[o + 2] = z;
-    if (WX.rain) { wxPos[o + 3] = x - gust * 0.02; wxPos[o + 4] = y + 1.6; wxPos[o + 5] = z; }
+    if (SNOW) { wxPos[o + 3] = x + 0.18; wxPos[o + 4] = y + 0.18; wxPos[o + 5] = z + 0.1; }
+    else if (WX.rain) { wxPos[o + 3] = x - gust * 0.02; wxPos[o + 4] = y + 1.6; wxPos[o + 5] = z; }
     else { wxPos[o + 3] = x - 3.5; wxPos[o + 4] = y + 0.3; wxPos[o + 5] = z + 0.4; }
   }
   wxMesh.geometry.attributes.position.needsUpdate = true;
@@ -2164,6 +2302,7 @@ function tick(now) {
     updateParticles(dt);
     updateWeather(dt, now / 1000);
     flames.forEach((f, i) => { const s = 0.85 + Math.sin(now / 70 + i * 1.7) * 0.15 + Math.random() * 0.1; f.scale.set(1, s, 1); });
+    updateGlows(dt, now);
     if (frame % 2 === 0) updateCrowd(now / 1000, state === 'race' ? 0.6 + (player && player.lap === totalLaps - 1 ? 0.4 : 0) + crowdExcite * 0.5 : 0.25);
   }
   updateCamera(dt);
@@ -2203,5 +2342,5 @@ function simulate({ playerPace = 1, maxTime = 900, sample = 0.1 } = {}) {
   return { time: +raceTime.toFixed(1), leadChanges, samples,
     field: order.map((x) => ({ house: x.house, player: x === player, time: x.finished ? +x.finishTime.toFixed(2) : null, wrecked: x.wrecked, hp: [Math.round(x.hp.chariot), Math.round(beastHp(x)), Math.round(x.hp.driver)], hits: x.st.hits, dealt: Math.round(x.st.dealt), passes: x.st.passes, strat: x.strat, ab: x.ab?.uses, strain: +x.strain.toFixed(2) })) };
 }
-return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input };
+return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog };
 }
