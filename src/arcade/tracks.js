@@ -4,6 +4,7 @@
 // dressing (biome and culture of the nation hosting the race).
 import {ovalPresets,circuitCatalog} from '../track/catalog.js';
 import {coursePresets,terrainProfiles} from '../track/course.js';
+import {SHORT_TRACKS,shortTrackShape} from './short-tracks.js';
 
 // How each surface feels and looks in the arcade race.
 export const TERRAIN={
@@ -106,13 +107,14 @@ function ovalPieces(setup,surfaces){
 }
 function coursePieces(def,surfaces){
  // sim turns are positive to the right
- return {kind:def.kind==='Circuit'?'Circuit':'Rally',name:def.name,closed:!!def.closed,compress:true,pieces:def.segments.map(s=>({len:s.length,turn:-deg(s.turn),terrain:terrainOf(surfaces?.[s.id]??s.surface,s.terrain&&TERRAIN[s.terrain]?s.terrain:'dirt')}))};
+ return {kind:def.kind==='Circuit'?'Circuit':'Rally',name:def.name,seed:def.seed??def.id??def.name,closed:!!def.closed,compress:true,pieces:def.segments.map(s=>({len:s.length,turn:-deg(s.turn),terrain:terrainOf(surfaces?.[s.id]??s.surface,s.terrain&&TERRAIN[s.terrain]?s.terrain:'dirt'),...(Number.isFinite(s.rise)?{rise:s.rise}:{}),...(Number.isFinite(s.bank)?{bank:s.bank}:{})}))};
 }
 export function shapeFromSetup(setup){
  let course=setup?.course;
  if(isJoustSetup(setup)){const segs=course?.segments??[];return joustShape(terrainOf(setup.surfaces?.[segs[0]?.id]??segs[0]?.surface,segs[0]?.terrain&&TERRAIN[segs[0].terrain]?segs[0].terrain:'dirt'));}
+ if(typeof course==='string'&&course.startsWith('st-')){const sh=shortTrackShape(course,setup.surfaces?.all);if(sh)return sh;}
  if(typeof course==='string'){if(ovalPresets[course])return ovalPieces(setup,setup.surfaces);course=circuitCatalog[course]??coursePresets[course]??null;}
- if(course&&typeof course==='object'&&Array.isArray(course.segments))return coursePieces(course,setup.surfaces);
+ if(course&&typeof course==='object'&&Array.isArray(course.segments)){const sh=coursePieces(course,setup.surfaces);if(Number.isFinite(setup.hills))sh.hills=setup.hills;if(setup.name)sh.name=setup.name;return sh;}
  return ovalPieces(setup,setup?.surfaces);
 }
 
@@ -126,7 +128,7 @@ export function buildPath(shape,width=26){
  const S=shape.scale??Math.min(SCALE_MAX,Math.max(SCALE_MIN,ARC_MIN/minR));
  const closed=!!shape.closed;
  const lay=lens=>{const segs=[];let x=0,z=0,h=0,s=0;
-  shape.pieces.forEach((p,i)=>{const len=lens[i],k=p.turn?p.turn/len:0,seg={s0:s,len,k,x,z,h,terrain:p.terrain};segs.push(seg);const e=at(seg,len);x=e.x;z=e.z;h=e.h;s+=len;});
+  shape.pieces.forEach((p,i)=>{const len=lens[i],k=p.turn?p.turn/len:0,seg={s0:s,len,k,x,z,h,terrain:p.terrain,rise:p.rise||0,bank:p.bank||0,bridge:!!p.bridge};segs.push(seg);const e=at(seg,len);x=e.x;z=e.z;h=e.h;s+=len;});
   return {segs,x,z,LEN:s};};
  // tight (short arcade) layouts also ease the widest sweepers in a little
  const base=shape.pieces.map(p=>{const l=p.len*S;if(!shape.tight||!p.turn)return l;const R=l/Math.abs(p.turn);return R>90?(90+(R-90)*0.55)*Math.abs(p.turn):l;});
@@ -170,7 +172,7 @@ export function buildPath(shape,width=26){
  // rally runout (Mack 2026-11-29): open tracks carry on past the finish, so the
  // race ends well before the road does
  const RUNOUT=closed||shape.kind==='Joust'?0:320;
- if(RUNOUT){const g=segs.at(-1),e=at(g,g.len);segs.push({s0:RACE_LEN,len:RUNOUT,k:0,x:e.x,z:e.z,h:e.h,terrain:g.terrain});}
+ if(RUNOUT){const g=segs.at(-1),e=at(g,g.len);segs.push({s0:RACE_LEN,len:RUNOUT,k:0,x:e.x,z:e.z,h:e.h,terrain:g.terrain,rise:0,bank:0,bridge:false});}
  const LEN=RACE_LEN+RUNOUT;
  function at(g,u){
   if(!g.k)return {x:g.x+Math.cos(g.h)*u,z:g.z+Math.sin(g.h)*u,h:g.h};
@@ -184,28 +186,99 @@ export function buildPath(shape,width=26){
   else if(s<0){g=segs[0];u=s;}
   else if(s>LEN){g=segs.at(-1);u=s-g.s0;if(g.k){const e=at(g,g.len);g={x:e.x,z:e.z,h:e.h,k:0,s0:LEN,terrain:g.terrain};u=s-LEN;}}
   else{g=find(s);u=s-g.s0;}
-  const p=at(g,u),tx=Math.cos(p.h),tz=Math.sin(p.h);
-  return {x:p.x,z:p.z,tx,tz,nx:tz,nz:-tx,k:(u<0||u>g.len)?0:g.k,terrain:g.terrain};
+  const p=at(g,u),tx=Math.cos(p.h),tz=Math.sin(p.h),e=ht(s);
+  return {x:p.x,z:p.z,tx,tz,nx:tz,nz:-tx,k:(u<0||u>g.len)?0:g.k,terrain:g.terrain,y:e.y,b:e.b,gy:e.gy,cy:e.cy};
  }
+ // height along the track (Mack 2026-11-30): y(s) for hills and ramps, b(s) the road's
+ // sideways tilt on banked bends (dy per unit across, + = left side higher). The road
+ // pivots on its inside edge, so the outside rises. Flat tracks skip all of it.
+ const PROF=profile(shape,segs,LEN,closed,shape.startS??(closed?segs[0].len/2:40),width);
+ const ZERO={y:0,b:0,gy:0,cy:0};
+ function ht(s){
+  if(!PROF)return ZERO;
+  const {Y,B,G,C,step,n}=PROF;
+  let f=s/step;if(closed)f=((f%n)+n)%n;else f=Math.max(0,Math.min(n-1.001,f));
+  const i=Math.floor(f),j=closed?(i+1)%n:i+1,t=f-i,L=(A)=>A[i]+(A[j]-A[i])*t;
+  return {y:L(Y),b:L(B),gy:L(G),cy:L(C)};
+ }
+ const HALFW=width/2;
+ function yAt(s,d=0){if(!PROF)return 0;const e=ht(s);return e.y+(e.b?Math.max(0,Math.abs(e.b)*(HALFW+Math.sign(e.b)*d)):0);}
  // centre-line samples for scenery clearance and the minimap
- const samples=[];for(let q=0;q<=LEN;q+=4){const p=tp(q);samples.push(p.x,p.z);}
+ const samples=[],sampleS=[];for(let q=0;q<=LEN;q+=4){const p=tp(q);samples.push(p.x,p.z);sampleS.push(q);}
  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
  for(let i=0;i<samples.length;i+=2){minX=Math.min(minX,samples[i]);maxX=Math.max(maxX,samples[i]);minZ=Math.min(minZ,samples[i+1]);maxZ=Math.max(maxZ,samples[i+1]);}
  const cell=40,grid=new Map();
- for(let i=0;i<samples.length;i+=2){const key=Math.floor(samples[i]/cell)+','+Math.floor(samples[i+1]/cell);if(!grid.has(key))grid.set(key,[]);grid.get(key).push(samples[i],samples[i+1]);}
+ for(let i=0;i<samples.length;i+=2){const key=Math.floor(samples[i]/cell)+','+Math.floor(samples[i+1]/cell);if(!grid.has(key))grid.set(key,[]);grid.get(key).push(samples[i],samples[i+1],i>>1);}
  // distance from a point to the nearest centre line (good to about 2 units)
  function clearance(px,pz,limit=200){
   const r=Math.ceil(limit/cell),cx=Math.floor(px/cell),cz=Math.floor(pz/cell);let best=Infinity;
-  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const list=grid.get((cx+i)+','+(cz+j));if(!list)continue;for(let n=0;n<list.length;n+=2){const d=Math.hypot(list[n]-px,list[n+1]-pz);if(d<best)best=d;}}
+  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const list=grid.get((cx+i)+','+(cz+j));if(!list)continue;for(let n=0;n<list.length;n+=3){const d=Math.hypot(list[n]-px,list[n+1]-pz);if(d<best)best=d;}}
   return best;
+ }
+ // the nearest point on the centre line: s along it and d across (+ = left)
+ function locate(px,pz,limit=120){
+  const r=Math.ceil(limit/cell),cx=Math.floor(px/cell),cz=Math.floor(pz/cell);let best=Infinity,bi=-1;
+  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const list=grid.get((cx+i)+','+(cz+j));if(!list)continue;for(let n=0;n<list.length;n+=3){const d=(list[n]-px)**2+(list[n+1]-pz)**2;if(d<best){best=d;bi=list[n+2];}}}
+  if(bi<0)return null;
+  const p=tp(sampleS[bi]),ds=(px-p.x)*p.tx+(pz-p.z)*p.tz,q=tp(sampleS[bi]+ds);
+  return {s:sampleS[bi]+ds,d:(px-q.x)*q.nx+(pz-q.z)*q.nz,dist:Math.sqrt(best)};
+ }
+ // height of the road surface under a world point, or of the nearest road (0 on flat tracks)
+ function surfY(px,pz){if(!PROF)return 0;const l=locate(px,pz);return l?yAt(l.s,Math.max(-HALFW-9,Math.min(HALFW+9,l.d))):PROF.mean;}
+ // ground height beside the track: the lowest road within reach of the verge (so an
+ // overpass stands clear of the road beneath it), easing to the course's mean height far off
+ function groundBase(px,pz){
+  if(!PROF)return {y:0,c:Infinity};
+  const reach=HALFW+16,r=Math.ceil(240/cell),cx=Math.floor(px/cell),cz=Math.floor(pz/cell);let best=Infinity,bi=-1,lo=Infinity;
+  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const list=grid.get((cx+i)+','+(cz+j));if(!list)continue;for(let n=0;n<list.length;n+=3){const d=Math.hypot(list[n]-px,list[n+1]-pz);if(d<best){best=d;bi=list[n+2];}if(d<reach){const p=tp(sampleS[list[n+2]]),dd=(px-p.x)*p.nx+(pz-p.z)*p.nz;if(Math.abs((px-p.x)*p.tx+(pz-p.z)*p.tz)>2.5)continue;lo=Math.min(lo,yAt(sampleS[list[n+2]],Math.max(-HALFW,Math.min(HALFW,dd))));}}}
+  if(bi<0)return {y:PROF.mean,c:Infinity};
+  const near=lo<Infinity?lo:yAt(sampleS[bi],0),w=Math.max(0,Math.min(1,(best-reach)/200)),sm=w*w*(3-2*w);
+  return {y:near+(PROF.mean-near)*sm,c:best};
  }
  // the longest straights, for stands and the start
  const straights=segs.filter(g=>!g.k).sort((a,b)=>b.len-a.len);
  const totalTurn=shape.pieces.reduce((t,p)=>t+p.turn,0);
  const startS=shape.startS??(closed?segs[0].len/2:40);
- return {LEN,closed,scale:S,width,segs,tp,samples,bounds:{minX,maxX,minZ,maxZ},clearance,straights,
+ return {LEN,closed,scale:S,width,segs,tp,yAt,surfY,groundBase,locate,hilly:!!PROF,samples,bounds:{minX,maxX,minZ,maxZ},clearance,straights,
   outside:totalTurn>=0?-1:1, // the side away from the infield on a closed track
   squeeze:laid.strength??0,START_S:startS,LAP:closed?LEN:Math.max(200,RACE_LEN-startS-30),kind:shape.kind,name:shape.name};
+}
+
+// A seeded random number source, so a route's hills are the same every time.
+function seeded(seed){let h=2166136261;for(const c of String(seed??'route'))h=Math.imul(h^c.charCodeAt(0),16777619);return ()=>{h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);h^=h>>>16;return (h>>>0)/4294967296;};}
+// The height profile of a track, sampled every 2 units: Y (height), B (sideways tilt),
+// G (slope, dy/ds) and C (dip or crest, d2y/ds2). Pieces can rise or fall (rise, in
+// units over the piece), be banked (bank, the tilt on a bend) or be a bridge.
+// Rallies with no heights of their own get gentle rolling hills from their seed
+// (Mack 2026-11-30), with the start grid kept level.
+export const RALLY_HILLS=3.2;
+function profile(shape,segs,LEN,closed,startS,width){
+ const rises=segs.some(g=>g.rise),banks=segs.some(g=>g.bank);
+ const hills=shape.flat?0:shape.hills!=null?shape.hills:(!rises&&!closed&&shape.kind==='Rally'&&shape.compress)?RALLY_HILLS:0;
+ if(!rises&&!banks&&!hills)return null;
+ const step=2,n=Math.max(4,Math.round(LEN/step))+(closed?0:1),st=closed?LEN/n:step;
+ const Y=new Float32Array(n),B=new Float32Array(n);
+ const find=s=>{let g=segs[0];for(const x of segs)if(x.s0<=s)g=x;return g;};
+ // ramps: each piece's rise eases in and out over its length
+ let base=0;const starts=segs.map(g=>{const b=base;base+=g.rise;return b;}),total=base;
+ for(let i=0;i<n;i++){const s=i*st,gi=segs.indexOf(find(s)),g=segs[gi],u=Math.max(0,Math.min(1,(s-g.s0)/g.len)),e=u*u*(3-2*u);
+  Y[i]=starts[gi]+g.rise*e-(closed?total*s/LEN:0);
+  B[i]=g.k&&g.bank?-Math.sign(g.k)*g.bank:0;}
+ if(hills){
+  const rnd=seeded(shape.seed??shape.name),waves=[[380,0.55],[210,0.3],[120,0.15]].map(([l,a])=>{const len=l*(0.8+rnd()*0.4),m=closed?Math.max(1,Math.round(LEN/len)):0;return {f:2*Math.PI/(closed?LEN/m:len),a:a*hills*(0.8+rnd()*0.4),ph:rnd()*Math.PI*2};});
+  for(let i=0;i<n;i++){const s=i*st;let h=0;for(const w of waves)h+=Math.sin(s*w.f+w.ph)*w.a;
+   // level ground on the start grid, rising in after it
+   const env=closed?1:(()=>{const t=Math.max(0,Math.min(1,(s-startS-30)/120));return t*t*(3-2*t);})();
+   const at0=closed?0:waves.reduce((t,w)=>t+Math.sin(startS*w.f+w.ph)*w.a,0);
+   Y[i]+=(h-at0)*env;}
+ }
+ // smooth kinks away (heights over about 12 units, banking over about 24)
+ const blur=(A,r)=>{const out=new Float32Array(n);for(let i=0;i<n;i++){let t=0,c=0;for(let k=-r;k<=r;k++){let j=i+k;if(closed)j=(j+n)%n;else if(j<0||j>=n)continue;t+=A[j];c++;}out[i]=t/c;}return out;};
+ let Ys=blur(blur(Y,3),3),Bs=blur(blur(B,6),6);
+ const G=new Float32Array(n),C=new Float32Array(n);
+ for(let i=0;i<n;i++){const a=closed?(i-1+n)%n:Math.max(0,i-1),b=closed?(i+1)%n:Math.min(n-1,i+1),h=(b-a)*st||1;G[i]=(Ys[b]-Ys[a])/h;C[i]=(Ys[b]-2*Ys[i]+Ys[a])/((h/2)**2);}
+ let mean=0;for(let i=0;i<n;i++)mean+=Ys[i];mean/=n;
+ return {Y:Ys,B:Bs,G,C,step:st,n,mean};
 }
 
 // Jousting lists for the live race: two long straights side by side with a low
@@ -235,10 +308,13 @@ export const TEST_SHAPES=[
  {id:'joust',label:'Jousting Lists (1 rival)'},
  ...Object.values(ovalPresets).map(o=>({id:o.id,label:o.name})),
  ...Object.values(circuitCatalog).map(c=>({id:c.id,label:c.name})),
- {id:'mixed-rally',label:'Mixed-Terrain Rally'},{id:'technical-rally',label:'Technical Rally'},{id:'drag',label:'Drag Strip'},
+ ...SHORT_TRACKS.map(t=>({id:t.id,label:t.name+' (new)'})),
+ {id:'mixed-rally',label:'Mixed-Terrain Rally'},{id:'technical-rally',label:'Technical Rally'},{id:'hill-rally',label:'Hill Country Rally (steeper hills)'},{id:'drag',label:'Drag Strip'},
 ];
 export function testSetup(shapeId,terrain){
  if(shapeId==='joust'){const shape={id:'joust-test',segments:[{id:'straight-0',terrain:terrain||'dirt'}]};return {course:shape,surfaces:{}};}
+ if(shapeId.startsWith('st-'))return {course:shapeId,surfaces:terrain?{all:terrain}:{}};
+ if(shapeId==='hill-rally'){const def=coursePresets['mixed-rally'];return {course:{...def,id:'hill-rally',name:'Hill Country Rally'},hills:RALLY_HILLS*2,name:'Hill Country Rally',surfaces:terrain?Object.fromEntries(def.segments.map(x=>[x.id,terrain])):{}};}
  if(shapeId==='drag'){const seg=(id,next)=>({id,length:300,tiles:38,turn:0,terrain:'dirt',next});return {course:{id:'drag',name:'Drag Strip',kind:'Rally',closed:false,segments:[seg('sector-0','sector-1'),seg('sector-1',null)]},surfaces:terrain?{'sector-0':terrain,'sector-1':terrain}:{}};}
  const setup={course:shapeId,surfaces:{}};
  if(terrain){const shape=shapeFromSetup(setup);const ids=ovalPresets[shapeId]?['north','east','south','west']:(circuitCatalog[shapeId]??coursePresets[shapeId]).segments.map(s=>s.id);for(const id of ids)setup.surfaces[id]=terrain;void shape;}

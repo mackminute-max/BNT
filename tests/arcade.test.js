@@ -68,7 +68,7 @@ test('arcade tracks: every course shape closes, keeps bends raceable and carries
     const laps = arcadeLapsFor({}, shape, path);
     assert.ok(laps >= 1 && laps <= 5 && (path.closed || laps === 1), id + ' laps');
     // arcade circuits are squeezed well below the sim's length and never cross themselves
-    if (shape.kind === 'Circuit') { assert.ok(path.LEN < 3200, id + ' length ' + path.LEN); assert.ok(path.squeeze > 0, id + ' squeezed'); }
+    if (shape.kind === 'Circuit' && shape.compress) { assert.ok(path.LEN < 3200, id + ' length ' + path.LEN); assert.ok(path.squeeze > 0, id + ' squeezed'); }
   }
   const mud = shapeFromSetup(testSetup('C05', 'mud'));
   assert.ok(mud.pieces.every((p) => p.terrain === 'mud'));
@@ -131,4 +131,20 @@ test('arcade arenas: every arena has walls, open ground and clear, spread-out st
   assert.equal(p.tp(12.5).x,12.5);
   for(const o of ARENAS[id].obstacles)assert.ok(a.free(o.u,o.v)>0,id+' obstacles are solid');
  }
+});
+
+test('arcade heights: rallies get seeded hills, flat tracks stay flat, the figure 8 bridge clears the road below', async () => {
+  const { buildPath, shapeFromSetup, testSetup } = await import('../src/arcade/tracks.js');
+  const rally = buildPath(shapeFromSetup(testSetup('mixed-rally'))), again = buildPath(shapeFromSetup(testSetup('mixed-rally')));
+  assert.ok(rally.hilly);
+  let span = 0; for (let s = 0; s < rally.LEN; s += 10) { const a = rally.tp(s).y, b = again.tp(s).y; assert.equal(a, b); assert.ok(Number.isFinite(a)); span = Math.max(span, Math.abs(a)); }
+  assert.ok(span > 1 && span < 8, 'gentle hills: ' + span);
+  assert.equal(rally.tp(rally.START_S).y, 0, 'level start grid');
+  assert.ok(!buildPath(shapeFromSetup(testSetup('oval'))).hilly);
+  const f8 = buildPath(shapeFromSetup(testSetup('st-crossed-bridges')));
+  const deck = f8.segs.find((g) => g.bridge), mid = f8.tp(deck.s0 + deck.len / 2), low = f8.tp(0);
+  assert.ok(Math.hypot(mid.x - low.x, mid.z - low.z) < 0.5, 'the bridge crosses the start straight');
+  assert.ok(mid.y - low.y >= 7, 'clearance under the bridge');
+  const bowl = buildPath(shapeFromSetup(testSetup('st-sunken-bowl'))), q = bowl.tp(20);
+  assert.ok(q.k > 0 && q.b < 0 && bowl.yAt(20, -13) > bowl.yAt(20, 13) + 5, 'the bowl banks up on the outside');
 });
