@@ -211,7 +211,7 @@ export function buildPath(shape,width=26){
 // Jousting lists for the live race: two long straights side by side with a low
 // partition between them, joined at each end by a balloon loop. The two turnouts
 // run the loop half a lap apart and meet head-on across the partition.
-export const JOUST_SEP=31; // centre line to centre line across the partition
+export const JOUST_SEP=27; // centre line to centre line across the partition
 export function joustShape(terrain='dirt',L=520,R=34){
  // solve the balloon's opening angle so the straights come back JOUST_SEP apart
  const sep=t=>{const p=buildPath({closed:false,scale:1,pieces:[{len:R*t,turn:-t},{len:R*(Math.PI+2*t),turn:Math.PI+2*t},{len:R*t,turn:-t}]},26),e=p.tp(p.LEN);return Math.abs(e.z);};
