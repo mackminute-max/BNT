@@ -1074,7 +1074,7 @@ function fxDriving(dt) {
       for (let i = 0; i < 2; i++) { const side = rand(-5, 5); poolEmit(STREAK, r.wx + r.dx * rand(2, 22) + lx * side, rand(0.6, 4), r.wz + r.dz * rand(2, 22) + lz * side, -r.dx * (r.v + 30), 0, -r.dz * (r.v + 30), '#eaf6ff', 0.28, 1, 2.6); }
     }
     if (r.slide > 1.2 && Math.random() < 50 * dt) {
-      if (r === player) { shake = Math.max(shake, Math.min(0.5, r.slide * 0.1)); if (Math.random() < 0.3) Sound.burst(1500 + Math.random() * 700, 'bandpass', 0.22, Math.min(0.7, 0.25 + r.slide * 0.12)); }
+      if (r === player) { shake = Math.max(shake, Math.min(0.5, r.slide * 0.1)); if (Math.random() < 0.3) Sound.burst(1500 + Math.random() * 700, 'bandpass', 0.22, Math.min(0.35, 0.12 + r.slide * 0.06)); }
       const out = -Math.sign(tp(r.s + START_S).k || 1), col = (TERRAIN[tp(r.s + START_S).terrain] || TERRAIN.dirt).road[0];
       for (let i = 0; i < 5; i++) emit(r.wx + r.dx * rand(3, 6) + lx * out * 1.2, 0.4, r.wz + r.dz * rand(3, 6) + lz * out * 1.2, lx * out * rand(3, 7) + r.dx * r.v * 0.4, rand(1.5, 4), lz * out * rand(3, 7) + r.dz * r.v * 0.4, col, rand(0.4, 0.7), rand(0.5, 0.9));
     }
@@ -1329,7 +1329,7 @@ function aiInput(r) {
     const k = tp(here + ahead).k;
     if (!k) continue;
     if (Math.abs(k) > Math.abs(kS) && ahead < 30 + r.v * 0.8) kS = k;
-    const vk = Math.sqrt(grip / (Math.abs(k) * (r.expert ? 1 : AI.margin))) * (r.expert ? 1 : 0.98 - r.pers.ca * 0.03); // cautious drivers leave a margin
+    const vk = AI.cornerK * Math.sqrt(grip / (Math.abs(k) * (r.expert ? 1 : AI.margin))) * (r.expert ? 1 : 0.98 - r.pers.ca * 0.03); // cautious drivers leave a margin
     safe = Math.min(safe, Math.sqrt(vk * vk + 2 * 9 * Math.max(0, ahead - 10)));
   }
   const kA = Math.abs(kS);
@@ -1453,11 +1453,11 @@ const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
 // AI tuning (balance pass 2026-11-30): corner margin, whip threshold, and a pack effect
 // that lets rivals behind the player close up (up to BAND_UP) and eases those far ahead
 const BAND_K = 0.00025;
-const AI = { margin: 1.04, whip: 35, paceAdd: 0.025, band: BAND_K, bandUp: 0.05, drift: 1.9, scrub: 4, dmg: 1.15, attack: 1.2, hunt: 0.3 };
+const AI = { cornerK: 1, margin: 1.04, whip: 35, paceAdd: 0.025, band: BAND_K, bandUp: 0.05, drift: 1.9, scrub: 4, dmg: 1.15, attack: 1.2, hunt: 0.3 };
 const BAND_MAX = 0.035;
 // how sharply a turnout can turn falls off with speed above about 18 (Mack 2026-11-29): a fast entry
 // cannot simply steer through a bend, so the driver has to lift or brake
-function steerRate(v, r) { return 1.5 * (r?.steer || 1) * (0.35 + 0.65 * Math.min(1, v / 14)) * Math.max(0.55, 1 - Math.max(0, v - 18) * 0.017) * (r && abOn(r, 'perfectline') ? 1.15 : 1) * (r?.mods?.handle ?? 1) * (r ? 1 + bb(r, 'handling') * 0.5 : 1); }
+function steerRate(v, r) { return 1.5 * (r?.steer || 1) * (0.35 + 0.65 * Math.min(1, v / 14)) * Math.max(0.45, 1 - Math.max(0, v - 12) * 0.022) * (r && abOn(r, 'perfectline') ? 1.15 : 1) * (r?.mods?.handle ?? 1) * (r ? 1 + bb(r, 'handling') * 0.5 : 1); }
 
 // ---- stamina, damage and wrecks
 const COMBAT = () => opts.format === 'Combat';
@@ -1670,15 +1670,15 @@ function useItem(r) {
 const WPN_SWING = 0.32, WPN_COST = 10, WPN_REACH = 1.5;
 // Weapons (Mack 2026-11-29). The flail-mace is the default. The Combat lance hits hardest and
 // reaches furthest in a swing; the sword is short but takes the driver or the beasts with no
-// damage to the chariot; javelins are thrown (3 a race) at the closest rival on that side.
+// damage to the chariot; javelins are thrown (5 a race) at the closest rival on that side.
 // Damage here is before the blow's usual rating, protection and Boon scaling.
 const WEAPONS = {
   mace: { name: 'Mace', dmg: 6.5, reach: 1.5, side: 5.5, cost: 10, sp: 0.05 },
   lance: { name: 'Lance', dmg: 8.5, reach: 2.6, side: 6.5, cost: 12, sp: 0 },
   sword: { name: 'Sword', dmg: 7.5, reach: 0.7, side: 4.4, cost: 8, sp: 0, rear: { driver: 1, beasts: 0, chariot: 0 }, front: { driver: 0, beasts: 1, chariot: 0 } },
-  javelin: { name: 'Javelins', dmg: 9, cost: 5, split: { driver: 0.5, beasts: 0.5, chariot: 0 } },
+  javelin: { name: 'Javelins', dmg: 13.5, cost: 5, split: { driver: 0.5, beasts: 0.5, chariot: 0 } },
 };
-const JAV_RANGE = 15, JAV_SEE = 40, JAV_COUNT = 3;
+const JAV_RANGE = 15, JAV_SEE = 40, JAV_COUNT = 5;
 const wOf = (r) => WEAPONS[r.weapon] || WEAPONS.mace;
 // Each turnout has two hit boxes along the track, measured from the chariot axle:
 // the rear box holds the chariot and driver, the front box the pole and beasts.
