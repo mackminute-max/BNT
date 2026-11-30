@@ -5,6 +5,7 @@ import {startArcade} from './race.js';
 import {ABILITIES,ABILITY_IDS,TIER_NAMES} from './abilities.js';
 import {LOOKS,LOOK_IDS,TIMES,TIME_IDS} from './look.js';
 import {ANCESTRIES,ANCESTRY_IDS,EMBLEM_IDS} from './people.js';
+import {settingFor} from './venues.js';
 import {buildPath,shapeFromSetup,testSetup,TEST_SHAPES,TERRAIN,VENUES} from './tracks.js';
 
 const SPECIES=[['B01','Horse'],['B02','Storm Elk'],['B03','Crown Boar'],['B04','Meadowstrider'],['B05','Racing Ram'],['B06',"Grun'Jho"],['B07','Dire Wolf'],['B08','Wingless Drake'],['B09','Sunhorn']];
@@ -19,6 +20,7 @@ const OPTS=[
  {key:'track',label:'Track',values:TEST_SHAPES.map(t=>[t.id,t.label])},
  {key:'surface',label:'Surface',values:[['','Course default'],...Object.entries(TERRAIN).map(([k,t])=>[k,t.label])]},
  {key:'venue',label:'Venue',values:Object.entries(VENUES).map(([k,v])=>[k,v.label])},
+ {key:'setting',label:'Setting',values:[['wild','Wilderness'],['urban','Urban']]},
  {key:'weather',label:'Weather',values:['Clear','Rain','Heavy Rain/Mud','Dust/Wind','Extreme Heat'].map(w=>[w,w])},
  {key:'laps',label:'Laps (loops)',values:[1,2,3,4,5].map(n=>[n,String(n)])},
  {key:'rivals',label:'Rivals',values:[1,2,3,4,5,6,7].map(n=>[n,String(n)])},
@@ -26,6 +28,8 @@ const OPTS=[
  {key:'ancestry',label:'Your driver',values:ANCESTRY_IDS.map(id=>[id,ANCESTRIES[id].label])},
  {key:'sex',label:'Driver sex',values:[['male','Male'],['female','Female']]},
  {key:'species',label:'Your beasts',values:SPECIES},
+ {key:'coat',label:'Beast coat',values:[[0,'Coat 1'],[1,'Coat 2'],[2,'Coat 3']]},
+ {key:'chariot',label:'Your chariot',values:[['basic','Basic'],['speed','Speed'],['combat','Combat']]},
  {key:'emblem',label:'Your emblem',values:EMBLEM_IDS.map(e=>[e,e[0].toUpperCase()+e.slice(1)])},
  {key:'colour',label:'Your colours',values:COLOURS.map(([n],i)=>[i,n])},
  {key:'condition',label:'Your turnout',values:[[100,'Fresh'],[75,'Worn'],[45,'Battered']]},
@@ -35,7 +39,7 @@ const OPTS=[
  {key:'abUses',label:'Ability uses',values:[1,2,3].map(n=>[n,String(n)])},
 ];
 const STORE='bnt-arcade-test-setup2';
-let cfg={ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',abTier:1,abUses:1,nerve:50};
+let cfg={ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',abTier:1,abUses:1,nerve:50};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(cfg));}catch{}};
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -43,14 +47,14 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 function entrants(){
  const bias=SKILL[cfg.skill]?.[1]??0,list=[];
  const pc=COLOURS[cfg.colour]??COLOURS[0],cond=cfg.condition;
- list.push({id:'P',player:true,house:'Your stable',name:'Your driver',colors:{p:pc[1],s:pc[2]},species:cfg.species,ancestry:cfg.ancestry,sex:cfg.sex,emblem:cfg.emblem,
+ list.push({id:'P',player:true,house:'Your stable',name:'Your driver',colors:{p:pc[1],s:pc[2]},species:cfg.species,coat:+cfg.coat,chariot:cfg.chariot,ancestry:cfg.ancestry,sex:cfg.sex,emblem:cfg.emblem,
   handling:{top:40,accel:14,grip:18,steer:1,pace:0.97,aggro:0.5},
   start:{driver:cond,chariot:cond,beasts:[{condition:cond,fatigue:100-cond>0?(100-cond)/2:5},{condition:cond,fatigue:100-cond>0?(100-cond)/2:5}]},
   endurance:50,combat:55,protection:50,toughness:50,nerve:cfg.nerve,ability:cfg.ability?{id:cfg.ability,tier:cfg.abTier,uses:cfg.abUses}:null});
  const colours=COLOURS.filter((_,i)=>i!==cfg.colour);
  for(let i=0;i<cfg.rivals;i++){
   const c=colours[i%colours.length],lvl=bias+rnd(-6,6);
-  list.push({id:'R'+i,player:false,house:HOUSES[i],name:DRIVERS[i],colors:{p:c[1],s:c[2]},species:SPECIES[Math.floor(Math.random()*SPECIES.length)][0],ancestry:ANCESTRY_IDS[Math.floor(Math.random()*ANCESTRY_IDS.length)],sex:Math.random()<0.5?'male':'female',emblem:EMBLEM_IDS[Math.floor(Math.random()*EMBLEM_IDS.length)],
+  list.push({id:'R'+i,player:false,house:HOUSES[i],name:DRIVERS[i],colors:{p:c[1],s:c[2]},species:SPECIES[Math.floor(Math.random()*SPECIES.length)][0],ancestry:ANCESTRY_IDS[Math.floor(Math.random()*ANCESTRY_IDS.length)],sex:Math.random()<0.5?'male':'female',emblem:EMBLEM_IDS[Math.floor(Math.random()*EMBLEM_IDS.length)],coat:Math.floor(Math.random()*3),chariot:['basic','speed','combat'][Math.floor(Math.random()*3)],
    handling:{top:+(40+lvl*0.14).toFixed(2),accel:+(14+lvl*0.1).toFixed(2),grip:+(18+lvl*0.08).toFixed(2),steer:1,pace:+(0.95+lvl*0.003).toFixed(3),aggro:+rnd(0.25,0.8).toFixed(2)},
    start:{driver:100,chariot:100,beasts:[{condition:100,fatigue:5},{condition:100,fatigue:5}]},
    nerve:Math.round(rnd(25,85)),endurance:50+lvl,combat:Math.round(50+lvl+rnd(-10,10)),protection:Math.round(50+rnd(-10,10)),toughness:50+lvl,
@@ -89,7 +93,7 @@ function setup(){
  const go=()=>{if(done)return;done=true;save();removeEventListener('keydown',key);el.remove();
   const shape=shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=buildPath(shape);
   const joust=path.kind==='Joust';
-  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):entrants(),laps:path.closed?cfg.laps:1,format:joust?'Combat':cfg.format,weather:cfg.weather,title:joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:shape.name+' · '+VENUES[cfg.venue].label,banner:shape.name,path,venue:cfg.venue,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
+  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):entrants(),laps:path.closed?cfg.laps:1,format:joust?'Combat':cfg.format,weather:cfg.weather,title:joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:shape.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:shape.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
    onFinish:async o=>{globalThis.__bntArcadeOutcome=o;return o;},onContinue:()=>location.reload(),onConfigure:()=>location.reload()});};
  const key=e=>{const k=e.key;
   if(k==='ArrowUp'||k==='w'){focus=(focus+OPTS.length)%(OPTS.length+1);draw();}

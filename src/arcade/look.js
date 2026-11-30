@@ -52,6 +52,11 @@ export const TIMES = {
   },
 };
 export const TIME_IDS = Object.keys(TIMES);
+// under the mountain: no sky, a dim fire-coloured key and a lava-orange bounce from below
+TIMES.cavern = {
+  name: 'Deep hall', sunDir: [0.25, 0.9, 0.15], sun: ['#ffa060', 0.55], hemi: ['#7a5a50', '#e0702a', 1.15],
+  sky: { mix: 1, cols: ['#060302', '#140806', '#2e1008'] }, fog: { col: '#2e120a', mix: 0.85, far: 0.5 }, grade: { gain: '#ffe4cc', sat: 1.02, bright: 1.12 },
+};
 export const pickTime = (want, seed = Math.random()) => TIMES[want] ? want : TIME_IDS[Math.floor(seed * TIME_IDS.length) % TIME_IDS.length];
 
 // A small band texture for the toon materials. Every material shares it, so a

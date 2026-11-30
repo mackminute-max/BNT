@@ -44,6 +44,7 @@ export const BIOMES={
  mountain:{ground:'#6b6458',verge:'#5c564c',sky:['#4f5f74','#9aa6b2','#c8c4ba'],fog:'#b4b0a6',hills:['#4e4a46','#5a5650','#3e3c3a'],snow:true,trees:'pine'},
  coast:{ground:'#b9a878',verge:'#8fa058',sky:['#2f7ac8','#8ec4f0','#f0e6cc'],fog:'#d8e2e0',hills:['#8a8a6e','#9a9878','#7a7a62'],snow:false,trees:'palm',sea:'#2f6f8e'},
  steppe:{ground:'#b5a46a',verge:'#a39458',sky:['#4a80c8','#b0cce8','#efe0b8'],fog:'#e0d2a8',hills:['#9a8a62','#8a7c58','#a8986c'],snow:false,trees:'shrub'},
+ cavern:{ground:'#3e3430',verge:'#342c28',sky:['#080404','#1a0a06','#3a1408'],fog:'#3a160c',hills:['#2e2a28','#3a3430','#262220'],snow:false,trees:null,cavern:true},
  desert:{ground:'#d9b47a',verge:'#cfa86c',sky:['#3d7ac0','#a8cce8','#f6dfae'],fog:'#efd8a8',hills:['#c99a5e','#b8874e','#d8a86a'],snow:false,trees:'palm',dunes:true},
 };
 

@@ -10,6 +10,9 @@ import {makeRadio} from './radio.js';
 import {LOOKS,LOOK_IDS,TIMES,pickTime,makeRamp,makePost} from './look.js';
 import {makeModels} from './models.js';
 import {makeDriver} from './people.js';
+import {makeBeast as buildBeast} from './beasts.js';
+import {makeChariot} from './chariots.js';
+import {settingFor,buildArch,buildProp,PROPS,FOOT} from './venues.js';
 import {ARCADE_STRATEGIES as STRATEGIES,strategyLadder,STRATEGY_ICONS,strategyMods,randomPersonality} from './strategies.js';
 export function startArcade(opts) {
 document.head.insertAdjacentHTML('beforeend', '<style>' + ARCADE_CSS + '</style>');
@@ -31,7 +34,6 @@ try { Object.assign(settings, JSON.parse(localStorage.getItem('bnt-arcade-view3'
 if (!PICS[settings.pic]) settings.pic = 0;
 if (opts.look && LOOKS[opts.look]) settings.look = opts.look;
 if (!LOOKS[settings.look]) settings.look = 'saturday';
-const TOD = pickTime(opts.tod), TD = TIMES[TOD];
 const saveSettings = () => { try { localStorage.setItem('bnt-arcade-view3', JSON.stringify(settings)); } catch (e) {} };
 // every lit material is a toon material sharing one band texture, so the look can change live
 const RAMP = makeRamp();
@@ -42,7 +44,12 @@ const LM = (params) => { const { flatShading, ...rest } = params; const m = new 
 // distance along the centre line; d is lateral offset, positive to the left.
 // Curvature k is signed: positive bends left, negative bends right.
 const PATH = opts.path || buildPath(shapeFromSetup(null));
-const VENUE = VENUES[opts.venue] || VENUES.classic, BIOME = BIOMES[VENUE.biome] || BIOMES.plains;
+const VENUE = VENUES[opts.venue] || VENUES.classic, SET = settingFor(opts.venue, opts.setting);
+const BIOME_ID = BIOMES[SET.biome] ? SET.biome : VENUE.biome;
+const BIOME = { ...(BIOMES[BIOME_ID] || BIOMES.plains), ...(SET.biomeOver || {}) };
+if (SET.paved) { BIOME.verge = SET.paved; BIOME.ground = '#' + new T.Color(BIOME.ground).lerp(new T.Color(SET.paved), 0.55).getHexString(); }
+const SEA_OFF = SET.seaNear ? 150 : 420;
+const TOD = SET.cavern ? 'cavern' : pickTime(opts.tod), TD = TIMES[TOD];
 const TRACK = { W: PATH.width };
 const LEN = PATH.LEN, LAP = PATH.LAP, START_S = PATH.START_S, FINISH_S = PATH.closed ? START_S : START_S + LAP;
 const HALF = TRACK.W / 2;
@@ -54,9 +61,9 @@ const standRanges = [];
 // The ground around the track rises into hills, dunes or drifts by biome. It stays
 // flat beside the track (stands, verges) and on an oval's infield, and ramps up
 // with distance from the track. heightAt(x, z) puts scenery on the ground.
-const RELIEF = { mountain: 80, highland: 50, frost: 34, desert: 26, meadow: 18, plains: 15, coast: 12, steppe: 10 };
+const RELIEF = { cavern: 36, mountain: 80, highland: 50, frost: 34, desert: 26, meadow: 18, plains: 15, coast: 12, steppe: 10 };
 const GROUND = (() => {
-  const b = PATH.bounds, pad = 700, amp = RELIEF[VENUE.biome] ?? 15;
+  const b = PATH.bounds, pad = 700, amp = RELIEF[BIOME_ID] ?? 15;
   const x0 = b.minX - pad, z0 = b.minZ - pad, w = b.maxX - b.minX + pad * 2, d = b.maxZ - b.minZ + pad * 2;
   const nx = Math.min(170, Math.ceil(w / 22)), nz = Math.min(170, Math.ceil(d / 22)), cw = w / nx, cd = d / nz;
   const seed = Math.random() * 100, dunes = !!BIOME.dunes;
@@ -78,7 +85,7 @@ const GROUND = (() => {
     if (!(poly.length && inside(x, z))) {
       const c = PATH.clearance(x, z, HALF + 120), ramp = clamp((c - HALF - 34) / 80, 0, 1);
       h = ramp * ramp * (3 - 2 * ramp) * amp * noise(x, z) * clamp(edge, 0, 1);
-      if (BIOME.sea) h *= clamp((b.maxZ + 380 - z) / 200, 0, 1);
+      if (BIOME.sea) h *= clamp((b.maxZ + SEA_OFF - 40 - z) / 200, 0, 1);
     }
     H[j * (nx + 1) + i] = h;
   }
@@ -239,7 +246,7 @@ function ribbon(o) {
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
-  const m = new T.Mesh(g, LM({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
+  const m = new T.Mesh(g, o.mat || LM({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
   m.receiveShadow = true; scene.add(m);
   return m;
 }
@@ -273,7 +280,7 @@ function buildWorld() {
   const gm = GROUND.mesh(); gm.receiveShadow = true; scene.add(gm); ground.receiveShadow = true;
   if (BIOME.sea) {
     const sea = new T.Mesh(new T.PlaneGeometry(9000, 3000), M(BIOME.sea));
-    sea.rotation.x = -Math.PI / 2; sea.position.set(cx, 0.0, b.maxZ + 420 + 1500); scene.add(sea);
+    sea.rotation.x = -Math.PI / 2; sea.position.set(cx, 0.0, b.maxZ + SEA_OFF + 1500); scene.add(sea);
   }
 
   // infield on an oval
@@ -478,8 +485,8 @@ function buildSpina() {
   for (const x of [-L * 0.46, 0, L * 0.46]) {
     add(box(5, 3, 5, stone), x, 3.2);
     const tall = x === 0 ? 30 : 20;
-    if (VENUE.biome === 'steppe') { const pole = add(box(1.2, tall, 1.2, M('#5b4126')), x, 4.7 + tall / 2); void pole; add(box(5, 3, 0.4, M(VENUE.banners[0])), x, 4.7 + tall - 3, 0.8); }
-    else if (VENUE.biome === 'frost' || VENUE.biome === 'highland') { add(new T.Mesh(new T.CylinderGeometry(2.4, 2.8, tall * 0.7, 6), stone), x, 4.7 + tall * 0.35); add(new T.Mesh(new T.ConeGeometry(3.4, 6, 6), M(VENUE.banners[0])), x, 4.7 + tall * 0.7 + 3); }
+    if (BIOME_ID === 'steppe') { const pole = add(box(1.2, tall, 1.2, M('#5b4126')), x, 4.7 + tall / 2); void pole; add(box(5, 3, 0.4, M(VENUE.banners[0])), x, 4.7 + tall - 3, 0.8); }
+    else if (BIOME_ID === 'frost' || BIOME_ID === 'highland') { add(new T.Mesh(new T.CylinderGeometry(2.4, 2.8, tall * 0.7, 6), stone), x, 4.7 + tall * 0.35); add(new T.Mesh(new T.ConeGeometry(3.4, 6, 6), M(VENUE.banners[0])), x, 4.7 + tall * 0.7 + 3); }
     else { const ob = add(new T.Mesh(new T.CylinderGeometry(0.9, 1.9, tall, 4), M(VENUE.stone)), x, 4.7 + tall / 2); ob.rotation.y = Math.PI / 4; const tip = add(new T.Mesh(new T.ConeGeometry(1.3, 2.4, 4), gold), x, 4.7 + tall + 1.2); tip.rotation.y = Math.PI / 4; }
   }
   for (const x of [-L / 3, -L / 6, L / 6, L / 3]) {
@@ -499,13 +506,15 @@ const TREE = {
   pine: (g, leafs) => { g.add(at(box(0.6, 2, 0.6, M('#4a3420')), 0, 1)); for (let i = 0; i < 3; i++) g.add(at(new T.Mesh(new T.ConeGeometry(3.2 - i * 0.8, 4.5, 6), pick(leafs)), 0, 3.5 + i * 2.6)); },
   snowpine: (g, leafs) => { g.add(at(box(0.6, 2, 0.6, M('#4a3420')), 0, 1)); for (let i = 0; i < 3; i++) { g.add(at(new T.Mesh(new T.ConeGeometry(3.2 - i * 0.8, 4.5, 6), pick(leafs)), 0, 3.5 + i * 2.6)); g.add(at(new T.Mesh(new T.ConeGeometry(1.6 - i * 0.4, 1.6, 6), M('#f4f6f8')), 0, 5 + i * 2.6)); } },
   palm: (g, leafs) => { const h = rand(8, 13); const t = at(box(0.6, h, 0.6, M('#7a5a36')), 0, h / 2); t.rotation.z = rand(-0.15, 0.15); g.add(t); for (let i = 0; i < 6; i++) { const f = box(0.3, 0.15, 4.5, pick(leafs)); f.geometry.translate(0, 0, 2.2); f.position.y = h; f.rotation.y = i * 1.05; f.rotation.x = 0.35; g.add(f); } },
+  olive: (g, leafs) => { const t = at(box(0.7, 3, 0.7, M('#6a5a48')), 0, 1.5); t.rotation.z = rand(-0.2, 0.2); g.add(t); for (let i = 0; i < 3; i++) { const c = at(new T.Mesh(new T.IcosahedronGeometry(rand(2, 2.8), 0), pick(leafs)), rand(-1.4, 1.4), 3.8 + rand(0, 1), rand(-1.4, 1.4)); c.scale.y = 0.6; g.add(c); } },
   shrub: (g, leafs) => { for (let i = 0; i < 3; i++) g.add(at(new T.Mesh(new T.IcosahedronGeometry(rand(0.8, 1.6), 0), pick(leafs)), rand(-1, 1), 0.8, rand(-1, 1))); },
 };
 function at(m, x, y, z = 0) { m.position.set(x, y, z); return m; }
-const LEAFS = { cypress: ['#2f4a26', '#3c5a2c', '#4f6b33'], oak: ['#3f6b2a', '#4f7d33', '#5e8a3c'], pine: ['#24402c', '#2c4a32', '#1f3826'], snowpine: ['#2c4a3a', '#36564a'], palm: ['#3f7a2e', '#4f8a36', '#5e9a3c'], shrub: ['#8a8a4e', '#7a7a44', '#9a8f58'] };
+const LEAFS = { cypress: ['#2f4a26', '#3c5a2c', '#4f6b33'], oak: ['#3f6b2a', '#4f7d33', '#5e8a3c'], pine: ['#24402c', '#2c4a32', '#1f3826'], snowpine: ['#2c4a3a', '#36564a'], palm: ['#3f7a2e', '#4f8a36', '#5e9a3c'], shrub: ['#8a8a4e', '#7a7a44', '#9a8f58'], olive: ['#7a8a62', '#6a7a56', '#8a9a70'] };
 
 // landmarks for each culture, set back from the track
 function landmark(kind) {
+  const painted = buildArch(kind, VENUE, kind === 'ih_lava' ? LAVA : VC); if (painted) return painted;
   const g = new T.Group(), stone = M(VENUE.stone), c1 = M(VENUE.banners[0]), c2 = M(VENUE.banners[1]);
   if (kind === 'temple') {
     g.add(at(box(26, 2, 16, stone), 0, 1));
@@ -583,12 +592,13 @@ function detailPiece(kind, D) {
   return g;
 }
 function buildDetail() {
-  const D = DETAIL[VENUE.biome] || DETAIL.plains, n = Math.min(900, Math.round(LEN / 4));
+  const D = DETAIL[BIOME_ID] || DETAIL.plains, n = Math.min(900, Math.round(LEN / 4));
   for (let i = 0, tries = 0; i < n && tries < n * 3; tries++) {
     const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + 3 + Math.pow(Math.random(), 1.4) * 30);
     if (!clear(s, d, HALF + 2.5)) continue;
     if (standRanges.some(([a, b]) => s > a - 4 && s < b + 4) && Math.abs(d) < HALF + 20) continue;
-    const g = detailPiece(pick(D.kinds), D); placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+    const want = SET.props && Math.random() < 0.6 ? pick(SET.props) : pick(D.kinds);
+    const g = (PROPS[want] && buildProp(want, VENUE, want === 'crystal' ? LAVA : VC)) || detailPiece(want, D); placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g); i++;
   }
   if (!D.fence) return;
   // fences or walls along some of the straights, away from the stands
@@ -615,7 +625,8 @@ function mergeStatics() {
     g.traverse((o) => {
       if (!o.isMesh) return;
       const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-      for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal') geo.deleteAttribute(k);
+      for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'color' && o.material.vertexColors)) geo.deleteAttribute(k);
+      if (!geo.attributes.normal) geo.computeVertexNormals();
       geo.applyMatrix4(o.matrixWorld);
       if (!byMat.has(o.material)) byMat.set(o.material, []);
       byMat.get(o.material).push(geo);
@@ -630,22 +641,71 @@ const CULTURE = {
   mountain: ['forge', 'rocks'], coast: ['house', 'lighthouse'], steppe: ['yurt', 'yurt', 'rocks'], desert: ['obelisk', 'tent', 'dune'],
 };
 
+// Urban courses: a street of the host's buildings lines the track behind the walls,
+// fronts turned to the racing, with gaps where the stands are.
+function buildStreet() {
+  if (!SET.street) return;
+  for (const side of [-1, 1]) {
+    let s = rand(0, 20), n = 0;
+    while (s < LEN) {
+      const kind = SET.street[n % SET.street.length], foot = FOOT[kind] || 7, d = side * (HALF + 16 + foot * 0.7 + rand(0, 6));
+      s += foot;
+      if (standRanges.some(([a, b]) => s > a - foot && s < b + foot) || !clear(s, d, HALF + 6 + foot * 0.6)) { s += 6; continue; }
+      const g = buildArch(kind, VENUE, kind === 'ih_lava' ? LAVA : VC, Math.random);
+      if (g) { const p = tp(s); placeAt(g, s, d, 0); g.rotation.y = Math.atan2(-side * p.nx, -side * p.nz); ground(g, foot * 0.5); statics.push(g); }
+      s += foot + rand(2, 8); n++;
+    }
+  }
+}
+// The settings that need more than buildings: the docks and the sea coast get piers and
+// ships on the water; the deep hall gets a rock roof, hanging stone and lava channels.
+function buildSpecial() {
+  const b = PATH.bounds, cx = (b.minX + b.maxX) / 2;
+  if (SET.seaNear) {
+    const shore = b.maxZ + SEA_OFF - 10, dock = (SET.marks || []).includes('sd_pier');
+    for (let x = b.minX - 100, i = 0; x < b.maxX + 100; x += dock ? 70 : 160, i++) {
+      if (dock) { const p = buildArch('sd_pier', VENUE, VC); p.position.set(x, 0, shore + 20); scene.add(p); statics.push(p); }
+      if (dock || i % 2 === 0) { const sh = buildArch('sd_ship', VENUE, VC); sh.position.set(x + (dock ? 12 : 0), -0.6, shore + (dock ? 22 : rand(80, 260))); sh.rotation.y = dock ? 0 : rand(0, 6); scene.add(sh); statics.push(sh); }
+    }
+  }
+  if (SET.cavern) {
+    const rad = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) / 2 + 300, cz = (b.minZ + b.maxZ) / 2;
+    const rock = M('#2a2422'), rock2 = M('#352e2a');
+    // walls of the hall, and stone hanging from the roof
+    for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, m = new T.Mesh(new T.CylinderGeometry(rand(60, 120), rand(90, 160), 700, 6), i % 2 ? rock : rock2); m.position.set(cx + Math.cos(a) * (rad + 200), 300, cz + Math.sin(a) * (rad + 200)); scene.add(m); }
+    const roof = new T.Mesh(new T.PlaneGeometry(rad * 4, rad * 4), M('#1a1412')); roof.rotation.x = Math.PI / 2; roof.position.set(cx, 240, cz); scene.add(roof);
+    for (let i = 0; i < 90; i++) { const h = rand(30, 110), m = new T.Mesh(new T.ConeGeometry(rand(6, 22), h, 6), i % 2 ? rock : rock2); m.rotation.x = Math.PI; m.position.set(cx + rand(-rad, rad), 240 - h / 2, cz + rand(-rad, rad)); scene.add(m); }
+    // lava channels running beside the long stretches
+    for (const g of PATH.segs.filter((x) => !x.k && x.len > 120)) for (const side of [-1, 1]) {
+      if (Math.random() < 0.35) continue;
+      const d = side * (HALF + 26);
+      ribbon({ s0: g.s0 + 20, s1: g.s0 + g.len - 20, step: 6, dA: d - 4, dB: d + 4, yA: 0.2, mat: LAVA, color: (i) => (i % 3 ? '#ff6a1a' : '#ffb030') });
+      ribbon({ s0: g.s0 + 20, s1: g.s0 + g.len - 20, step: 6, dA: d - 5.2, dB: d - 4, yA: 0.8, yB: 0.1, color: () => '#2a2220' });
+      ribbon({ s0: g.s0 + 20, s1: g.s0 + g.len - 20, step: 6, dA: d + 4, dB: d + 5.2, yA: 0.1, yB: 0.8, color: () => '#2a2220' });
+    }
+    // braziers along the walls so the hall reads in the dark
+    for (let s = 10; s < LEN; s += 60) for (const side of [-1, 1]) { const p = tp(s), d = side * (HALF + 4); if (clear(s, d, HALF + 2)) brazier(p.x + p.nx * d, 2.6, p.z + p.nz * d); }
+  }
+}
+
 function buildScenery() {
-  const kind = BIOME.trees, leafs = (LEAFS[kind] || LEAFS.cypress).map((c) => M(c));
-  const count = Math.min(760, Math.round(LEN / 3.5));
+  const kind = SET.trees === undefined ? BIOME.trees : SET.trees, leafs = (LEAFS[kind] || LEAFS.cypress).map((c) => M(c));
+  const count = kind ? Math.min(900, Math.round(LEN / 3.5 * (SET.treeK ?? 1))) : 0;
   for (let i = 0, tries = 0; i < count && tries < count * 4; tries++) {
     const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + 16 + Math.pow(Math.random(), 1.6) * 300);
     if (!clear(s, d, HALF + 12)) continue;
     const g = new T.Group(); (TREE[kind] || TREE.cypress)(g, leafs); placeAt(g, s, d, 0); ground(g, 2); g.rotation.y = Math.random() * 6; statics.push(g); i++;
   }
   // landmarks of the host culture
-  const kinds = CULTURE[VENUE.biome] || CULTURE.plains;
+  const kinds = SET.marks || CULTURE[BIOME_ID] || CULTURE.plains;
+  buildStreet(); buildSpecial();
   const nMarks = Math.max(3, Math.round(LEN / 450));
   for (let i = 0, tries = 0; i < nMarks && tries < 60; tries++) {
     const s = (i + 0.5) / nMarks * LEN + rand(-40, 40), side = PATH.closed ? PATH.outside : (Math.random() < 0.5 ? -1 : 1);
     const d = side * (HALF + rand(40, 70));
     if (!clear(s, d, HALF + 30)) continue;
-    const g = landmark(kinds[i % kinds.length]); placeAt(g, s, d, 0, true); ground(g, 12); statics.push(g); i++;
+    const k = kinds[i % kinds.length]; if (k === 'sd_ship' || k === 'sd_pier') { i++; continue; }
+    const g = landmark(k); placeAt(g, s, d, 0, true); g.rotation.y += side > 0 ? Math.PI : 0; ground(g, 12); statics.push(g); i++;
   }
   buildDetail();
   for (const g of brazierLater) { g.updateMatrixWorld(); const w = new T.Vector3(5, 18.5, 0).applyMatrix4(g.matrixWorld); brazier(w.x, w.y, w.z); }
@@ -661,9 +721,10 @@ function buildScenery() {
   // distant hills or mountains
   const b = PATH.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2, rad = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) / 2;
   for (let i = 0; i < 34; i++) {
+    if (SET.cavern) break;
     const a = (i / 34) * Math.PI * 2 + rand(-0.05, 0.05), dist = rad + rand(1100, 1600);
     if (BIOME.sea && Math.sin(a) > 0.3) continue; // open water on the sea side
-    const low = BIOME.dunes || VENUE.biome === 'meadow' || VENUE.biome === 'steppe';
+    const low = BIOME.dunes || BIOME_ID === 'meadow' || BIOME_ID === 'steppe';
     const h = low ? rand(60, 160) : rand(140, 380), r = low ? rand(260, 460) : rand(180, 360);
     const m = new T.Mesh(new T.ConeGeometry(r, h, Math.floor(rand(5, 8))), M(pick(BIOME.hills)));
     m.position.set(cx + Math.cos(a) * dist, h / 2 - 10, cz + Math.sin(a) * dist); m.rotation.y = Math.random() * 6; scene.add(m);
@@ -673,7 +734,7 @@ function buildScenery() {
     }
   }
   // clouds
-  const clouds = VENUE.biome === 'desert' ? 8 : VENUE.biome === 'frost' || VENUE.biome === 'highland' ? 34 : 22;
+  const clouds = SET.cavern ? 0 : BIOME_ID === 'desert' ? 8 : BIOME_ID === 'frost' || BIOME_ID === 'highland' ? 34 : 22;
   for (let i = 0; i < clouds; i++) {
     const g = new T.Group(); const a = Math.random() * 6.28, dist = rand(700, 1600);
     for (let j = 0; j < 4; j++) {
@@ -779,14 +840,14 @@ function makeBeast(speciesId, coat, colP, colS) {
 }
 
 const MODELS = makeModels(M);
-const VC = LM({ vertexColors: true });
+const VC = LM({ vertexColors: true }), LAVA = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
 function makeTurnout(colors, speciesId, o = {}) {
   const P = colors.p, S = colors.s;
   const root = new T.Group();
   const lean = new T.Group(); root.add(lean);
   const wood = M('#6b4526'), metal = M('#9da1a8');
   // chariot and driver
-  const wheels = MODELS.chariot(P, S, lean);
+  const wheels = makeChariot(o.chariot || 'basic', P, S, lean, VC);
   const dv = makeDriver({ ancestry: o.ancestry || 'A01', sex: o.sex || 'male', P, S, emblem: o.emblem }, VC, LM), driver = dv.group, cape = dv.cape;
   driver.position.set(0, 0.86 + dv.step, -0.1); lean.add(driver);
   if (dv.step > 0.05) { const st = new T.Mesh(new T.BoxGeometry(0.9, dv.step, 0.8), M('#5a3a24')); st.position.set(0, 0.86 + dv.step / 2, -0.1); st.castShadow = true; lean.add(st); }
@@ -808,9 +869,9 @@ function makeTurnout(colors, speciesId, o = {}) {
   aura.rotation.x = -Math.PI / 2; aura.position.set(0, 0.12, 2.5); aura.scale.set(1, 1.9, 1); aura.visible = false; root.add(aura);
   // beasts
   const beasts = [];
-  const coat = pick((SPECIES[speciesId] || SPECIES.B01).coats);
+  const coat = o.coat ?? Math.floor(Math.random() * 3);
   for (const sx of [-1, 1]) {
-    const b = (speciesId || 'B01') === 'B01' ? MODELS.horse(coat, P, S) : makeBeast(speciesId, coat, P, S);
+    const b = buildBeast(SPECIES[speciesId] ? speciesId : 'B01', coat, P, S, VC);
     b.group.position.set(sx * 0.82, 0, 4.85); root.add(b.group); beasts.push(b);
   }
   // reins
@@ -1745,7 +1806,9 @@ function showcase(kind, list, gap = 2.4) {
   });
   return { x: p.x, z: p.z, tx: p.tx, tz: p.tz, nx: p.nx, nz: p.nz };
 }
-const SHOWCASE = {};
+const SHOWCASE = {
+  beast: (w) => buildBeast(w.species || 'B01', w.coat || 0, w.P || '#8e2b22', w.S || '#d8a636', VC).group,
+};
 function updateCamera(dt, snap) {
   if (state === 'intro') {
     const t = introCam.a ?? performance.now() / 1000 * 0.25;
