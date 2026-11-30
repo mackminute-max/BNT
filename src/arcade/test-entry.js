@@ -39,6 +39,7 @@ const OPTS=[
  {key:'coat',label:'Beast coat',values:[[0,'Coat 1'],[1,'Coat 2'],[2,'Coat 3']]},
  {key:'weapon',label:'Your weapon',values:WEAPON_OPTS},
  {key:'rivalWeapon',label:'Rival weapons',values:[['mixed','Mixed (random)'],...WEAPON_OPTS]},
+ {key:'item',label:'Your consumable (D-pad right)',values:[['','None'],['potion','Healing Potion (driver +50%)'],['salve','Animal Salve (worst beast +50%)'],['stimulant','Stimulant (+20% speed, 4 s)']]},
  {key:'chariot',label:'Your chariot',values:[['basic','Basic'],['speed','Speed'],['combat','Combat']]},
  {key:'emblem',label:'Your emblem',values:EMBLEM_IDS.map(e=>[e,e[0].toUpperCase()+e.slice(1)])},
  {key:'colour',label:'Your colours',values:COLOURS.map(([n],i)=>[i,n])},
@@ -58,7 +59,7 @@ const OPTS=[
  {key:'rivalBoons',label:'Rival Boons and abilities',values:[[0,'None'],[1,'Some (1-2 Boons, 1 ability)'],[2,'Many (3-5 Boons, 2-3 abilities)']]},
 ];
 const STORE='bnt-arcade-test-setup2';
-let cfg={weapon:'mace',rivalWeapon:'mace',ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',ability2:'',ability3:'',abTier:1,abUses:1,nerve:50,level:0,boon1:'',boon2:'',boon3:'',boonLv:1,boonRarity:'Common',rivalBoons:1};
+let cfg={item:'',weapon:'mace',rivalWeapon:'mace',ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',ability2:'',ability3:'',abTier:1,abUses:1,nerve:50,level:0,boon1:'',boon2:'',boon3:'',boonLv:1,boonRarity:'Common',rivalBoons:1};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(cfg));}catch{}};
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -80,7 +81,7 @@ function entrants(){
  const mean=fieldMean([pru,...rrus]);
  const abil=[cfg.ability,cfg.ability2,cfg.ability3].filter((id,i,a)=>id&&ABILITIES[id]&&a.indexOf(id)===i).map(id=>({id,tier:cfg.abTier,uses:cfg.abUses}));
  const boons=[cfg.boon1,cfg.boon2,cfg.boon3].filter((id,i,a)=>id&&BOONS[id]&&a.indexOf(id)===i).map(id=>({id,level:cfg.boonLv,rarity:cfg.boonRarity}));
- list.push({id:'P',player:true,house:'Your stable',name:'Your driver',colors:{p:pc[1],s:pc[2]},species:cfg.species,coat:+cfg.coat,chariot:cfg.chariot,weapon:cfg.weapon,ancestry:cfg.ancestry,sex:cfg.sex,emblem:cfg.emblem,
+ list.push({id:'P',player:true,house:'Your stable',name:'Your driver',colors:{p:pc[1],s:pc[2]},species:cfg.species,coat:+cfg.coat,chariot:cfg.chariot,weapon:cfg.weapon,item:cfg.item||null,ancestry:cfg.ancestry,sex:cfg.sex,emblem:cfg.emblem,
   handling:arcadeHandling(pru,mean),...fight(pru),personality:null,abilities:abil,boons});
  const colours=COLOURS.filter((_,i)=>i!==cfg.colour);
  rrus.forEach((ru,i)=>{
@@ -118,7 +119,7 @@ function setup(){
   ${OPTS.map((o,i)=>`<div class="row${focus===i?' focus':''}" data-i="${i}"><span>${o.label}</span><span><span class="a">&#9664;</span><span class="v">${label(o)}</span><span class="a">&#9654;</span></span></div>`).join('')}
   <div class="row go${focus===OPTS.length?' focus':''}" data-i="${OPTS.length}">TO THE GATE!</div>
   <div class="help">Test page only: nothing is saved to a career. Up/down or d-pad to choose, left/right to change, Enter or A to race.<br>
-  <b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat; hold to aim javelins, release to throw) &middot; LB / RB ram &middot; Y ability (hold Y: next ability) &middot; D-pad up/down strategy (offensive / defensive) &middot; Back (View) camera &middot; Start pause<br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; F ability (G: next) &middot; 1 / 2 strategy &middot; C camera &middot; T look &middot; Esc pause</div></div>`;};
+  <b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat; hold to aim javelins, release to throw) &middot; LB / RB ram &middot; D-pad right consumable &middot; Y ability (hold Y: next ability) &middot; D-pad up/down strategy (offensive / defensive) &middot; Back (View) camera &middot; Start pause<br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; H consumable &middot; F ability (G: next) &middot; 1 / 2 strategy &middot; C camera &middot; T look &middot; Esc pause</div></div>`;};
  const change=(i,dir)=>{const o=OPTS[i];if(!o)return;const k=o.values.findIndex(([v])=>v===cfg[o.key]);cfg[o.key]=o.values[(Math.max(0,k)+dir+o.values.length)%o.values.length][0];save();draw();};
  let done=false;
  const go=()=>{if(done)return;done=true;save();removeEventListener('keydown',key);el.remove();

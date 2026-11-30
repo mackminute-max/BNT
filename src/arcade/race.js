@@ -1193,7 +1193,7 @@ const input = { steer: 0, throttle: 0, brake: 0, events: new Set() };
 function pollInput(dt) {
   const ev = input.events; ev.clear();
   const kmap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-    Enter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyC: 'cam', KeyP: 'pic', KeyM: 'mute', KeyR: 'restart', KeyQ: 'ramL', KeyE: 'ramR', KeyZ: 'wpnL', KeyX: 'wpnR', KeyG: 'abCycle', Digit1: 'stratPrev', Digit2: 'stratNext', KeyV: 'radio', KeyT: 'look' };
+    Enter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyC: 'cam', KeyP: 'pic', KeyM: 'mute', KeyR: 'restart', KeyQ: 'ramL', KeyE: 'ramR', KeyZ: 'wpnL', KeyX: 'wpnR', KeyG: 'abCycle', KeyH: 'item', Digit1: 'stratPrev', Digit2: 'stratNext', KeyV: 'radio', KeyT: 'look' };
   for (const c of pressedQ) if (kmap[c]) ev.add(kmap[c]);
   pressedQ.clear();
   let steerK = (keys.ArrowLeft || keys.KeyA ? 1 : 0) - (keys.ArrowRight || keys.KeyD ? 1 : 0);
@@ -1208,14 +1208,14 @@ function pollInput(dt) {
     const b = (i) => (gp.buttons[i] ? gp.buttons[i].value : 0);
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
     const dz = (v) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86);
-    const sx = dz(ax) - b(14) + b(15);
+    const sx = dz(ax);
     if (Math.abs(sx) > Math.abs(steer)) steer = -clamp(sx, -1, 1);
     // RT drive, LT rein in, A whip; X and B swing the weapon left and right
     throttle = Math.max(throttle, b(7));
     brake = Math.max(brake, b(6));
     whip = whip || b(0) > 0.5;
     const now = {
-      up: b(12) > 0.5 || ay < -0.6, down: b(13) > 0.5 || ay > 0.6, dUp: b(12) > 0.5, dDown: b(13) > 0.5, radio: b(10) > 0.5, left: b(14) > 0.5 || ax < -0.6, right: b(15) > 0.5 || ax > 0.6,
+      up: b(12) > 0.5 || ay < -0.6, down: b(13) > 0.5 || ay > 0.6, dUp: b(12) > 0.5, dDown: b(13) > 0.5, item: b(15) > 0.5, radio: b(10) > 0.5, left: b(14) > 0.5 || ax < -0.6, right: b(15) > 0.5 || ax > 0.6,
       ok: b(0) > 0.5, back: b(1) > 0.5, cam: b(8) > 0.5, pause: b(9) > 0.5, pic: b(11) > 0.5, ramL: b(4) > 0.5, ramR: b(5) > 0.5, wpnL: b(2) > 0.5, wpnR: b(1) > 0.5,
     };
     for (const k in now) if (now[k] && !prevPad[k]) ev.add(k);
@@ -1231,7 +1231,7 @@ function pollInput(dt) {
     else if (many) { abHold += dt; if (abHold >= 0.35) { abHold -= 0.5; abCycled = true; ev.add('abCycle'); } }
   } else if (abDown) { abDown = false; if (many && !abCycled) ev.add('ability'); }
   if (ev.has('abCycle') && many) { const n = player.abs.length; for (let k = 1; k <= n; k++) { const i = (player.abSel + k) % n; if (player.abs[i].uses > 0 || k === n) { player.abSel = i; break; } } Sound.beep(660, 0.04); }
-  input.wpnLeft = ev.has('wpnL'); input.wpnRight = ev.has('wpnR'); input.ability = ev.has('ability');
+  input.wpnLeft = ev.has('wpnL'); input.wpnRight = ev.has('wpnR'); input.ability = ev.has('ability'); input.item = ev.has('item');
   input.holdL = !!(keys.KeyZ || (gp && (gp.buttons[2]?.value || 0) > 0.5)); input.holdR = !!(keys.KeyX || (gp && (gp.buttons[1]?.value || 0) > 0.5));
   input.lance = !!(keys.KeyZ || keys.KeyX || (gp && ((gp.buttons[2]?.value || 0) > 0.5 || (gp.buttons[1]?.value || 0) > 0.5)));
   // d-pad up/down (or 2 and 1) scroll Offensive / Neutral / Defensive; the highlighted
@@ -1281,7 +1281,7 @@ function makeRacer(o) {
   r.nerve = clamp(o.nerve ?? 50, 0, 100); r.stress = 0; r.strain = 0;
   r.strat = null; r.stratNext = null; r.stratAt = 0; r.stratCd = 0; r.coachT = rand(4, 9); r.mods = strategyMods(null);
   r.lance = 0; r.lanceHit = false;
-  r.weapon = WEAPONS[o.weapon] ? o.weapon : 'mace'; r.javs = JAV_COUNT; r.javAim = 0;
+  r.item = ITEMS[o.item] ? o.item : null; r.itemUsed = false; r.stimT = 0; r.weapon = WEAPONS[o.weapon] ? o.weapon : 'mace'; r.javs = JAV_COUNT; r.javAim = 0;
   r.st = { hits: 0, dealt: 0, taken: 0, passes: 0, top: 0, abilities: 0, by: {} };
   r.model = makeTurnout(o.colors, o.species, o);
   scene.add(r.model.root);
@@ -1414,7 +1414,8 @@ function aiInput(r) {
       if (go) { ability = a; break; }
     }
   }
-  return { steer, throttle, brake, whip, ramLeft, ramRight, wpnLeft, wpnRight, ability, strategy, lance };
+  const item = !!r.item && !r.itemUsed && (r.item === 'potion' ? r.hp.driver < 50 : r.item === 'salve' ? Math.min(...r.hp.beasts) < 50 : lastLap && r.v > 10 && kA === 0);
+  return { item, steer, throttle, brake, whip, ramLeft, ramRight, wpnLeft, wpnRight, ability, strategy, lance };
 }
 // opportunists go for rivals who are already hurt, sliding or on their own
 function prey(r, o) {
@@ -1623,6 +1624,22 @@ function startRam(r, dir) {
 // weapon strike: a short swing at whoever is alongside on that side
 // Pure races allow rams but no weapons; a ram there does 60% of a Combat ram, split evenly
 const PURE_RAM = 0.6;
+// Consumables (Mack 2026-11-29): one equipped, used once with D-pad Right (H on keyboard).
+// Management will hand them out later; the test page has a picker.
+const ITEMS = {
+  potion: { name: 'Healing Potion', text: 'heals the driver 50%' },
+  salve: { name: 'Animal Salve', text: 'heals the most injured beast 50%' },
+  stimulant: { name: 'Stimulant', text: '+20% speed for 4 s', dur: 4 },
+};
+function useItem(r) {
+  if (!r.item || r.itemUsed || r.wrecked || r.finished) return false;
+  r.itemUsed = true;
+  if (r.item === 'potion') r.hp.driver = Math.min(100, r.hp.driver + 50);
+  else if (r.item === 'salve') { let k = 0; r.hp.beasts.forEach((b, i) => { if (b < r.hp.beasts[k]) k = i; }); r.hp.beasts[k] = Math.min(100, r.hp.beasts[k] + 50); }
+  else if (r.item === 'stimulant') r.stimT = ITEMS.stimulant.dur;
+  if (r === player) { toast(ITEMS[r.item].name.toUpperCase() + ': ' + ITEMS[r.item].text); Sound.burst(900, 'bandpass', 0.25, 0.5); }
+  return true;
+}
 const WPN_SWING = 0.32, WPN_COST = 10, WPN_REACH = 1.5;
 // Weapons (Mack 2026-11-29). The flail-mace is the default. The Combat lance hits hardest and
 // reaches furthest in a swing; the sword is short but takes the driver or the beasts with no
@@ -1813,8 +1830,10 @@ function stepRacer(r, inp, dt) {
   const tired = r.stamina < 20 ? 0.88 + 0.12 * (r.stamina / 20) : 1;
   // a battered chariot and hurt beasts lose some pace (strain adds more for a nervy driver)
   const worn = (0.9 + 0.1 * Math.min(1, r.hp.chariot / 60)) * (0.86 + 0.14 * Math.min(1, beastHp(r) / 50));
+  if (inp.item) useItem(r);
+  if (r.stimT > 0) r.stimT -= dt;
   const burst = abOn(r, 'thunder');
-  const top = r.top * ter.top / WX_DRAG * (1 + r.draft * 0.08 * r.mods.draft + (r.whip ? 0.12 : 0)) * tired * worn * (burst ? 1.1 : 1) * r.mods.top * (1 - 0.06 * r.strain) * (1 + bb(r, 'speed'));
+  const top = r.top * ter.top / WX_DRAG * (1 + r.draft * 0.08 * r.mods.draft + (r.whip ? 0.12 : 0)) * tired * worn * (burst ? 1.1 : 1) * (r.stimT > 0 ? 1.2 : 1) * r.mods.top * (1 - 0.06 * r.strain) * (1 + bb(r, 'speed'));
   const accel = r.accel * (r.whip ? 1.35 : 1) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50)) * (burst ? 1.15 : 1) * r.mods.accel * (1 + bb(r, 'accel'));
   r.v += inp.throttle * accel * Math.max(0, 1 - r.v / top) * dt;
   if (r.v > top) r.v -= (r.v - top) * 1.2 * dt;
@@ -2242,7 +2261,8 @@ function updateHUD() {
   const ramTxt = JOUST ? '' : player.ramCd > 0.05 ? 'RAM ' + player.ramCd.toFixed(1) : 'RAM READY';
   const wpnTxt = JOUST ? (player.lance > 0.8 ? 'LANCE DOWN' : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE UP') : COMBAT() ? (player.weapon === 'javelin' ? (player.javs <= 0 ? 'NO JAVELINS' : 'JAVELINS ' + player.javs + (player.wpnCd > 0.05 ? ' · ' + player.wpnCd.toFixed(1) : ' · HOLD TO AIM')) : player.wpnCd > 0.05 ? wOf(player).name.toUpperCase() + ' ' + player.wpnCd.toFixed(1) : player.stamina < wOf(player).cost ? 'WEAPON: NO STAMINA' : wOf(player).name.toUpperCase() + ' READY') : '';
   updateAim();
-  $('ramReady').textContent = [ramTxt, wpnTxt].filter(Boolean).join(' · ');
+  const itemTxt = player.item ? (player.itemUsed ? (player.stimT > 0 ? 'STIMULANT ' + player.stimT.toFixed(1) : '') : ITEMS[player.item].name.toUpperCase() + ' (D-PAD RIGHT)') : '';
+  $('ramReady').textContent = [ramTxt, wpnTxt, itemTxt].filter(Boolean).join(' · ');
   updateAbilityHud(); updateStrategyHud();
   hpBar('hpNerve', 100 - player.strain * 77);
   const lead = st[0];
