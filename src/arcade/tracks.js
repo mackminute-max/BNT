@@ -52,15 +52,50 @@ const SCALE_MIN=2.2,SCALE_MAX=3,ARC_MIN=50;
 const STRAIGHT_MIN=30,LONG_KEEP=0.55,LONG_CAP=520,SHORT_KEEP=0.4,OVAL_CAP=420;
 // squeezed straight lengths (arcade units); strength 0 keeps the sim's lengths
 function squeeze(lens,shape,strength){
+ const LK=shape.tight?0.28:LONG_KEEP,LC=shape.tight?230:LONG_CAP,SK=shape.tight?0.1:SHORT_KEEP;
  const st=shape.pieces.map((p,i)=>p.turn?null:i).filter(i=>i!==null).sort((a,b)=>lens[b]-lens[a]);
  const long=new Set(st.slice(0,2));
  return lens.map((l,i)=>{
   if(shape.pieces[i].turn)return l;
-  const t=shape.kind==='Oval'?Math.min(l,OVAL_CAP):long.has(i)?Math.min(l*LONG_KEEP,LONG_CAP):STRAIGHT_MIN+Math.max(0,l-STRAIGHT_MIN)*SHORT_KEEP;
+  const t=shape.kind==='Oval'?Math.min(l,OVAL_CAP):long.has(i)?Math.min(l*LK,LC):STRAIGHT_MIN+Math.max(0,l-STRAIGHT_MIN)*SK;
   return l+(Math.max(Math.min(l,STRAIGHT_MIN),t)-l)*strength;
  });
 }
 const deg=x=>x*Math.PI/180;
+
+// Shorter arcade circuits (Mack 2026-11-29): laps of about 35 to 45 s. Each circuit keeps
+// its name, its surfaces and the character of its bends, but loses detours: runs of bends
+// that turn back on themselves (an S, or a bay out and back) are cut out one at a time,
+// biggest saving first, as long as the loop still closes without crossing itself.
+const LAP_TARGET=[36,45],RALLY_KEEP=0.7;
+// a lap's length in seconds at race pace (about 36 u/s on straights, bends at their grip limit)
+export const lapEstimate=path=>path.segs.reduce((t,g)=>t+(g.s0>=(path.closed?Infinity:path.LEN-320)?0:g.k?g.len/Math.min(38,Math.sqrt(15.6/Math.abs(g.k))):g.len/36),0);
+function trimCircuit(shape,width){
+ let pieces=shape.pieces,best=buildPath({...shape,trimmed:true,tight:true},width),est=lapEstimate(best);
+ const bends=pieces.filter(p=>p.turn).length,mid=(LAP_TARGET[0]+LAP_TARGET[1])/2;
+ for(let round=0;round<8&&est>LAP_TARGET[1];round++){
+  const turns=pieces.map((p,i)=>p.turn?i:-1).filter(i=>i>=0),floor=Math.max(5,Math.round(bends*(est>48?0.55:0.7)));
+  let pick=null;
+  for(let a=0;a<turns.length;a++)for(let b=a+1;b<Math.min(turns.length,a+4);b++){
+   const i=turns[a],j=turns[b],n=b-a+1;let net=0;for(let k=i;k<=j;k++)net+=pieces[k].turn;
+   if(Math.abs(net)>0.36||turns.length-n<floor)continue;
+   const cut=pieces.slice(i,j+1),rest=pieces.slice(0,i).concat(pieces.slice(j+1));
+   // the next bend takes up any small difference in angle, so the loop still turns a full circle
+   if(Math.abs(net)>1e-6){const q=rest.findIndex((p,k)=>k>=i&&p.turn),m=q>=0?q:rest.findIndex(p=>p.turn),p=rest[m],t=p.turn+net;if(Math.sign(t)!==Math.sign(p.turn))continue;rest[m]={...p,turn:t,len:p.len*t/p.turn};}
+   // keep every surface the course had: a surface only the cut stretch carried moves to the next straight
+   const left=new Set(rest.map(p=>p.terrain)),lost=cut.map(p=>p.terrain).find(t=>!left.has(t));
+   if(lost){const q=rest.findIndex((p,k)=>k>=i&&!p.turn);if(q>=0)rest[q]={...rest[q],terrain:lost};else continue;}
+   const path=buildPath({...shape,pieces:rest,trimmed:true,tight:true},width),e=lapEstimate(path);
+   if(!(path.squeeze>0)||e>=est-1||e<LAP_TARGET[0]-1)continue;
+   // smallest cut first (an S before a whole bay), then whichever lands nearest the target
+   const score=n*1000+Math.abs(e-mid);
+   if(!pick||score<pick.score)pick={score,rest,path,e};
+  }
+  if(!pick)break;
+  pieces=pick.rest;best=pick.path;est=pick.e;
+ }
+ return {...shape,pieces,trimmed:true,tight:true};
+}
 
 // Shape pieces from the career setup: [{len, turn (radians, + = left), terrain}] in sim metres.
 function ovalPieces(setup,surfaces){
@@ -84,6 +119,8 @@ export function shapeFromSetup(setup){
 // Turns pieces into a path: tp(s) gives position, tangent, left normal and signed
 // curvature (+ bends left). Lengths are scaled so the tightest bend stays raceable.
 export function buildPath(shape,width=26){
+ if(shape.compress&&shape.closed&&shape.kind==='Circuit'&&!shape.trimmed)shape=trimCircuit(shape,width);
+ if(shape.compress&&!shape.closed&&shape.kind==='Rally'&&!shape.trimmed)shape={...shape,trimmed:true,pieces:shape.pieces.map(p=>p.turn?p:{...p,len:p.len*RALLY_KEEP})};
  const arcs=shape.pieces.filter(p=>p.turn).map(p=>p.len/Math.abs(p.turn));
  const minR=arcs.length?Math.min(...arcs):Infinity;
  const S=shape.scale??Math.min(SCALE_MAX,Math.max(SCALE_MIN,ARC_MIN/minR));
@@ -91,7 +128,8 @@ export function buildPath(shape,width=26){
  const lay=lens=>{const segs=[];let x=0,z=0,h=0,s=0;
   shape.pieces.forEach((p,i)=>{const len=lens[i],k=p.turn?p.turn/len:0,seg={s0:s,len,k,x,z,h,terrain:p.terrain};segs.push(seg);const e=at(seg,len);x=e.x;z=e.z;h=e.h;s+=len;});
   return {segs,x,z,LEN:s};};
- const base=shape.pieces.map(p=>p.len*S);
+ // tight (short arcade) layouts also ease the widest sweepers in a little
+ const base=shape.pieces.map(p=>{const l=p.len*S;if(!shape.tight||!p.turn)return l;const R=l/Math.abs(p.turn);return R>90?(90+(R-90)*0.55)*Math.abs(p.turn):l;});
  let laid=lay(base);
  // Arcade tracks are shorter than the sim's: straights are squeezed (the two
  // longest keep more of their length for variety) and, on closed tracks, the

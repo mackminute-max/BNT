@@ -117,7 +117,7 @@ export function makeBeast(speciesId, coatIdx, P, S, VC) {
   }
   body.position.y = legL + drop;
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return { group: g, body, legs, head, baseY: body.position.y, coat: C.name };
+  return { group: g, body, legs, head, rings: head.userData.rings, baseY: body.position.y, coat: C.name };
 }
 
 // Heads, built around the top of the neck, looking along +z.
@@ -208,5 +208,9 @@ function buildHead(kind, C, S, head, VC) {
   // bridle and a plume in the trim
   K.add(new T.TorusGeometry(0.17, 0.018, 3, 10), S, { at: [0, -0.06, 0.18], rot: [0.35, 0, 0], scale: [kind === 'boar' || kind === 'bison' ? 1.6 : 1, 1, 1] });
   K.add(new T.ConeGeometry(0.05, 0.24, 5), S, { at: [0, 0.3, -0.06], rot: [-0.25, 0, 0] });
+  // the bit rings at the cheeks, where the reins meet the bridle (they nod with the head)
+  const wide = kind === 'boar' || kind === 'bison' ? 1.6 : 1, rings = [];
+  for (const sx of [-1, 1]) { K.add(new T.TorusGeometry(0.045, 0.014, 3, 8), '#c8a048', { at: [sx * 0.17 * wide, -0.09, 0.2], rot: [0, Math.PI / 2, 0] }); const a = new T.Object3D(); a.position.set(sx * 0.18 * wide, -0.09, 0.2); head.add(a); rings.push(a); }
+  head.userData.rings = rings;
   head.add(K.build(VC));
 }

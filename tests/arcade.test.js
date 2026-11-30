@@ -95,3 +95,23 @@ test('arcade joust: a live joust closes the native race with the winner first', 
     assert.equal(classification(st)[0].id, b);
   }
 });
+
+// Career abilities and Boons reach the live race, and Boons fire on their triggers.
+import {careerAbilities,careerBoons} from '../src/arcade/field.js';
+import {boonState,boonFire,boonBonus} from '../src/arcade/boons.js';
+test('arcade kit: career abilities map to arcade ids and Boons fire with cooldowns and capstones', () => {
+  assert.deepEqual(careerAbilities({abilities: [{id: 'thunder-burst', level: 2}, {id: 'catch-breath', level: 3}, {id: 'nope', level: 1}]}),
+    [{id: 'thunder', tier: 2, uses: 1}, {id: 'breath', tier: 3, uses: 1}]);
+  assert.deepEqual(careerAbilities({abilityId: 'brace'}), [{id: 'brace', tier: 1, uses: 1}]);
+  assert.deepEqual(careerAbilities(undefined), []);
+  const boons = careerBoons({rules: 'p3-endowments-v1', boons: [{id: 'iron-hide', level: 1, rarity: 'Common'}, {id: 'grudge', level: 2, rarity: 'Rare'}, {id: 'blood-rush', level: 1, rarity: 'Common'}]});
+  const B = boonState(boons);
+  assert.deepEqual(B.caps, ['Bruiser']);
+  const fired = boonFire(B, new Set(['hurt']), 10, () => false);
+  assert.deepEqual(fired.map((f) => f.id).sort(), ['grudge', 'iron-hide']);
+  assert.ok(boonBonus(B, 'shield', 11) > 0 && boonBonus(B, 'combat', 11) > 0.1);
+  // on cooldown a moment later, and the buffs run out
+  assert.equal(boonFire(B, new Set(['hurt']), 12, () => false).length, 0);
+  assert.equal(boonBonus(B, 'shield', 60), 0);
+  assert.ok(Math.abs(boonBonus(B, 'combat', 60) - 0.1) < 1e-9); // Butcher capstone stays
+});
