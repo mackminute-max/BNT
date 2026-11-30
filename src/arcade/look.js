@@ -19,7 +19,7 @@ export const LOOKS = {
     ramp: [0.5, 0.78, 1], // three flat bands, cel style
     hemi: ['#dcefff', '#6b5032', 1.45], sun: ['#fff4dc', 2.9], sunDir: [-0.45, 0.82, 0.35], rim: null,
     sky: { mix: 0.55, cols: ['#2a72dc', '#6cb8ff', '#d6f0ff'] }, fog: { col: '#cfe6ff', mix: 0.3, near: 1.2, far: 1.15 },
-    post: { outline: 0.72, width: 1.35, inner: 0.55, sat: 1.28, contrast: 1.08, bright: 1.02, lift: '#101830', liftAmt: 0.0, gain: '#ffffff', vignette: 0.14, tilt: 0.35 },
+    post: { outline: 0.88, width: 1.6, inner: 0.7, sat: 1.28, contrast: 1.08, bright: 1.02, lift: '#101830', liftAmt: 0.0, gain: '#ffffff', vignette: 0.14, tilt: 0.35 },
     blob: 0.18,
   },
   deco: {
@@ -52,11 +52,9 @@ export const TIMES = {
   },
 };
 export const TIME_IDS = Object.keys(TIMES);
-// under the mountain: no sky, a dim fire-coloured key and a lava-orange bounce from below
-TIMES.cavern = {
-  name: 'Deep hall', sunDir: [0.25, 0.9, 0.15], sun: ['#ffa060', 0.55], hemi: ['#7a5a50', '#e0702a', 1.15],
-  sky: { mix: 1, cols: ['#060302', '#140806', '#2e1008'] }, fog: { col: '#2e120a', mix: 0.85, far: 0.5 }, grade: { gain: '#ffe4cc', sat: 1.02, bright: 1.12 },
-};
+// under the mountain (Mack 2026-11-29): always night lighting, with a rock-dark roof in place
+// of the night sky; the lava and torches supply the warm light
+TIMES.cavern = { ...TIMES.night, name: 'Night', sky: { mix: 1, cols: ['#050406', '#0e0c14', '#1c1820'] }, fog: { col: '#14121c', mix: 0.85, far: 0.6 } };
 export const pickTime = (want, seed = Math.random()) => TIMES[want] ? want : TIME_IDS[Math.floor(seed * TIME_IDS.length) % TIME_IDS.length];
 
 // A small band texture for the toon materials. Every material shares it, so a
@@ -81,11 +79,13 @@ uniform sampler2D tColor; uniform sampler2D tDepth;
 uniform vec2 px; uniform float near; uniform float far;
 uniform float outline; uniform float width; uniform float inner; uniform vec3 inkCol; uniform float inkFar;
 uniform float sat; uniform float contrast; uniform float bright; uniform vec3 lift; uniform float liftAmt; uniform vec3 gain;
-uniform float vignette; uniform float tilt;
+uniform float vignette; uniform float tilt; uniform float haze; uniform float time;
 varying vec2 vUv;
 float iz(vec2 uv){ float d = texture2D(tDepth, uv).x; return (1.0/near) - d*(1.0/near - 1.0/far); }
 void main(){
-  vec3 c = texture2D(tColor, vUv).rgb;
+  // heat shimmer low in the frame on a scorching day
+  vec2 uv = vUv; uv.x += sin(uv.y * 140.0 + time * 7.0) * 0.0016 * haze * smoothstep(0.62, 0.15, uv.y);
+  vec3 c = texture2D(tColor, uv).rgb;
   // tilt-shift: soften the top and bottom of the frame
   float band = smoothstep(0.22, 0.5, abs(vUv.y - 0.47)) * tilt;
   if (band > 0.01) {
@@ -129,7 +129,7 @@ export function makePost(renderer) {
       tColor: { value: target.texture }, tDepth: { value: depth }, px: { value: new T.Vector2() }, near: { value: 0.5 }, far: { value: 4000 },
       outline: { value: 0 }, width: { value: 1 }, inner: { value: 0 }, inkCol: { value: new T.Color('#140c10') }, inkFar: { value: 260 },
       sat: { value: 1 }, contrast: { value: 1 }, bright: { value: 1 }, lift: { value: new T.Color() }, liftAmt: { value: 0 }, gain: { value: new T.Color('#fff') },
-      vignette: { value: 0 }, tilt: { value: 0 },
+      vignette: { value: 0 }, tilt: { value: 0 }, haze: { value: 0 }, time: { value: 0 },
     },
   });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), mat); quad.frustumCulled = false;
@@ -148,7 +148,7 @@ export function makePost(renderer) {
     render(scene, camera) {
       renderer.getDrawingBufferSize(size);
       if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
-      mat.uniforms.px.value.set(1 / size.x, 1 / size.y);
+      mat.uniforms.px.value.set(1 / size.x, 1 / size.y); mat.uniforms.time.value = performance.now() / 1000;
       mat.uniforms.near.value = camera.near; mat.uniforms.far.value = camera.far;
       renderer.setRenderTarget(target); renderer.render(scene, camera);
       renderer.setRenderTarget(null); renderer.render(pscene, ocam);

@@ -19,7 +19,7 @@ export function raceKind(x){const c=x?.m6?.competition,n=c?.events?.length??x?.o
 // Arcade build: every race, jousts included, opens the live arcade screen instead of the sim viewer.
 const arcadeAvailable=()=>typeof globalThis.__BNT_ARCADE_VIEWER_HTML__==='string';
 function arcadeDisplay(port,state,x,setup){const names=x.m6?.names??{},look=port.durableView?.runtime?.presentation??port.durableView?.presentation??port.store?.presentation??{};
- const event=x.m6?.competition?.events?.[x.raceIndex],nationId=event?.nationId??x.m6?.nationId??null;
+ const event=x.m6?.competition?.events?.[x.raceIndex],nationId=x.m6?.competition?.nationId??event?.nationId??x.m6?.nationId??null; // Mack 2026-11-29: the Series' own nation tag sets the venue for every race in it
  return {...Object.fromEntries(setup.entrants.map(e=>{const id=e.ru.id,n=names[id]??{},player=id===x.playerId;const ent=(x.entrants??[]).find(a=>a.native?.id===id||a.id===id),f=ent?.assetIds?.driver?personFacts(state,ent.assetIds.driver,'driver'):null;return [id,{driver:n.driver??null,species:typeof n.speciesId==='string'?n.speciesId:null,ancestry:f?.ancestry??n.ancestryId??null,sex:f?.sex??null,...(player&&look.emblem?{emblem:look.emblem}:{}),...(player&&look.primary?{primary:look.primary,secondary:look.secondary??'#dfb863'}:{})}];})),$venue:{nationId:typeof nationId==='string'?nationId:null,series:x.m6?.competition?.name??x.offer?.value?.name??null,
   // Mack 2026-11-29: each nation has a wilderness and an urban course; until the event data names one, the event's slot picks it. Time of day is random until management adds it.
   setting:event?.setting??(arcadeHash(String(x.id)+':'+(x.raceIndex??0))%2?'urban':'wild'),tod:event?.timeOfDay??'random'}};}
