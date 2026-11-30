@@ -11,6 +11,7 @@ import {fight} from './field.js';
 import {BOONS,BOON_IDS,boonLabel,randomBoons} from './boons.js';
 import {randomPersonality} from './strategies.js';
 import {buildPath,shapeFromSetup,testSetup,TEST_SHAPES,TERRAIN,VENUES} from './tracks.js';
+import {buildArena,TEST_ARENAS} from './arenas.js';
 
 const SPECIES=[['B01','Horse'],['B02','Storm Elk'],['B03','Crown Boar'],['B04','Meadowstrider'],['B05','Racing Ram'],['B06',"Grun'Jho"],['B07','Dire Wolf'],['B08','Wingless Drake'],['B09','Sunhorn']];
 const COLOURS=[['Royal purple','#5e2b82','#f0b030'],['Blood red','#7a1f1f','#d8c070'],['Deep blue','#1f3f7a','#e6dcc4'],['Forest','#2f5a2a','#c08a45'],['Teal','#16756e','#eadfc8'],['Amber','#c8781e','#1b1b1b'],['Black','#2a2a2a','#c0241e'],['Sky','#3c6a8a','#f0d070']];
@@ -25,7 +26,8 @@ const OPTS=[
  {key:'look',label:'Look (T in race)',values:LOOK_IDS.map(id=>[id,LOOKS[id].name])},
  {key:'tod',label:'Time of day',values:[['random','Random'],...TIME_IDS.map(id=>[id,TIMES[id].name])]},
  {key:'format',label:'Race type',values:[['Pure','Honors Racing (clean: rams, no weapons)'],['Combat','Combat (weapons, wrecks)']]},
- {key:'track',label:'Track',values:TEST_SHAPES.map(t=>[t.id,t.label])},
+ {key:'track',label:'Track',values:[...TEST_SHAPES,...TEST_ARENAS].map(t=>[t.id,t.label])},
+ {key:'respawn',label:'Arena respawns',values:[[0,'Off (last one standing wins)'],[1,'On (3 minutes, most kills wins)']]},
  {key:'surface',label:'Surface',values:[['','Course default'],...Object.entries(TERRAIN).map(([k,t])=>[k,t.label])]},
  {key:'venue',label:'Venue',values:Object.entries(VENUES).map(([k,v])=>[k,v.label])},
  {key:'setting',label:'Setting',values:[['wild','Wilderness'],['urban','Urban']]},
@@ -59,7 +61,7 @@ const OPTS=[
  {key:'rivalBoons',label:'Rival Boons and abilities',values:[[0,'None'],[1,'Some (1-2 Boons, 1 ability)'],[2,'Many (3-5 Boons, 2-3 abilities)']]},
 ];
 const STORE='bnt-arcade-test-setup2';
-let cfg={item:'',weapon:'mace',rivalWeapon:'mace',ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',ability2:'',ability3:'',abTier:1,abUses:1,nerve:50,level:0,boon1:'',boon2:'',boon3:'',boonLv:1,boonRarity:'Common',rivalBoons:1};
+let cfg={respawn:0,item:'',weapon:'mace',rivalWeapon:'mace',ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',ability2:'',ability3:'',abTier:1,abUses:1,nerve:50,level:0,boon1:'',boon2:'',boon3:'',boonLv:1,boonRarity:'Common',rivalBoons:1};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(cfg));}catch{}};
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -123,9 +125,11 @@ function setup(){
  const change=(i,dir)=>{const o=OPTS[i];if(!o)return;const k=o.values.findIndex(([v])=>v===cfg[o.key]);cfg[o.key]=o.values[(Math.max(0,k)+dir+o.values.length)%o.values.length][0];save();draw();};
  let done=false;
  const go=()=>{if(done)return;done=true;save();removeEventListener('keydown',key);el.remove();
-  const shape=shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=buildPath(shape);
-  const joust=path.kind==='Joust';
-  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):entrants(),laps:path.closed?cfg.laps:1,format:joust?'Combat':cfg.format,weather:cfg.weather,title:joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:shape.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:shape.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
+  // Arena Death Match: freeform ground, Combat rules; the surface follows the setting unless picked
+  const arenaId=String(cfg.track).startsWith('arena-')?cfg.track.slice(6):null;
+  const shape=arenaId?null:shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=arenaId?buildArena(arenaId,cfg.surface||(cfg.setting==='urban'?'stone':'dirt')):buildPath(shape);
+  const joust=path.kind==='Joust',arena=path.kind==='Arena';
+  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):entrants(),laps:path.closed?cfg.laps:1,format:joust||arena?'Combat':cfg.format,respawn:arena&&!!+cfg.respawn,weather:cfg.weather,title:arena?'Arena Death Match':joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:path.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:path.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
    onFinish:async o=>{globalThis.__bntArcadeOutcome=o;return o;},onContinue:()=>location.reload(),onConfigure:()=>location.reload()});};
  const key=e=>{const k=e.key;
   if(k==='ArrowUp'||k==='w'){focus=(focus+OPTS.length)%(OPTS.length+1);draw();}
