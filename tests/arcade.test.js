@@ -115,3 +115,20 @@ test('arcade kit: career abilities map to arcade ids and Boons fire with cooldow
   assert.equal(boonBonus(B, 'shield', 60), 0);
   assert.ok(Math.abs(boonBonus(B, 'combat', 60) - 0.1) < 1e-9); // Butcher capstone stays
 });
+import {ARENAS,ARENA_IDS,buildArena} from '../src/arcade/arenas.js';
+test('arcade arenas: every arena has walls, open ground and clear, spread-out start points', () => {
+ assert.equal(ARENA_IDS.length,9);
+ for(const id of ARENA_IDS){
+  const p=buildArena(id),a=p.arena;
+  assert.equal(p.kind,'Arena');
+  assert.ok(a.outline().length>0,id+' has walls');
+  for(const n of [2,6,8]){
+   const sp=a.spawns(n);assert.equal(sp.length,n);
+   for(const s of sp)assert.ok(a.free(s.u,s.v)< -4,id+' start point on open ground');
+   for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)assert.ok(Math.hypot(sp[i].u-sp[j].u,sp[i].v-sp[j].v)>9,id+' start points apart');
+  }
+  // the engine's path is the plain x axis
+  assert.equal(p.tp(12.5).x,12.5);
+  for(const o of ARENAS[id].obstacles)assert.ok(a.free(o.u,o.v)>0,id+' obstacles are solid');
+ }
+});

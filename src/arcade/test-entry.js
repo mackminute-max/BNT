@@ -11,6 +11,7 @@ import {fight} from './field.js';
 import {BOONS,BOON_IDS,boonLabel,randomBoons} from './boons.js';
 import {randomPersonality} from './strategies.js';
 import {buildPath,shapeFromSetup,testSetup,TEST_SHAPES,TERRAIN,VENUES} from './tracks.js';
+import {buildArena,TEST_ARENAS} from './arenas.js';
 
 const SPECIES=[['B01','Horse'],['B02','Storm Elk'],['B03','Crown Boar'],['B04','Meadowstrider'],['B05','Racing Ram'],['B06',"Grun'Jho"],['B07','Dire Wolf'],['B08','Wingless Drake'],['B09','Sunhorn']];
 const COLOURS=[['Royal purple','#5e2b82','#f0b030'],['Blood red','#7a1f1f','#d8c070'],['Deep blue','#1f3f7a','#e6dcc4'],['Forest','#2f5a2a','#c08a45'],['Teal','#16756e','#eadfc8'],['Amber','#c8781e','#1b1b1b'],['Black','#2a2a2a','#c0241e'],['Sky','#3c6a8a','#f0d070']];
@@ -20,11 +21,13 @@ const DRIVERS=['Drik Thornfell','Halgar Ironwood','Gren Greyvale','Mara Coldbroo
 const SKILL=[['Easy',46,12],['Even',55,15],['Hard',66,13]];
 const PLAYER_LEVEL=[['Starter (all 50, a new career)',50,0],['Seasoned (about 62)',62,6],['Elite (about 75)',75,6]];
 const BOON_OPTS=[['','None'],...BOON_IDS.map(id=>[id,BOONS[id].name+' ('+BOONS[id].style+')'])];
+const WEAPON_OPTS=[['mace','Flail-mace (default)'],['lance','Lance (combat, either side)'],['sword','Sword (driver and beasts only)'],['javelin','Javelins (3, hold to aim)']];
 const OPTS=[
  {key:'look',label:'Look (T in race)',values:LOOK_IDS.map(id=>[id,LOOKS[id].name])},
  {key:'tod',label:'Time of day',values:[['random','Random'],...TIME_IDS.map(id=>[id,TIMES[id].name])]},
  {key:'format',label:'Race type',values:[['Pure','Honors Racing (clean: rams, no weapons)'],['Combat','Combat (weapons, wrecks)']]},
- {key:'track',label:'Track',values:TEST_SHAPES.map(t=>[t.id,t.label])},
+ {key:'track',label:'Track',values:[...TEST_SHAPES,...TEST_ARENAS].map(t=>[t.id,t.label])},
+ {key:'respawn',label:'Arena respawns',values:[[0,'Off (last one standing wins)'],[1,'On (3 minutes, most kills wins)']]},
  {key:'surface',label:'Surface',values:[['','Course default'],...Object.entries(TERRAIN).map(([k,t])=>[k,t.label])]},
  {key:'venue',label:'Venue',values:Object.entries(VENUES).map(([k,v])=>[k,v.label])},
  {key:'setting',label:'Setting',values:[['wild','Wilderness'],['urban','Urban']]},
@@ -36,6 +39,9 @@ const OPTS=[
  {key:'sex',label:'Driver sex',values:[['male','Male'],['female','Female']]},
  {key:'species',label:'Your beasts',values:SPECIES},
  {key:'coat',label:'Beast coat',values:[[0,'Coat 1'],[1,'Coat 2'],[2,'Coat 3']]},
+ {key:'weapon',label:'Your weapon',values:WEAPON_OPTS},
+ {key:'rivalWeapon',label:'Rival weapons',values:[['mixed','Mixed (random)'],...WEAPON_OPTS]},
+ {key:'item',label:'Your consumable (D-pad right)',values:[['','None'],['potion','Healing Potion (driver +50%)'],['salve','Animal Salve (worst beast +50%)'],['stimulant','Stimulant (+20% speed, 4 s)']]},
  {key:'chariot',label:'Your chariot',values:[['basic','Basic'],['speed','Speed'],['combat','Combat']]},
  {key:'emblem',label:'Your emblem',values:EMBLEM_IDS.map(e=>[e,e[0].toUpperCase()+e.slice(1)])},
  {key:'colour',label:'Your colours',values:COLOURS.map(([n],i)=>[i,n])},
@@ -55,7 +61,7 @@ const OPTS=[
  {key:'rivalBoons',label:'Rival Boons and abilities',values:[[0,'None'],[1,'Some (1-2 Boons, 1 ability)'],[2,'Many (3-5 Boons, 2-3 abilities)']]},
 ];
 const STORE='bnt-arcade-test-setup2';
-let cfg={ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',ability2:'',ability3:'',abTier:1,abUses:1,nerve:50,level:0,boon1:'',boon2:'',boon3:'',boonLv:1,boonRarity:'Common',rivalBoons:1};
+let cfg={respawn:0,item:'',weapon:'mace',rivalWeapon:'mace',ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',ability2:'',ability3:'',abTier:1,abUses:1,nerve:50,level:0,boon1:'',boon2:'',boon3:'',boonLv:1,boonRarity:'Common',rivalBoons:1};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(cfg));}catch{}};
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -77,14 +83,14 @@ function entrants(){
  const mean=fieldMean([pru,...rrus]);
  const abil=[cfg.ability,cfg.ability2,cfg.ability3].filter((id,i,a)=>id&&ABILITIES[id]&&a.indexOf(id)===i).map(id=>({id,tier:cfg.abTier,uses:cfg.abUses}));
  const boons=[cfg.boon1,cfg.boon2,cfg.boon3].filter((id,i,a)=>id&&BOONS[id]&&a.indexOf(id)===i).map(id=>({id,level:cfg.boonLv,rarity:cfg.boonRarity}));
- list.push({id:'P',player:true,house:'Your stable',name:'Your driver',colors:{p:pc[1],s:pc[2]},species:cfg.species,coat:+cfg.coat,chariot:cfg.chariot,ancestry:cfg.ancestry,sex:cfg.sex,emblem:cfg.emblem,
+ list.push({id:'P',player:true,house:'Your stable',name:'Your driver',colors:{p:pc[1],s:pc[2]},species:cfg.species,coat:+cfg.coat,chariot:cfg.chariot,weapon:cfg.weapon,item:cfg.item||null,ancestry:cfg.ancestry,sex:cfg.sex,emblem:cfg.emblem,
   handling:arcadeHandling(pru,mean),...fight(pru),personality:null,abilities:abil,boons});
  const colours=COLOURS.filter((_,i)=>i!==cfg.colour);
  rrus.forEach((ru,i)=>{
   const c=colours[i%colours.length],rb=+cfg.rivalBoons;
   // rivals carry Boons and abilities like the career's rival loadouts; harder fields have better tiers
   const nAb=rb===0?0:rb===1?1:2+(Math.random()<0.5?1:0),ids=ABILITY_IDS.slice().sort(()=>Math.random()-0.5).slice(0,nAb);
-  list.push({id:ru.id,player:false,house:HOUSES[i],name:DRIVERS[i],colors:{p:c[1],s:c[2]},species:SPECIES[Math.floor(Math.random()*SPECIES.length)][0],ancestry:ANCESTRY_IDS[Math.floor(Math.random()*ANCESTRY_IDS.length)],sex:Math.random()<0.5?'male':'female',emblem:EMBLEM_IDS[Math.floor(Math.random()*EMBLEM_IDS.length)],coat:Math.floor(Math.random()*3),chariot:['basic','speed','combat'][Math.floor(Math.random()*3)],
+  list.push({id:ru.id,player:false,weapon:cfg.rivalWeapon==='mixed'?WEAPON_OPTS[Math.floor(Math.random()*4)][0]:cfg.rivalWeapon,house:HOUSES[i],name:DRIVERS[i],colors:{p:c[1],s:c[2]},species:SPECIES[Math.floor(Math.random()*SPECIES.length)][0],ancestry:ANCESTRY_IDS[Math.floor(Math.random()*ANCESTRY_IDS.length)],sex:Math.random()<0.5?'male':'female',emblem:EMBLEM_IDS[Math.floor(Math.random()*EMBLEM_IDS.length)],coat:Math.floor(Math.random()*3),chariot:['basic','speed','combat'][Math.floor(Math.random()*3)],
    handling:arcadeHandling(ru,mean),...fight(ru),
    abilities:ids.map(id=>({id,tier:Math.max(1,Math.min(3,cfg.skill+Math.round(rnd(0,1)))),uses:1})),
    boons:rb===0?[]:randomBoons(rb===1?1+Math.floor(Math.random()*2):3+Math.floor(Math.random()*3),cfg.skill)});
@@ -115,13 +121,15 @@ function setup(){
   ${OPTS.map((o,i)=>`<div class="row${focus===i?' focus':''}" data-i="${i}"><span>${o.label}</span><span><span class="a">&#9664;</span><span class="v">${label(o)}</span><span class="a">&#9654;</span></span></div>`).join('')}
   <div class="row go${focus===OPTS.length?' focus':''}" data-i="${OPTS.length}">TO THE GATE!</div>
   <div class="help">Test page only: nothing is saved to a career. Up/down or d-pad to choose, left/right to change, Enter or A to race.<br>
-  <b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat) &middot; LB / RB ram &middot; Y ability (hold Y: next ability) &middot; D-pad up/down strategy (offensive / defensive) &middot; Back (View) camera &middot; Start pause<br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; F ability (G: next) &middot; 1 / 2 strategy &middot; C camera &middot; T look &middot; Esc pause</div></div>`;};
+  <b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat; hold to aim javelins, release to throw) &middot; LB / RB ram &middot; D-pad right consumable &middot; Y ability (hold Y: next ability) &middot; D-pad up/down strategy (offensive / defensive) &middot; Back (View) camera &middot; Start pause<br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; H consumable &middot; F ability (G: next) &middot; 1 / 2 strategy &middot; C camera &middot; T look &middot; Esc pause</div></div>`;};
  const change=(i,dir)=>{const o=OPTS[i];if(!o)return;const k=o.values.findIndex(([v])=>v===cfg[o.key]);cfg[o.key]=o.values[(Math.max(0,k)+dir+o.values.length)%o.values.length][0];save();draw();};
  let done=false;
  const go=()=>{if(done)return;done=true;save();removeEventListener('keydown',key);el.remove();
-  const shape=shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=buildPath(shape);
-  const joust=path.kind==='Joust';
-  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):entrants(),laps:path.closed?cfg.laps:1,format:joust?'Combat':cfg.format,weather:cfg.weather,title:joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:shape.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:shape.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
+  // Arena Death Match: freeform ground, Combat rules; the surface follows the setting unless picked
+  const arenaId=String(cfg.track).startsWith('arena-')?cfg.track.slice(6):null;
+  const shape=arenaId?null:shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=arenaId?buildArena(arenaId,cfg.surface||(cfg.setting==='urban'?'stone':'dirt')):buildPath(shape);
+  const joust=path.kind==='Joust',arena=path.kind==='Arena';
+  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):entrants(),laps:path.closed?cfg.laps:1,format:joust||arena?'Combat':cfg.format,respawn:arena&&!!+cfg.respawn,weather:cfg.weather,title:arena?'Arena Death Match':joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:path.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:path.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
    onFinish:async o=>{globalThis.__bntArcadeOutcome=o;return o;},onContinue:()=>location.reload(),onConfigure:()=>location.reload()});};
  const key=e=>{const k=e.key;
   if(k==='ArrowUp'||k==='w'){focus=(focus+OPTS.length)%(OPTS.length+1);draw();}

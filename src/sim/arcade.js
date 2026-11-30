@@ -23,7 +23,9 @@ function validateCondition(r,c){
 
 export function validateArcadeOutcome(s,o){
  if(!o||typeof o!=='object'||Array.isArray(o))throw Error('Invalid arcade outcome');
- if(keys(o)!=='placings,version')throw Error('Invalid arcade outcome fields');
+ // an arena (Death Match) result also carries a kill tally; the career does not score it yet
+ if(keys(o)!=='placings,version'&&keys(o)!=='arena,placings,version')throw Error('Invalid arcade outcome fields');
+ if('arena' in o&&(!o.arena||typeof o.arena!=='object'||!Array.isArray(o.arena.kills)))throw Error('Invalid arcade arena tally');
  if(o.version!==ARCADE_OUTCOME_VERSION||!Array.isArray(o.placings))throw Error('Invalid arcade outcome version');
  const racing=s.entrants.filter(r=>r.status!=='DNS').map(r=>r.id).sort();
  const ids=o.placings.map(p=>p?.id);
