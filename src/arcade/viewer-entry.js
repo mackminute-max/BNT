@@ -11,12 +11,17 @@ class CareerRPC {
 
 async function main(){
  const rpc=new CareerRPC(),p=await rpc.call('read'),d=p.display??{};globalThis.__bntPacket=p;
+ // Practice Track (management's choice of 'honors' or 'combat' in setup.practice): the player's turnout alone,
+ // plus two sparring turnouts in Combat Practice. The result is sent as a 'practice' call and changes nothing.
+ const practice=['honors','combat'].includes(p.setup?.practice)?p.setup.practice:null;
+ if(practice)p.setup={...p.setup,course:'practice'};
  const shape=shapeFromSetup(p.setup),nation=d.arcade?.$venue?.nationId;
+ const field=arcadeField(p),entrants=practice?field.filter(e=>e.player).concat(practice==='combat'?field.filter(e=>!e.player).slice(0,2).map(e=>({...e,sparring:true,weapon:'mace',item:null,abilities:[],boons:[]})):[]):field;
  const view={tick:p.frames.at(-1).tick,time:p.frames.at(-1).time};
  globalThis.__bntArcade=startArcade({
-  entrants:arcadeField(p),laps:arcadeLapsFor(p.setup,shape),format:p.setup.format,weather:p.setup.weather,path:buildPath(shape),venue:VENUES[nation]?nation:'classic',title:d.raceKind??'Race day',banner:d.arcade?.$venue?.series??null,tod:d.arcade?.$venue?.tod??'random',setting:d.arcade?.$venue?.setting??'wild',trackName:d.trackName??p.base?.track?.name,
+  entrants,practice:practice||undefined,laps:practice?1:arcadeLapsFor(p.setup,shape),format:practice?(practice==='combat'?'Combat':'Pure'):p.setup.format,weather:p.setup.weather,path:buildPath(shape),venue:VENUES[nation]?nation:'classic',title:d.raceKind??'Race day',banner:d.arcade?.$venue?.series??null,tod:d.arcade?.$venue?.tod??'random',setting:d.arcade?.$venue?.setting??'wild',trackName:d.trackName??p.base?.track?.name,
   continueLabel:'Return to the stable',
-  onFinish:async outcome=>{const r=await rpc.call('arcade',{id:globalThis.__BNT_CAREER_TOKEN__+'-arcade',view,outcome});if(!r?.completion?.clearance?.cleared)throw Error('Race not cleared');return r;},
+  onFinish:async outcome=>{if(practice){try{await rpc.call('practice',{outcome});}catch{}return outcome;}const r=await rpc.call('arcade',{id:globalThis.__BNT_CAREER_TOKEN__+'-arcade',view,outcome});if(!r?.completion?.clearance?.cleared)throw Error('Race not cleared');return r;},
   onContinue:()=>{try{parent.document.getElementById('careerRaceContinue')?.click();}catch{}},
  });
 }
