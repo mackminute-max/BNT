@@ -42,7 +42,7 @@ export function makeBeast(speciesId, coatIdx, P, S, VC) {
   const C = COATS[sp][((coatIdx | 0) % 3 + 3) % 3];
   const { len, r, w, legL, legT } = p, h = len / 2;
   const g = new T.Group(), body = new T.Group(); g.add(body);
-  const K = makeKit();
+  const K = makeKit(), KN = makeKit(), KT = makeKit();
   const fj = p.shag ? 0.09 : p.fleece ? 0.12 : 0.05;
   // ---- torso: chest forward (+z), rump back; belly, spots and stripes painted in
   const paintCoat = (c, x, y, z) => {
@@ -63,28 +63,28 @@ export function makeBeast(speciesId, coatIdx, P, S, VC) {
   // ---- neck, from the top of the chest, leaning forward by neckA
   const nb = V(0, r * 0.25, h * 0.72), nr = p.neckR;
   const neckTop = nb.clone().add(V(0, Math.cos(p.neckA) * p.neckL, Math.sin(p.neckA) * p.neckL));
-  K.add(lathe([[nr * 1.45, -0.1], [nr * 1.25, p.neckL * 0.3], [nr, p.neckL * 0.75], [nr * 0.9, p.neckL * 1.05], [0.001, p.neckL * 1.12]], 9), C.c, { at: nb.toArray(), rot: [p.neckA, 0, 0], scale: [w, 1, 1.1], facet: 0.08, jit: fj, paint: p.belly ? (c, x, y, z) => { if (z > nr * 0.4) c.lerp(new T.Color(C.l), 0.85); } : null });
+  KN.add(lathe([[nr * 1.45, -0.1], [nr * 1.25, p.neckL * 0.3], [nr, p.neckL * 0.75], [nr * 0.9, p.neckL * 1.05], [0.001, p.neckL * 1.12]], 9), C.c, { at: nb.toArray(), rot: [p.neckA, 0, 0], scale: [w, 1, 1.1], facet: 0.08, jit: fj, paint: p.belly ? (c, x, y, z) => { if (z > nr * 0.4) c.lerp(new T.Color(C.l), 0.85); } : null });
   // ---- manes, crests and humps
-  if (p.mane === 'hair') K.add(slab(0.1, 0.2, 0.08, 0.14, p.neckL * 1.08).translate(0, 0, -nr * 0.9), C.d, { at: nb.toArray(), rot: [p.neckA, 0, 0], facet: 0.2, jit: 0.1 });
-  if (p.mane === 'short') K.add(slab(0.05, 0.1, 0.04, 0.08, p.neckL * 1.02).translate(0, 0, -nr * 0.95), C.d, { at: nb.toArray(), rot: [p.neckA, 0, 0], facet: 0.15 });
-  if (p.mane === 'ruff') K.add(blob(nr * 1.6, nr * 1.9, nr * 1.5, 1), C.l, { at: [0, nb.y + p.neckL * 0.25, nb.z + p.neckL * 0.2], rot: [p.neckA, 0, 0], facet: 0.35, jit: 0.1 });
+  if (p.mane === 'hair') KN.add(slab(0.1, 0.2, 0.08, 0.14, p.neckL * 1.08).translate(0, 0, -nr * 0.9), C.d, { at: nb.toArray(), rot: [p.neckA, 0, 0], facet: 0.2, jit: 0.1 });
+  if (p.mane === 'short') KN.add(slab(0.05, 0.1, 0.04, 0.08, p.neckL * 1.02).translate(0, 0, -nr * 0.95), C.d, { at: nb.toArray(), rot: [p.neckA, 0, 0], facet: 0.15 });
+  if (p.mane === 'ruff') KN.add(blob(nr * 1.6, nr * 1.9, nr * 1.5, 1), C.l, { at: [0, nb.y + p.neckL * 0.25, nb.z + p.neckL * 0.2], rot: [p.neckA, 0, 0], facet: 0.35, jit: 0.1 });
   if (p.mane === 'wolfruff') { K.add(blob(r * 0.95 * w, r * 0.95, r * 0.75, 1), C.d, { at: [0, r * 0.25, h * 0.6], facet: 0.4, jit: 0.12 }); K.add(blob(nr * 1.1, nr * 1.2, nr, 1), C.l, { at: [0, -r * 0.2, h * 0.92], facet: 0.35 }); }
   if (p.mane === 'hump') { K.add(blob(r * 1.05 * w, r * 0.95, h * 0.55, 1).translate(0, r * 0.45, h * 0.35), C.l, { facet: 0.4, jit: 0.14, under: C.c, underY: r * 0.05 }); K.add(blob(r * 0.85, r * 0.75, r * 0.6, 1), C.l, { at: [0, -r * 0.2, h * 0.85], facet: 0.4, jit: 0.14 }); }
   if (p.mane === 'crest') for (let i = 0; i < 8; i++) K.add(new T.ConeGeometry(0.07, 0.3 - Math.abs(i - 3) * 0.03, 4), C.d, { at: [0, r * 0.95 + 0.06, h * 0.75 - i * len * 0.11], rot: [-0.4, 0, 0], jit: 0.1 });
   if (p.mane === 'spines') {
     for (let i = 0; i < 7; i++) K.add(new T.ConeGeometry(0.06, 0.26 - i * 0.012, 4), C.d, { at: [0, r * 1.0 + 0.04, h * 0.7 - i * len * 0.14], rot: [-0.5, 0, 0] });
-    for (let i = 0; i < 4; i++) { const t = (i + 0.5) / 4; K.add(new T.ConeGeometry(0.05, 0.2, 4), C.d, { at: nb.clone().lerp(neckTop, t).add(V(0, nr * Math.sin(p.neckA) * 0.9, -nr * Math.cos(p.neckA) * 0.9)).toArray(), rot: [p.neckA - 0.5, 0, 0] }); }
+    for (let i = 0; i < 4; i++) { const t = (i + 0.5) / 4; KN.add(new T.ConeGeometry(0.05, 0.2, 4), C.d, { at: nb.clone().lerp(neckTop, t).add(V(0, nr * Math.sin(p.neckA) * 0.9, -nr * Math.cos(p.neckA) * 0.9)).toArray(), rot: [p.neckA - 0.5, 0, 0] }); }
   }
   // ---- tails
-  const rump = [0, r * 0.45, -h * 0.95];
-  if (p.tail === 'hair') K.add(horn([[0, 0, 0], [0, -0.12, -0.25], [0, -0.6, -0.4], [0, -1.05, -0.36]], 0.13, 0.07, 6), C.d, { at: rump, facet: 0.25, jit: 0.12 });
+  const rump = [0, r * 0.45, -h * 0.95], tailAt = p.tail === 'bushy' ? [0, r * 0.45, -h * 0.9] : p.tail === 'reptile' ? [0, r * 0.1, -h * 0.82] : rump;
+  if (p.tail === 'hair') KT.add(horn([[0, 0, 0], [0, -0.12, -0.25], [0, -0.6, -0.4], [0, -1.05, -0.36]], 0.13, 0.07, 6), C.d, { at: rump, facet: 0.25, jit: 0.12 });
   if (p.tail === 'stub') K.add(blob(0.1, 0.16, 0.08, 0), p.rump || p.socks ? C.l : C.c, { at: [0, r * 0.35, -h - 0.02], rot: [0.5, 0, 0], facet: 0.2 });
-  if (p.tail === 'thin') { K.add(horn([[0, 0, 0], [0, -0.15, -0.12], [0, -0.42, -0.14]], 0.035, 0.02, 4), C.c, { at: rump }); K.add(blob(0.05, 0.1, 0.05, 0), C.d, { at: [0, rump[1] - 0.46, rump[2] - 0.14] }); }
-  if (p.tail === 'tuft') { K.add(horn([[0, 0, 0], [0, -0.2, -0.1], [0, -0.6, -0.12]], 0.04, 0.025, 4), C.c, { at: rump }); K.add(blob(0.08, 0.16, 0.08, 0), C.d, { at: [0, rump[1] - 0.7, rump[2] - 0.12], facet: 0.3 }); }
-  if (p.tail === 'bushy') K.add(horn([[0, 0, 0], [0, -0.04, -0.3], [0, -0.22, -0.62], [0, -0.42, -0.8]], 0.13, 0.09, 6), C.c, { at: [0, r * 0.45, -h * 0.9], facet: 0.35, jit: 0.12, under: C.l, underY: -0.34, underSoft: 0.15 });
+  if (p.tail === 'thin') { KT.add(horn([[0, 0, 0], [0, -0.15, -0.12], [0, -0.42, -0.14]], 0.035, 0.02, 4), C.c, { at: rump }); KT.add(blob(0.05, 0.1, 0.05, 0), C.d, { at: [0, rump[1] - 0.46, rump[2] - 0.14] }); }
+  if (p.tail === 'tuft') { KT.add(horn([[0, 0, 0], [0, -0.2, -0.1], [0, -0.6, -0.12]], 0.04, 0.025, 4), C.c, { at: rump }); KT.add(blob(0.08, 0.16, 0.08, 0), C.d, { at: [0, rump[1] - 0.7, rump[2] - 0.12], facet: 0.3 }); }
+  if (p.tail === 'bushy') KT.add(horn([[0, 0, 0], [0, -0.04, -0.3], [0, -0.22, -0.62], [0, -0.42, -0.8]], 0.13, 0.09, 6), C.c, { at: [0, r * 0.45, -h * 0.9], facet: 0.35, jit: 0.12, under: C.l, underY: -0.34, underSoft: 0.15 });
   if (p.tail === 'reptile') {
-    K.add(horn([[0, 0, 0], [0, -0.15, -0.5], [0, -0.45, -1.1], [0.05, -0.75, -1.7], [0.15, -0.95, -2.2]], r * 0.62, 0.03, 7), C.c, { at: [0, r * 0.1, -h * 0.82], facet: 0.08, paint: (c, x, y) => { if (y < -0.05 - r * 0.25) c.lerp(new T.Color(C.l), 0.7); } });
-    for (let i = 0; i < 5; i++) K.add(new T.ConeGeometry(0.05, 0.18, 4), C.d, { at: [0.01 * i, r * 0.5 - 0.12 - i * 0.17, -h * 0.82 - 0.3 - i * 0.38], rot: [-0.9, 0, 0] });
+    KT.add(horn([[0, 0, 0], [0, -0.15, -0.5], [0, -0.45, -1.1], [0.05, -0.75, -1.7], [0.15, -0.95, -2.2]], r * 0.62, 0.03, 7), C.c, { at: [0, r * 0.1, -h * 0.82], facet: 0.08, paint: (c, x, y) => { if (y < -0.05 - r * 0.25) c.lerp(new T.Color(C.l), 0.7); } });
+    for (let i = 0; i < 5; i++) KT.add(new T.ConeGeometry(0.05, 0.18, 4), C.d, { at: [0.01 * i, r * 0.5 - 0.12 - i * 0.17, -h * 0.82 - 0.3 - i * 0.38], rot: [-0.9, 0, 0] });
   }
   // ---- tack: blanket in the house colour with a trim hem, breast collar in the trim
   const blanket = slab(r * 2.05 * w, h * 0.95, r * 1.9 * w, h * 0.9, 0.08);
@@ -96,16 +96,22 @@ export function makeBeast(speciesId, coatIdx, P, S, VC) {
   }
   K.add(new T.TorusGeometry(nr * 1.3, 0.045, 4, 10), S, { at: [0, nb.y + 0.08, nb.z + 0.03], rot: [p.neckA + Math.PI / 2, 0, 0], scale: [w, 1, 1] });
   const bodyMesh = K.build(VC); body.add(bodyMesh);
+  // the neck bends at its base; the head rides on top of it
+  const neck = new T.Group(); neck.position.copy(nb); body.add(neck);
+  const nm = KN.build(VC); nm.geometry.translate(-nb.x, -nb.y, -nb.z); neck.add(nm);
+  // the tail swings from the rump
+  let tail = null;
+  if (KT.count) { tail = new T.Group(); tail.position.set(...tailAt); body.add(tail); const tm = KT.build(VC); tm.geometry.translate(-tailAt[0], -tailAt[1], -tailAt[2]); tail.add(tm); }
   // ---- head
-  const head = new T.Group(); head.position.copy(neckTop); head.scale.setScalar(p.hs); body.add(head);
+  const head = new T.Group(); head.position.copy(neckTop).sub(nb); head.scale.setScalar(p.hs); neck.add(head);
   buildHead(p.head, C, S, head, VC);
   // ---- legs
   const legs = [], drop = r * 0.42;
   for (const [sx, front] of [[-1, 1], [1, 1], [-1, 0], [1, 0]]) {
     const pivot = new T.Group(); pivot.position.set(sx * r * 0.52 * w, -drop, front ? h * 0.55 : -h * 0.58);
-    const L = legL, t = legT, LK = makeKit(), sock = p.socks ? -L * (1 - p.socks) : null;
+    const L = legL, t = legT, UK = makeKit(), LK = makeKit(), knee = -L * 0.48, sock = p.socks ? -L * (1 - p.socks) : null;
     const legPaint = { facet: 0.06, jit: fj * 0.8, ...(sock != null ? { under: C.l, underY: sock, underSoft: 0.06 } : {}) };
-    LK.add(limb(t * (front ? 2.0 : 2.5), t * 1.1, L * 0.5, 8).translate(0, 0.05, front ? 0 : -0.03), C.c, legPaint);
+    UK.add(limb(t * (front ? 2.0 : 2.5), t * 1.1, L * 0.5, 8).translate(0, 0.05, front ? 0 : -0.03), C.c, legPaint);
     LK.add(limb(t * 1.05, t * 0.85, L * 0.45, 7).translate(0, -L * 0.48, front ? 0.01 : -0.06), C.c, legPaint);
     const fz = front ? 0.01 : -0.06;
     if (p.feather) LK.add(lathe([[t * 0.9, -L * 0.72], [t * 1.6, -L * 0.88], [t * 2.0, -L * 0.96], [t * 1.7, -L + 0.06]], 8), C.l, { at: [0, 0, fz], facet: 0.25, jit: 0.1 });
@@ -113,18 +119,33 @@ export function makeBeast(speciesId, coatIdx, P, S, VC) {
     if (p.foot === 'cloven') for (const hx of [-1, 1]) LK.add(lathe([[t * 0.62, -L], [t * 0.66, -L + 0.05], [t * 0.45, -L + 0.12], [0.001, -L + 0.13]], 6), C.k, { at: [hx * t * 0.42, 0, fz + 0.02] });
     if (p.foot === 'paw') { LK.add(blob(t * 1.35, t * 0.75, t * 1.65, 1), p.socks ? C.l : C.c, { at: [0, -L + t * 0.6, fz + t * 0.7], facet: 0.12 }); for (const hx of [-1, 0, 1]) LK.add(new T.ConeGeometry(0.02, 0.07, 3), C.k, { at: [hx * t * 0.65, -L + 0.04, fz + t * 2.1], rot: [Math.PI / 2, 0, 0] }); }
     if (p.foot === 'claw') { LK.add(blob(t * 1.3, t * 0.7, t * 1.8, 1), C.c, { at: [0, -L + t * 0.55, fz + t * 0.8], facet: 0.12 }); for (const hx of [-1, 0, 1]) LK.add(horn([[0, 0, 0], [0, -0.03, 0.08], [0, -0.08, 0.12]], 0.035, 0.01, 4), C.k, { at: [hx * t * 0.7, -L + 0.1, fz + t * 2.2] }); }
-    pivot.add(LK.build(VC)); body.add(pivot); legs.push(pivot);
+    // the leg bends at the knee (or hock): the lower leg and foot hang from it
+    pivot.add(UK.build(VC));
+    const lower = new T.Group(); lower.position.set(0, knee, 0); pivot.add(lower);
+    const lm = LK.build(VC); lm.geometry.translate(0, -knee, 0); lower.add(lm);
+    pivot.userData = { lower, front: !!front, sx, rest: pivot.position.clone() };
+    body.add(pivot); legs.push(pivot);
   }
   body.position.y = legL + drop;
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return { group: g, body, legs, head, rings: head.userData.rings, baseY: body.position.y, coat: C.name };
+  return { group: g, body, legs, head, neck, tail, ears: head.userData.ears, rings: head.userData.rings, baseY: body.position.y, coat: C.name, species: sp, plan: p };
 }
 
 // Heads, built around the top of the neck, looking along +z.
 function buildHead(kind, C, S, head, VC) {
   const K = makeKit(), c = C.c, d = C.d, l = C.l, k = C.k, eye = '#0c0806';
   const eyes = (x, y, z) => { for (const sx of [-1, 1]) { K.add(blob(0.035, 0.04, 0.03, 0), eye, { at: [sx * x, y, z], grad: 0 }); K.add(blob(0.012, 0.012, 0.01, 0), '#f4ecd8', { at: [sx * (x + 0.012), y + 0.015, z + 0.022], grad: 0 }); } };
-  const ears = (x, y, z, len, out, col = c, tilt = -0.2) => { for (const sx of [-1, 1]) K.add(new T.ConeGeometry(len * 0.32, len, 4), col, { at: [sx * x, y, z], rot: [tilt, 0, -sx * out] }); };
+  // ears are their own pieces, pivoting at the base, so they can flick and pin back
+  const earList = [];
+  const ears = (x, y, z, len, out, col = c, tilt = -0.2) => {
+    for (const sx of [-1, 1]) {
+      const EK = makeKit(), piv = new T.Group();
+      const rot = new T.Euler(tilt, 0, -sx * out), base = V(0, -len / 2, 0).applyEuler(rot);
+      piv.position.set(sx * x + base.x, y + base.y, z + base.z); piv.rotation.copy(rot);
+      EK.add(new T.ConeGeometry(len * 0.32, len, 4).translate(0, len / 2, 0), col, {});
+      piv.add(EK.build(VC)); head.add(piv); earList.push({ g: piv, sx, rx: tilt, rz: -sx * out });
+    }
+  };
   const muzzle = (wB, dB, wT, dT, L, ang, col = c, o = {}) => K.add(slab(wB, dB, wT, dT, L, 0, 2).rotateX(ang), col, { facet: 0.08, ...o });
   if (kind === 'horse' || kind === 'elk' || kind === 'strider' || kind === 'antelope') {
     const slim = kind === 'strider' ? 0.8 : kind === 'antelope' ? 0.82 : kind === 'elk' ? 0.92 : 1;
@@ -211,6 +232,6 @@ function buildHead(kind, C, S, head, VC) {
   // the bit rings at the cheeks, where the reins meet the bridle (they nod with the head)
   const wide = kind === 'boar' || kind === 'bison' ? 1.6 : 1, rings = [];
   for (const sx of [-1, 1]) { K.add(new T.TorusGeometry(0.045, 0.014, 3, 8), '#c8a048', { at: [sx * 0.17 * wide, -0.09, 0.2], rot: [0, Math.PI / 2, 0] }); const a = new T.Object3D(); a.position.set(sx * 0.18 * wide, -0.09, 0.2); head.add(a); rings.push(a); }
-  head.userData.rings = rings;
+  head.userData.rings = rings; head.userData.ears = earList;
   head.add(K.build(VC));
 }

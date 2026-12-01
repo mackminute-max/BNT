@@ -12,6 +12,7 @@ import {LOOKS,LOOK_IDS,TIMES,pickTime,makeRamp,makePost} from './look.js';
 import {makeModels} from './models.js';
 import {makeDriver} from './people.js';
 import {makeAnim,animEvent,poseDriver} from './driver-anim.js';
+import {makeBeastAnim,beastEvent,poseBeast} from './beast-anim.js';
 import {makeBeast as buildBeast} from './beasts.js';
 import {makeChariot} from './chariots.js';
 import {settingFor,buildArch,buildProp,PROPS,FOOT} from './venues.js';
@@ -1072,6 +1073,7 @@ function makeTurnout(colors, speciesId, o = {}) {
   const coat = o.coat ?? Math.floor(Math.random() * 3);
   for (const sx of [-1, 1]) {
     const b = buildBeast(SPECIES[speciesId] ? speciesId : 'B01', coat, P, S, VC);
+    b.anim = makeBeastAnim(sx > 0 ? 1 : 0); b.sx = sx;
     b.group.position.set(sx * 0.82, 0, 4.85); root.add(b.group); beasts.push(b);
   }
   // reins
@@ -1582,6 +1584,12 @@ function hurt(r, part, amount, side, src) {
   r.stress = Math.min(100, r.stress + amount * 2.2 * r.mods.strain);
   r.st.taken += amount;
   fxHurt(r, part, amount, side);
+  if (amount > 0.8) {
+    // the beasts: the one struck bucks, stumbles or staggers; the other flinches. A blow to
+    // the chariot or driver makes both flinch.
+    const struckI = part === 'beasts' ? (side === undefined ? Math.floor(Math.random() * 2) : side > 0 ? 0 : 1) : -1;
+    r.model.beasts.forEach((b, i) => beastEvent(b.anim, 'hit', { struck: i === struckI, k: amount / 10, side: side ?? 0 }));
+  }
   if (amount > 0.8) animEvent(r.anim, 'hit', { side: src === 'wall' ? 0 : side ?? 0, k: amount / 10, wall: src === 'wall' || src === 'debris' });
   if (part === 'chariot') r.hp.chariot = Math.max(0, r.hp.chariot - amount);
   else if (part === 'driver') r.hp.driver = Math.max(0, r.hp.driver - amount);
@@ -1604,7 +1612,9 @@ function wreck(r) {
   r.killedBy = by; if (ARENA && by === player) big('KILL!', 1100);
   // the driver is thrown out when the wreck takes them, or sometimes anyway; those close by flinch
   r.thrownT = r.hp.driver <= 5 || Math.random() < 0.3 ? 0 : null;
-  for (const o of racers) if (o !== r && !o.wrecked && o.wx !== undefined && r.wx !== undefined && Math.hypot(o.wx - r.wx, o.wz - r.wz) < 35) { animEvent(o.anim, 'shock'); o.anim.shock.who = r; }
+  for (const o of racers) if (o !== r && !o.wrecked && o.wx !== undefined && r.wx !== undefined && Math.hypot(o.wx - r.wx, o.wz - r.wz) < 35) { animEvent(o.anim, 'shock'); o.anim.shock.who = r; const sd = Math.sign(rel(o, r).l) || 1; o.model.beasts.forEach((b) => beastEvent(b.anim, 'shy', { side: sd })); }
+  // the wrecked turnout's beasts: about half stagger back up
+  r.model.beasts.forEach((b) => { b.anim.stand = Math.random() < 0.45; b.anim.ev = []; });
   if (by && COMBAT()) by.anim.pend = { kind: 'roar', who: r, at: raceTime + 0.3 };
   for (const o of racers) if (o !== r) boonQ(o, 'anyWreck');
   r.v = 0; r.whip = false; r.ramT = 0; r.wpnT = 0;
@@ -1793,12 +1803,11 @@ function useItem(r) {
   if (!r.item || r.itemUsed || r.wrecked || r.finished) return false;
   r.itemUsed = true;
   if (r.item === 'potion') r.hp.driver = Math.min(100, r.hp.driver + 50);
-  else if (r.item === 'salve') { let k = 0; r.hp.beasts.forEach((b, i) => { if (b < r.hp.beasts[k]) k = i; }); r.hp.beasts[k] = Math.min(100, r.hp.beasts[k] + 50); }
+  else if (r.item === 'salve') { let k = 0; r.hp.beasts.forEach((b, i) => { if (b < r.hp.beasts[k]) k = i; }); r.hp.beasts[k] = Math.min(100, r.hp.beasts[k] + 50); r.anim.itemBeast = k; }
   else if (r.item === 'stimulant') r.stimT = ITEMS.stimulant.dur;
   else if (r.item === 'repair') r.hp.chariot = Math.min(100, r.hp.chariot + 50);
   const [use, col] = ITEM_USE[r.item];
   animEvent(r.anim, use); r.model.flaskM.color.set(col); r.anim.itemCol = col;
-  if (r.item === 'salve') { let k = 0; r.hp.beasts.forEach((b, i) => { if (b <= r.hp.beasts[k]) k = i; }); r.anim.itemBeast = k; }
   if (use === 'drink') itemGlow(r, 'driver', col, 0.6);
   if (r === player) { toast(ITEMS[r.item].name.toUpperCase() + ': ' + ITEMS[r.item].text); Sound.burst(900, 'bandpass', 0.25, 0.5); }
   return true;
@@ -1959,7 +1968,7 @@ function throwJav(r, dir) {
   if (r === player) Sound.burst(1800, 'bandpass', 0.16, 0.4);
   JAVS.push({ from: r, to: j.o, t: 0, hit, off: rand(-2, 2) });
   r.anim.throwT = 0; r.anim.throwSide = dir;
-  if (!hit) animEvent(j.o.anim, 'duck');
+  if (!hit) { animEvent(j.o.anim, 'duck'); const sd = Math.sign(rel(j.o, r).l) || 1; j.o.model.beasts.forEach((b) => beastEvent(b.anim, 'shy', { side: sd, k: 0.5 })); }
   if (hit) landBlow(r, j.o, dir, WEAPONS.javelin, 0);
 }
 function stepJavs(dt) {
@@ -2254,6 +2263,32 @@ function updateDrafts(dt) {
 
 // position models in the world and animate them
 const _dir = new T.Vector3(), _lanceUp = new T.Vector3(), _lanceDown = new T.Vector3(), _lanceDir = new T.Vector3(), _yAx = new T.Vector3(0, 1, 0);
+// ---- beast animation (Mack 2026-11-30): see beast-anim.js for the gaits and poses
+const COLD = SNOW || BIOME_ID === 'frost' || TOD === 'night' || TOD === 'dawn' || TOD === 'cavern';
+const WXK = WX.mud || WX.wet ? 'wet' : WX.dust ? 'dust' : '';
+function animBeast(r, m, b, bi, steerVis) {
+  const sig = b.sig || (b.sig = {}), p = r.wrecked ? null : tp(r.s + START_S);
+  sig.v = r.wrecked ? 0 : r.v; sig.lean = clamp((r.lat || 0) / Math.max(8, r.grip || 8), -1.4, 1.4) / 1.4; sig.skid = clamp((r.slide || 0) / 3, 0, 1);
+  sig.brake = clamp(r.inp?.brake || 0, 0, 1); sig.slope = p && HILLY ? p.gy || 0 : 0; sig.whip = !!r.whip; sig.stim = r.stimT > 0;
+  sig.hp = r.hp.beasts[bi] ?? 100; sig.stamina = r.stamina; sig.steer = steerVis;
+  sig.mode = r.wrecked ? 'wreck' : r.finished ? 'done' : state === 'race' ? 'race' : 'gate';
+  sig.place = r.finished ? finishOrder.indexOf(r) + 1 : 0; sig.doneT = r.finished ? raceTime - r.finishTime : 0;
+  sig.call = state === 'countdown' && countdown < 1.2; sig.wreckT = r.wrecked ? raceTime - r.wreckTime : 0; sig.stand = !!b.anim.stand;
+  // the beast on the outside of the bend works harder
+  sig.outer = Math.sign(sig.lean) === -b.sx ? 1 : 0; sig.weather = WXK;
+  const out = poseBeast(b, b.anim, sig, ANIM_DT);
+  if (!nearCam(r, 70) || !ANIM_DT) return;
+  // snorts, steam on the breath in the cold, lather when spent
+  if (out.snort || (COLD && out.breath)) {
+    b.head.updateMatrixWorld(true); _hv.set(0, -0.2, 0.55); b.head.localToWorld(_hv);
+    const n = out.snort ? 6 : 3;
+    for (let i = 0; i < n; i++) emit(_hv.x, _hv.y, _hv.z, (r.dx || 0) * r.v * 0.8 + (r.dx || 0) * rand(1, 2.5) + rand(-0.4, 0.4), rand(-0.2, 0.5), (r.dz || 0) * r.v * 0.8 + (r.dz || 0) * rand(1, 2.5) + rand(-0.4, 0.4), COLD ? '#eef2f6' : '#d8ccb4', rand(0.4, 0.8), rand(0.3, 0.55));
+  }
+  if (out.lather) {
+    b.body.updateMatrixWorld(true); _hv.set(rand(-0.3, 0.3), rand(-0.1, 0.3), rand(0.2, 0.8)); b.body.localToWorld(_hv);
+    emit(_hv.x, _hv.y, _hv.z, (r.dx || 0) * r.v * 0.9 + rand(-0.5, 0.5), rand(0.2, 1), (r.dz || 0) * r.v * 0.9 + rand(-0.5, 0.5), '#f4f0e6', rand(0.3, 0.6), rand(0.15, 0.3));
+  }
+}
 // ---- driver animation (Mack 2026-11-30): see driver-anim.js for the poses
 let ANIM_DT = 0;
 const _hv = new T.Vector3(), _hv2 = new T.Vector3();
@@ -2320,7 +2355,7 @@ function animDriver(r, m, dt) {
     for (let i = 0; i < 10; i++) { const k = i / 9, a = (1 - k) * (1 - k), b = 2 * k * (1 - k), c = k * k, wob = Math.sin(raceTime * 9 + k * 5) * 0.05 * k * (1 - L); lp.setXYZ(i, a * tx + b * cx + c * ex + wob, a * ty + b * cy + c * ey, a * tz + b * cz + c * ez); }
     lp.needsUpdate = true;
   }
-  if (out.crack) { m.beasts.forEach((b) => { b.flinch = 0.3; }); if (r === player) Sound.burst(3400, 'highpass', 0.04, 0.35); }
+  if (out.crack) { m.beasts.forEach((b) => beastEvent(b.anim, 'crack')); if (r === player) Sound.burst(3400, 'highpass', 0.04, 0.35); }
   // a driver who is thrown flies clear and lands in the dirt beside the tipped car
   if (r.wrecked && r.thrownT != null) {
     r.thrownT += dt;
@@ -2364,6 +2399,7 @@ function updateItemFx(dt) {
         scene.remove(f.mesh); f.mesh.geometry.dispose(); ITEM_FX.splice(i, 1);
         for (let n = 0; n < 16; n++) emit(to.x, to.y, to.z, rand(-3, 3), rand(1, 4), rand(-3, 3), pick([f.col || '#58d878', '#e8f0e0', '#9ae0a8']), rand(0.4, 0.8), rand(0.3, 0.6));
         itemGlow(f.r, 'beast' + f.beast, f.col || '#58d878', 0);
+        const hb = f.r.model.beasts[f.beast]; if (hb) beastEvent(hb.anim, 'shake'); // the salved beast shakes itself out
       }
       continue;
     }
@@ -2399,7 +2435,12 @@ function placeRacers(dt) {
     if (r.wrecked) {
       // tipped chariot, beasts down in the dirt
       m.lean.rotation.z = lerp(m.lean.rotation.z, 1.25, 0.08); m.lean.position.y = lerp(m.lean.position.y, 0.6, 0.08);
-      m.beasts.forEach((b, bi) => { b.group.rotation.z = lerp(b.group.rotation.z, bi ? -1.4 : 1.4, 0.06); b.group.position.y = lerp(b.group.position.y, 0.5, 0.06); });
+      // some beasts stay down; others stagger back up and stand, heads low
+      m.beasts.forEach((b, bi) => {
+        const up = b.anim.stand && raceTime - r.wreckTime > 2.6;
+        b.group.rotation.z = lerp(b.group.rotation.z, up ? 0 : bi ? -1.4 : 1.4, up ? 0.03 : 0.06); b.group.position.y = lerp(b.group.position.y, up ? 0 : 0.5, 0.06);
+        animBeast(r, m, b, bi, 0);
+      });
       m.reins.visible = false;
       animDriver(r, m, ANIM_DT);
       continue;
@@ -2423,15 +2464,8 @@ function placeRacers(dt) {
       m.weapon.quaternion.setFromUnitVectors(_yAx, _lanceDir);
     }
     r.phase += r.v * dt * 0.42;
-    const amp = 0.12 + 0.6 * Math.min(1, r.v / 22);
     m.beasts.forEach((b, bi) => {
-      const ph = r.phase + bi * 0.9;
-      const off = [0, 0.35, Math.PI, Math.PI + 0.35];
-      b.legs.forEach((l, li) => { l.rotation.x = Math.sin(ph + off[li]) * amp * (r.v > 0.5 ? 1 : 0.1); });
-      b.body.position.y = b.baseY + Math.abs(Math.sin(ph)) * 0.16 * amp;
-      b.body.rotation.x = Math.sin(ph) * 0.05 * amp;
-      b.head.rotation.x = Math.sin(ph + 1) * 0.15 * amp;
-      if (b.flinch > 0) { b.flinch = Math.max(0, b.flinch - ANIM_DT); const f = Math.sin((b.flinch / 0.3) * Math.PI); b.head.rotation.x -= 0.35 * f; b.body.position.y += 0.08 * f; }
+      animBeast(r, m, b, bi, steerVis);
       b.group.rotation.y = lerp(b.group.rotation.y, steerVis * 0.18, 0.15);
     });
     m.wheels.forEach((w) => { w.rotation.x += (r.v * dt) / 0.78; });
@@ -2693,7 +2727,7 @@ function respawn(r) {
   r.hp = { driver: 100, chariot: 100, beasts: r.hp.beasts.map(() => 100) }; r.stamina = 100; r.javs = JAV_COUNT; r.clance = 0; r.clHeld = 0; r.lowchariot = r.lowdriver = false;
   r.st.deaths = (r.st.deaths || 0) + 1; r.lastHitBy = null; r.killedBy = null; r.tgt = null; r.retreatT = 0;
   const w = wrecks.indexOf(r); if (w >= 0) wrecks.splice(w, 1);
-  const m = r.model; m.lean.rotation.z = 0; m.lean.position.y = 0; m.beasts.forEach((b) => { b.group.rotation.z = 0; b.group.position.y = 0; }); m.reins.visible = true; m.weapon.visible = COMBAT();
+  const m = r.model; m.lean.rotation.z = 0; m.lean.position.y = 0; m.beasts.forEach((b) => { b.group.rotation.z = 0; b.group.position.y = 0; b.anim.ev = []; }); m.reins.visible = true; m.weapon.visible = COMBAT();
   m.driver.position.copy(m.driverBase); m.driver.rotation.set(0, 0, 0); r.thrownT = null;
   if (r === player) big('BACK IN!', 1200);
 }
@@ -3299,7 +3333,7 @@ function tick(now) {
     countdown -= dt;
     const c = Math.ceil(countdown);
     if (c !== lastBeep && c >= 1) { lastBeep = c; big(String(c), 800); Sound.beep(440, 0.15); }
-    if (countdown <= 0) { state = 'race'; for (const r of racers) animEvent(r.anim, 'surge'); big('THUNDER!', 1000); Sound.beep(880, 0.4); rumble(0.3, 0.3, 200); radio.say('start', tok(), 0, 3); cheer(0.7); }
+    if (countdown <= 0) { state = 'race'; for (const r of racers) { animEvent(r.anim, 'surge'); r.model.beasts.forEach((b) => beastEvent(b.anim, 'surge')); } big('THUNDER!', 1000); Sound.beep(880, 0.4); rumble(0.3, 0.3, 200); radio.say('start', tok(), 0, 3); cheer(0.7); }
   }
   if (state === 'race') {
     acc += dt;

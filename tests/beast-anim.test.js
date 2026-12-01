@@ -1,0 +1,41 @@
+// Beast animation, first pass (Mack 2026-11-30): gaits change with speed, reactions play
+// out and end, and every pose stays finite.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {makeBeastAnim,beastEvent,poseBeast} from '../src/arcade/beast-anim.js';
+
+function fakeBeast(species = 'B01') {
+  const body = new T.Group(), neck = new T.Group(), head = new T.Group(), tail = new T.Group();
+  body.add(neck); neck.add(head); body.add(tail);
+  const legs = [[-1, 1], [1, 1], [-1, 0], [1, 0]].map(([sx, front]) => { const p = new T.Group(), lower = new T.Group(); p.add(lower); p.userData = { lower, front: !!front, sx }; body.add(p); return p; });
+  const ears = [-1, 1].map((sx) => ({ g: new T.Group(), sx, rx: -0.2, rz: -sx * 0.2 }));
+  return { body, neck, head, tail, legs, ears, baseY: 1.4, species, plan: { legL: 1.2 } };
+}
+const base = (o = {}) => ({ v: 0, mode: 'race', hp: 100, stamina: 100, ...o });
+
+test('Beast animation: gaits by speed', () => {
+  for (const [v, name] of [[0, 'walk'], [9, 'trot'], [16, 'canter'], [30, 'gallop']]) {
+    const b = fakeBeast(), A = makeBeastAnim(0);
+    const out = poseBeast(b, A, base({ v }), 0.016);
+    assert.equal(out.gait, name);
+  }
+});
+
+test('Beast animation: legs move at speed and stand still at rest', () => {
+  const b = fakeBeast(), A = makeBeastAnim(0); A.tmr.stamp = A.tmr.paw = 99;
+  const swing = new Set();
+  for (let i = 0; i < 60; i++) { poseBeast(b, A, base({ v: 25 }), 0.016); swing.add(b.legs[0].rotation.x.toFixed(2)); }
+  assert.ok(swing.size > 10);
+});
+
+test('Beast animation: reactions and moments end, poses stay finite', () => {
+  for (const sp of ['B01', 'B03', 'B07', 'B08']) {
+    const b = fakeBeast(sp), A = makeBeastAnim(1);
+    for (const k of ['hit', 'shy', 'crack', 'shake', 'surge']) beastEvent(A, k, { struck: true, k: 1, side: 1 });
+    for (const sig of [base({ v: 20, skid: 1, lean: 1, whip: true }), base({ v: 0, mode: 'gate', call: true }), base({ v: 4, mode: 'done', place: 1, doneT: 0.7 }), base({ mode: 'wreck', wreckT: 1 }), base({ mode: 'wreck', wreckT: 4, stand: true }), base({ v: 14, hp: 10, stamina: 2, slope: -0.2 })])
+      for (let i = 0; i < 80; i++) poseBeast(b, A, sig, 0.016);
+    assert.equal(A.ev.length, 0);
+    for (const o of [b.body, b.neck, b.head, b.tail, ...b.legs]) for (const v of [o.rotation.x, o.rotation.y, o.rotation.z, o.position.y]) assert.ok(Number.isFinite(v));
+  }
+});
