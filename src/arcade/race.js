@@ -1550,7 +1550,7 @@ const AI = { cornerK: 1, margin: 1.04, whip: 35, paceAdd: 0.025, band: BAND_K, b
 const BAND_MAX = 0.035;
 // how sharply a turnout can turn falls off with speed above about 18 (Mack 2026-11-29): a fast entry
 // cannot simply steer through a bend, so the driver has to lift or brake
-function steerRate(v, r) { return 1.5 * (r?.steer || 1) * (0.35 + 0.65 * Math.min(1, v / 14)) * Math.max(0.45, 1 - Math.max(0, v - 12) * 0.022) * (r && abOn(r, 'perfectline') ? 1.15 : 1) * (r?.mods?.handle ?? 1) * (r ? 1 + bb(r, 'handling') * 0.5 : 1); }
+function steerRate(v, r) { return 1.5 * (r?.steer || 1) * (0.35 + 0.65 * Math.min(1, v / 14)) * Math.max(0.3125, 1 - Math.max(0, v - 12) * 0.0275) * (r && abOn(r, 'perfectline') ? 1.15 : 1) * (r?.mods?.handle ?? 1) * (r ? 1 + bb(r, 'handling') * 0.5 : 1); }
 
 // ---- stamina, damage and wrecks
 const COMBAT = () => (PRACTICE ? PRACTICE === 'combat' : opts.format === 'Combat');
@@ -2024,7 +2024,7 @@ function stepRacer(r, inp, dt) {
   // hills: uphill slows a turnout a little, downhill speeds it up
   if (p.gy) r.v = Math.max(0, r.v - G_ACC * p.gy * 0.7 * dt);
   const focus = (abOn(r, 'focus') ? 0.5 : 1) * r.mods.slide; // Absolute Focus / Play It Safe: slides, jolts and driver errors cut
-  r.slide = Math.max(0, Math.abs(lat) - grip); r.lat = lat;
+  r.slide = Math.max(0, Math.abs(lat) - grip) * clamp((inp.throttle - 0.05) / 0.2, 0, 1); r.lat = lat; // lifting off the drive: no skid (steering still falls off with speed)
   // past the grip limit the beasts skid wide and scrub speed, and it tires them: a bend
   // taken flat out costs more than lifting for it (balance pass 2026-11-30)
   if (r.slide > 0) { r.d -= Math.sign(lat) * r.slide * AI.drift * focus * dt; r.v -= r.slide * AI.scrub * focus * dt; r.stamina = Math.max(0, r.stamina - r.slide * 0.6 * dt); }
@@ -2301,7 +2301,7 @@ function arenaMove(r, inp, dt, ter) {
   r.a = wrapA(r.a + turn * dt);
   const lat = r.v * turn, grip = r.grip * ter.grip * WX_GRIP * (abOn(r, 'perfectline') ? 1.15 : 1) * r.mods.handle * (1 + bb(r, 'handling'));
   const focus = (abOn(r, 'focus') ? 0.5 : 1) * r.mods.slide;
-  r.slide = Math.max(0, Math.abs(lat) - grip); r.lat = lat;
+  r.slide = Math.max(0, Math.abs(lat) - grip) * clamp((inp.throttle - 0.05) / 0.2, 0, 1); r.lat = lat; // lifting off the drive: no skid (steering still falls off with speed)
   const ca = Math.cos(r.a), sa = Math.sin(r.a);
   let ms = r.v * ca, md = r.v * sa;
   // past the grip limit the beasts skid out of the turn and scrub speed

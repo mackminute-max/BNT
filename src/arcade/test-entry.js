@@ -27,7 +27,7 @@ const OPTS=[
  {key:'tod',label:'Time of day',values:[['random','Random'],...TIME_IDS.map(id=>[id,TIMES[id].name])]},
  {key:'format',label:'Race type',values:[['Pure','Honors Racing (clean: rams, no weapons)'],['Combat','Combat (weapons, wrecks)']]},
  {key:'track',label:'Track',values:[...TEST_SHAPES,...TEST_ARENAS].map(t=>[t.id,t.label])},
- {key:'practice',label:'Practice mode (Practice Track)',values:[['honors','Honors Practice (clean racing)'],['combat','Combat Practice (weapons, rams, 2 sparring turnouts)']]},
+ {key:'practice',label:'Practice mode',values:[['honors','Honors (clean racing)'],['combat','Combat (weapons, 2 sparring turnouts)']]},
  {key:'respawn',label:'Arena respawns',values:[[0,'Off (last one standing wins)'],[1,'On (3 minutes, most kills wins)']]},
  {key:'surface',label:'Surface',values:[['','Course default'],...Object.entries(TERRAIN).map(([k,t])=>[k,t.label])]},
  {key:'venue',label:'Venue',values:Object.entries(VENUES).map(([k,v])=>[k,v.label])},
@@ -107,29 +107,51 @@ function entrants(){
  return list;
 }
 
-const CSS=`#setup{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:radial-gradient(#3a2414,#120c08);color:#f6e8c8;font-family:Impact,"Arial Black",sans-serif;letter-spacing:.04em;z-index:50}
-#setup .panel{background:rgba(18,10,6,.9);border:4px solid #6b4a26;box-shadow:0 0 0 4px #000,8px 8px 0 #000;padding:18px 24px;max-width:560px;width:100%;box-sizing:border-box;max-height:100%;overflow-y:auto}
-#setup h1{margin:0 0 4px;font-size:44px;color:#c0241e;line-height:.95;text-shadow:2px 2px 0 #000}
-#setup h1 small{display:block;font-size:18px;color:#f0b030;letter-spacing:.25em}
-#setup .row{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;margin:4px 0;border:3px solid transparent;font-size:18px;cursor:pointer;background:rgba(255,255,255,.03)}
+// the setup page is grouped into tabs so every setting fits on one screen with no scrolling
+const TABS=[
+ ['Race',['format','track','practice','respawn','laps','rivals','skill','rivalWeapon']],
+ ['Place',['venue','setting','surface','weather','tod','look']],
+ ['Turnout',['ancestry','sex','species','coat','chariot','emblem','colour']],
+ ['Ratings',['level','condition','nerve','weapon','item']],
+ ['Abilities',['ability','ability2','ability3','abTier','abUses']],
+ ['Boons',['boon1','boon2','boon3','boonLv','boonRarity','rivalBoons']],
+ ['Controls',[]],
+];
+const OPT_BY_KEY=Object.fromEntries(OPTS.map(o=>[o.key,o]));
+const CONTROLS=`<b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat; hold to aim javelins, release to throw; the combat lance is held down on either side) &middot; LB / RB ram &middot; D-pad right consumable &middot; Y ability (hold Y: next ability) &middot; D-pad up/down strategy &middot; Back (View) camera &middot; Start pause<br><br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; H consumable &middot; F ability (G: next) &middot; 1 / 2 strategy &middot; C camera &middot; T look &middot; Esc pause<br><br><b>On this page:</b> up/down to choose a setting, left/right to change it, Enter or A to race. Tabs: Page Up / Page Down, [ and ], or LB / RB on a controller.`;
+const CSS=`#setup{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;background:radial-gradient(#3a2414,#120c08);color:#f6e8c8;font-family:Impact,"Arial Black",sans-serif;letter-spacing:.04em;z-index:50;overflow:hidden}
+#setup .panel{background:rgba(18,10,6,.9);border:4px solid #6b4a26;box-shadow:0 0 0 4px #000,8px 8px 0 #000;padding:10px 20px 12px;max-width:600px;width:100%;box-sizing:border-box;max-height:100%;display:flex;flex-direction:column}
+#setup h1{margin:0 0 6px;font-size:30px;color:#c0241e;line-height:.95;text-shadow:2px 2px 0 #000}
+#setup h1 small{display:inline;font-size:14px;color:#f0b030;letter-spacing:.25em;margin-left:12px}
+#setup .tabs{display:flex;gap:3px;margin-bottom:6px;flex-wrap:wrap}
+#setup .tab{flex:1;text-align:center;padding:4px 6px;font-size:14px;border:2px solid #4a331a;background:rgba(255,255,255,.04);cursor:pointer;color:#bfae8a}
+#setup .tab.on{background:#6b4a26;color:#fff;border-color:#f0b030}
+#setup .body{flex:1;min-height:0}
+#setup .row{display:flex;align-items:center;justify-content:space-between;padding:3px 12px;margin:3px 0;border:2px solid transparent;font-size:16px;cursor:pointer;background:rgba(255,255,255,.03)}
 #setup .row.focus{border-color:#f0b030;background:rgba(240,176,48,.12)}
-#setup .row .v{color:#fff}#setup .row .a{color:#bfae8a;font-size:16px;margin:0 8px}
-#setup .go{justify-content:center;background:#c0241e;color:#fff;font-size:26px;margin-top:12px}
+#setup .row .v{color:#fff}#setup .row .a{color:#bfae8a;font-size:14px;margin:0 8px}
+#setup .go{justify-content:center;background:#c0241e;color:#fff;font-size:22px;margin-top:8px}
 #setup .go.focus{border-color:#fff}
-#setup .help{margin-top:12px;font:12px/1.6 Verdana,Arial,sans-serif;color:#bfae8a}
-@media (max-width:600px){#setup h1{font-size:32px}#setup .row{font-size:16px}}`;
+#setup .help{font:12px/1.6 Verdana,Arial,sans-serif;color:#bfae8a;padding:4px 8px}
+#setup .note{margin-top:6px;font:11px Verdana,Arial,sans-serif;color:#8d7d5e;text-align:center}
+@media (max-height:560px){#setup .row{padding:1px 12px;margin:1px 0;font-size:14px}#setup h1{font-size:22px}#setup .go{font-size:18px}}
+@media (max-width:600px){#setup h1{font-size:24px}#setup .row{font-size:14px}}`;
 
 function setup(){
  document.head.insertAdjacentHTML('beforeend','<title>Arcade race test</title><style>'+CSS+'</style>');
  const el=document.createElement('div');el.id='setup';document.body.appendChild(el);
- let focus=OPTS.length;
+ let tab=0,focus=0;
+ const rowsOf=()=>TABS[tab][1].map(k=>OPT_BY_KEY[k]);
+ const goIdx=()=>rowsOf().length; // the race button is the last stop on every tab
  const label=o=>(o.values.find(([v])=>v===cfg[o.key])??o.values[0])[1];
- const draw=()=>{el.innerHTML=`<div class="panel"><h1>BLOOD &amp; THUNDER<small>ARCADE RACE TEST</small></h1>
-  ${OPTS.map((o,i)=>`<div class="row${focus===i?' focus':''}" data-i="${i}"><span>${o.label}</span><span><span class="a">&#9664;</span><span class="v">${label(o)}</span><span class="a">&#9654;</span></span></div>`).join('')}
-  <div class="row go${focus===OPTS.length?' focus':''}" data-i="${OPTS.length}">TO THE GATE!</div>
-  <div class="help">Test page only: nothing is saved to a career. Up/down or d-pad to choose, left/right to change, Enter or A to race.<br>
-  <b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat; hold to aim javelins, release to throw) &middot; LB / RB ram &middot; D-pad right consumable &middot; Y ability (hold Y: next ability) &middot; D-pad up/down strategy (offensive / defensive) &middot; Back (View) camera &middot; Start pause<br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; H consumable &middot; F ability (G: next) &middot; 1 / 2 strategy &middot; C camera &middot; T look &middot; Esc pause</div></div>`;};
- const change=(i,dir)=>{const o=OPTS[i];if(!o)return;const k=o.values.findIndex(([v])=>v===cfg[o.key]);cfg[o.key]=o.values[(Math.max(0,k)+dir+o.values.length)%o.values.length][0];save();draw();};
+ const draw=()=>{const rows=rowsOf();
+  el.innerHTML=`<div class="panel"><h1>BLOOD &amp; THUNDER<small>ARCADE RACE TEST</small></h1>
+  <div class="tabs">${TABS.map(([n],i)=>`<div class="tab${i===tab?' on':''}" data-tab="${i}">${n}</div>`).join('')}</div>
+  <div class="body">${rows.length?rows.map((o,i)=>`<div class="row${focus===i?' focus':''}" data-i="${i}"><span>${o.label}</span><span><span class="a">&#9664;</span><span class="v">${label(o)}</span><span class="a">&#9654;</span></span></div>`).join(''):`<div class="help">${CONTROLS}</div>`}</div>
+  <div class="row go${focus===goIdx()?' focus':''}" data-i="${goIdx()}">TO THE GATE!</div>
+  <div class="note">Test page only: nothing is saved to a career.</div></div>`;};
+ const setTab=t=>{tab=(t+TABS.length)%TABS.length;focus=goIdx();draw();};
+ const change=(i,dir)=>{const o=rowsOf()[i];if(!o)return;const k=o.values.findIndex(([v])=>v===cfg[o.key]);cfg[o.key]=o.values[(Math.max(0,k)+dir+o.values.length)%o.values.length][0];save();draw();};
  let done=false;
  const go=()=>{if(done)return;done=true;save();removeEventListener('keydown',key);el.remove();
   // Arena Death Match: freeform ground, Combat rules; the surface follows the setting unless picked
@@ -138,27 +160,33 @@ function setup(){
   const joust=path.kind==='Joust',arena=path.kind==='Arena',practice=path.kind==='Practice';
   globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):practice?practiceField():entrants(),practice:practice?cfg.practice:undefined,laps:path.closed?cfg.laps:1,format:joust||arena?'Combat':cfg.format,respawn:arena&&!!+cfg.respawn,weather:cfg.weather,title:arena?'Arena Death Match':joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:path.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:path.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
    onFinish:async o=>{globalThis.__bntArcadeOutcome=o;return o;},onContinue:()=>location.reload(),onConfigure:()=>location.reload()});};
+ const stops=()=>goIdx()+1;
  const key=e=>{const k=e.key;
-  if(k==='ArrowUp'||k==='w'){focus=(focus+OPTS.length)%(OPTS.length+1);draw();}
-  else if(k==='ArrowDown'||k==='s'){focus=(focus+1)%(OPTS.length+1);draw();}
+  if(k==='ArrowUp'||k==='w'){focus=(focus+stops()-1)%stops();draw();}
+  else if(k==='ArrowDown'||k==='s'){focus=(focus+1)%stops();draw();}
   else if(k==='ArrowLeft'||k==='a')change(focus,-1);
   else if(k==='ArrowRight'||k==='d')change(focus,1);
-  else if(k==='Enter'||k===' ')(focus===OPTS.length?go():change(focus,1));
+  else if(k==='PageUp'||k==='[')setTab(tab-1);
+  else if(k==='PageDown'||k===']')setTab(tab+1);
+  else if(k==='Enter'||k===' ')(focus===goIdx()?go():change(focus,1));
   else return;e.preventDefault();};
  addEventListener('keydown',key);
- el.addEventListener('click',e=>{const r=e.target.closest('.row');if(!r)return;const i=+r.dataset.i;focus=i;if(i===OPTS.length)return go();
+ el.addEventListener('click',e=>{const t=e.target.closest('.tab');if(t)return setTab(+t.dataset.tab);
+  const r=e.target.closest('.row');if(!r)return;const i=+r.dataset.i;focus=i;if(i===goIdx())return go();
   const rect=r.getBoundingClientRect();change(i,e.clientX<rect.left+rect.width*0.4?-1:1);});
- // controller: d-pad / stick to move, A to choose
+ // controller: d-pad / stick to move, LB / RB for tabs, A to choose
  let prev={};
  const poll=()=>{if(done)return;const p=[...(navigator.getGamepads?.()??[])].find(Boolean);
-  if(p){const b=i=>!!p.buttons[i]?.pressed,ax=p.axes[0]??0,ay=p.axes[1]??0,now={u:b(12)||ay<-0.6,d:b(13)||ay>0.6,l:b(14)||ax<-0.6,r:b(15)||ax>0.6,a:b(0)||b(9)};
-   if(now.u&&!prev.u){focus=(focus+OPTS.length)%(OPTS.length+1);draw();}
-   if(now.d&&!prev.d){focus=(focus+1)%(OPTS.length+1);draw();}
+  if(p){const b=i=>!!p.buttons[i]?.pressed,ax=p.axes[0]??0,ay=p.axes[1]??0,now={u:b(12)||ay<-0.6,d:b(13)||ay>0.6,l:b(14)||ax<-0.6,r:b(15)||ax>0.6,a:b(0)||b(9),lb:b(4),rb:b(5)};
+   if(now.u&&!prev.u){focus=(focus+stops()-1)%stops();draw();}
+   if(now.d&&!prev.d){focus=(focus+1)%stops();draw();}
    if(now.l&&!prev.l)change(focus,-1);
    if(now.r&&!prev.r)change(focus,1);
-   if(now.a&&!prev.a){if(focus===OPTS.length){prev=now;return go();}change(focus,1);}
+   if(now.lb&&!prev.lb)setTab(tab-1);
+   if(now.rb&&!prev.rb)setTab(tab+1);
+   if(now.a&&!prev.a){if(focus===goIdx()){prev=now;return go();}change(focus,1);}
    prev=now;}
   requestAnimationFrame(poll);};
- draw();requestAnimationFrame(poll);
+ setTab(0);requestAnimationFrame(poll);
 }
 setup();
