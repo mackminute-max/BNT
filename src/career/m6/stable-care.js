@@ -43,7 +43,7 @@ export function trainAsset(s, {assetId, attribute, points, currency}, available)
   const t = s.m6.training;
   a.record.training[attribute] += points;
   a.record.attributes[attribute] = decimal(add(a.record.economics.baseAttributes[attribute], a.record.training[attribute]));
-  if (currency === 'rep') t.spentRep += q.cost;
+  if (currency === 'rep') { t.spentRep += q.cost; if (s.m6.renown) s.m6.renown.ledger.spent += q.cost; }   // Renown: training spends the Reputation wallet
   else { t.spentGold += q.cost; s.career.treasury -= q.cost; }
   t.sessions += 1;
   return {assetId, ...q};

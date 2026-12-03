@@ -1,4 +1,4 @@
-// GENERATED from the approved Faction & Renown catalogs (02_Upgrade_Catalogs, 03_Economy). 126 upgrades.
+// GENERATED from the approved Faction & Renown catalogs (02_Upgrade_Catalogs, 03_Economy). 132 upgrades (CRA and VLA also carry the Signature Endowment tiers).
 // need: faction Renown required. cost: Reputation. after: prerequisites. replaces: the lower tier it supersedes (highest tier counts).
 // type: Progressive / Permanent / Repeatable regional / Endowment / Service. Effects marked 'conditional' in the handoff need runtime hooks and are reported, not sold, until wired (see effects.js).
 export const UPGRADE_CATALOG = Object.freeze([
@@ -67,6 +67,40 @@ export const UPGRADE_CATALOG = Object.freeze([
 "renown": 0,
 "rep": 15,
 "after": []
+},
+{
+"id": "authority:signature-endowment-i",
+"faction": "authority",
+"name": "Signature Endowment I",
+"type": "Endowment",
+"effect": "Adds the faction Boon to between-race offers, maximum level I",
+"renown": 25,
+"rep": 20,
+"after": []
+},
+{
+"id": "authority:signature-endowment-ii",
+"faction": "authority",
+"name": "Signature Endowment II",
+"type": "Endowment",
+"effect": "Raises the available Boon ceiling to II",
+"renown": 75,
+"rep": 40,
+"after": [
+"authority:signature-endowment-i"
+]
+},
+{
+"id": "authority:signature-endowment-iii",
+"faction": "authority",
+"name": "Signature Endowment III",
+"type": "Endowment",
+"effect": "Raises the available Boon ceiling to III",
+"renown": 150,
+"rep": 70,
+"after": [
+"authority:signature-endowment-ii"
+]
 },
 {
 "id": "ring:inside-odds",
@@ -140,6 +174,40 @@ export const UPGRADE_CATALOG = Object.freeze([
 "renown": 0,
 "rep": 15,
 "after": []
+},
+{
+"id": "ring:signature-endowment-i",
+"faction": "ring",
+"name": "Signature Endowment I",
+"type": "Endowment",
+"effect": "Adds the faction Boon to between-race offers, maximum level I",
+"renown": 25,
+"rep": 20,
+"after": []
+},
+{
+"id": "ring:signature-endowment-ii",
+"faction": "ring",
+"name": "Signature Endowment II",
+"type": "Endowment",
+"effect": "Raises the available Boon ceiling to II",
+"renown": 75,
+"rep": 40,
+"after": [
+"ring:signature-endowment-i"
+]
+},
+{
+"id": "ring:signature-endowment-iii",
+"faction": "ring",
+"name": "Signature Endowment III",
+"type": "Endowment",
+"effect": "Raises the available Boon ceiling to III",
+"renown": 150,
+"rep": 70,
+"after": [
+"ring:signature-endowment-ii"
+]
 },
 {
 "id": "house-N1:trade-terms",
@@ -402,7 +470,9 @@ export const UPGRADE_CATALOG = Object.freeze([
 "effect": "50% facility upkeep reduction, replaces I (transferred)",
 "renown": 150,
 "rep": 100,
-"after": ["house-N2:lean-upkeep"],
+"after": [
+"house-N2:lean-upkeep"
+],
 "replaces": "house-N2:lean-upkeep"
 },
 {
@@ -706,7 +776,9 @@ export const UPGRADE_CATALOG = Object.freeze([
 "effect": "20% facility construction discount, replaces I (transferred)",
 "renown": 100,
 "rep": 70,
-"after": ["house-N4:guild-rates"],
+"after": [
+"house-N4:guild-rates"
+],
 "replaces": "house-N4:guild-rates"
 },
 {
@@ -1163,7 +1235,9 @@ export const UPGRADE_CATALOG = Object.freeze([
 "effect": "10% discount on same categories, replaces I (transferred)",
 "renown": 75,
 "rep": 50,
-"after": ["house-N7:haggler"],
+"after": [
+"house-N7:haggler"
+],
 "replaces": "house-N7:haggler"
 },
 {
@@ -1174,7 +1248,9 @@ export const UPGRADE_CATALOG = Object.freeze([
 "effect": "15% discount on same categories, replaces II (transferred)",
 "renown": 150,
 "rep": 90,
-"after": ["house-N7:hard-bargainer"],
+"after": [
+"house-N7:hard-bargainer"
+],
 "replaces": "house-N7:hard-bargainer"
 },
 {

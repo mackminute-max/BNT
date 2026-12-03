@@ -19,7 +19,7 @@ export const STYLES = Object.freeze({
 });
 const STYLE_IDS = Object.keys(STYLES);
 export const GRUDGES = Object.freeze(['None', 'Bad blood', 'Grudge', 'Blood feud']);
-export const NEMESIS_REPUTATION = 5;
+export const NEMESIS_REPUTATION = 2;   // Renown economy: 2 x grudge level, capped at 6 per Series in renown/career.js
 const RETIRE_AGE = 38, LOG = 12;
 const clamp = (n, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(n)));
 

@@ -35,19 +35,30 @@ export const upgradesOf = s => s?.m6?.upgrades ?? {version: 1, rules: UPGRADE_RU
 export const upgradeSpent = s => s?.m6?.upgrades?.spent ?? 0;
 export const hasUpgrade = (s, id) => !!s?.m6?.upgrades?.owned?.includes(id);
 // The best tier owned in a branch, as that node's value (0 when none is owned).
+// Renown careers (Mack 2026-12-03): the general trees moved into faction ownership ("General tree transfer").
+const TRANSFER = {
+  'market/haggle': [['house-N7:haggler', 5], ['house-N7:hard-bargainer', 10], ['house-N7:dealer-s-friend', 15]],
+  'market/eye': [['ring:trader-s-eye', 1], ['house-N5:private-stockyards', 2]],
+  'staff/agent': [['authority:agent-s-cut', 5], ['authority:trusted-agent', 10], ['house-N5:kingmaker', 15]],
+  'staff/terms': [['ring:handshake-deals', 1]],
+  'facilities/guild': [['house-N4:guild-rates', 10], ['house-N4:master-builder', 20]],
+  'facilities/lean': [['house-N2:lean-upkeep', 25], ['house-N2:self-sufficient', 50]],
+};
 export function branchValue(s, page, branch) {
+  if (s?.m6?.renown) { const owned = s.m6.renown.upgrades.owned; return (TRANSFER[page + '/' + branch] ?? []).reduce((v, [id, n]) => owned.includes(id) ? Math.max(v, n) : v, 0); }
   const owned = s?.m6?.upgrades?.owned ?? [];
   return UPGRADE_TREES[page].nodes.filter(n => n.branch === branch && owned.includes(n.id)).reduce((v, n) => Math.max(v, n.value), 0);
 }
 export const marketCut = s => branchValue(s, 'market', 'haggle');
 export const gradeBonus = s => branchValue(s, 'market', 'eye');
 export const signingCut = s => branchValue(s, 'staff', 'agent');
-export const noSigningFee = s => hasUpgrade(s, 'handshake');
+export const noSigningFee = s => s?.m6?.renown ? branchValue(s, 'staff', 'terms') > 0 : hasUpgrade(s, 'handshake');
 export const buildCut = s => branchValue(s, 'facilities', 'guild');
 export const upkeepCut = s => branchValue(s, 'facilities', 'lean');
 export const cut = (price, pct) => price - Math.floor(price * pct / 100);
 
 export function buyUpgrade(s, {upgradeId}, available) {
+  if (s.m6.renown) throw Error('General upgrades moved to the factions: buy them with Renown');
   if (s.championshipFoundation.activeId) throw Error('Spend Reputation between Series');
   const n = UPGRADES_BY_ID[upgradeId];
   if (!n) throw Error('Unknown upgrade');

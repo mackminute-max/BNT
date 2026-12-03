@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {UPGRADES,initialUpgrades,purchaseCheck,buy,activeUpgrades,combineDiscounts,priced,validateUpgrades,superseded,upgradesOf} from '../src/career/renown/upgrades.js';
+import {UPGRADES,stockAtRenewal,initialUpgrades,purchaseCheck,buy,activeUpgrades,combineDiscounts,priced,validateUpgrades,superseded,upgradesOf} from '../src/career/renown/upgrades.js';
 import {UPGRADE_CATALOG} from '../src/career/renown/upgrades.generated.js';
 import {initialRenown,settleGoal,settleSeries,wallet,factionTotal,validateRenown} from '../src/career/renown/ledger.js';
 
 const rich=(faction,renown=300,bonus=1000)=>{const r=initialRenown();settleGoal(r,{seq:1,faction,renown,bonus});return r;};
-test('The catalog has 126 unique upgrades and every prerequisite exists',()=>{
- assert.equal(UPGRADE_CATALOG.length,126);assert.equal(new Set(UPGRADE_CATALOG.map(u=>u.id)).size,126);
+test('The catalog has 132 unique upgrades and every prerequisite exists',()=>{
+ assert.equal(UPGRADE_CATALOG.length,132);assert.equal(new Set(UPGRADE_CATALOG.map(u=>u.id)).size,132);
  for(const u of UPGRADE_CATALOG){for(const a of u.after)assert.ok(UPGRADES[a],u.id+' needs '+a);assert.ok(Number.isInteger(u.renown)&&Number.isInteger(u.rep)&&u.rep>0,u.id);}
 });
 test('Approved prices: Trade Terms 25/20, Preferred Buyer 75/40, House Stock 100/50, Kingmaker 100/100',()=>{
@@ -38,7 +38,7 @@ test('Cross-faction chains: Kingmaker needs CRA Trusted Agent and its predecesso
 });
 test('House Stock is limited to three nations',()=>{
  const r=initialRenown();for(const [i,f] of ['house-N1','house-N2','house-N3','house-N4'].entries())settleGoal(r,{seq:i+1,faction:f,renown:100,bonus:100});
- const st=initialUpgrades();for(const f of ['house-N1','house-N2','house-N3'])buy(r,st,f+':house-stock');
+ const st=initialUpgrades();for(const f of ['house-N1','house-N2','house-N3'])buy(r,st,f+':house-stock');stockAtRenewal(st);assert.deepEqual(st.stocked,['house-N1','house-N2','house-N3']);
  assert.match(purchaseCheck(r,st,'house-N4:house-stock').reason,/three nations/);validateUpgrades(st);
 });
 test('Discount stacking: strongest per category, categories multiply, 40% cap, rounding up with minimum 1',()=>{
