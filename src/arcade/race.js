@@ -1813,7 +1813,14 @@ function useAbility(r, a) {
   fxBurst(r, A.color);
   r.st.abilities++;
   if (r === player || nearCam(r, 90)) radio.say('ability', { ...tok(r), ability: A.name }, raceTime, r === player ? 2 : 1);
-  if (r === player) { Sound.burst(900, 'bandpass', 0.35, 0.6); Sound.beep(1180, 0.12); rumble(0.4, 0.6, 220); }
+  if (r === player) { Sound.burst(900, 'bandpass', 0.35, 0.6); Sound.beep(1180, 0.12); rumble(0.4, 0.6, 220); powAlert(A.name, A.color); }
+}
+// a cartoon "Pow!" burst with the ability's name when the player fires one (Mack 2026-12-03)
+function powAlert(name, color) {
+  const el = $('pow'); if (!el) return;
+  el.style.setProperty('--pc', color);
+  el.querySelector('span').textContent = name.toUpperCase() + '!';
+  el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
 }
 // ---- Boons: triggers queue up during a step and fire at the start of the racer's next one
 const boonQ = (r, key) => { if (r.boon.boons.length && !r.wrecked) r.boon.queue.add(key); };
@@ -2040,17 +2047,23 @@ function updateAim() {
 function throwJav(r, dir) {
   const W = wOf(r);
   if (!COMBAT() || JOUST || r.wrecked || r.finished || r.javs <= 0 || r.wpnCd > 0 || r.stamina < W.cost) return;
-  const j = javTarget(r, dir);
-  if (!j || j.dist > W.range) return;
+  let j = javTarget(r, dir);
+  // a player's shot with nobody in range still flies (and still uses a bolt or javelin), so a
+  // release always does something; the computer only throws at a target
+  if (!j || j.dist > W.range) {
+    if (r.ai || r.wx === undefined) return;
+    const k = W.range * 0.8, sx = (r.sxw ?? 0) * dir, sz = (r.szw ?? 0) * dir;
+    j = { o: { wx: r.wx + sx * k + (r.dx || 0) * k * 0.4, wz: r.wz + sz * k + (r.dz || 0) * k * 0.4, wy: r.wy || 0 }, dist: k, wild: true };
+  }
   const bow = r.weapon === 'crossbow';
   r.javs--; r.stamina -= W.cost; r.wpnCd = r === player ? W.cd : W.cd + rand(0.4, 1.4); r.wpnT = WPN_SWING; r.wpnDir = dir;
   const wild = r.slide > 1 || (!ARENA && Math.abs(r.a) > 0.3);
   const chance = clamp(0.95 - Math.max(0, r.v - 10) * 0.012 - (wild ? 0.3 : 0) - j.dist * W.falloff + (r.combat - 50) * 0.002, 0.12, 0.95);
-  const hit = Math.random() < chance;
+  const hit = !j.wild && Math.random() < chance;
   if (r === player) { if (bow) { Sound.thump(0.25); Sound.burst(2600, 'highpass', 0.05, 0.5); } else Sound.burst(1800, 'bandpass', 0.16, 0.4); }
   JAVS.push({ from: r, to: j.o, t: 0, hit, off: rand(-2, 2), bolt: bow, dur: W.flight });
   r.anim.throwT = 0; r.anim.throwSide = dir; r.anim.reload = bow && r.javs > 0 ? 0 : null;
-  if (!hit) { animEvent(j.o.anim, 'duck'); const sd = Math.sign(rel(j.o, r).l) || 1; j.o.model.beasts.forEach((b) => beastEvent(b.anim, 'shy', { side: sd, k: 0.5 })); }
+  if (!hit && !j.wild) { animEvent(j.o.anim, 'duck'); const sd = Math.sign(rel(j.o, r).l) || 1; j.o.model.beasts.forEach((b) => beastEvent(b.anim, 'shy', { side: sd, k: 0.5 })); }
   if (hit) landBlow(r, j.o, dir, W, 0);
 }
 function stepJavs(dt) {
@@ -2133,7 +2146,13 @@ function stepRacer(r, inp, dt) {
   else if (r.weapon === 'lance' && COMBAT()) stepCombatLance(r, inp, dt);
   if (inp.ramLeft) startRam(r, 1);
   if (inp.ramRight) startRam(r, -1);
-  if (ranged(r) && !r.ai && !r.finished) { const aim = inp.holdL ? 1 : inp.holdR ? -1 : 0; if (r.javAim && !aim) throwJav(r, r.javAim); r.javAim = aim; }
+  if (ranged(r) && !r.ai && !r.finished) {
+    const aim = inp.holdL ? 1 : inp.holdR ? -1 : 0;
+    // let go while still reloading: the shot goes as soon as it is loaded
+    if (r.javAim && !aim) { if (r.wpnCd > 0) r.javQ = { dir: r.javAim, t: r.wpnCd + 0.3 }; else throwJav(r, r.javAim); }
+    r.javAim = aim;
+    if (r.javQ) { r.javQ.t -= dt; if (r.wpnCd <= 0) { throwJav(r, r.javQ.dir); r.javQ = null; } else if (r.javQ.t <= 0 || aim) r.javQ = null; }
+  }
   if (inp.wpnLeft) startStrike(r, 1);
   if (inp.wpnRight) startStrike(r, -1);
   const ter = TERRAIN[p.terrain] || TERRAIN.dirt;
@@ -2504,7 +2523,7 @@ function placeRacers(dt) {
     const x = p.x + p.nx * r.d, z = p.z + p.nz * r.d;
     const ca = Math.cos(r.a), sa = Math.sin(r.a);
     const dx = p.tx * ca + p.nx * sa, dz = p.tz * ca + p.nz * sa;
-    r.wx = x; r.wz = z; r.dx = dx; r.dz = dz;
+    r.wx = x; r.wz = z; r.dx = dx; r.dz = dz; r.sxw = p.nx * ca - p.tx * sa; r.szw = p.nz * ca - p.tz * sa;
     const m = r.model;
     if (HILLY) {
       // follow the road: pitch up and down the slope, roll with the bank
@@ -3144,13 +3163,15 @@ const PIPS = {
   item: { c: '#9fe09a', svg: '<svg viewBox="0 0 24 24"><path d="M9 2h6v2h-1v5l5 9a3 3 0 01-2.6 4H7.6A3 3 0 015 18l5-9V4H9V2z"/></svg>' },
 };
 function pipSet(id, vis, frac, ready, max) {
-  const box = $('ready'); let el = box.querySelector('[data-p="' + id + '"]');
+  const box = id === 'ram' ? $('ramPip') : $('ready'); let el = box.querySelector('[data-p="' + id + '"]');
   if (!el) { el = document.createElement('div'); el.className = 'pip'; el.dataset.p = id; el.style.setProperty('--c', PIPS[id].c); el.innerHTML = PIPS[id].svg; box.appendChild(el); el._was = ready; }
   el.classList.toggle('hidden', !vis);
   el.style.setProperty('--f', Math.round(clamp(frac, 0, 1) * 360) + 'deg');
   el.classList.toggle('ready', !!ready); el.classList.toggle('wait', !ready);
   if (ready && !el._was) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
-  el._was = ready; void max;
+  if (max != null) { let n = el.querySelector('b'); if (!n) { n = document.createElement('b'); el.appendChild(n); } n.textContent = max; n.classList.toggle('none', max <= 0); }
+  else el.querySelector('b')?.remove();
+  el._was = ready;
 }
 const pipMax = { ram: 2.6, wpn: 1.4 };
 function updatePips() {
@@ -3159,7 +3180,7 @@ function updatePips() {
   const lance = p.weapon === 'lance' || JOUST, show = COMBAT() || JOUST;
   pipMax.wpn = Math.max(pipMax.wpn, p.wpnCd);
   const can = lance ? p.stamina >= 1 : p.wpnCd <= 0.05 && p.stamina >= wOf(p).cost && (!ranged(p) || p.javs > 0);
-  pipSet('wpn', show, lance ? 1 : 1 - p.wpnCd / pipMax.wpn, can && !p.wrecked);
+  pipSet('wpn', show, lance ? 1 : 1 - p.wpnCd / pipMax.wpn, can && !p.wrecked, ranged(p) && !JOUST ? p.javs : null);
   const has = !!p.item && (!p.itemUsed || p.stimT > 0);
   pipSet('item', has, p.itemUsed ? p.stimT / 6 : 1, has && !p.itemUsed);
 }
