@@ -196,6 +196,19 @@ function M(color, extra) {
   if (!matCache[key]) matCache[key] = LM(Object.assign({ color, flatShading: true }, extra || {}));
   return matCache[key];
 }
+const inkMat = new T.MeshBasicMaterial({ color: '#140c10', side: T.BackSide, fog: false });
+function addInk(group, t) {
+  const parts = []; group.traverse((o) => { if (o.isMesh) parts.push(o); });
+  for (const m of parts) {
+    const g = m.geometry.clone(); g.computeBoundingBox();
+    const bb = g.boundingBox, c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3());
+    g.translate(-c.x, -c.y, -c.z);
+    const shell = new T.Mesh(g, inkMat);
+    shell.position.copy(c);
+    shell.scale.set(1 + 2 * t / Math.max(sz.x, 0.05), 1 + 2 * t / Math.max(sz.y, 0.05), 1 + 2 * t / Math.max(sz.z, 0.05));
+    m.add(shell);
+  }
+}
 function box(w, h, d, mat) { return new T.Mesh(new T.BoxGeometry(w, h, d), mat); }
 
 // lights
@@ -1127,7 +1140,7 @@ function makeTurnout(colors, speciesId, o = {}) {
     }
     const stirrup = new T.Mesh(new T.TorusGeometry(0.11, 0.025, 4, 8), M('#9da1a8')); stirrup.position.y = 1.02; weapon.add(stirrup);
     const bolt = new T.Group(); weapon.add(bolt); weapon.userData.bolt = bolt;
-    weapon.scale.setScalar(1.05);
+    weapon.scale.setScalar(0.86);
     const shaft = box(0.03, 0.62, 0.03, M('#c8b48a')); shaft.geometry.translate(0, 0.31, 0); shaft.position.set(0, 0.6, 0.09); bolt.add(shaft);
     const head = new T.Mesh(new T.ConeGeometry(0.045, 0.14, 4), M('#9da1a8')); head.position.set(0, 1.28, 0.09); bolt.add(head);
   } else {
@@ -1135,6 +1148,11 @@ function makeTurnout(colors, speciesId, o = {}) {
     const spikes = new T.Mesh(new T.IcosahedronGeometry(0.32, 0), M('#c4cad2')); spikes.position.y = 1.85; weapon.add(spikes);
     for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1]]) { const sp = new T.Mesh(new T.ConeGeometry(0.08, 0.26, 4), M('#e4e8ee')); sp.position.set(x * 0.34, 1.85 + y * 0.34, z * 0.34); sp.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(x, y, z)); weapon.add(sp); }
   }
+  // Mack 2026-12-03: the weapons are a little smaller and have the same black ink edge as the
+  // models (the screen-space outline misses thin parts, so each part gets a slightly larger
+  // black back-face shell).
+  if (wk !== 'lance' && wk !== 'crossbow') weapon.scale.setScalar(0.82);
+  addInk(weapon, wk === 'lance' ? 0.03 : 0.035);
   // glow on the ground while an ability is active
   const aura = new T.Mesh(new T.RingGeometry(2.1, 2.9, 28), new T.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false, side: T.DoubleSide, toneMapped: false }));
   aura.rotation.x = -Math.PI / 2; aura.position.set(0, 0.12, 2.5); aura.scale.set(1, 1.9, 1); aura.visible = false; root.add(aura);
