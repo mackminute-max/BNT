@@ -20,7 +20,7 @@ export const COATS = {
 
 // body plan per species: torso length and radius, leg length and thickness, neck length,
 // angle (0 = upright, larger leans forward) and radius, head kind and size, and features
-const PLAN = {
+export const PLAN = {
   B01: { len: 1.75, r: 0.44, w: 0.92, legL: 1.22, legT: 0.1, neckL: 0.95, neckA: 0.58, neckR: 0.25, head: 'horse', hs: 1.2, mane: 'hair', tail: 'hair', foot: 'hoof', feather: true },
   B02: { len: 1.75, r: 0.43, w: 0.9, legL: 1.38, legT: 0.085, neckL: 0.85, neckA: 0.42, neckR: 0.23, head: 'elk', hs: 1.15, mane: 'ruff', tail: 'stub', foot: 'cloven', rump: true },
   B03: { len: 1.8, r: 0.56, w: 0.95, legL: 0.72, legT: 0.13, neckL: 0.32, neckA: 1.15, neckR: 0.42, head: 'boar', hs: 1.2, mane: 'crest', tail: 'thin', foot: 'cloven', shag: true },

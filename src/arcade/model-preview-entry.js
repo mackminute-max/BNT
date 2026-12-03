@@ -4,9 +4,10 @@
 // embeds the turnaround images (globalThis.__REFS__).
 import * as T from 'three';
 import {LOOKS,makeRamp,makePost} from './look.js';
-import {makeDriver} from './people.js';
+import {makeDriver,ANCESTRIES,ANCESTRY_IDS} from './people.js';
 import {makeDriverHD} from './people-hd.js';
-import {makeBeast} from './beasts.js';
+import {makeBeast,COATS,BEAST_IDS} from './beasts.js';
+const BEAST_LABEL = { B01: 'Horse', B02: 'Storm Elk', B03: 'Crown Boar', B04: 'Meadowstrider', B05: 'Racing Ram', B06: 'Grun\u2019Jho', B07: 'Dire Wolf', B08: 'Wingless Drake', B09: 'Sunhorn' };
 import {makeBeastHD} from './beasts-hd.js';
 
 const L = LOOKS.saturday;
@@ -31,7 +32,7 @@ document.body.innerHTML = `
   #note { padding:4px 16px 14px; font-size:13px; opacity:0.8; }
 </style>
 <header>
-  <h1>Model upgrade sample</h1>
+  <h1>Model upgrade</h1>
   <div class="grp" id="subj"></div>
   <div class="grp" id="views"></div>
   <div class="grp" id="opts"></div>
@@ -53,22 +54,25 @@ const ground = new T.Mesh(new T.CircleGeometry(30, 48).rotateX(-Math.PI / 2), LM
 const camera = new T.PerspectiveCamera(30, 2, 0.1, 400);
 
 const REFS = globalThis.__REFS__ || {};
-const SUBJECTS = {
-  orc: {
-    label: 'Orc driver', ref: REFS.orc,
-    build: () => {
-      const who = { ancestry: 'A02', sex: 'male', P: '#8e2a1e', S: '#d8a040', emblem: 'wheel', seed: 7 };
-      return [makeDriver(who, VC, LM), makeDriverHD(who, VC, LM)];
-    },
-    size: 2.4, gap: 1.0, look: 1.2, head: 2.0,
-  },
-  horse: {
-    label: 'Horse', ref: REFS.horse,
-    build: () => [makeBeast('B01', 0, '#8e2a1e', '#d8a040', VC), makeBeastHD('B01', 0, '#8e2a1e', '#d8a040', VC, LM)],
-    size: 3.0, gap: 1.6, look: 1.5, head: 2.6,
-  },
+// the turnaround file names for each ancestry and species
+const REF_ANC = { A01: 'Human_%_Sundaran', A02: 'Orc_%_Karthen', A03: 'Goliath_%_Northreach', A04: 'HillDwarf_%_Frosthall', A05: 'MountainDwarf_%_Ironhold', A06: 'Halfling_%_Greenvale', A07: 'ForestElf_%_Greenvale', A08: 'HighElf_%_Zarashi', A09: 'SeaElf_%_Sundaran', A10: 'Gnome_%_Ironhold', A11: 'Goblin_%_Karthen', A12: 'Dragonkin_%_Velmora', A13: 'Tortle_%_Sundaran' };
+const REF_BEAST = { B01: 'Horse', B02: 'StormElk', B03: 'CrownBoar', B04: 'Meadowstrider', B05: 'RacingRam', B06: 'GrunJho', B07: 'DireWolf', B08: 'WinglessDrake', B09: 'Sunhorn' };
+const COLS = [['#8e2a1e', '#d8a040'], ['#1e5a62', '#e8dcc0'], ['#3e2a6a', '#d8c070'], ['#2a5a2a', '#e0c060']];
+const SUBJECTS = {};
+SUBJECTS.lineM = { label: 'All drivers (men)', group: 'Lineups', build: () => ANCESTRY_IDS.map((id, i) => makeDriverHD({ ancestry: id, sex: 'male', P: COLS[i % 4][0], S: COLS[i % 4][1], emblem: 'wheel', seed: 11 + i }, VC, LM)), size: 2.6, look: 1.2, head: 2.0, line: true };
+SUBJECTS.lineF = { label: 'All drivers (women)', group: 'Lineups', build: () => ANCESTRY_IDS.map((id, i) => makeDriverHD({ ancestry: id, sex: 'female', P: COLS[i % 4][0], S: COLS[i % 4][1], emblem: 'wheel', seed: 31 + i }, VC, LM)), size: 2.6, look: 1.2, head: 2.0, line: true };
+SUBJECTS.lineB = { label: 'All beasts', group: 'Lineups', build: () => BEAST_IDS.map((id, i) => makeBeastHD(id, i % 3, COLS[i % 4][0], COLS[i % 4][1], VC, LM)), size: 3.2, look: 1.4, head: 2.4, line: true, beasts: true };
+for (const id of ANCESTRY_IDS) for (const sex of ['male', 'female']) SUBJECTS[id + sex] = {
+  label: ANCESTRIES[id].label + (sex === 'male' ? ' man' : ' woman'), group: 'Drivers', ref: REFS[REF_ANC[id].replace('%', sex === 'male' ? 'Male' : 'Female')],
+  build: () => { const who = { ancestry: id, sex, P: '#8e2a1e', S: '#d8a040', emblem: 'wheel', seed: 7 }; return [makeDriver(who, VC, LM), makeDriverHD(who, VC, LM)]; },
+  size: 2.4 * Math.max(0.6, ANCESTRIES[id].h), gap: 1.0 * Math.max(0.7, ANCESTRIES[id].w), look: 1.2 * Math.max(0.6, ANCESTRIES[id].h), head: 2.0 * ANCESTRIES[id].h,
 };
-const state = { subj: 'orc', view: 'three', pose: 'stand', race: false, spin: 0, zoom: false };
+for (const id of BEAST_IDS) for (const c of [0, 1, 2]) SUBJECTS[id + c] = {
+  label: BEAST_LABEL[id] + ' (' + COATS[id][c].name.toLowerCase() + ')', group: 'Beasts', ref: REFS['Beast_' + REF_BEAST[id] + '_Base'],
+  build: () => [makeBeast(id, c, '#8e2a1e', '#d8a040', VC), makeBeastHD(id, c, '#8e2a1e', '#d8a040', VC, LM)],
+  size: 3.0, gap: 1.6, look: 1.5, head: 2.6,
+};
+const state = { subj: 'lineM', view: 'three', pose: 'stand', race: false, spin: 0, zoom: false };
 let pair = [];
 
 // standing pose: the arms hang at the sides (the race pose holds the reins)
@@ -88,12 +92,15 @@ function setSubject(id) {
   const S = SUBJECTS[id];
   pair = S.build();
   pair.forEach((p, i) => {
-    p.group.position.set((i ? 1 : -1) * S.gap, 0, 0);
+    if (S.line) { const gapL = S.beasts ? 2.2 : 1.25; p.group.position.set((i - (pair.length - 1) / 2) * gapL, 0, 0); S.width = (pair.length - 1) * gapL + gapL; }
+    else p.group.position.set((i ? 1 : -1) * S.gap, 0, 0);
     p.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     scene.add(p.group);
     if (p.rig) poseArms(p, state.pose === 'stand');
   });
-  document.getElementById('ref').src = S.ref || '';
+  const ref = document.getElementById('ref'); ref.style.display = S.ref ? 'block' : 'none'; ref.src = S.ref || '';
+  for (const l of document.querySelectorAll('.lab')) l.style.display = S.line ? 'none' : '';
+  document.getElementById('pick').value = id;
   render();
   updButtons();
 }
@@ -103,10 +110,10 @@ function frame() {
   // the camera stays put and the models turn, so the two always stand side by side
   for (const p of pair) p.group.rotation.y = -(yaw + state.spin);
   const chase = state.view === 'chase';
-  const fit = (S.size * 0.5 + S.gap * (state.zoom ? 0 : 0.35)) * (state.race ? 7 : 1) * (state.zoom ? 0.32 : 1);
+  const fit = (S.line ? Math.max(S.size * 0.5, S.width * 0.5 / camera.aspect * 1.05) : S.size * 0.5 + S.gap * (state.zoom ? 0 : 0.35)) * (state.race ? 7 : 1) * (state.zoom ? 0.32 : 1);
   const dist = fit / Math.tan(camera.fov * Math.PI / 360);
   const ty = state.zoom ? S.head : S.look;
-  const tx = state.zoom ? S.gap : 0;
+  const tx = state.zoom && !S.line ? S.gap : 0;
   camera.position.set(tx, ty + (chase ? dist * 0.25 : 0.1), dist);
   camera.lookAt(tx, ty, 0);
 }
@@ -125,7 +132,9 @@ function render() {
 }
 function btn(parent, label, on, fn) { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; b.dataset.on = on; document.getElementById(parent).appendChild(b); return b; }
 const buttons = [];
-for (const [id, S] of Object.entries(SUBJECTS)) buttons.push([btn('subj', S.label, '', () => setSubject(id)), () => state.subj === id]);
+{ const sel = document.createElement('select'); sel.id = 'pick'; sel.style.font = 'inherit'; sel.style.padding = '6px'; const groups = {};
+  for (const [id, S] of Object.entries(SUBJECTS)) { let og = groups[S.group]; if (!og) { og = groups[S.group] = document.createElement('optgroup'); og.label = S.group; sel.appendChild(og); } const op = document.createElement('option'); op.value = id; op.textContent = S.label; og.appendChild(op); }
+  sel.onchange = () => setSubject(sel.value); document.getElementById('subj').appendChild(sel); }
 for (const [id, [label]] of Object.entries(VIEWS)) buttons.push([btn('views', label, '', () => { state.view = id; state.spin = 0; render(); updButtons(); }), () => state.view === id]);
 buttons.push([btn('opts', 'Arms at the reins', '', () => { state.pose = state.pose === 'stand' ? 'race' : 'stand'; for (const p of pair) if (p.rig) poseArms(p, state.pose === 'stand'); render(); updButtons(); }), () => state.pose === 'race']);
 buttons.push([btn('opts', 'Close-up', '', () => { state.zoom = !state.zoom; render(); updButtons(); }), () => state.zoom]);
@@ -137,5 +146,5 @@ canvas.addEventListener('pointerdown', (e) => { drag = e.clientX; canvas.setPoin
 canvas.addEventListener('pointermove', (e) => { if (drag == null) return; state.spin -= (e.clientX - drag) * 0.01; drag = e.clientX; render(); });
 canvas.addEventListener('pointerup', () => { drag = null; });
 addEventListener('resize', render);
-setSubject('orc');
+setSubject('lineM');
 globalThis.__pv = { setSubject, set: (o) => { Object.assign(state, o); for (const p of pair) if (p.rig) poseArms(p, state.pose === 'stand'); render(); updButtons(); }, render, renderer, scene, pair: () => pair };

@@ -38,6 +38,7 @@ function smoothRings(rings, sub) {
 // direction sets each ring's plane; `up` gives the ring's up axis (projected flat).
 // Caps close both ends unless open is set. uv: u around (0 at the back), v along.
 export function loft(rings, o = {}) {
+  if (rings.length < 2) return new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([], 3)).setAttribute('normal', new T.Float32BufferAttribute([], 3)).setAttribute('uv', new T.Float32BufferAttribute([], 2));
   const seg = o.seg ?? 14, R = smoothRings(rings.map((r) => ({ sq: 2, ox: 0, oy: 0, ...r })), o.sub ?? 2);
   const n = R.length, up0 = new T.Vector3(...(o.up || [0, 1, 0])), side0 = new T.Vector3(...(o.side || [1, 0, 0]));
   const pos = [], uv = [], idx = [];

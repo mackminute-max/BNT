@@ -11,8 +11,8 @@ import {makeRadio} from './radio.js';
 import {LOOKS,LOOK_IDS,TIMES,pickTime,makeRamp,makePost} from './look.js';
 import {makeModels} from './models.js';
 import {makeDriver} from './people.js';
-import {makeDriverHD,hasHDDriver} from './people-hd.js';
-import {makeBeastHD} from './beasts-hd.js';
+import {makeDriverHD,hasHDDriver,setDriverDetail} from './people-hd.js';
+import {makeBeastHD,setBeastDetail} from './beasts-hd.js';
 import {makeAnim,animEvent,poseDriver} from './driver-anim.js';
 import {makeBeastAnim,beastEvent,poseBeast} from './beast-anim.js';
 import {makeBeast as buildBeast} from './beasts.js';
@@ -2565,7 +2565,10 @@ function placeRacers(dt) {
     }));
     pos.needsUpdate = true; m.reins.geometry.computeBoundingSphere();
     // dust from the hooves
-    const near = Math.hypot(x - camera.position.x, z - camera.position.z) < 120;
+    const camD = Math.hypot(x - camera.position.x, z - camera.position.z), near = camD < 120;
+    // detailed models up close, lighter ones further off (with a little slack so they don't flicker)
+    const far = m.far ? camD > 34 : camD > 40;
+    if (far !== m.far) { m.far = far; setDriverDetail(m.driver, far); m.beasts.forEach((b) => setBeastDetail(b.group, far)); }
     if (near && r.v > 8 && Math.random() < r.v / 60) {
       const bx = x + dx * 4.2 + (Math.random() - 0.5) * 2 * p.nx, bz = z + dz * 4.2 + (Math.random() - 0.5) * 2 * p.nz;
       emit(bx, 0.3, bz, -dx * r.v * 0.15 + rand(-1, 1), rand(1.5, 3.5), -dz * r.v * 0.15 + rand(-1, 1), terrainAt(r.s + START_S).dust, rand(0.5, 1.0), rand(0.7, 1.3));
