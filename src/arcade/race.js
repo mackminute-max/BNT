@@ -3126,11 +3126,8 @@ function updateStrategyHud() {
   const key = (shown || '') + '|' + (next !== null) + hi;
   if (box.dataset.k !== key) {
     box.dataset.k = key;
-    $('stratIcon').innerHTML = st ? STRATEGY_ICONS[st.icon] || '' : '';
-    const side = st ? (st.side === 'off' ? 'OFFENSIVE · ' : 'DEFENSIVE · ') : '';
-    $('stratName').textContent = (hi ? '▲▼ ' : next !== null ? 'CALLING: ' : '') + (shown ? side + shown.toUpperCase() : 'NEUTRAL');
-    $('stratGain').textContent = st ? '+ ' + st.gain : 'D-pad up: offensive · down: defensive (2/1)';
-    $('stratCost').textContent = st ? '− ' + st.cost : '';
+    $('stratIcon').innerHTML = st ? STRATEGY_ICONS[st.icon] || '' : STRATEGY_ICONS.neutral || '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 10h18v4H3z"/></svg>';
+    box.classList.toggle('off', !!st && st.side === 'off'); box.classList.toggle('def', !!st && st.side !== 'off');
   }
   box.classList.toggle('pending', next !== null);
 }
@@ -3167,7 +3164,7 @@ function updateAbilityHud() {
   if (!list.length) return;
   // keep the highlight on one that can still be used
   if (list[player.abSel].uses <= 0 && !list[player.abSel].t) { const i = list.findIndex((a) => a.uses > 0); if (i >= 0) player.abSel = i; }
-  const a = list[player.abSel], A = ABILITIES[a.id], v = abilityValue(a.id, a.tier), combatOnly = (x) => ABILITIES[x.id].combat && !(COMBAT() || JOUST);
+  const a = list[player.abSel], combatOnly = (x) => ABILITIES[x.id].combat && !(COMBAT() || JOUST);
   const key = list.map((x) => x.id).join(',');
   if (box.dataset.ids !== key) { box.dataset.ids = key; $('abSlots').innerHTML = list.map((x, i) => `<div class="abSlot" data-i="${i}" style="--c:${ABILITIES[x.id].color}">${ABILITIES[x.id].icon}<b></b></div>`).join(''); }
   [...$('abSlots').children].forEach((el, i) => {
@@ -3179,10 +3176,8 @@ function updateAbilityHud() {
     el.classList.toggle('sel', i === player.abSel && list.length > 1); el.classList.toggle('on', x.t > 0); el.classList.toggle('spent', x.t <= 0 && (x.uses <= 0 || combatOnly(x)));
     el.lastChild.textContent = x.uses > 1 ? '×' + x.uses : '';
   });
-  if (box.dataset.id !== a.id) { box.dataset.id = a.id; $('abName').textContent = A.name.toUpperCase(); $('abDesc').textContent = A.text; }
-  box.style.setProperty('--ab', A.color);
+  box.style.setProperty('--ab', ABILITIES[a.id].color);
   const run = player.abAct, wait = run && run !== a;
-  $('abMeta').textContent = 'TIER ' + TIER_NAMES[a.tier - 1] + ' · ' + (A.amount ? '+' + v + ' STAMINA' : v + ' S') + ' · ' + (combatOnly(a) ? 'COMBAT ONLY' : a.uses <= 0 ? 'USED' : wait ? 'WAIT: ' + ABILITIES[run.id].name.toUpperCase() + ' RUNNING' : 'READY') + ' · Y' + (list.length > 1 ? ' (HOLD Y: NEXT)' : '');
   const shown = run || a;
   $('abBar').style.width = (shown.t > 0 && !ABILITIES[shown.id].amount ? (shown.t / shown.max) * 100 : a.uses > 0 && !combatOnly(a) && !wait ? 100 : 0) + '%';
 }
