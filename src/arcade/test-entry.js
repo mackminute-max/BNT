@@ -21,7 +21,7 @@ const DRIVERS=['Drik Thornfell','Halgar Ironwood','Gren Greyvale','Mara Coldbroo
 const SKILL=[['Easy',46,12],['Even',55,15],['Hard',66,13]];
 const PLAYER_LEVEL=[['Starter (all 50, a new career)',50,0],['Seasoned (about 62)',62,6],['Elite (about 75)',75,6]];
 const BOON_OPTS=[['','None'],...BOON_IDS.map(id=>[id,BOONS[id].name+' ('+BOONS[id].style+')'])];
-const WEAPON_OPTS=[['mace','Flail-mace (default)'],['lance','Lance (combat, either side)'],['sword','Sword (driver and beasts only)'],['javelin','Javelins (5, hold to aim)']];
+const WEAPON_OPTS=[['mace','Flail-mace (default)'],['lance','Lance (combat, either side)'],['sword','Sword (driver and beasts only)'],['javelin','Javelins (5, hold to aim)'],['crossbow','Crossbow (10 bolts, long range, hold to aim)']];
 const OPTS=[
  {key:'look',label:'Look (T in race)',values:LOOK_IDS.map(id=>[id,LOOKS[id].name])},
  {key:'tod',label:'Time of day',values:[['random','Random'],...TIME_IDS.map(id=>[id,TIMES[id].name])]},
@@ -31,7 +31,7 @@ const OPTS=[
  {key:'respawn',label:'Arena respawns',values:[[0,'Off (last one standing wins)'],[1,'On (3 minutes, most kills wins)']]},
  {key:'surface',label:'Surface',values:[['','Course default'],...Object.entries(TERRAIN).map(([k,t])=>[k,t.label])]},
  {key:'venue',label:'Venue',values:Object.entries(VENUES).map(([k,v])=>[k,v.label])},
- {key:'setting',label:'Setting',values:[['wild','Wilderness'],['urban','Urban']]},
+ {key:'setting',label:'Setting',values:[['wild','Wilderness'],['rural','Rural'],['urban','Urban']]},
  {key:'weather',label:'Weather',values:['Clear','Rain','Heavy Rain/Mud','Dust/Wind','Extreme Heat'].map(w=>[w,w])},
  {key:'laps',label:'Laps (loops)',values:[1,2,3,4,5].map(n=>[n,String(n)])},
  {key:'rivals',label:'Rivals',values:[1,2,3,4,5,6,7].map(n=>[n,String(n)])},
@@ -99,7 +99,7 @@ function entrants(){
   const c=colours[i%colours.length],rb=+cfg.rivalBoons;
   // rivals carry Boons and abilities like the career's rival loadouts; harder fields have better tiers
   const nAb=rb===0?0:rb===1?1:2+(Math.random()<0.5?1:0),ids=ABILITY_IDS.slice().sort(()=>Math.random()-0.5).slice(0,nAb);
-  list.push({id:ru.id,player:false,hand:cfg.rivalHand==='mixed'?(Math.random()<0.125?'left':'right'):cfg.rivalHand,weapon:cfg.rivalWeapon==='mixed'?WEAPON_OPTS[Math.floor(Math.random()*4)][0]:cfg.rivalWeapon,house:HOUSES[i],name:DRIVERS[i],colors:{p:c[1],s:c[2]},species:SPECIES[Math.floor(Math.random()*SPECIES.length)][0],ancestry:ANCESTRY_IDS[Math.floor(Math.random()*ANCESTRY_IDS.length)],sex:Math.random()<0.5?'male':'female',emblem:EMBLEM_IDS[Math.floor(Math.random()*EMBLEM_IDS.length)],coat:Math.floor(Math.random()*3),chariot:['basic','speed','combat'][Math.floor(Math.random()*3)],
+  list.push({id:ru.id,player:false,hand:cfg.rivalHand==='mixed'?(Math.random()<0.125?'left':'right'):cfg.rivalHand,weapon:cfg.rivalWeapon==='mixed'?WEAPON_OPTS[Math.floor(Math.random()*WEAPON_OPTS.length)][0]:cfg.rivalWeapon,house:HOUSES[i],name:DRIVERS[i],colors:{p:c[1],s:c[2]},species:SPECIES[Math.floor(Math.random()*SPECIES.length)][0],ancestry:ANCESTRY_IDS[Math.floor(Math.random()*ANCESTRY_IDS.length)],sex:Math.random()<0.5?'male':'female',emblem:EMBLEM_IDS[Math.floor(Math.random()*EMBLEM_IDS.length)],coat:Math.floor(Math.random()*3),chariot:['basic','speed','combat'][Math.floor(Math.random()*3)],
    handling:arcadeHandling(ru,mean),...fight(ru),
    abilities:ids.map(id=>({id,tier:Math.max(1,Math.min(3,cfg.skill+Math.round(rnd(0,1)))),uses:1})),
    boons:rb===0?[]:randomBoons(rb===1?1+Math.floor(Math.random()*2):3+Math.floor(Math.random()*3),cfg.skill)});
@@ -120,7 +120,7 @@ const TABS=[
  ['Controls',[]],
 ];
 const OPT_BY_KEY=Object.fromEntries(OPTS.map(o=>[o.key,o]));
-const CONTROLS=`<b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat; hold to aim javelins, release to throw; the combat lance is held down on either side) &middot; LB / RB ram &middot; D-pad right consumable &middot; Y ability (hold Y: next ability) &middot; D-pad up/down strategy &middot; Back (View) camera &middot; Start pause<br><br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; H consumable &middot; F ability (G: next) &middot; 1 / 2 strategy &middot; C camera &middot; T look &middot; Esc pause<br><br><b>On this page:</b> up/down to choose a setting, left/right to change it, Enter or A to race. Tabs: Page Up / Page Down, [ and ], or LB / RB on a controller.`;
+const CONTROLS=`<b>Controller:</b> stick steer &middot; RT drive &middot; LT rein in &middot; A whip &middot; X / B weapon left / right (Combat; hold to aim javelins or the crossbow, release to loose; the combat lance is held down on either side) &middot; LB / RB ram &middot; D-pad right consumable &middot; Y ability (hold Y: next ability) &middot; D-pad up/down strategy &middot; Back (View) camera &middot; Start pause<br><br><b>Keyboard:</b> arrows steer and drive &middot; Space whip &middot; Z / X weapon &middot; Q / E ram &middot; H consumable &middot; F ability (G: next) &middot; 1 / 2 strategy &middot; C camera &middot; T look &middot; Esc pause<br><br><b>On this page:</b> up/down to choose a setting, left/right to change it, Enter or A to race. Tabs: Page Up / Page Down, [ and ], or LB / RB on a controller.`;
 const CSS=`#setup{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;background:radial-gradient(#3a2414,#120c08);color:#f6e8c8;font-family:Impact,"Arial Black",sans-serif;letter-spacing:.04em;z-index:50;overflow:hidden}
 #setup .panel{background:rgba(18,10,6,.9);border:4px solid #6b4a26;box-shadow:0 0 0 4px #000,8px 8px 0 #000;padding:10px 20px 12px;max-width:600px;width:100%;box-sizing:border-box;max-height:100%;display:flex;flex-direction:column}
 #setup h1{margin:0 0 6px;font-size:30px;color:#c0241e;line-height:.95;text-shadow:2px 2px 0 #000}

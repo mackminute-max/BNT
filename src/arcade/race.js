@@ -420,21 +420,34 @@ function buildWorld() {
 const skyFollow = [];
 // The practice yard: a timber barn on the outside of the track, a rail fence round it, hay
 // bales and a water trough. No stands, no crowd.
+// The Practice Track (Mack 2026-12-02): a small dirt training oval at a stable yard, railed
+// inside and out, with the barn, a stable block, a paddock, tack and hay. No crowd.
+const PRACTICE_FARM = { home: 'gv_cottage', barn: 'barn', crops: ['#c8b040', '#6a9a3a', '#b8a860'] };
 function buildPracticeVenue() {
-  const wood = M('#7a5230'), dark = M('#4a3220'), roof = M('#5a3b26'), hay = M('#d8b85a'), out = PATH.outside || -1;
-  // the rail fence: posts every 14 units and two rails along the outside edge
-  for (let s = 0; s < LEN; s += 14) { const p = tp(s), d = out * (HALF + 3.2); const post = box(0.5, 2.2, 0.5, dark); post.position.set(p.x + p.nx * d, 1.1, p.z + p.nz * d); scene.add(post); statics.push(post); }
-  for (const [y, h] of [[0.9, 0.18], [1.6, 0.18]]) ribbon({ dA: out * (HALF + 3.2), dB: out * (HALF + 3.2), yA: y - h, yB: y + h, step: 7, color: () => '#8a6038' });
-  // the barn, with a pitched roof and open doors, a little way from the straight
-  const sMid = PATH.segs[0].s0 + PATH.segs[0].len * 0.5, p = tp(sMid), d = out * (HALF + 40), g = new T.Group();
-  g.position.set(p.x + p.nx * d, 0, p.z + p.nz * d); g.rotation.y = Math.atan2(p.tx, p.tz);
-  const body = box(34, 11, 18, wood); body.position.y = 5.5; g.add(body);
-  for (const sd of [-1, 1]) { const slope = box(20, 0.8, 38, roof); slope.position.set(sd * 8.2, 12.6, 0); slope.rotation.z = sd * -0.52; g.add(slope); }
-  const door = box(10, 8, 0.4, dark); door.position.set(0, 4, -out * 9.1); g.add(door);
-  const cross = box(10.4, 0.5, 0.5, hay); cross.position.set(0, 8.3, -out * 9.3); g.add(cross);
-  scene.add(g); statics.push(g);
-  // hay bales and a trough by the fence
-  for (let i = 0; i < 9; i++) { const s = (i * 83 + 40) % LEN, q = tp(s), dd = out * (HALF + 6 + (i % 3) * 3); if (!clear(s, dd, 12)) continue; const b = box(2.2, 1.4, 1.5, hay); b.position.set(q.x + q.nx * dd, 0.7, q.z + q.nz * dd); b.rotation.y = rand(0, 3); scene.add(b); statics.push(b); }
+  const out = PATH.outside || -1;
+  // white training rails on both sides: posts every 7 units, a top rail and a mid rail
+  const postM = M('#e8e2d2');
+  for (const side of [out, -out]) {
+    const d = side * (HALF + 2.6);
+    for (let s = 0; s < LEN; s += 7) { const p = tp(s); const post = box(0.3, 1.7, 0.3, postM); post.position.set(p.x + p.nx * d, 0.85 + PY(s, d), p.z + p.nz * d); scene.add(post); statics.push(post); }
+    for (const [y, h] of [[0.85, 0.1], [1.55, 0.12]]) ribbon({ dA: d, dB: d, yA: y - h, yB: y + h, step: 5, color: () => '#efe9dc' });
+  }
+  // the yard on the outside of the home straight: barn, stable block facing the track, a paddock
+  const S0 = PATH.segs[0], mid = S0.s0 + S0.len * 0.5, put = (kind, s, d, k = 1, face = out) => {
+    const g = buildArch(kind, VENUE, VC, Math.random); if (!g) return null; const p = tp(s);
+    placeAt(g, s, d, 0); g.rotation.y = Math.atan2(-face * p.nx, -face * p.nz); g.scale.setScalar(k); ground(g, (FOOT[kind] || 7) * 0.5 * k); statics.push(g); return g;
+  };
+  put('barn', mid - 26, out * (HALF + 34), 1.4);
+  put('stable', mid + 16, out * (HALF + 22), 1);
+  put('paddock', mid + 52, out * (HALF + 24), 1);
+  put('stable', mid + 6, out * (HALF + 48), 1, -out);
+  // tack racks, troughs and hay along the yard side of the rail
+  const props = ['tack', 'trough', 'hay', 'hay', 'trough', 'tack', 'hay'];
+  props.forEach((k, i) => { const s = mid - 40 + i * 14, d = out * (HALF + 8 + (i % 2) * 3), g = buildProp(k, VENUE, VC); if (!g) return; placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = rand(-0.3, 0.3) + (k === 'hay' ? rand(0, 6) : 0); statics.push(g); });
+  // the infield: grazing grass with a paddock, hay and a trough
+  const cS = S0.s0 + S0.len * 0.5, inD = -out * (HALF + 30);
+  put('paddock', cS, inD, 1.2, -out);
+  for (let i = 0; i < 5; i++) { const g = buildProp(i % 2 ? 'trough' : 'hay', VENUE, VC); if (!g) continue; placeAt(g, cS + rand(-40, 40), -out * (HALF + rand(12, 22)), 0); ground(g, 1); g.rotation.y = rand(0, 6); statics.push(g); }
 }
 // a stretch of road carried on a bridge (an overpass): no verge or bank under it
 const BRIDGES = PATH.segs ? PATH.segs.filter((g) => g.bridge) : [];
@@ -852,6 +865,29 @@ function buildStreet() {
     }
   }
 }
+// Rural courses (Mack 2026-12-02): planted fields beside the track, and every so often a
+// farmstead (house, barn, hay and a paddock) set back from it.
+function farmPiece(kind, s, d, side, extra) {
+  const g = buildArch(kind, extra ? { ...VENUE, ...extra } : VENUE, VC, Math.random); if (!g) return null;
+  const p = tp(s); placeAt(g, s, d, 0); g.rotation.y = Math.atan2(-side * p.nx, -side * p.nz); ground(g, (FOOT[kind] || 7) * 0.5); statics.push(g); return g;
+}
+function buildFarms() {
+  const F = SET.farm || (PRACTICE ? PRACTICE_FARM : null); if (!F || ARENA || JOUST) return;
+  for (const side of [-1, 1]) {
+    let s = rand(0, 40), n = 0;
+    while (s < LEN) {
+      const stead = n % 3 === 1, foot = stead ? 26 : 24, d = side * (HALF + (stead ? 46 : 28) + rand(0, 14));
+      s += foot;
+      if (standRanges.some(([a, b]) => s > a - foot && s < b + foot) || !clear(s, d, HALF + foot * 0.8)) { s += 10; continue; }
+      if (stead) {
+        farmPiece(F.home, s - 12, d, side); farmPiece(F.barn || 'barn', s + 12, d + side * 4, side);
+        farmPiece('paddock', s, side * (Math.abs(d) - 16), side);
+        for (let k = 0; k < 3; k++) { const h = buildProp('hay', VENUE, VC); if (h) { placeAt(h, s + rand(-18, 18), d + side * rand(10, 18), 0); ground(h, 1); h.rotation.y = rand(0, 6); statics.push(h); } }
+      } else farmPiece('field', s, d, side, { crop: pick(F.crops) });
+      s += foot + rand(4, 16); n++;
+    }
+  }
+}
 // The settings that need more than buildings: the docks and the sea coast get piers and
 // ships on the water; the deep hall gets a rock roof, hanging stone and lava channels.
 function buildSpecial() {
@@ -894,7 +930,7 @@ function buildScenery() {
   }
   // landmarks of the host culture
   const kinds = SET.marks || CULTURE[BIOME_ID] || CULTURE.plains;
-  buildStreet(); buildSpecial();
+  buildStreet(); buildFarms(); buildSpecial();
   const nMarks = Math.max(3, Math.round(LEN / 450));
   for (let i = 0, tries = 0; i < nMarks && tries < 60; tries++) {
     const s = (i + 0.5) / nMarks * LEN + rand(-40, 40), side = PATH.closed ? PATH.outside : (Math.random() < 0.5 ? -1 : 1);
@@ -1079,6 +1115,19 @@ function makeTurnout(colors, speciesId, o = {}) {
   } else if (wk === 'javelin') {
     const sh = new T.Mesh(new T.CylinderGeometry(0.035, 0.05, 2.3, 5), M('#c8b48a')); sh.geometry.translate(0, 0.9, 0); weapon.add(sh);
     const jt = new T.Mesh(new T.ConeGeometry(0.09, 0.45, 5), M('#9da1a8')); jt.position.y = 2.25; weapon.add(jt);
+  } else if (wk === 'crossbow') {
+    // built along +y (the way it shoots): a stock, the bow (prod) across the front, the string and a bolt
+    const stock = box(0.1, 1.15, 0.13, M('#5a3a22')); stock.geometry.translate(0, 0.38, 0); weapon.add(stock);
+    const butt = box(0.13, 0.32, 0.2, M('#4a3020')); butt.position.set(0, -0.12, -0.04); weapon.add(butt);
+    for (const sx of [-1, 1]) {
+      const limb = box(0.6, 0.06, 0.07, M('#3a2a1a')); limb.geometry.translate(sx * 0.3, 0, 0); limb.position.set(0, 0.86, 0.02); limb.rotation.z = -sx * 0.22; weapon.add(limb);
+      const str = box(0.62, 0.015, 0.015, M('#e8e0c8')); str.geometry.translate(sx * 0.31, 0, 0); str.position.set(0, 0.62, 0.03); str.rotation.z = sx * 0.38; weapon.add(str);
+    }
+    const stirrup = new T.Mesh(new T.TorusGeometry(0.11, 0.025, 4, 8), M('#9da1a8')); stirrup.position.y = 1.02; weapon.add(stirrup);
+    const bolt = new T.Group(); weapon.add(bolt); weapon.userData.bolt = bolt;
+    weapon.scale.setScalar(0.8);
+    const shaft = box(0.03, 0.62, 0.03, M('#c8b48a')); shaft.geometry.translate(0, 0.31, 0); shaft.position.set(0, 0.6, 0.09); bolt.add(shaft);
+    const head = new T.Mesh(new T.ConeGeometry(0.045, 0.14, 4), M('#9da1a8')); head.position.set(0, 1.28, 0.09); bolt.add(head);
   } else {
     const haft = box(0.08, 1.7, 0.08, M('#4a3020')); haft.geometry.translate(0, 0.85, 0); weapon.add(haft);
     const spikes = new T.Mesh(new T.IcosahedronGeometry(0.22, 0), M('#9da1a8')); spikes.position.y = 1.8; weapon.add(spikes);
@@ -1405,7 +1454,7 @@ function makeRacer(o) {
   r.nerve = clamp(o.nerve ?? 50, 0, 100); r.stress = 0; r.strain = 0;
   r.strat = null; r.stratNext = null; r.stratAt = 0; r.stratCd = 0; r.coachT = rand(4, 9); r.mods = strategyMods(null);
   r.lance = 0; r.lanceHit = false;
-  r.item = ITEMS[o.item] ? o.item : null; r.itemUsed = false; r.stimT = 0; r.weapon = WEAPONS[o.weapon] ? o.weapon : 'mace'; r.javs = JAV_COUNT; r.javAim = 0;
+  r.item = ITEMS[o.item] ? o.item : null; r.itemUsed = false; r.stimT = 0; r.weapon = WEAPONS[o.weapon] ? o.weapon : 'mace'; r.javs = ammoOf(r.weapon); r.javAim = 0;
   r.st = { hits: 0, dealt: 0, taken: 0, passes: 0, top: 0, abilities: 0, by: {} };
   r.hand = o.hand === 'left' ? 'left' : 'right'; r.anim = makeAnim(r.hand); r.inp = {};
   r.model = makeTurnout(o.colors, o.species, o);
@@ -1839,9 +1888,15 @@ const WEAPONS = {
   mace: { name: 'Mace', dmg: 6.5, reach: 1.5, side: 5.5, cost: 10, sp: 0.05 },
   lance: { name: 'Lance', dmg: 5.5, reach: 2.6, side: 3.6, cost: 12, sp: 0, held: true },
   sword: { name: 'Sword', dmg: 7.5, reach: 0.7, side: 4.4, cost: 8, sp: 0, rear: { driver: 1, beasts: 0, chariot: 0 }, front: { driver: 0, beasts: 1, chariot: 0 } },
-  javelin: { name: 'Javelins', dmg: 13.5, cost: 5, split: { driver: 0.5, beasts: 0.5, chariot: 0 } },
+  javelin: { name: 'Javelins', dmg: 13.5, cost: 5, split: { driver: 0.5, beasts: 0.5, chariot: 0 }, range: 15, ammo: 5, ammoName: 'JAVELINS', falloff: 0.01, flight: 0.28, cd: 1.0 },
+  // Mack 2026-12-02: the crossbow reaches further than the javelin but hits for less. One bolt is
+  // loaded at a time and the driver winds it back between shots (its cooldown).
+  crossbow: { name: 'Crossbow', dmg: 8.5, cost: 4, split: { driver: 0.5, beasts: 0.5, chariot: 0 }, range: 26, ammo: 10, ammoName: 'BOLTS', falloff: 0.006, flight: 0.2, cd: 1.7 },
 };
-const JAV_RANGE = 15, JAV_SEE = 40, JAV_COUNT = 5;
+const JAV_SEE = 40;
+// ranged weapons (javelins and the crossbow) are aimed while held and loosed on release
+const ranged = (r) => !!WEAPONS[r.weapon]?.range;
+const ammoOf = (w) => WEAPONS[w]?.ammo || 0;
 const wOf = (r) => WEAPONS[r.weapon] || WEAPONS.mace;
 // Each turnout has two hit boxes along the track, measured from the chariot axle:
 // the rear box holds the chariot and driver, the front box the pole and beasts.
@@ -1923,7 +1978,7 @@ function landLance(att, def, zone) {
   if (att === player || def === player) { Sound.thump(0.9); Sound.burst(2400, 'highpass', 0.1, 0.7); rumble(0.8, 0.6, 200); shake = Math.max(shake, def === player ? 0.9 : 0.4); }
 }
 function startStrike(r, dir) {
-  if (r.weapon === 'javelin') { if (r.ai) throwJav(r, dir); return; } // a player's throw is made on release
+  if (ranged(r)) { if (r.ai) throwJav(r, dir); return; } // a player's throw or shot is made on release
   if (r.weapon === 'lance' && !JOUST) return; // the Combat lance is held, not swung
   if (!COMBAT() || JOUST || r.wrecked || r.finished || r.wpnCd > 0 || r.wpnT > 0 || r.stamina < wOf(r).cost) return;
   r.wpnT = WPN_SWING; r.wpnDir = dir; r.wpnHit = false; r.wpnCd = JOUST ? 1.2 : r === player ? 1.4 : rand(1.6, 2.8);
@@ -1943,7 +1998,7 @@ function strikeTarget(r, dir) {
     return null;
   }
   const W = wOf(r), xk = crossReach(r, dir);
-  if (r.weapon === 'javelin') { const j = javTarget(r, dir); return j && j.dist <= JAV_RANGE ? j.o : null; }
+  if (ranged(r)) { const j = javTarget(r, dir); return j && j.dist <= W.range ? j.o : null; }
   let best = null, bd = 99;
   for (const o of racers) {
     if (o === r || o.wrecked || o.finished) continue;
@@ -1952,7 +2007,7 @@ function strikeTarget(r, dir) {
   }
   return best;
 }
-// the closest rival on one side (javelins), and how far off they are
+// the closest rival on one side (javelins and crossbow), and how far off they are
 function javTarget(r, dir) {
   let best = null, bd = JAV_SEE;
   for (const o of racers) {
@@ -1973,30 +2028,32 @@ function updateAim() {
   const j = player && player.javAim && !player.wrecked && player.javs > 0 ? javTarget(player, player.javAim) : null;
   if (!j) { if (aimMark) aimMark.visible = false; return; }
   if (!aimMark) { aimMark = new T.Mesh(new T.RingGeometry(1.1, 1.5, 20), new T.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthTest: false, side: T.DoubleSide, toneMapped: false })); aimMark.rotation.x = -Math.PI / 2; aimMark.renderOrder = 99; scene.add(aimMark); }
-  aimMark.visible = true; aimMark.position.set(j.o.wx, 0.4 + (j.o.wy || 0), j.o.wz); aimMark.material.color.set(j.dist <= JAV_RANGE ? '#40e060' : '#ff3030'); aimMark.scale.setScalar(1 + 0.12 * Math.sin(raceTime * 12));
+  aimMark.visible = true; aimMark.position.set(j.o.wx, 0.4 + (j.o.wy || 0), j.o.wz); aimMark.material.color.set(j.dist <= wOf(player).range ? '#40e060' : '#ff3030'); aimMark.scale.setScalar(1 + 0.12 * Math.sin(raceTime * 12));
 }
 function throwJav(r, dir) {
-  if (!COMBAT() || JOUST || r.wrecked || r.finished || r.javs <= 0 || r.wpnCd > 0 || r.stamina < WEAPONS.javelin.cost) return;
+  const W = wOf(r);
+  if (!COMBAT() || JOUST || r.wrecked || r.finished || r.javs <= 0 || r.wpnCd > 0 || r.stamina < W.cost) return;
   const j = javTarget(r, dir);
-  if (!j || j.dist > JAV_RANGE) return;
-  r.javs--; r.stamina -= WEAPONS.javelin.cost; r.wpnCd = r === player ? 1.0 : rand(1.4, 2.4); r.wpnT = WPN_SWING; r.wpnDir = dir;
+  if (!j || j.dist > W.range) return;
+  const bow = r.weapon === 'crossbow';
+  r.javs--; r.stamina -= W.cost; r.wpnCd = r === player ? W.cd : W.cd + rand(0.4, 1.4); r.wpnT = WPN_SWING; r.wpnDir = dir;
   const wild = r.slide > 1 || (!ARENA && Math.abs(r.a) > 0.3);
-  const chance = clamp(0.95 - Math.max(0, r.v - 10) * 0.012 - (wild ? 0.3 : 0) - j.dist * 0.01 + (r.combat - 50) * 0.002, 0.12, 0.95);
+  const chance = clamp(0.95 - Math.max(0, r.v - 10) * 0.012 - (wild ? 0.3 : 0) - j.dist * W.falloff + (r.combat - 50) * 0.002, 0.12, 0.95);
   const hit = Math.random() < chance;
-  if (r === player) Sound.burst(1800, 'bandpass', 0.16, 0.4);
-  JAVS.push({ from: r, to: j.o, t: 0, hit, off: rand(-2, 2) });
-  r.anim.throwT = 0; r.anim.throwSide = dir;
+  if (r === player) { if (bow) { Sound.thump(0.25); Sound.burst(2600, 'highpass', 0.05, 0.5); } else Sound.burst(1800, 'bandpass', 0.16, 0.4); }
+  JAVS.push({ from: r, to: j.o, t: 0, hit, off: rand(-2, 2), bolt: bow, dur: W.flight });
+  r.anim.throwT = 0; r.anim.throwSide = dir; r.anim.reload = bow && r.javs > 0 ? 0 : null;
   if (!hit) { animEvent(j.o.anim, 'duck'); const sd = Math.sign(rel(j.o, r).l) || 1; j.o.model.beasts.forEach((b) => beastEvent(b.anim, 'shy', { side: sd, k: 0.5 })); }
-  if (hit) landBlow(r, j.o, dir, WEAPONS.javelin, 0);
+  if (hit) landBlow(r, j.o, dir, W, 0);
 }
 function stepJavs(dt) {
   for (let i = JAVS.length - 1; i >= 0; i--) {
     const q = JAVS[i]; q.t += dt;
-    if (!q.mesh) { q.mesh = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 2.2, 4), new T.MeshBasicMaterial({ color: '#e8dcb0' })); q.mesh.geometry.rotateX(Math.PI / 2); scene.add(q.mesh); }
-    const a = q.from, b = q.to, k = Math.min(1, q.t / 0.28);
+    if (!q.mesh) { q.mesh = new T.Mesh(q.bolt ? new T.CylinderGeometry(0.03, 0.03, 0.8, 4) : new T.CylinderGeometry(0.04, 0.04, 2.2, 4), new T.MeshBasicMaterial({ color: '#e8dcb0' })); q.mesh.geometry.rotateX(Math.PI / 2); scene.add(q.mesh); }
+    const a = q.from, b = q.to, k = Math.min(1, q.t / (q.dur || 0.28)), arc = q.bolt ? 0.3 : 1.2;
     if (a.wx !== undefined && b.wx !== undefined) {
       const tx = b.wx + (q.hit ? 0 : q.off), tz = b.wz;
-      q.mesh.position.set(lerp(a.wx, tx, k), 1.6 + Math.sin(k * Math.PI) * 1.2 - k * 0.4 + lerp(a.wy || 0, b.wy || 0, k), lerp(a.wz, tz, k));
+      q.mesh.position.set(lerp(a.wx, tx, k), 1.6 + Math.sin(k * Math.PI) * arc - k * 0.4 + lerp(a.wy || 0, b.wy || 0, k), lerp(a.wz, tz, k));
       q.mesh.lookAt(tx, 1.2 + (b.wy || 0), tz);
     }
     if (k >= 1) { scene.remove(q.mesh); q.mesh.geometry.dispose(); q.mesh.material.dispose(); JAVS.splice(i, 1); }
@@ -2069,7 +2126,7 @@ function stepRacer(r, inp, dt) {
   else if (r.weapon === 'lance' && COMBAT()) stepCombatLance(r, inp, dt);
   if (inp.ramLeft) startRam(r, 1);
   if (inp.ramRight) startRam(r, -1);
-  if (r.weapon === 'javelin' && !r.ai && !r.finished) { const aim = inp.holdL ? 1 : inp.holdR ? -1 : 0; if (r.javAim && !aim) throwJav(r, r.javAim); r.javAim = aim; }
+  if (ranged(r) && !r.ai && !r.finished) { const aim = inp.holdL ? 1 : inp.holdR ? -1 : 0; if (r.javAim && !aim) throwJav(r, r.javAim); r.javAim = aim; }
   if (inp.wpnLeft) startStrike(r, 1);
   if (inp.wpnRight) startStrike(r, -1);
   const ter = TERRAIN[p.terrain] || TERRAIN.dirt;
@@ -2338,7 +2395,7 @@ function animDriver(r, m, dt) {
   if (A.shock?.who) A.shock.look = lookYaw(r, A.shock.who);
   if (A.throwT != null) { A.throwT += dt; if (A.throwT > 0.6) A.throwT = null; }
   const sig = A.sig || (A.sig = { out: {} }), wk = JOUST ? 'lance' : r.weapon;
-  const wpnOn = (COMBAT() || JOUST) && !r.wrecked && (wk !== 'javelin' || r.javs > 0 || A.throwT != null);
+  const wpnOn = (COMBAT() || JOUST) && !r.wrecked && (!ranged(r) || JOUST || r.javs > 0 || A.throwT != null);
   sig.mode = r.wrecked ? 'wreck' : r.finished ? 'done' : state === 'race' ? 'race' : 'gate';
   sig.place = r.finished ? finishOrder.indexOf(r) + 1 : 0; sig.doneT = r.finished ? raceTime - r.finishTime : 0;
   sig.hurt = Math.max(clamp((75 - r.hp.driver) / 60, 0, 1), 0.6 * clamp((60 - Math.min(r.hp.chariot, beastHp(r))) / 50, 0, 1));
@@ -2351,7 +2408,9 @@ function animDriver(r, m, dt) {
   sig.weapon = wpnOn ? wk : null;
   sig.swing = wpnOn && r.wpnT > 0 && (wk === 'mace' || wk === 'sword') ? { t: 1 - r.wpnT / WPN_SWING, side: r.wpnDir } : null;
   sig.lance = wpnOn && wk === 'lance' ? (JOUST ? r.lance : r.clance || 0) : null;
-  sig.aim = wpnOn && wk === 'javelin' && !r.ai ? r.javAim : 0;
+  sig.aim = wpnOn && (wk === 'javelin' || wk === 'crossbow') && !r.ai ? r.javAim : 0;
+  if (A.reload != null) { A.reload += dt / wOf(r).cd; if (A.reload >= 1) A.reload = null; }
+  sig.reload = wk === 'crossbow' ? A.reload : null;
   sig.throwT = A.throwT; sig.throwSide = A.throwSide;
   sig.look = A.who && !A.who.wrecked ? lookYaw(r, A.who) : 0;
   const lo = lastOrder;
@@ -2359,6 +2418,7 @@ function animDriver(r, m, dt) {
   const out = poseDriver(m.rig, A, sig, dt);
   // the weapon sits in the primary hand
   m.weapon.visible = wpnOn && out.wShow;
+  if (m.weapon.userData.bolt) m.weapon.userData.bolt.visible = r.javs > 0 && A.reload == null && A.throwT == null;
   if (m.weapon.visible) { m.weapon.position.copy(out.grip); if (out.wDir && wk !== 'lance') m.weapon.quaternion.setFromUnitVectors(_yAx, out.wDir); }
   m.flask.visible = out.flask; m.hammer.visible = out.hammer;
   // the whip: the stock in the off hand, the lash trailing, or cracking out over the beasts
@@ -2658,7 +2718,7 @@ function arenaDrive(r) {
     r.tgtT = rand(1.4, 2.6) + P.td * 0.4;
     let best = null, bs = -1;
     for (const o of foes) { const d = Math.hypot(o.s - r.s, o.d - r.d), sc = (prey(r, o) * (o === r.lastHitBy && raceTime - r.lastHitAt < 6 ? 1.6 : 1)) / (d + 30); if (sc > bs) { bs = sc; best = o; } }
-    if (best !== r.tgt) r.charge = Math.random() < 0.2 + Math.max(0, P.ag) * 0.3 + (r.weapon === 'javelin' && r.javs <= 0 ? 0.3 : 0);
+    if (best !== r.tgt) r.charge = Math.random() < 0.2 + Math.max(0, P.ag) * 0.3 + (ranged(r) && r.javs <= 0 ? 0.3 : 0);
     r.tgt = best;
   }
   const o = r.tgt, hp = Math.min(r.hp.chariot, r.hp.driver, beastHp(r));
@@ -2681,12 +2741,12 @@ function arenaDrive(r) {
   } else if (o) {
     dist = Math.hypot(o.s - r.s, o.d - r.d);
     const oc = Math.cos(o.a), on = Math.sin(o.a), side = rel(o, r).l >= 0 ? 1 : -1, lead = Math.min(1, dist / 35) * o.v;
-    const ranged = r.weapon === 'javelin' && r.javs > 0, W = wOf(r);
-    if (r.charge && !ranged) { gu = o.s + oc * (2 + lead * 0.5); gv = o.d + on * (2 + lead * 0.5); }
+    const rng = ranged(r) && r.javs > 0, W = wOf(r);
+    if (r.charge && !rng) { gu = o.s + oc * (2 + lead * 0.5); gv = o.d + on * (2 + lead * 0.5); }
     else {
       // come alongside: level with the driver (or the beasts, for a sword or lance user who is
       // already level with them), at the weapon's reach on the side we are on
-      const off = ranged ? 9 : clamp((W.side || 5) * 0.55, 2.4, 3.6), lvl = (rel(o, r).f > 2 ? 3.5 : 0.5) + lead * (dist > 18 ? 1 : 0.3);
+      const off = rng ? (W.range > 20 ? 13 : 9) : clamp((W.side || 5) * 0.55, 2.4, 3.6), lvl = (rel(o, r).f > 2 ? 3.5 : 0.5) + lead * (dist > 18 ? 1 : 0.3);
       gu = o.s + oc * lvl - on * side * off; gv = o.d + on * lvl + oc * side * off;
       alongside = dist < 12;
     }
@@ -2742,7 +2802,7 @@ function respawn(r) {
     if (d > bd) { bd = d; best = p; }
   }
   r.wrecked = false; r.s = best.u; r.d = best.v; r.a = best.a; r.v = 0; r.slide = 0; r.spawnT = 2;
-  r.hp = { driver: 100, chariot: 100, beasts: r.hp.beasts.map(() => 100) }; r.stamina = 100; r.javs = JAV_COUNT; r.clance = 0; r.clHeld = 0; r.lowchariot = r.lowdriver = false;
+  r.hp = { driver: 100, chariot: 100, beasts: r.hp.beasts.map(() => 100) }; r.stamina = 100; r.javs = ammoOf(r.weapon); r.clance = 0; r.clHeld = 0; r.lowchariot = r.lowdriver = false;
   r.st.deaths = (r.st.deaths || 0) + 1; r.lastHitBy = null; r.killedBy = null; r.tgt = null; r.retreatT = 0;
   const w = wrecks.indexOf(r); if (w >= 0) wrecks.splice(w, 1);
   const m = r.model; m.lean.rotation.z = 0; m.lean.position.y = 0; m.beasts.forEach((b) => { b.group.rotation.z = 0; b.group.position.y = 0; b.anim.ev = []; }); m.reins.visible = true; m.weapon.visible = COMBAT();
@@ -3108,7 +3168,7 @@ function updateHUD() {
   hpBar('hpChariot', player.hp.chariot); hpBar('hpBeasts', beastHp(player)); hpBar('hpDriver', player.hp.driver);
   $('dmg').classList.toggle('flash', player.hurtFlash > 0);
   const ramTxt = JOUST ? '' : player.ramCd > 0.05 ? 'RAM ' + player.ramCd.toFixed(1) : 'RAM READY';
-  const wpnTxt = JOUST ? (player.lance > 0.8 ? 'LANCE DOWN' : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE UP') : COMBAT() ? (player.weapon === 'lance' ? (player.clance > 0.8 ? 'LANCE DOWN ' + (player.clDir > 0 ? 'LEFT' : 'RIGHT') : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE: HOLD X / B') : player.weapon === 'javelin' ? (player.javs <= 0 ? 'NO JAVELINS' : 'JAVELINS ' + player.javs + (player.wpnCd > 0.05 ? ' · ' + player.wpnCd.toFixed(1) : ' · HOLD TO AIM')) : player.wpnCd > 0.05 ? wOf(player).name.toUpperCase() + ' ' + player.wpnCd.toFixed(1) : player.stamina < wOf(player).cost ? 'WEAPON: NO STAMINA' : wOf(player).name.toUpperCase() + ' READY') : '';
+  const wpnTxt = JOUST ? (player.lance > 0.8 ? 'LANCE DOWN' : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE UP') : COMBAT() ? (player.weapon === 'lance' ? (player.clance > 0.8 ? 'LANCE DOWN ' + (player.clDir > 0 ? 'LEFT' : 'RIGHT') : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE: HOLD X / B') : ranged(player) ? (player.javs <= 0 ? 'NO ' + wOf(player).ammoName : wOf(player).ammoName + ' ' + player.javs + (player.wpnCd > 0.05 ? (player.weapon === 'crossbow' ? ' · RELOADING ' : ' · ') + player.wpnCd.toFixed(1) : ' · HOLD TO AIM')) : player.wpnCd > 0.05 ? wOf(player).name.toUpperCase() + ' ' + player.wpnCd.toFixed(1) : player.stamina < wOf(player).cost ? 'WEAPON: NO STAMINA' : wOf(player).name.toUpperCase() + ' READY') : '';
   updateAim();
   const itemTxt = player.item ? (player.itemUsed ? (player.stimT > 0 ? 'STIMULANT ' + player.stimT.toFixed(1) : '') : ITEMS[player.item].name.toUpperCase() + ' (D-PAD RIGHT)') : '';
   $('ramReady').textContent = [ramTxt, wpnTxt, itemTxt].filter(Boolean).join(' · ');

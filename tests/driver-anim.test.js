@@ -55,3 +55,17 @@ test('Driver animation: gestures and items play out and end', () => {
   assert.equal(A.act, null); assert.equal(A.item, null);
   for (const v of [...rig.torso.quaternion.toArray(), ...rig.arms[1].u.quaternion.toArray()]) assert.ok(Number.isFinite(v));
 });
+
+test('Driver animation: the crossbow (Mack 2026-12-02) aims to either side, mirrored, and reloads', () => {
+  const pairs = [[{ weapon: 'crossbow' }, { weapon: 'crossbow' }], [{ weapon: 'crossbow', aim: 1 }, { weapon: 'crossbow', aim: -1 }], [{ weapon: 'crossbow', reload: 0.5 }, { weapon: 'crossbow', reload: 0.5 }]];
+  for (const [sR, sL] of pairs) {
+    const R = fakeRig(), L = fakeRig(), aR = makeAnim('right'), aL = makeAnim('left');
+    aL.t = aR.t = 0; aL.gate = aR.gate = 0;
+    let oR, oL;
+    for (let i = 0; i < 20; i++) { oR = poseDriver(R.rig, aR, sig(sR), 0.02); oL = poseDriver(L.rig, aL, sig(sL), 0.02); }
+    assert.ok(Math.abs(oR.grip.x + oL.grip.x) < 0.03 && Math.abs(oR.grip.y - oL.grip.y) < 0.03, JSON.stringify(sR));
+    assert.ok(Math.abs(oR.wDir.x + oL.wDir.x) < 0.03, 'bow points mirrored ' + JSON.stringify(sR));
+    if (sR.aim) assert.ok(oR.wDir.x > 0.6, 'aimed out to the left side');
+    if (sR.reload) assert.ok(oR.wDir.y < -0.3, 'tipped nose down to wind it');
+  }
+});

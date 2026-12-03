@@ -82,6 +82,6 @@ export function shortTrackShape(id,terrain){
 // The Practice Track (Mack 2026-11-30): a small solo dirt oval for testing a build. Its own
 // venue (a barn, railings, no audience) is built by the race; nothing from it is kept.
 export function practiceShape(terrain='dirt'){
- const ps=closeUp([S(230),L(180,40),S(230),L(180,40)]).map(({free,...p})=>({...p,terrain:terrain||'dirt'}));
- return {kind:'Practice',name:'Practice Track',closed:true,scale:1,startS:115,pieces:ps};
+ const ps=closeUp([S(110),L(180,34),S(110),L(180,34)]).map(({free,...p})=>({...p,terrain:terrain||'dirt'}));
+ return {kind:'Practice',name:'Practice Track',closed:true,scale:1,startS:55,pieces:ps};
 }

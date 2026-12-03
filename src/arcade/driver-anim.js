@@ -151,6 +151,7 @@ export function poseDriver(rig, A, sig, dt) {
   if (hurt > 0.55 && !sig.swing && !sig.lance && !sig.aim) pHand.lerp(V(ps * 0.17 * W, C - 0.28 * H, 0.17 * W), seg(hurt, 0.55, 0.9) * (w ? 0.5 : 1));
   if (w === 'mace' || w === 'sword') wDir = V(ps * 0.28, 0.95, 0.12);
   if (w === 'javelin') wDir = V(ps * 0.12, 0.92, 0.35);
+  if (w === 'crossbow') { wDir = V(ps * 0.08, 0.3, 1); pHand.set(ps * 0.28 * W, C - 0.02 * H, 0.34); } // resting forward on the rail
   // strikes: a forehand on the primary side, a shorter backhand across the body
   if (sig.swing && (w === 'mace' || w === 'sword')) {
     const st = sig.swing.t, side = sig.swing.side, fore = side === ps;
@@ -172,6 +173,21 @@ export function poseDriver(rig, A, sig, dt) {
     const dA = V(side * 0.45, 0.35, 0.82).normalize();
     if (sig.aim && sig.throwT == null) { pHand.copy(draw); wDir = dA; yaw += -side * 0.18; }
     else { const k = ease(seg(sig.throwT, 0, 0.35)); pHand.copy(draw).lerp(rel, k); wDir = dA; wShow = sig.throwT < 0.3; yaw += side * 0.3 * k; pitch += 0.1 * k; }
+  }
+  // the crossbow (Mack 2026-12-02): raised to the shoulder and turned to the side to aim, a kick
+  // as it is loosed, then tipped nose down and wound back while it reloads
+  if (w === 'crossbow') {
+    const side = sig.aim || sig.throwSide || ps;
+    const aimP = V(side * (0.2 * W + 0.25) + ps * 0.04, U + 0.14 * H, 0.3), aimD = V(side * 0.88, 0.06, 0.48).normalize();
+    if (sig.aim && sig.throwT == null) { pHand.copy(aimP); wDir = aimD; yaw += side * 0.32; pitchH += 0.05; }
+    else if (sig.throwT != null && sig.throwT < 0.3) {
+      const kick = bump(sig.throwT, 0, 0.3);
+      pHand.copy(aimP).add(V(-side * 0.06 * kick, 0.05 * kick, -0.08 * kick)); wDir = aimD.clone().add(V(0, 0.35 * kick, 0)).normalize(); yaw += side * 0.32 * (1 - sig.throwT / 0.3);
+    } else if (sig.reload != null) {
+      const k = Math.min(1, Math.min(sig.reload, 1 - sig.reload) / 0.15), cr = sig.reload * Math.PI * 8;
+      pHand.lerp(V(ps * (0.22 * W + Math.cos(cr) * 0.05), C - 0.12 * H + Math.sin(cr) * 0.05, 0.3), k);
+      wDir.lerp(V(ps * 0.05, -0.55, 0.85).normalize(), k).normalize(); pitch += 0.08 * k; pitchH += 0.12 * k;
+    }
   }
   // gestures: an ability's shout, a fist shaken at a rival, a beckon, a salute, a roar
   if (A.act) {
