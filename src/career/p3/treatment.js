@@ -19,7 +19,7 @@ function target(who, key) {
   return {kind: 'beast', asset: b};
 }
 export function treatmentDefinition(x, key, who) {
-  const {kind, asset} = target(who, key), base = TREATMENT.price[kind] * treatmentTier(x), off = kind === 'chariot' ? repairDiscount(seriesLevels(x)) : careDiscount(seriesLevels(x)), price = Math.ceil(base * (100 - off) / 100);
+  const {kind, asset} = target(who, key), base = TREATMENT.price[kind] * treatmentTier(x), off = kind === 'chariot' ? repairDiscount(seriesLevels(x)) : careDiscount(seriesLevels(x)), t = x.m4?.terms, extra = !t ? 0 : kind === 'chariot' ? t.repair : kind === 'driver' ? t.treatDriver : t.care, price = Math.max(1, Math.ceil(base * (100 - off) / 100 * (1 - extra) - 1e-9));
   const verb = kind === 'chariot' ? `Repair ${asset.name}` : `Treat ${asset.name}`;
   const what = kind === 'chariot'
     ? `+${TREATMENT.restore} condition and integrity, −${TREATMENT.wear} wear.`

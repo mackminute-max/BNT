@@ -5,9 +5,10 @@
 //  - commands:          m6.renownBuy, m6.goalAccept, m6.goalDrop.
 // championshipFoundation.facts.reputation is kept equal to Overall Renown so older readers (market grade,
 // qualification checks, summaries) keep working; nothing may write it directly any more.
-import {initialRenown, settleSeries, settleBonus, settleGoal, overall, wallet as ledgerWallet, validateRenown, NEUTRAL_IDS, FACTION_IDS} from './ledger.js';
+import {initialRenown, placementBase, settleSeries, settleBonus, settleGoal, overall, wallet as ledgerWallet, validateRenown, NEUTRAL_IDS, FACTION_IDS} from './ledger.js';
 import {initialRegions, validateRegions, completeSeries, completeChampionship, completeInvitational, championshipStatus, invitationalStatus, accessible, accessibleRegions, ORDINARY} from './regions.js';
 import {initialUpgrades, validateUpgrades, buy, UPGRADES} from './upgrades.js';
+import {applyService} from './effects.js';
 import {initialGoals, validateGoals, refreshOffers, accept, drop, progress} from './goals.js';
 
 export const RENOWN_STATE_VERSION = 1;
@@ -61,7 +62,12 @@ export function renownAfterSeries(s, x, summary, {races = [], nemesis = 0, lost 
   const r = s.m6.renown, l = r.ledger, g = r.regions, complete = summary.starts > 0 && !summary.withdrawal;
   if (summary.sequence <= l.through.series) return [];   // already settled: a replay changes nothing
   const before = l.base + l.bonus, host = 'house-' + summary.nationId, notes = [];
-  if (seriesFormat) settleSeries(l, {seq: summary.sequence, host, place: summary.placement, complete});
+  if (seriesFormat) {
+    settleSeries(l, {seq: summary.sequence, host, place: summary.placement, complete});
+    // Mastery: Renowned Patron adds a quarter of the base Series award as bonus Reputation (rounded down).
+    const patron = complete && (s.m6.mastery?.owned['renowned-patron'] ?? 0) > 0 ? Math.floor(placementBase(summary.placement) / 4) : 0;
+    if (patron > 0) settleBonus(l, {seq: l.through.bonus + 1, amount: patron, text: 'Renowned Patron'});
+  }
   else {
     l.through.series = Math.max(l.through.series, summary.sequence);
     if (complete && summary.placement <= 3) settleBonus(l, {seq: l.through.bonus + 1, amount: STANDALONE_BONUS[summary.placement - 1], text: 'Special event placing'});
@@ -95,6 +101,7 @@ export function renownBuy(s, {upgradeId}) {
   if (!u) throw Error('Unknown upgrade');
   const present = !u.faction.startsWith('house-') || u.faction === 'house-' + currentRegion(s);
   buy(r.ledger, r.upgrades, upgradeId, {present});
+  applyService(s, upgradeId);   // regional services restore owned assets at once
   return {upgradeId, cost: u.rep, wallet: ledgerWallet(r.ledger)};
 }
 export function goalAccept(s, {goalId}) {

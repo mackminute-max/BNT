@@ -4,6 +4,7 @@
 // meant to be expensive: a top branch is a long-term goal, not an impulse buy.
 // Like faction unlocks, upgrades are bought between Series and never refunded.
 import {exact} from '../legacy-state.js';
+import {masteryGrade, masteryBuildCut, masteryUpkeepCut} from '../renown/effects.js';
 
 export const UPGRADE_RULES = 'bnt-upgrades-v1';
 const u = (id, page, branch, tier, name, text, cost, value, after = null) => Object.freeze({id, page, branch, tier, name, text, cost, value, after});
@@ -50,11 +51,12 @@ export function branchValue(s, page, branch) {
   return UPGRADE_TREES[page].nodes.filter(n => n.branch === branch && owned.includes(n.id)).reduce((v, n) => Math.max(v, n.value), 0);
 }
 export const marketCut = s => branchValue(s, 'market', 'haggle');
-export const gradeBonus = s => branchValue(s, 'market', 'eye');
+export const gradeBonus = s => branchValue(s, 'market', 'eye') + masteryGrade(s);
 export const signingCut = s => branchValue(s, 'staff', 'agent');
 export const noSigningFee = s => s?.m6?.renown ? branchValue(s, 'staff', 'terms') > 0 : hasUpgrade(s, 'handshake');
-export const buildCut = s => branchValue(s, 'facilities', 'guild');
-export const upkeepCut = s => branchValue(s, 'facilities', 'lean');
+const stack = (a, b) => Math.min(60, Math.round(100 - (100 - a) * (100 - b) / 100));
+export const buildCut = s => stack(branchValue(s, 'facilities', 'guild'), masteryBuildCut(s));
+export const upkeepCut = s => stack(branchValue(s, 'facilities', 'lean'), masteryUpkeepCut(s));
 export const cut = (price, pct) => price - Math.floor(price * pct / 100);
 
 export function buyUpgrade(s, {upgradeId}, available) {
