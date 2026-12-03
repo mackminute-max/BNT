@@ -19,7 +19,7 @@ export const LOOKS = {
     ramp: [0.5, 0.78, 1], // three flat bands, cel style
     hemi: ['#dcefff', '#6b5032', 1.45], sun: ['#fff4dc', 2.9], sunDir: [-0.45, 0.82, 0.35], rim: null,
     sky: { mix: 0.55, cols: ['#2a72dc', '#6cb8ff', '#d6f0ff'] }, fog: { col: '#cfe6ff', mix: 0.3, near: 1.2, far: 1.15 },
-    post: { outline: 0.88, width: 1.6, inner: 0.7, sat: 1.28, contrast: 1.08, bright: 1.02, lift: '#101830', liftAmt: 0.0, gain: '#ffffff', vignette: 0.14, tilt: 0.35 },
+    post: { outline: 1, width: 2.3, inner: 0.7, sat: 1.28, contrast: 1.08, bright: 1.02, lift: '#101830', liftAmt: 0.0, gain: '#ffffff', vignette: 0.14, tilt: 0.35 },
     blob: 0.18,
   },
   deco: {

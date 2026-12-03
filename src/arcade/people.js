@@ -31,7 +31,7 @@ const hashStr = (t) => { let h = 2166136261; for (const c of String(t)) h = Math
 
 // The tabard: the stable's colour with its emblem, a trim border and a hem.
 const tabardCache = new Map();
-function tabardTexture(P, S, emblem) {
+export function tabardTexture(P, S, emblem) {
   const key = P + S + emblem;
   if (tabardCache.has(key)) return tabardCache.get(key);
   const c = document.createElement('canvas'); c.width = 128; c.height = 192;
