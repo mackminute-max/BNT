@@ -1833,8 +1833,13 @@ function boonStep(r) {
   const keys = new Set(B.queue); B.queue.clear();
   const fired = boonFire(B, keys, raceTime, (kind, n) => boonAct(r, kind, n));
   if (!fired.length) return;
-  if (r === player) for (const f of fired) boonFeed(f);
+  if (r === player) { for (const f of fired) boonFeed(f); boonFlash(STYLE_COLOURS[fired[0].style] || '#f0b030'); fxBurst(r, STYLE_COLOURS[fired[0].style] || '#f0b030', 0.6); }
   else if (nearCam(r, 60)) fxBurst(r, STYLE_COLOURS[fired[0].style] || '#f0b030', 0.5);
+}
+// a coloured glow round the screen edge when one of the player's Boons fires (no text)
+function boonFlash(col) {
+  const el = $('boonFlash'); if (!el) return;
+  el.style.setProperty('--bc', col); el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
 }
 function boonFeed(f) {
   const box = $('boonFeed'); if (!box) return;
@@ -3129,6 +3134,33 @@ function updateStrategyHud() {
   }
   box.classList.toggle('pending', next !== null);
 }
+// Ready indicators (Mack 2026-12-02): picture-only pips for the ram, the weapon and the
+// consumable, filling as they recover and flashing when ready, in the colour of their text.
+const PIPS = {
+  ram: { c: '#ffb070', svg: '<svg viewBox="0 0 24 24"><path d="M3 5l8 7-8 7V5zm10 0l8 7-8 7V5z"/></svg>' },
+  wpn: { c: '#ffd040', svg: '<svg viewBox="0 0 24 24"><path d="M19 2l3 3-9 9-3-3 9-9zM9 12l3 3-2 2 1 1-2 2-3-3 1-1-1-1 2-2 1 1 1-1-1-1z"/></svg>' },
+  item: { c: '#9fe09a', svg: '<svg viewBox="0 0 24 24"><path d="M9 2h6v2h-1v5l5 9a3 3 0 01-2.6 4H7.6A3 3 0 015 18l5-9V4H9V2z"/></svg>' },
+};
+function pipSet(id, vis, frac, ready, max) {
+  const box = $('ready'); let el = box.querySelector('[data-p="' + id + '"]');
+  if (!el) { el = document.createElement('div'); el.className = 'pip'; el.dataset.p = id; el.style.setProperty('--c', PIPS[id].c); el.innerHTML = PIPS[id].svg; box.appendChild(el); el._was = ready; }
+  el.classList.toggle('hidden', !vis);
+  el.style.setProperty('--f', Math.round(clamp(frac, 0, 1) * 360) + 'deg');
+  el.classList.toggle('ready', !!ready); el.classList.toggle('wait', !ready);
+  if (ready && !el._was) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  el._was = ready; void max;
+}
+const pipMax = { ram: 2.6, wpn: 1.4 };
+function updatePips() {
+  const p = player;
+  pipSet('ram', !JOUST, 1 - p.ramCd / pipMax.ram, p.ramCd <= 0.05 && p.v >= 8);
+  const lance = p.weapon === 'lance' || JOUST, show = COMBAT() || JOUST;
+  pipMax.wpn = Math.max(pipMax.wpn, p.wpnCd);
+  const can = lance ? p.stamina >= 1 : p.wpnCd <= 0.05 && p.stamina >= wOf(p).cost && (!ranged(p) || p.javs > 0);
+  pipSet('wpn', show, lance ? 1 : 1 - p.wpnCd / pipMax.wpn, can && !p.wrecked);
+  const has = !!p.item && (!p.itemUsed || p.stimT > 0);
+  pipSet('item', has, p.itemUsed ? p.stimT / 6 : 1, has && !p.itemUsed);
+}
 function updateAbilityHud() {
   const box = $('ability'), list = player.abs;
   box.classList.toggle('hidden', !list.length);
@@ -3140,6 +3172,10 @@ function updateAbilityHud() {
   if (box.dataset.ids !== key) { box.dataset.ids = key; $('abSlots').innerHTML = list.map((x, i) => `<div class="abSlot" data-i="${i}" style="--c:${ABILITIES[x.id].color}">${ABILITIES[x.id].icon}<b></b></div>`).join(''); }
   [...$('abSlots').children].forEach((el, i) => {
     const x = list[i];
+    const rdy = x.uses > 0 && !(x.t > 0) && !combatOnly(x) && !(player.abAct && player.abAct !== x);
+    el.classList.toggle('ready', rdy);
+    if (rdy && el._was === false) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+    el._was = rdy;
     el.classList.toggle('sel', i === player.abSel && list.length > 1); el.classList.toggle('on', x.t > 0); el.classList.toggle('spent', x.t <= 0 && (x.uses <= 0 || combatOnly(x)));
     el.lastChild.textContent = x.uses > 1 ? '×' + x.uses : '';
   });
@@ -3172,7 +3208,7 @@ function updateHUD() {
   updateAim();
   const itemTxt = player.item ? (player.itemUsed ? (player.stimT > 0 ? 'STIMULANT ' + player.stimT.toFixed(1) : '') : ITEMS[player.item].name.toUpperCase() + ' (D-PAD RIGHT)') : '';
   $('ramReady').textContent = [ramTxt, wpnTxt, itemTxt].filter(Boolean).join(' · ');
-  updateAbilityHud(); updateStrategyHud();
+  updatePips(); updateAbilityHud(); updateStrategyHud();
   hpBar('hpNerve', 100 - player.strain * 77);
   const lead = st[0];
   $('board').innerHTML = st.map((r, i) => {
