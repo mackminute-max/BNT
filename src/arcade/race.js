@@ -11,6 +11,8 @@ import {makeRadio} from './radio.js';
 import {LOOKS,LOOK_IDS,TIMES,pickTime,makeRamp,makePost} from './look.js';
 import {makeModels} from './models.js';
 import {makeDriver} from './people.js';
+import {makeDriverHD,hasHDDriver} from './people-hd.js';
+import {makeBeastHD} from './beasts-hd.js';
 import {makeAnim,animEvent,poseDriver} from './driver-anim.js';
 import {makeBeastAnim,beastEvent,poseBeast} from './beast-anim.js';
 import {makeBeast as buildBeast} from './beasts.js';
@@ -1090,7 +1092,7 @@ function makeTurnout(colors, speciesId, o = {}) {
   const wood = M('#6b4526'), metal = M('#9da1a8');
   // chariot and driver
   const wheels = makeChariot(o.chariot || 'basic', P, S, lean, VC);
-  const dv = makeDriver({ ancestry: o.ancestry || 'A01', sex: o.sex || 'male', P, S, emblem: o.emblem }, VC, LM), driver = dv.group, cape = dv.cape, rig = dv.rig;
+  const dv = (hasHDDriver(o.ancestry, o.sex) ? makeDriverHD : makeDriver)({ ancestry: o.ancestry || 'A01', sex: o.sex || 'male', P, S, emblem: o.emblem }, VC, LM), driver = dv.group, cape = dv.cape, rig = dv.rig;
   driver.position.set(0, 0.86 + dv.step, -0.1); lean.add(driver);
   const driverBase = driver.position.clone();
   // handedness (Mack 2026-11-30): the weapon in the primary hand, reins and whip in the other
@@ -1139,7 +1141,7 @@ function makeTurnout(colors, speciesId, o = {}) {
   const beasts = [];
   const coat = o.coat ?? Math.floor(Math.random() * 3);
   for (const sx of [-1, 1]) {
-    const b = buildBeast(SPECIES[speciesId] ? speciesId : 'B01', coat, P, S, VC);
+    const b = makeBeastHD(SPECIES[speciesId] ? speciesId : 'B01', coat, P, S, VC, LM);
     b.anim = makeBeastAnim(sx > 0 ? 1 : 0); b.sx = sx;
     b.group.position.set(sx * 0.82, 0, 4.85); root.add(b.group); beasts.push(b);
   }
@@ -3014,7 +3016,7 @@ function showcase(kind, list, gap = 2.4) {
   for (const o of racers) o.model.root.visible = false;
   list.forEach((who, i) => {
     let obj;
-    if (kind === 'driver') obj = makeDriver({ P: '#7a1f1f', S: '#d8c070', emblem: 'wheel', ...who }, VC, LM).group;
+    if (kind === 'driver') obj = (hasHDDriver(who.ancestry, who.sex) && !who.old ? makeDriverHD : makeDriver)({ P: '#7a1f1f', S: '#d8c070', emblem: 'wheel', ...who }, VC, LM).group;
     else if (kind === 'turnout') { obj = makeTurnout(who.colors || { p: '#16756e', s: '#eadfc8' }, who.species, who).root; }
     else obj = SHOWCASE[kind](who);
     const d = (i - (list.length - 1) / 2) * gap;
@@ -3024,7 +3026,7 @@ function showcase(kind, list, gap = 2.4) {
   return { x: p.x, z: p.z, tx: p.tx, tz: p.tz, nx: p.nx, nz: p.nz };
 }
 const SHOWCASE = {
-  beast: (w) => buildBeast(w.species || 'B01', w.coat || 0, w.P || '#8e2b22', w.S || '#d8a636', VC).group,
+  beast: (w) => (w.old ? buildBeast(w.species || 'B01', w.coat || 0, w.P || '#8e2b22', w.S || '#d8a636', VC) : makeBeastHD(w.species || 'B01', w.coat || 0, w.P || '#8e2b22', w.S || '#d8a636', VC, LM)).group,
 };
 // camera height on a hilly track: never below the road behind (so it does not sink into a
 // rise), and the aim point follows the road ahead, softened so crests do not jerk it
