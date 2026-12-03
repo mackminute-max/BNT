@@ -196,6 +196,19 @@ function M(color, extra) {
   if (!matCache[key]) matCache[key] = LM(Object.assign({ color, flatShading: true }, extra || {}));
   return matCache[key];
 }
+const inkMat = new T.MeshBasicMaterial({ color: '#140c10', side: T.BackSide, fog: false });
+function addInk(group, t) {
+  const parts = []; group.traverse((o) => { if (o.isMesh) parts.push(o); });
+  for (const m of parts) {
+    const g = m.geometry.clone(); g.computeBoundingBox();
+    const bb = g.boundingBox, c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3());
+    g.translate(-c.x, -c.y, -c.z);
+    const shell = new T.Mesh(g, inkMat);
+    shell.position.copy(c);
+    shell.scale.set(1 + 2 * t / Math.max(sz.x, 0.05), 1 + 2 * t / Math.max(sz.y, 0.05), 1 + 2 * t / Math.max(sz.z, 0.05));
+    m.add(shell);
+  }
+}
 function box(w, h, d, mat) { return new T.Mesh(new T.BoxGeometry(w, h, d), mat); }
 
 // lights
@@ -1111,29 +1124,35 @@ function makeTurnout(colors, speciesId, o = {}) {
     const tip = new T.Mesh(new T.ConeGeometry(0.12, 0.7, 5), M('#9da1a8')); tip.position.y = LL - 0.45; weapon.add(tip);
     const pennant = new T.Mesh(new T.BoxGeometry(0.04, 1.1, 0.8), M(P)); pennant.position.set(0, LL - 2.2, 0.4); weapon.add(pennant);
   } else if (wk === 'sword') {
-    const hilt = box(0.07, 0.5, 0.07, M('#4a3020')); hilt.geometry.translate(0, 0.25, 0); weapon.add(hilt);
-    const cross = box(0.6, 0.08, 0.1, M('#c9a23c')); cross.position.y = 0.52; weapon.add(cross);
-    const blade = box(0.12, 1.5, 0.03, M('#cfd4da')); blade.geometry.translate(0, 0.75, 0); blade.position.y = 0.55; weapon.add(blade);
+    const hilt = box(0.11, 0.5, 0.11, M('#7a4a2a')); hilt.geometry.translate(0, 0.25, 0); weapon.add(hilt);
+    const cross = box(0.66, 0.12, 0.14, M('#e0b84a')); cross.position.y = 0.52; weapon.add(cross);
+    const blade = box(0.2, 1.5, 0.07, M('#e4e8ee')); blade.geometry.translate(0, 0.75, 0); blade.position.y = 0.55; weapon.add(blade);
   } else if (wk === 'javelin') {
-    const sh = new T.Mesh(new T.CylinderGeometry(0.035, 0.05, 2.3, 5), M('#c8b48a')); sh.geometry.translate(0, 0.9, 0); weapon.add(sh);
-    const jt = new T.Mesh(new T.ConeGeometry(0.09, 0.45, 5), M('#9da1a8')); jt.position.y = 2.25; weapon.add(jt);
+    const sh = new T.Mesh(new T.CylinderGeometry(0.06, 0.08, 2.3, 6), M('#d8c090')); sh.geometry.translate(0, 0.9, 0); weapon.add(sh);
+    const jt = new T.Mesh(new T.ConeGeometry(0.14, 0.5, 6), M('#d0d6de')); jt.position.y = 2.27; weapon.add(jt);
   } else if (wk === 'crossbow') {
     // built along +y (the way it shoots): a stock, the bow (prod) across the front, the string and a bolt
-    const stock = box(0.1, 1.15, 0.13, M('#5a3a22')); stock.geometry.translate(0, 0.38, 0); weapon.add(stock);
-    const butt = box(0.13, 0.32, 0.2, M('#4a3020')); butt.position.set(0, -0.12, -0.04); weapon.add(butt);
+    const stock = box(0.12, 1.15, 0.15, M('#9a6a3a')); stock.geometry.translate(0, 0.38, 0); weapon.add(stock);
+    const butt = box(0.15, 0.34, 0.22, M('#7a5030')); butt.position.set(0, -0.12, -0.04); weapon.add(butt);
     for (const sx of [-1, 1]) {
-      const limb = box(0.6, 0.06, 0.07, M('#3a2a1a')); limb.geometry.translate(sx * 0.3, 0, 0); limb.position.set(0, 0.86, 0.02); limb.rotation.z = -sx * 0.22; weapon.add(limb);
+      const limb = box(0.62, 0.08, 0.09, M('#b8bec6')); limb.geometry.translate(sx * 0.3, 0, 0); limb.position.set(0, 0.86, 0.02); limb.rotation.z = -sx * 0.22; weapon.add(limb);
       const str = box(0.62, 0.015, 0.015, M('#e8e0c8')); str.geometry.translate(sx * 0.31, 0, 0); str.position.set(0, 0.62, 0.03); str.rotation.z = sx * 0.38; weapon.add(str);
     }
     const stirrup = new T.Mesh(new T.TorusGeometry(0.11, 0.025, 4, 8), M('#9da1a8')); stirrup.position.y = 1.02; weapon.add(stirrup);
     const bolt = new T.Group(); weapon.add(bolt); weapon.userData.bolt = bolt;
-    weapon.scale.setScalar(0.8);
+    weapon.scale.setScalar(0.86);
     const shaft = box(0.03, 0.62, 0.03, M('#c8b48a')); shaft.geometry.translate(0, 0.31, 0); shaft.position.set(0, 0.6, 0.09); bolt.add(shaft);
     const head = new T.Mesh(new T.ConeGeometry(0.045, 0.14, 4), M('#9da1a8')); head.position.set(0, 1.28, 0.09); bolt.add(head);
   } else {
-    const haft = box(0.08, 1.7, 0.08, M('#4a3020')); haft.geometry.translate(0, 0.85, 0); weapon.add(haft);
-    const spikes = new T.Mesh(new T.IcosahedronGeometry(0.22, 0), M('#9da1a8')); spikes.position.y = 1.8; weapon.add(spikes);
+    const haft = box(0.13, 1.7, 0.13, M('#8a5a32')); haft.geometry.translate(0, 0.85, 0); weapon.add(haft);
+    const spikes = new T.Mesh(new T.IcosahedronGeometry(0.32, 0), M('#c4cad2')); spikes.position.y = 1.85; weapon.add(spikes);
+    for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1]]) { const sp = new T.Mesh(new T.ConeGeometry(0.08, 0.26, 4), M('#e4e8ee')); sp.position.set(x * 0.34, 1.85 + y * 0.34, z * 0.34); sp.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(x, y, z)); weapon.add(sp); }
   }
+  // Mack 2026-12-03: the weapons are a little smaller and have the same black ink edge as the
+  // models (the screen-space outline misses thin parts, so each part gets a slightly larger
+  // black back-face shell).
+  if (wk !== 'lance' && wk !== 'crossbow') weapon.scale.setScalar(0.82);
+  addInk(weapon, wk === 'lance' ? 0.03 : 0.035);
   // glow on the ground while an ability is active
   const aura = new T.Mesh(new T.RingGeometry(2.1, 2.9, 28), new T.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false, side: T.DoubleSide, toneMapped: false }));
   aura.rotation.x = -Math.PI / 2; aura.position.set(0, 0.12, 2.5); aura.scale.set(1, 1.9, 1); aura.visible = false; root.add(aura);
@@ -1816,10 +1835,21 @@ function useAbility(r, a) {
   if (r === player) { Sound.burst(900, 'bandpass', 0.35, 0.6); Sound.beep(1180, 0.12); rumble(0.4, 0.6, 220); powAlert(A.name, A.color); }
 }
 // a cartoon "Pow!" burst with the ability's name when the player fires one (Mack 2026-12-03)
+// Bursts that land within half a second of each other share one burst: the names stack and
+// the burst blends their colours.
+const powBatch = { at: -9, items: [] };
 function powAlert(name, color) {
   const el = $('pow'); if (!el) return;
-  el.style.setProperty('--pc', color);
-  el.querySelector('span').textContent = name.toUpperCase() + '!';
+  const now = performance.now() / 1000;
+  if (now - powBatch.at > 0.5) powBatch.items = [];
+  powBatch.at = now;
+  if (!powBatch.items.some((x) => x.name === name)) powBatch.items.push({ name, color });
+  const items = powBatch.items.slice(-3);
+  el.querySelector('span').innerHTML = items.map((x) => esc(x.name.toUpperCase()) + '!').join('<br>');
+  el.classList.toggle('multi', items.length > 1);
+  const g = el.querySelector('#powG');
+  if (g) g.innerHTML = items.length === 1 ? `<stop offset="0" stop-color="${items[0].color}"/><stop offset="1" stop-color="${items[0].color}"/>`
+    : items.map((x, i) => `<stop offset="${i / (items.length - 1)}" stop-color="${x.color}"/>`).join('');
   el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
 }
 // ---- Boons: triggers queue up during a step and fire at the start of the racer's next one
@@ -1842,7 +1872,7 @@ function boonStep(r) {
   const keys = new Set(B.queue); B.queue.clear();
   const fired = boonFire(B, keys, raceTime, (kind, n) => boonAct(r, kind, n));
   if (!fired.length) return;
-  if (r === player) { for (const f of fired) boonFeed(f); boonFlash(STYLE_COLOURS[fired[0].style] || '#f0b030'); fxBurst(r, STYLE_COLOURS[fired[0].style] || '#f0b030', 0.6); }
+  if (r === player) { for (const f of fired) { boonFeed(f); powAlert(f.name, STYLE_COLOURS[f.style] || '#f0b030'); } boonFlash(STYLE_COLOURS[fired[0].style] || '#f0b030'); fxBurst(r, STYLE_COLOURS[fired[0].style] || '#f0b030', 0.6); }
   else if (nearCam(r, 60)) fxBurst(r, STYLE_COLOURS[fired[0].style] || '#f0b030', 0.5);
 }
 // a coloured glow round the screen edge when one of the player's Boons fires (no text)
@@ -1851,13 +1881,18 @@ function boonFlash(col) {
   el.style.setProperty('--bc', col); el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
 }
 function boonFeed(f) {
-  const box = $('boonFeed'); if (!box) return;
-  const el = document.createElement('div');
-  el.style.setProperty('--bc', STYLE_COLOURS[f.style] || '#f0b030');
-  el.innerHTML = esc(f.name.toUpperCase()) + '<span>' + esc(f.text) + '</span>';
-  box.appendChild(el); while (box.children.length > 3) box.firstChild.remove();
-  setTimeout(() => el.remove(), 2700);
+  alertMsg(f.name, STYLE_COLOURS[f.style] || '#f0b030', f.text);
   Sound.beep(1320, 0.06);
+}
+// short colour-coded text alerts on the left (Mack 2026-12-03): strategy changes, Boons, and
+// the ram, weapon and abilities coming ready
+function alertMsg(text, color, sub) {
+  const box = $('alerts'); if (!box || !text || state !== 'race') return;
+  const el = document.createElement('div');
+  el.style.setProperty('--ac', color || '#ffb070');
+  el.innerHTML = esc(String(text).toUpperCase()) + (sub ? '<span>' + esc(sub) + '</span>' : '');
+  box.appendChild(el); while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => el.remove(), 2700);
 }
 function startRam(r, dir) {
   if (JOUST || r.wrecked || r.finished || r.ramCd > 0 || r.v < 8) return;
@@ -3154,6 +3189,8 @@ function updateStrategyHud() {
     box.classList.toggle('off', !!st && st.side === 'off'); box.classList.toggle('def', !!st && st.side !== 'off');
   }
   box.classList.toggle('pending', next !== null);
+  if (box._cur !== undefined && box._cur !== cur) { const s2 = cur ? STRATEGIES[cur] : null; alertMsg(cur || 'Neutral', !s2 ? '#9fc0e8' : s2.side === 'off' ? '#ff6a4a' : '#7fe0a0'); }
+  box._cur = cur;
 }
 // Ready indicators (Mack 2026-12-02): picture-only pips for the ram, the weapon and the
 // consumable, filling as they recover and flashing when ready, in the colour of their text.
@@ -3163,7 +3200,7 @@ const PIPS = {
   item: { c: '#9fe09a', svg: '<svg viewBox="0 0 24 24"><path d="M9 2h6v2h-1v5l5 9a3 3 0 01-2.6 4H7.6A3 3 0 015 18l5-9V4H9V2z"/></svg>' },
 };
 function pipSet(id, vis, frac, ready, max) {
-  const box = id === 'ram' ? $('ramPip') : $('ready'); let el = box.querySelector('[data-p="' + id + '"]');
+  const box = id === 'wpn' ? $('wpnPip') : $('ramPip'); let el = box.querySelector('[data-p="' + id + '"]');
   if (!el) { el = document.createElement('div'); el.className = 'pip'; el.dataset.p = id; el.style.setProperty('--c', PIPS[id].c); el.innerHTML = PIPS[id].svg; box.appendChild(el); el._was = ready; }
   el.classList.toggle('hidden', !vis);
   el.style.setProperty('--f', Math.round(clamp(frac, 0, 1) * 360) + 'deg');
@@ -3177,6 +3214,10 @@ const pipMax = { ram: 2.6, wpn: 1.4 };
 function updatePips() {
   const p = player;
   pipSet('ram', !JOUST, 1 - p.ramCd / pipMax.ram, p.ramCd <= 0.05 && p.v >= 8);
+  // text alerts when the ram or the weapon finishes recovering
+  if (!JOUST && p._ramCd > 0.05 && p.ramCd <= 0.05) alertMsg('Ram ready', PIPS.ram.c);
+  if ((COMBAT() && !JOUST) && p.weapon !== 'lance' && p._wpnCd > 0.05 && p.wpnCd <= 0.05 && (!ranged(p) || p.javs > 0)) alertMsg(wOf(p).name + ' ready', PIPS.wpn.c);
+  p._ramCd = p.ramCd; p._wpnCd = p.wpnCd;
   const lance = p.weapon === 'lance' || JOUST, show = COMBAT() || JOUST;
   pipMax.wpn = Math.max(pipMax.wpn, p.wpnCd);
   const can = lance ? p.stamina >= 1 : p.wpnCd <= 0.05 && p.stamina >= wOf(p).cost && (!ranged(p) || p.javs > 0);
@@ -3197,7 +3238,7 @@ function updateAbilityHud() {
     const x = list[i];
     const rdy = x.uses > 0 && !(x.t > 0) && !combatOnly(x) && !(player.abAct && player.abAct !== x);
     el.classList.toggle('ready', rdy);
-    if (rdy && el._was === false) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+    if (rdy && el._was === false) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); alertMsg(ABILITIES[x.id].name + ' ready', ABILITIES[x.id].color); }
     el._was = rdy;
     el.classList.toggle('sel', i === player.abSel && list.length > 1); el.classList.toggle('on', x.t > 0); el.classList.toggle('spent', x.t <= 0 && (x.uses <= 0 || combatOnly(x)));
     el.lastChild.textContent = x.uses > 1 ? '×' + x.uses : '';
@@ -3224,11 +3265,7 @@ function updateHUD() {
   const hpBar = (id, v) => { const el = $(id); el.style.width = clamp(v, 0, 100) + '%'; el.style.background = v > 60 ? '#6fbf5a' : v > 30 ? '#e0a526' : '#c0241e'; };
   hpBar('hpChariot', player.hp.chariot); hpBar('hpBeasts', beastHp(player)); hpBar('hpDriver', player.hp.driver);
   $('dmg').classList.toggle('flash', player.hurtFlash > 0);
-  const ramTxt = JOUST ? '' : player.ramCd > 0.05 ? 'RAM ' + player.ramCd.toFixed(1) : 'RAM READY';
-  const wpnTxt = JOUST ? (player.lance > 0.8 ? 'LANCE DOWN' : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE UP') : COMBAT() ? (player.weapon === 'lance' ? (player.clance > 0.8 ? 'LANCE DOWN ' + (player.clDir > 0 ? 'LEFT' : 'RIGHT') : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE: HOLD X / B') : ranged(player) ? (player.javs <= 0 ? 'NO ' + wOf(player).ammoName : wOf(player).ammoName + ' ' + player.javs + (player.wpnCd > 0.05 ? (player.weapon === 'crossbow' ? ' · RELOADING ' : ' · ') + player.wpnCd.toFixed(1) : ' · HOLD TO AIM')) : player.wpnCd > 0.05 ? wOf(player).name.toUpperCase() + ' ' + player.wpnCd.toFixed(1) : player.stamina < wOf(player).cost ? 'WEAPON: NO STAMINA' : wOf(player).name.toUpperCase() + ' READY') : '';
   updateAim();
-  const itemTxt = player.item ? (player.itemUsed ? (player.stimT > 0 ? 'STIMULANT ' + player.stimT.toFixed(1) : '') : ITEMS[player.item].name.toUpperCase() + ' (D-PAD RIGHT)') : '';
-  $('ramReady').textContent = [ramTxt, wpnTxt, itemTxt].filter(Boolean).join(' · ');
   updatePips(); updateAbilityHud(); updateStrategyHud();
   hpBar('hpNerve', 100 - player.strain * 77);
   const lead = st[0];
@@ -3586,5 +3623,5 @@ function simulate({ playerPace = 1, maxTime = 900, sample = 0.1, expert = false,
   return { time: +raceTime.toFixed(1), leadChanges, samples, trace: tr,
     field: order.map((x) => ({ house: x.house, player: x === player, time: x.finished ? +x.finishTime.toFixed(2) : null, wrecked: x.wrecked, hp: [Math.round(x.hp.chariot), Math.round(beastHp(x)), Math.round(x.hp.driver)], hits: x.st.hits, dealt: Math.round(x.st.dealt), kills: x.st.wrecks || 0, deaths: x.st.deaths || 0, passes: x.st.passes, strat: x.strat, ab: x.abs.map((a) => a.id + ':' + a.used).join(' '), boons: x.boon.fired, wrecks: x.st.wrecks || 0, by: Object.fromEntries(Object.entries(x.st.by).map(([k, v]) => [k, Math.round(v)])), strain: +x.strain.toFixed(2) })) };
 }
-return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog, snapCam: () => updateCamera(0, true), set camHook(f) { camHook = f; }, animEvent: (r, k, o) => animEvent(r.anim, k, o), useItem: (r) => useItem(r) };
+return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog, snapCam: () => updateCamera(0, true), set camHook(f) { camHook = f; }, animEvent: (r, k, o) => animEvent(r.anim, k, o), useItem: (r) => useItem(r), pow: (n, c) => powAlert(n, c), alert: (t, c, s) => alertMsg(t, c, s) };
 }
