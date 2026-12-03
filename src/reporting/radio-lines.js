@@ -13,7 +13,7 @@ export const LINES = Object.freeze({
   intro_series: ['This is race {race} of {races} in the {series}.', 'Race {race} of {races} in the {series}, and every point counts from here.', 'We’re at race {race} of {races}. The {series} table is going to look different in a few minutes.', 'The {series}, race {race} of {races}. Some of these teams can’t afford another bad night.'],
   intro_laps: ['{laps} laps tonight, and not a soft one among them.', 'It’s {laps} laps of {venue}. Plenty of time for something to go wrong.', '{laps} laps, Mags. Long enough to get bored, short enough to get killed.'],
   intro_combat: ['Combat rules tonight. Weapons out, rams allowed, and the stewards are looking the other way.', 'It’s a Combat race, folks. Mind your fingers in the front rows.', 'Combat rules, which means Mags is smiling. Never a good sign.'],
-  intro_pure: ['Pure racing tonight, no weapons. Just speed, nerve and the odd elbow.', 'A Pure race, Mags. Clean, they say. We’ll see.', 'No weapons tonight. They’ll have to settle their differences with speed.'],
+  intro_pure: ['Honors racing tonight, no weapons. Just speed, nerve and the odd elbow.', 'An Honors race, Mags. Clean, they say. We’ll see.', 'No weapons tonight. They’ll have to settle their differences with speed.'],
   intro_weather_rain: ['Rain on the track tonight, so the grip is a rumour.', 'It’s wet out there. Expect slides and swearing.'],
   intro_weather_mud: ['Mud, Mags. Ankle deep at the turns.', 'The track is mud tonight. Beasts hate it, crowds love it.'],
   intro_weather_dust: ['The dust is up. Drivers will be racing half blind.', 'Dust storm conditions. Keep your mouth shut and your eyes open.'],

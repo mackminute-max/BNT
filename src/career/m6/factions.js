@@ -25,15 +25,15 @@ const nationName = id => WORLD_CONTENT.profiles.find(p => p.id === id)?.name ?? 
 // quests name when it rewards any format. boon: its signature Endowment.
 const F = (name, job, prefers, banner, boon, extra = {}) => ({name, job, prefers, banner, boon, ...extra});
 export const FACTIONS = Object.freeze({
-  authority: F('Racing Authority', 'The stewards of Vaern. They reward clean Pure racing and honest betting.', {formats: ['Pure'], types: ['Oval', 'Grand Oval', 'Circuit']}, 'Steward’s Laurel', 'stewards-blessing'),
+  authority: F('Racing Authority', 'The stewards of Vaern. They reward Honors racing and honest betting.', {formats: ['Pure'], types: ['Oval', 'Grand Oval', 'Circuit']}, 'Steward’s Laurel', 'stewards-blessing'),
   ring: F('The Bookmakers’ Ring', 'Odds-makers in every city. They reward Combat racing and money on the table.', {formats: ['Combat'], types: ['Short Oval', 'Short Rally', 'Oval']}, 'Gilded Dice', 'house-edge'),
   'house-N1': F('The Six Banners Council', 'Northreach’s six territories, forever arguing. They respect hard Circuit racing.', {kinds: ['Circuit'], questFormats: ['Combat', 'Pure'], types: ['Circuit']}, 'Six Banners', 'banner-charge', {nationId: 'N1'}),
-  'house-N2': F('The Twin Crown Court', 'Frosthall’s royal racing court. They prize disciplined Pure racing on the Oval.', {kinds: ['Oval'], formats: ['Pure'], types: ['Oval', 'Grand Oval']}, 'Twin Crowns', 'crown-discipline', {nationId: 'N2'}),
+  'house-N2': F('The Twin Crown Court', 'Frosthall’s royal racing court. They prize disciplined Honors racing on the Oval.', {kinds: ['Oval'], formats: ['Pure'], types: ['Oval', 'Grand Oval']}, 'Twin Crowns', 'crown-discipline', {nationId: 'N2'}),
   'house-N3': F('The Commonwealth Turf Club', 'Greenvale’s gentlemen breeders. They love long Circuits and well-kept beasts.', {kinds: ['Circuit'], formats: ['Pure'], types: ['Circuit', 'Long Rally']}, 'Green Turf', 'greenvale-stride', {nationId: 'N3'}),
   'house-N4': F('The Forge-Clan Circle', 'Ironhold’s clan chiefs. They want iron, blood and Combat on the Oval.', {kinds: ['Oval'], formats: ['Combat'], types: ['Short Oval', 'Oval']}, 'Anvil and Chain', 'anvil-hide', {nationId: 'N4'}),
   'house-N5': F('The Sundaran League Office', 'The league that runs the Prestige of Prestiges. Only champions on every track impress them.', {kinds: ['Oval', 'Circuit', 'Rally'], questFormats: ['Pure', 'Combat'], types: ['Grand Oval', 'Circuit', 'Long Rally']}, 'Sundaran Sun', 'league-pedigree', {nationId: 'N5'}),
   'house-N6': F('The Grand Moot', 'Karthen’s gathering of hordes. They want long Rallies and Combat.', {kinds: ['Rally'], formats: ['Combat'], types: ['Long Rally', 'Medium Rally']}, 'Horde Standard', 'horde-fury', {nationId: 'N6'}),
-  'house-N7': F('The Velmoran Merchant Syndicate', 'Velmora’s money men. They back tidy Pure racing on the Oval, and they pay well.', {kinds: ['Oval'], formats: ['Pure'], types: ['Oval', 'Short Oval']}, 'Syndicate Seal', 'paid-escort', {nationId: 'N7'}),
+  'house-N7': F('The Velmoran Merchant Syndicate', 'Velmora’s money men. They back tidy Honors racing on the Oval, and they pay well.', {kinds: ['Oval'], formats: ['Pure'], types: ['Oval', 'Short Oval']}, 'Syndicate Seal', 'paid-escort', {nationId: 'N7'}),
   'house-N8': F('The Court of Zaraveth', 'The Zarashi throne’s racing court. They love Rallies across open sand.', {kinds: ['Rally'], questFormats: ['Pure', 'Combat'], types: ['Short Rally', 'Long Rally']}, 'Crown of Sands', 'sandstorm-veil', {nationId: 'N8'}),
 });
 export const FACTION_IDS = Object.freeze(Object.keys(FACTIONS));
