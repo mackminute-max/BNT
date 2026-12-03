@@ -1,6 +1,7 @@
 import {trainAsset,renameAsset} from './stable-care.js';
 import {entryDiscount} from '../renown/effects.js';
 import {seedMastery,masteryCommit,masteryExchange} from '../mastery/career.js';
+import {devGrant} from '../renown/career.js';
 import {NAMING} from '../m5/generation.js';
 import {drawEvent,chooseEvent} from './events.js';
 import {slipStart,liveBet,bonesStart,bonesHold,pitStart,pitMove} from './parlor.js';
@@ -13,7 +14,7 @@ import {initialRenownState,renownAfterSeries,renownBuy,goalAccept,goalDrop} from
 import {SPECIALS} from './specials.js';
 import {buyUpgrade} from './upgrades.js';
 import {layWager} from './gambling.js';
-const PARLOR_COMMANDS={'m6.train':(s,p)=>trainAsset(s,p,wallet(s)),'m6.rename':renameAsset,'m6.eventChoose':chooseEvent,'m6.takeQuest':takeQuest,'m6.dropQuest':dropQuest,'m6.callFavor':callFavor,'m6.buyUpgrade':(s,p)=>buyUpgrade(s,p,wallet(s)),'m6.setBanner':setBanner,'m6.renownBuy':renownBuy,'m6.goalAccept':goalAccept,'m6.goalDrop':goalDrop,'m6.masteryCommit':(s,p)=>masteryCommit(s,p,{addRecruiter}),'m6.masteryExchange':masteryExchange,'m6.layWager':layWager,'m6.denSlip':(s,p)=>slipStart(s,p,nextDenEvent,validateQuote),'m6.denLive':liveBet,'m6.bonesStart':bonesStart,'m6.bonesHold':bonesHold,'m6.pitStart':pitStart,'m6.pitMove':(s,p)=>pitMove(s,p)};
+const PARLOR_COMMANDS={'m6.train':(s,p)=>trainAsset(s,p,wallet(s)),'m6.rename':renameAsset,'m6.eventChoose':chooseEvent,'m6.takeQuest':takeQuest,'m6.dropQuest':dropQuest,'m6.callFavor':callFavor,'m6.buyUpgrade':(s,p)=>buyUpgrade(s,p,wallet(s)),'m6.setBanner':setBanner,'m6.renownBuy':renownBuy,'m6.goalAccept':goalAccept,'m6.goalDrop':goalDrop,'m6.masteryCommit':(s,p)=>masteryCommit(s,p,{addRecruiter}),'m6.masteryExchange':masteryExchange,'m6.devGrant':devGrant,'m6.layWager':layWager,'m6.denSlip':(s,p)=>slipStart(s,p,nextDenEvent,validateQuote),'m6.denLive':liveBet,'m6.bonesStart':bonesStart,'m6.bonesHold':bonesHold,'m6.pitStart':pitStart,'m6.pitMove':(s,p)=>pitMove(s,p)};
 import {rememberPassed,signFromPool} from './signings.js';
 import {applyFace,rivalryAfterSeries} from './rivalry.js';
 import {buildFacility,facilitiesAfterSeries,facilityLevels} from './facilities.js';
