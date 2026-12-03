@@ -62,7 +62,10 @@ export const EMBLEM_IDS = Object.keys(EMBLEM_SHAPES);
 export function makeDriver(who, VC, LM) {
   const A = ANCESTRIES[who.ancestry] || ANCESTRIES.A01, fem = who.sex === 'female';
   const r = seeded(who.seed ?? hashStr(who.ancestry + who.sex + Math.random()));
-  const K = makeKit();
+  // the figure is built in parts so it can move: legs and hips stay put; the torso bends at
+  // the hips; the head turns on the neck; each arm bends at the shoulder and elbow
+  const KL = makeKit(), KT = makeKit(), KH = makeKit(), KU = { [-1]: makeKit(), [1]: makeKit() }, KF = { [-1]: makeKit(), [1]: makeKit() };
+  let K = KL;
   const H = A.h * (fem ? 0.95 : 1), W = A.w * (fem ? 0.88 : 1), Tk = A.t * (fem ? 0.86 : 1), HS = A.head * (fem ? 0.97 : 1);
   const skin = pickR(A.skin, r), hair = A.hair ? pickR(A.hair, r) : '#000', style = pickR(fem ? A.fstyle : A.style, r);
   const leather = pickR(['#5a341c', '#6b4024', '#4a2c18'], r), leather2 = shade(leather, 1.35), metal = A.gold ? '#d8a840' : pickR(['#c9a040', '#a8a8a0', '#b88a3a'], r), dark = '#120c0a';
@@ -104,6 +107,7 @@ export function makeDriver(who, VC, LM) {
   K.add(blob(0.24 * W * (fem ? 1.12 : 1), 0.14 * H, 0.16 * W, 1), A.legs, { at: [0, hip + 0.02 * H, 0], grad: 0.2 });
   if (A.kilt) K.add(lathe([[0.3, 0], [0.27, 0.16], [0.23, 0.36]].map(([a, b]) => [a * W, b * H]), 10), A.under, { at: [0, hip - 0.28 * H, 0], scale: [1, 1, 0.72], grad: 0.25 });
   // torso: chest wide at the shoulders, narrower at the waist
+  K = KT;
   const torsoCol = scaly || A.beak ? skin : A.under;
   K.add(lathe([[0.2, 0], [0.19, 0.12], [0.23, 0.32], [0.25, 0.46], [0.22, 0.58], [0.1, 0.66]].map(([a, b]) => [a, b * H * 1.02]), 10), torsoCol,
     { at: [0, hip + 0.04 * H, 0], scale: [1.22 * W * (fem ? 0.92 : 1), 1, 0.7 * W], grad: 0.25, jit: scaly ? 0.12 : 0.04, under: belly && !A.beak ? belly : undefined, underY: 0 });
@@ -117,7 +121,7 @@ export function makeDriver(who, VC, LM) {
   K.add(new T.TorusGeometry(0.045, 0.014, 4, 8), metal, { at: [0, hip + 0.095 * H, 0.165 * W] });
   for (const sx of [-1, 1]) K.add(new T.BoxGeometry(0.06, 0.62 * H, 0.38 * W), leather, { at: [0, hip + 0.36 * H, 0], rot: [0, 0, sx * 0.55] });
   // the tail of a dragonkin
-  if (A.tail) K.add(horn([[0, hip, -0.12], [0, hip - 0.25, -0.45], [0, 0.12, -0.85], [0.05, 0.05, -1.25]], 0.12, 0.02, 6), skin, { jit: 0.14 });
+  if (A.tail) KL.add(horn([[0, hip, -0.12], [0, hip - 0.25, -0.45], [0, 0.12, -0.85], [0.05, 0.05, -1.25]], 0.12, 0.02, 6), skin, { jit: 0.14 });
   // the tortle shell: integral, domed, with plates
   if (A.shell) {
     K.add(blob(0.36 * W, 0.42 * H, 0.2, 1), A.shell, { at: [0, chest - 0.05 * H, -0.2], facet: 0.08, grad: 0.4, jit: 0.12 });
@@ -126,20 +130,24 @@ export function makeDriver(who, VC, LM) {
   // shoulder studs or pauldrons
   for (const sx of [-1, 1]) K.add(blob(0.075, 0.05, 0.075, 1), metal, { at: [sx * 0.24 * W, sh - 0.01 * H, 0.02], grad: 0.5 });
   // arms reaching to the reins
-  const armR = 0.078 * Tk, upper = 0.3 * H, fore = 0.27 * H;
+  const armR = 0.078 * Tk, upper = 0.3 * H, fore = 0.27 * H, joints = {};
   for (const sx of [-1, 1]) {
+    K = KU[sx];
     const s = new T.Vector3(sx * 0.27 * W, sh - 0.04 * H, 0);
     const e = s.clone().add(new T.Vector3(sx * 0.03, -upper * 0.75, upper * 0.62));
     const hnd = e.clone().add(new T.Vector3(-sx * 0.06 * W, -fore * 0.1, fore * 0.98));
     K.add(horn([s.toArray(), s.clone().lerp(e, 0.5).toArray(), e.toArray()], armR * 1.05, armR * 0.85, 7), A.mantle && !fem ? A.mantle : skin, skinOpts);
     if (A.stripes) for (const t of [0.35, 0.7]) K.add(blob(armR * 1.08, 0.018, armR * 1.08, 0), shade(skin, 0.6), { at: s.clone().lerp(e, t).toArray() });
     if (A.tattoo) K.add(blob(armR * 1.06, 0.06, armR * 1.06, 0), shade(skin, 0.55), { at: s.clone().lerp(e, 0.5).toArray(), jit: 0.3 });
+    joints[sx] = { s, e, h: hnd };
+    K = KF[sx];
     K.add(horn([e.toArray(), e.clone().lerp(hnd, 0.5).toArray(), hnd.toArray()], armR * 0.85, armR * 0.75, 7), skin, skinOpts);
     K.add(horn([e.clone().lerp(hnd, 0.35).toArray(), e.clone().lerp(hnd, 0.85).toArray()], armR * 1.12, armR * 1.05, 7), leather, { grad: 0.3 });
     K.add(blob(0.065 * Tk, 0.065 * Tk, 0.075 * Tk, 1), scaly || A.goblin ? skin : skin, { at: hnd.clone().add(new T.Vector3(0, 0, 0.04)).toArray(), ...skinOpts });
     if (scaly) for (const k of [-1, 0, 1]) K.add(new T.ConeGeometry(0.012, 0.05, 3).rotateX(Math.PI / 2), '#efe2c8', { at: hnd.clone().add(new T.Vector3(k * 0.025, -0.03, 0.11)).toArray() });
   }
   // neck and head
+  K = KH;
   const hc = neck + 0.17 * H * HS * (A.snout || A.beak ? 0.9 : 1);
   K.add(limb(0.075 * Tk * (A.snout ? 1.2 : 1), 0.085 * Tk, 0.12 * H), skin, { at: [0, neck + 0.08 * H, A.snout ? 0.02 : 0], ...skinOpts });
   const hs = 0.17 * HS * Math.min(1.15, Math.sqrt(H) + 0.12);
@@ -217,18 +225,34 @@ export function makeDriver(who, VC, LM) {
   // the earring, a mark of the Sundaran sheet, on most humans and elves
   if ((who.ancestry === 'A01' || A.ears === 'elf' || A.ears === 'goblin') && r() < 0.6) K.add(new T.TorusGeometry(0.025, 0.008, 3, 6), metal, { at: [0.98 * hs, hc - hs * 0.25, 0] });
 
-  const body = K.build(VC);
-  const g = new T.Group(); g.add(body);
+  // assemble the rig: each part's mesh is moved so its joint sits at the group's origin
+  const g = new T.Group();
+  const part = (kit, at) => { const m = kit.build(VC); m.geometry.translate(-at.x, -at.y, -at.z); return m; };
+  const hipP = new T.Vector3(0, hip, 0), neckP = new T.Vector3(0, neck, 0);
+  g.add(KL.build(VC));
+  const torso = new T.Group(); torso.position.copy(hipP); g.add(torso); torso.add(part(KT, hipP));
+  const head = new T.Group(); head.position.copy(neckP).sub(hipP); torso.add(head); head.add(part(KH, neckP));
+  const arms = {};
+  for (const sx of [-1, 1]) {
+    const J = joints[sx], u = new T.Group(), f = new T.Group(), hand = new T.Object3D();
+    u.position.copy(J.s).sub(hipP); torso.add(u); u.add(part(KU[sx], J.s));
+    f.position.copy(J.e).sub(J.s); u.add(f); f.add(part(KF[sx], J.e));
+    hand.position.copy(J.h).sub(J.e).add(new T.Vector3(0, 0, 0.04)); f.add(hand);
+    // joint positions in torso space, and the rest directions of the two bones
+    const S0 = J.s.clone().sub(hipP), E0 = J.e.clone().sub(hipP), H0 = J.h.clone().sub(hipP);
+    arms[sx] = { u, f, hand, S: S0, E: E0, H: H0, a: E0.distanceTo(S0), b: H0.distanceTo(E0), du: E0.clone().sub(S0).normalize(), df: H0.clone().sub(E0).normalize() };
+  }
   // tabard: front panel in place, back panel on a pivot so it can stream behind
   const tex = tabardTexture(P, S, who.emblem || 'wheel');
   const tmat = LM({ map: tex, side: T.DoubleSide });
   const tw = 0.34 * W * (A.shell ? 0.9 : 1), th = 0.72 * H;
   const shapeG = (w, h) => { const sh2 = new T.Shape(); sh2.moveTo(-w * 0.42, 0); sh2.lineTo(w * 0.42, 0); sh2.lineTo(w / 2, -h * 0.85); sh2.lineTo(0, -h); sh2.lineTo(-w / 2, -h * 0.85); sh2.closePath(); const sg = new T.ShapeGeometry(sh2); const uv = sg.attributes.uv, p = sg.attributes.position; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, 1 + p.getY(i) / h); return sg; };
-  const front = new T.Mesh(shapeG(tw, th), tmat); front.position.set(0, sh - 0.02 * H, 0.185 * W + (A.vest ? 0.02 : 0) + (fem ? 0.04 : 0)); front.rotation.x = -0.06; front.castShadow = true; g.add(front);
-  const back = new T.Group(); back.position.set(0, sh - 0.02 * H, A.shell ? -0.42 : -0.185 * W); g.add(back);
+  const front = new T.Mesh(shapeG(tw, th), tmat); front.position.set(0, sh - 0.02 * H - hip, 0.185 * W + (A.vest ? 0.02 : 0) + (fem ? 0.04 : 0)); front.rotation.x = -0.06; front.castShadow = true; torso.add(front);
+  const back = new T.Group(); back.position.set(0, sh - 0.02 * H - hip, A.shell ? -0.42 : -0.185 * W); torso.add(back);
   const bm = new T.Mesh(shapeG(tw, th), tmat); bm.rotation.y = Math.PI; bm.castShadow = true; back.add(bm);
   // the smallest folk stand on a step so they can see over the breastwork
   const step = Math.max(0, (0.85 - H) * 0.9);
   g.userData = { step, height: 2 * H };
-  return { group: g, cape: back, step };
+  const rig = { torso, head, arms, H, W, hip, sh: sh - hip, neck: neck - hip, chest: chest - hip, rest: { torso: torso.position.clone() } };
+  return { group: g, cape: back, step, rig };
 }

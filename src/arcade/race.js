@@ -11,6 +11,8 @@ import {makeRadio} from './radio.js';
 import {LOOKS,LOOK_IDS,TIMES,pickTime,makeRamp,makePost} from './look.js';
 import {makeModels} from './models.js';
 import {makeDriver} from './people.js';
+import {makeAnim,animEvent,poseDriver} from './driver-anim.js';
+import {makeBeastAnim,beastEvent,poseBeast} from './beast-anim.js';
 import {makeBeast as buildBeast} from './beasts.js';
 import {makeChariot} from './chariots.js';
 import {settingFor,buildArch,buildProp,PROPS,FOOT} from './venues.js';
@@ -134,7 +136,9 @@ const WEATHER = {
   'Dust/Wind': { grip: 0.9, vis: 0.45, fatigue: 1.15, recovery: 0.9, rolling: 1.1, dust: 600, sky: ['#9a8562', '#c4aa7e', '#d4b98c'], tint: '#c2a678', sun: 0.7, wind: 0.12 },
   'Extreme Heat': { grip: 0.95, vis: 0.9, fatigue: 1.7, recovery: 0.55, rolling: 1.05, sky: ['#6a94cc', '#dcdcc8', '#fff0c4'], tint: '#f4e2b4', sun: 1.35, heat: true },
 };
-const WX = { ...(WEATHER[opts.weather] || WEATHER.Clear) };
+// the deep hall is indoors (Mack 2026-12-02): no weather there, whatever was picked
+const WEATHER_PICK = SET.cavern ? 'Clear' : opts.weather;
+const WX = { ...(WEATHER[WEATHER_PICK] || WEATHER.Clear) };
 // in the frozen north the rain comes down as snow (same effect on the race)
 const SNOW = !!WX.rain && BIOME_ID === 'frost';
 if (SNOW) Object.assign(WX, { sky: ['#8a96a4', '#b8c2cc', '#dce2e8'], tint: '#dfe6ea', hiss: 0.02, wet: 0.92 });
@@ -387,14 +391,14 @@ function buildWorld() {
   }
   // kerbs in the host's colours
   const kerb = VENUE.banners[0];
-  ribbon({ dA: HALF - 1.1, dB: HALF, yA: 0.05, color: (i) => (i % 2 ? '#e9e0cc' : kerb) });
-  ribbon({ dA: -HALF, dB: -HALF + 1.1, yA: 0.05, color: (i) => (i % 2 ? '#e9e0cc' : kerb) });
+  ribbon({ dA: HALF - 1.1, dB: HALF, yA: 0.05, skip: levelCross, color: (i) => (i % 2 ? '#e9e0cc' : kerb) });
+  ribbon({ dA: -HALF, dB: -HALF + 1.1, yA: 0.05, skip: levelCross, color: (i) => (i % 2 ? '#e9e0cc' : kerb) });
   // walls
   const wallA = new T.Color(VENUE.stone).multiplyScalar(0.85).getStyle(), wallB = new T.Color(VENUE.stone).multiplyScalar(0.75).getStyle();
-  ribbon({ dA: HALF + 0.2, dB: HALF + 0.2, yA: 0, yB: 1.3, step: 4, color: (i) => (i % 2 ? wallA : wallB) });
-  ribbon({ dA: HALF + 0.2, dB: HALF + 1.2, yA: 1.3, step: 4, color: () => wallB });
-  ribbon({ dA: -HALF - 0.2, dB: -HALF - 0.2, yA: 0, yB: 1.5, step: 4, color: (i) => (i % 2 ? wallA : wallB) });
-  ribbon({ dA: -HALF - 0.2, dB: -HALF - 1.4, yA: 1.5, step: 4, color: () => VENUE.stone });
+  ribbon({ dA: HALF + 0.2, dB: HALF + 0.2, yA: 0, yB: 1.3, step: 4, skip: levelCross, color: (i) => (i % 2 ? wallA : wallB) });
+  ribbon({ dA: HALF + 0.2, dB: HALF + 1.2, yA: 1.3, step: 4, skip: levelCross, color: () => wallB });
+  ribbon({ dA: -HALF - 0.2, dB: -HALF - 0.2, yA: 0, yB: 1.5, step: 4, skip: levelCross, color: (i) => (i % 2 ? wallA : wallB) });
+  ribbon({ dA: -HALF - 0.2, dB: -HALF - 1.4, yA: 1.5, step: 4, skip: levelCross, color: () => VENUE.stone });
   if (HILLY) buildEarthworks();
   buildFootbridges();
 
@@ -416,25 +420,54 @@ function buildWorld() {
 const skyFollow = [];
 // The practice yard: a timber barn on the outside of the track, a rail fence round it, hay
 // bales and a water trough. No stands, no crowd.
+// The Practice Track (Mack 2026-12-02): a small dirt training oval at a stable yard, railed
+// inside and out, with the barn, a stable block, a paddock, tack and hay. No crowd.
+const PRACTICE_FARM = { home: 'gv_cottage', barn: 'barn', crops: ['#c8b040', '#6a9a3a', '#b8a860'] };
 function buildPracticeVenue() {
-  const wood = M('#7a5230'), dark = M('#4a3220'), roof = M('#5a3b26'), hay = M('#d8b85a'), out = PATH.outside || -1;
-  // the rail fence: posts every 14 units and two rails along the outside edge
-  for (let s = 0; s < LEN; s += 14) { const p = tp(s), d = out * (HALF + 3.2); const post = box(0.5, 2.2, 0.5, dark); post.position.set(p.x + p.nx * d, 1.1, p.z + p.nz * d); scene.add(post); statics.push(post); }
-  for (const [y, h] of [[0.9, 0.18], [1.6, 0.18]]) ribbon({ dA: out * (HALF + 3.2), dB: out * (HALF + 3.2), yA: y - h, yB: y + h, step: 7, color: () => '#8a6038' });
-  // the barn, with a pitched roof and open doors, a little way from the straight
-  const sMid = PATH.segs[0].s0 + PATH.segs[0].len * 0.5, p = tp(sMid), d = out * (HALF + 40), g = new T.Group();
-  g.position.set(p.x + p.nx * d, 0, p.z + p.nz * d); g.rotation.y = Math.atan2(p.tx, p.tz);
-  const body = box(34, 11, 18, wood); body.position.y = 5.5; g.add(body);
-  for (const sd of [-1, 1]) { const slope = box(20, 0.8, 38, roof); slope.position.set(sd * 8.2, 12.6, 0); slope.rotation.z = sd * -0.52; g.add(slope); }
-  const door = box(10, 8, 0.4, dark); door.position.set(0, 4, -out * 9.1); g.add(door);
-  const cross = box(10.4, 0.5, 0.5, hay); cross.position.set(0, 8.3, -out * 9.3); g.add(cross);
-  scene.add(g); statics.push(g);
-  // hay bales and a trough by the fence
-  for (let i = 0; i < 9; i++) { const s = (i * 83 + 40) % LEN, q = tp(s), dd = out * (HALF + 6 + (i % 3) * 3); if (!clear(s, dd, 12)) continue; const b = box(2.2, 1.4, 1.5, hay); b.position.set(q.x + q.nx * dd, 0.7, q.z + q.nz * dd); b.rotation.y = rand(0, 3); scene.add(b); statics.push(b); }
+  const out = PATH.outside || -1;
+  // white training rails on both sides: posts every 7 units, a top rail and a mid rail
+  const postM = M('#e8e2d2');
+  for (const side of [out, -out]) {
+    const d = side * (HALF + 2.6);
+    for (let s = 0; s < LEN; s += 7) { const p = tp(s); const post = box(0.3, 1.7, 0.3, postM); post.position.set(p.x + p.nx * d, 0.85 + PY(s, d), p.z + p.nz * d); scene.add(post); statics.push(post); }
+    for (const [y, h] of [[0.85, 0.1], [1.55, 0.12]]) ribbon({ dA: d, dB: d, yA: y - h, yB: y + h, step: 5, color: () => '#efe9dc' });
+  }
+  // the yard on the outside of the home straight: barn, stable block facing the track, a paddock
+  const S0 = PATH.segs[0], mid = S0.s0 + S0.len * 0.5, put = (kind, s, d, k = 1, face = out) => {
+    const g = buildArch(kind, VENUE, VC, Math.random); if (!g) return null; const p = tp(s);
+    placeAt(g, s, d, 0); g.rotation.y = Math.atan2(-face * p.nx, -face * p.nz); g.scale.setScalar(k); ground(g, (FOOT[kind] || 7) * 0.5 * k); statics.push(g); return g;
+  };
+  put('barn', mid - 26, out * (HALF + 34), 1.4);
+  put('stable', mid + 16, out * (HALF + 22), 1);
+  put('paddock', mid + 52, out * (HALF + 24), 1);
+  put('stable', mid + 6, out * (HALF + 48), 1, -out);
+  // tack racks, troughs and hay along the yard side of the rail
+  const props = ['tack', 'trough', 'hay', 'hay', 'trough', 'tack', 'hay'];
+  props.forEach((k, i) => { const s = mid - 40 + i * 14, d = out * (HALF + 8 + (i % 2) * 3), g = buildProp(k, VENUE, VC); if (!g) return; placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = rand(-0.3, 0.3) + (k === 'hay' ? rand(0, 6) : 0); statics.push(g); });
+  // the infield: grazing grass with a paddock, hay and a trough
+  const cS = S0.s0 + S0.len * 0.5, inD = -out * (HALF + 30);
+  put('paddock', cS, inD, 1.2, -out);
+  for (let i = 0; i < 5; i++) { const g = buildProp(i % 2 ? 'trough' : 'hay', VENUE, VC); if (!g) continue; placeAt(g, cS + rand(-40, 40), -out * (HALF + rand(12, 22)), 0); ground(g, 1); g.rotation.y = rand(0, 6); statics.push(g); }
 }
 // a stretch of road carried on a bridge (an overpass): no verge or bank under it
 const BRIDGES = PATH.segs ? PATH.segs.filter((g) => g.bridge) : [];
 function onBridge(s) { if (!BRIDGES.length) return false; const q = PATH.closed ? ((s % LEN) + LEN) % LEN : s; return BRIDGES.some((g) => q >= g.s0 - 2 && q < g.s0 + g.len + 2); }
+// a level crossing: another stretch of road crosses this one on the flat (neither is a
+// bridge). Walls and kerbs are left out there so they don't run across the other road.
+const crossCache = new Map();
+function levelCross(s) {
+  const q = PATH.closed ? ((s % LEN) + LEN) % LEN : s, key = Math.round(q);
+  if (crossCache.has(key)) return crossCache.get(key);
+  let hit = false;
+  if (!JOUST && !ARENA && !onBridge(q)) {
+    const p = tp(s), S = PATH.samples;
+    for (let i = 0; i < S.length; i += 2) {
+      const si = i * 2; let ds = Math.abs(si - q); if (PATH.closed) ds = Math.min(ds, LEN - ds);
+      if (ds > 60 && Math.hypot(S[i] - p.x, S[i + 1] - p.z) < HALF + 3.5 && !onBridge(si)) { hit = true; break; }
+    }
+  }
+  crossCache.set(key, hit); return hit;
+}
 // On a track with heights the road sits on an embankment: earth sides run down from the
 // verges to below the ground, so no gap shows under a raised or banked edge. Bridges get
 // a deck, rails and stone piers instead.
@@ -832,6 +865,29 @@ function buildStreet() {
     }
   }
 }
+// Rural courses (Mack 2026-12-02): planted fields beside the track, and every so often a
+// farmstead (house, barn, hay and a paddock) set back from it.
+function farmPiece(kind, s, d, side, extra) {
+  const g = buildArch(kind, extra ? { ...VENUE, ...extra } : VENUE, VC, Math.random); if (!g) return null;
+  const p = tp(s); placeAt(g, s, d, 0); g.rotation.y = Math.atan2(-side * p.nx, -side * p.nz); ground(g, (FOOT[kind] || 7) * 0.5); statics.push(g); return g;
+}
+function buildFarms() {
+  const F = SET.farm || (PRACTICE ? PRACTICE_FARM : null); if (!F || ARENA || JOUST) return;
+  for (const side of [-1, 1]) {
+    let s = rand(0, 40), n = 0;
+    while (s < LEN) {
+      const stead = n % 3 === 1, foot = stead ? 26 : 24, d = side * (HALF + (stead ? 46 : 28) + rand(0, 14));
+      s += foot;
+      if (standRanges.some(([a, b]) => s > a - foot && s < b + foot) || !clear(s, d, HALF + foot * 0.8)) { s += 10; continue; }
+      if (stead) {
+        farmPiece(F.home, s - 12, d, side); farmPiece(F.barn || 'barn', s + 12, d + side * 4, side);
+        farmPiece('paddock', s, side * (Math.abs(d) - 16), side);
+        for (let k = 0; k < 3; k++) { const h = buildProp('hay', VENUE, VC); if (h) { placeAt(h, s + rand(-18, 18), d + side * rand(10, 18), 0); ground(h, 1); h.rotation.y = rand(0, 6); statics.push(h); } }
+      } else farmPiece('field', s, d, side, { crop: pick(F.crops) });
+      s += foot + rand(4, 16); n++;
+    }
+  }
+}
 // The settings that need more than buildings: the docks and the sea coast get piers and
 // ships on the water; the deep hall gets a rock roof, hanging stone and lava channels.
 function buildSpecial() {
@@ -874,7 +930,7 @@ function buildScenery() {
   }
   // landmarks of the host culture
   const kinds = SET.marks || CULTURE[BIOME_ID] || CULTURE.plains;
-  buildStreet(); buildSpecial();
+  buildStreet(); buildFarms(); buildSpecial();
   const nMarks = Math.max(3, Math.round(LEN / 450));
   for (let i = 0, tries = 0; i < nMarks && tries < 60; tries++) {
     const s = (i + 0.5) / nMarks * LEN + rand(-40, 40), side = PATH.closed ? PATH.outside : (Math.random() < 0.5 ? -1 : 1);
@@ -1034,13 +1090,16 @@ function makeTurnout(colors, speciesId, o = {}) {
   const wood = M('#6b4526'), metal = M('#9da1a8');
   // chariot and driver
   const wheels = makeChariot(o.chariot || 'basic', P, S, lean, VC);
-  const dv = makeDriver({ ancestry: o.ancestry || 'A01', sex: o.sex || 'male', P, S, emblem: o.emblem }, VC, LM), driver = dv.group, cape = dv.cape;
+  const dv = makeDriver({ ancestry: o.ancestry || 'A01', sex: o.sex || 'male', P, S, emblem: o.emblem }, VC, LM), driver = dv.group, cape = dv.cape, rig = dv.rig;
   driver.position.set(0, 0.86 + dv.step, -0.1); lean.add(driver);
+  const driverBase = driver.position.clone();
+  // handedness (Mack 2026-11-30): the weapon in the primary hand, reins and whip in the other
+  const ps = o.hand === 'left' ? 1 : -1, os = -ps;
   if (dv.step > 0.05) { const st = new T.Mesh(new T.BoxGeometry(0.9, dv.step, 0.8), M('#5a3a24')); st.position.set(0, 0.86 + dv.step / 2, -0.1); st.castShadow = true; lean.add(st); }
   // weapon in the driver's hand, held upright until it is swung (Combat races only):
   // the flail-mace by default, or a lance, sword or javelin
   const wk = JOUST ? 'lance' : (o.weapon || 'mace');
-  const weapon = new T.Group(); weapon.position.set(0, Math.max(0.9, driver.userData.height * 0.62), 0.25); driver.add(weapon);
+  const weapon = new T.Group(); weapon.position.set(ps * 0.3, Math.max(0.9, driver.userData.height * 0.62), 0.25); driver.add(weapon);
   weapon.rotation.z = -0.25; weapon.visible = COMBAT() || JOUST;
   if (wk === 'lance') {
     // a lance with a hand guard and a pennant in the stable's colours (the Combat lance is shorter)
@@ -1056,6 +1115,19 @@ function makeTurnout(colors, speciesId, o = {}) {
   } else if (wk === 'javelin') {
     const sh = new T.Mesh(new T.CylinderGeometry(0.035, 0.05, 2.3, 5), M('#c8b48a')); sh.geometry.translate(0, 0.9, 0); weapon.add(sh);
     const jt = new T.Mesh(new T.ConeGeometry(0.09, 0.45, 5), M('#9da1a8')); jt.position.y = 2.25; weapon.add(jt);
+  } else if (wk === 'crossbow') {
+    // built along +y (the way it shoots): a stock, the bow (prod) across the front, the string and a bolt
+    const stock = box(0.1, 1.15, 0.13, M('#5a3a22')); stock.geometry.translate(0, 0.38, 0); weapon.add(stock);
+    const butt = box(0.13, 0.32, 0.2, M('#4a3020')); butt.position.set(0, -0.12, -0.04); weapon.add(butt);
+    for (const sx of [-1, 1]) {
+      const limb = box(0.6, 0.06, 0.07, M('#3a2a1a')); limb.geometry.translate(sx * 0.3, 0, 0); limb.position.set(0, 0.86, 0.02); limb.rotation.z = -sx * 0.22; weapon.add(limb);
+      const str = box(0.62, 0.015, 0.015, M('#e8e0c8')); str.geometry.translate(sx * 0.31, 0, 0); str.position.set(0, 0.62, 0.03); str.rotation.z = sx * 0.38; weapon.add(str);
+    }
+    const stirrup = new T.Mesh(new T.TorusGeometry(0.11, 0.025, 4, 8), M('#9da1a8')); stirrup.position.y = 1.02; weapon.add(stirrup);
+    const bolt = new T.Group(); weapon.add(bolt); weapon.userData.bolt = bolt;
+    weapon.scale.setScalar(0.8);
+    const shaft = box(0.03, 0.62, 0.03, M('#c8b48a')); shaft.geometry.translate(0, 0.31, 0); shaft.position.set(0, 0.6, 0.09); bolt.add(shaft);
+    const head = new T.Mesh(new T.ConeGeometry(0.045, 0.14, 4), M('#9da1a8')); head.position.set(0, 1.28, 0.09); bolt.add(head);
   } else {
     const haft = box(0.08, 1.7, 0.08, M('#4a3020')); haft.geometry.translate(0, 0.85, 0); weapon.add(haft);
     const spikes = new T.Mesh(new T.IcosahedronGeometry(0.22, 0), M('#9da1a8')); spikes.position.y = 1.8; weapon.add(spikes);
@@ -1068,18 +1140,30 @@ function makeTurnout(colors, speciesId, o = {}) {
   const coat = o.coat ?? Math.floor(Math.random() * 3);
   for (const sx of [-1, 1]) {
     const b = buildBeast(SPECIES[speciesId] ? speciesId : 'B01', coat, P, S, VC);
+    b.anim = makeBeastAnim(sx > 0 ? 1 : 0); b.sx = sx;
     b.group.position.set(sx * 0.82, 0, 4.85); root.add(b.group); beasts.push(b);
   }
   // reins
   // two reins to each beast, from the driver's hands to the bit rings on its bridle
-  const hands = [-1, 1].map((sx) => { const h = new T.Object3D(); h.position.set(sx * 0.24, driver.userData.height * 0.56, 0.38); driver.add(h); return h; });
+  // (both pairs are gathered in the off hand)
+  const hands = [rig.arms[os].hand, rig.arms[os].hand];
+  // the whip in the off hand: a stock and a lash that cracks out over the beasts' backs
+  const whip = new T.Mesh(new T.CylinderGeometry(0.025, 0.04, 0.7, 5), M('#3a2416')); whip.geometry.translate(0, 0.3, 0); driver.add(whip);
+  const lashG = new T.BufferGeometry(); lashG.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(10 * 3), 3));
+  const lash = new T.Line(lashG, new T.LineBasicMaterial({ color: '#1e140c' })); lash.frustumCulled = false; driver.add(lash);
+  // props for the consumables, held in the primary hand: a flask and a mallet
+  const flask = new T.Group(), flaskM = M('#c0241e');
+  flask.add(new T.Mesh(new T.IcosahedronGeometry(0.11, 0), flaskM)); const neckM = new T.Mesh(new T.CylinderGeometry(0.035, 0.045, 0.12, 5), M('#d8d0b8')); neckM.position.y = 0.13; flask.add(neckM);
+  flask.visible = false; rig.arms[ps].hand.add(flask);
+  const hammer = new T.Group(); const hh = box(0.05, 0.55, 0.05, M('#6b4526')); hh.position.y = 0.18; hammer.add(hh); const hd = box(0.24, 0.12, 0.12, M('#7a7e86')); hd.position.y = 0.44; hammer.add(hd);
+  hammer.visible = false; rig.arms[ps].hand.add(hammer);
   const reinG = new T.BufferGeometry(); reinG.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(24), 3));
   const reins = new T.LineSegments(reinG, new T.LineBasicMaterial({ color: '#2a1a10' })); root.add(reins);
   // blob shadow
   const sh = new T.Mesh(new T.CircleGeometry(1, 12), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.32, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; sh.scale.set(1.9, 4.2, 1); sh.position.set(0, 0.07, 2.4); root.add(sh); blobs.push(sh); sh.material.opacity = LOOKS[settings.look].blob;
   root.traverse((o) => { if (o.isMesh && o !== sh && o !== aura) o.castShadow = true; });
-  return { root, lean, wheels, beasts, driver, cape, reins, weapon, aura, hands };
+  return { root, lean, wheels, beasts, driver, cape, reins, weapon, aura, hands, rig, whip, lash, flask, flaskM, hammer, driverBase, ps };
 }
 
 // ---------------------------------------------------------------- particles
@@ -1370,8 +1454,9 @@ function makeRacer(o) {
   r.nerve = clamp(o.nerve ?? 50, 0, 100); r.stress = 0; r.strain = 0;
   r.strat = null; r.stratNext = null; r.stratAt = 0; r.stratCd = 0; r.coachT = rand(4, 9); r.mods = strategyMods(null);
   r.lance = 0; r.lanceHit = false;
-  r.item = ITEMS[o.item] ? o.item : null; r.itemUsed = false; r.stimT = 0; r.weapon = WEAPONS[o.weapon] ? o.weapon : 'mace'; r.javs = JAV_COUNT; r.javAim = 0;
+  r.item = ITEMS[o.item] ? o.item : null; r.itemUsed = false; r.stimT = 0; r.weapon = WEAPONS[o.weapon] ? o.weapon : 'mace'; r.javs = ammoOf(r.weapon); r.javAim = 0;
   r.st = { hits: 0, dealt: 0, taken: 0, passes: 0, top: 0, abilities: 0, by: {} };
+  r.hand = o.hand === 'left' ? 'left' : 'right'; r.anim = makeAnim(r.hand); r.inp = {};
   r.model = makeTurnout(o.colors, o.species, o);
   scene.add(r.model.root);
   return r;
@@ -1525,7 +1610,7 @@ function aiTail(r, steer, throttle, brake, whip, kA, lastLap) {
       if (go) { ability = a; break; }
     }
   }
-  const item = !!r.item && !r.itemUsed && (r.item === 'potion' ? r.hp.driver < 50 : r.item === 'salve' ? Math.min(...r.hp.beasts) < 50 : lastLap && r.v > 10 && kA === 0);
+  const item = !!r.item && !r.itemUsed && (r.item === 'potion' ? r.hp.driver < 50 : r.item === 'salve' ? Math.min(...r.hp.beasts) < 50 : r.item === 'repair' ? r.hp.chariot < 50 : lastLap && r.v > 10 && kA === 0);
   return { item, steer, throttle, brake, whip, ramLeft, ramRight, wpnLeft, wpnRight, ability, strategy, lance, holdL, holdR };
 }
 // where o is as seen from r: f ahead along r's heading, l to r's left. On a track that is
@@ -1566,6 +1651,13 @@ function hurt(r, part, amount, side, src) {
   r.stress = Math.min(100, r.stress + amount * 2.2 * r.mods.strain);
   r.st.taken += amount;
   fxHurt(r, part, amount, side);
+  if (amount > 0.8) {
+    // the beasts: the one struck bucks, stumbles or staggers; the other flinches. A blow to
+    // the chariot or driver makes both flinch.
+    const struckI = part === 'beasts' ? (side === undefined ? Math.floor(Math.random() * 2) : side > 0 ? 0 : 1) : -1;
+    r.model.beasts.forEach((b, i) => beastEvent(b.anim, 'hit', { struck: i === struckI, k: amount / 10, side: side ?? 0 }));
+  }
+  if (amount > 0.8) animEvent(r.anim, 'hit', { side: src === 'wall' ? 0 : side ?? 0, k: amount / 10, wall: src === 'wall' || src === 'debris' });
   if (part === 'chariot') r.hp.chariot = Math.max(0, r.hp.chariot - amount);
   else if (part === 'driver') r.hp.driver = Math.max(0, r.hp.driver - amount);
   else {
@@ -1585,6 +1677,12 @@ function wreck(r) {
   const by = r.lastHitBy && raceTime - r.lastHitAt < (ARENA ? 8 : 4) && !r.lastHitBy.wrecked ? r.lastHitBy : null;
   if (by) { by.st.wrecks = (by.st.wrecks || 0) + 1; boonQ(by, 'wreck'); }
   r.killedBy = by; if (ARENA && by === player) big('KILL!', 1100);
+  // the driver is thrown out when the wreck takes them, or sometimes anyway; those close by flinch
+  r.thrownT = r.hp.driver <= 5 || Math.random() < 0.3 ? 0 : null;
+  for (const o of racers) if (o !== r && !o.wrecked && o.wx !== undefined && r.wx !== undefined && Math.hypot(o.wx - r.wx, o.wz - r.wz) < 35) { animEvent(o.anim, 'shock'); o.anim.shock.who = r; const sd = Math.sign(rel(o, r).l) || 1; o.model.beasts.forEach((b) => beastEvent(b.anim, 'shy', { side: sd })); }
+  // the wrecked turnout's beasts: about half stagger back up
+  r.model.beasts.forEach((b) => { b.anim.stand = Math.random() < 0.45; b.anim.ev = []; });
+  if (by && COMBAT()) by.anim.pend = { kind: 'roar', who: r, at: raceTime + 0.3 };
   for (const o of racers) if (o !== r) boonQ(o, 'anyWreck');
   r.v = 0; r.whip = false; r.ramT = 0; r.wpnT = 0;
   wrecks.push(r);
@@ -1622,6 +1720,8 @@ function cheer(strength, r, ooh) {
 }
 function onHit(att, def, kind, dmg) {
   def.lastHitBy = att; def.lastHitAt = raceTime;
+  // the struck driver may shake a fist at the one who did it, once the blow has landed
+  if (!JOUST && Math.random() < (COMBAT() ? 0.45 : 0.3)) def.anim.pend = { kind: 'fist', who: att, at: raceTime + 0.55 };
   boonQ(att, 'hit'); if (dmg > 9) boonQ(att, 'crit');
   const mine = att === player || def === player, big = dmg > 9;
   if (mine) radio.say(kind === 'ram' ? 'ram_hit' : att === player ? 'attack_player_hit' : 'attack_on_player', tok(att, def), raceTime, 2);
@@ -1646,6 +1746,11 @@ function watchOrder(dt) {
       if (was <= i || was < 0) continue;
       const b = order[i + 1]; if (!b || lastOrder.indexOf(b) > was) continue;
       a.st.passes++; boonQ(a, 'overtake'); boonQ(b, 'overtaken');
+      // a word with the one just passed: a beckon or a fist in Combat, a salute in clean racing
+      if (Math.abs(gap(b.s, a.s)) < 18 && !a.anim.pend) {
+        a.anim.pend = { kind: COMBAT() ? pick(['beckon', 'fist']) : 'salute', who: b, at: raceTime + 0.4 };
+        if (COMBAT() && !b.anim.pend && Math.random() < 0.4) b.anim.pend = { kind: 'fist', who: a, at: raceTime + 0.9 };
+      }
       if (i === 0 && !finishOrder.length) { boonQ(a, 'lead'); leadChanges++; radio.say(a === player ? 'lead_player' : 'lead', tok(a, b), raceTime, a === player ? 3 : 2); cheer(a === player ? 0.6 : 0.3, a); }
       else if (a === player) radio.say('overtake_player', tok(a, b), raceTime, 2);
       else if (b === player) radio.say('overtake_on_player', tok(a, b), raceTime, 2);
@@ -1701,6 +1806,7 @@ function useAbility(r, a) {
   if (A.amount) { r.stamina = Math.min(100, r.stamina + v); a.t = a.max = 1.2; } // instant, with a short glow
   else a.t = a.max = v;
   r.abAct = a;
+  animEvent(r.anim, 'ability', { force: true });
   boonQ(r, 'ability');
   fxBurst(r, A.color);
   r.st.abilities++;
@@ -1727,8 +1833,13 @@ function boonStep(r) {
   const keys = new Set(B.queue); B.queue.clear();
   const fired = boonFire(B, keys, raceTime, (kind, n) => boonAct(r, kind, n));
   if (!fired.length) return;
-  if (r === player) for (const f of fired) boonFeed(f);
+  if (r === player) { for (const f of fired) boonFeed(f); boonFlash(STYLE_COLOURS[fired[0].style] || '#f0b030'); fxBurst(r, STYLE_COLOURS[fired[0].style] || '#f0b030', 0.6); }
   else if (nearCam(r, 60)) fxBurst(r, STYLE_COLOURS[fired[0].style] || '#f0b030', 0.5);
+}
+// a coloured glow round the screen edge when one of the player's Boons fires (no text)
+function boonFlash(col) {
+  const el = $('boonFlash'); if (!el) return;
+  el.style.setProperty('--bc', col); el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
 }
 function boonFeed(f) {
   const box = $('boonFeed'); if (!box) return;
@@ -1742,6 +1853,8 @@ function boonFeed(f) {
 function startRam(r, dir) {
   if (JOUST || r.wrecked || r.finished || r.ramCd > 0 || r.v < 8) return;
   r.ramT = 0.38; r.ramDir = dir; r.ramCd = r === player ? 2.6 : rand(2.6, 4.5); r.ramHit = false;
+  // whoever is about to take it braces
+  for (const o of racers) { if (o === r || o.wrecked) continue; const q = rel(r, o); if (q.l * dir > 0.5 && Math.abs(q.l) < 7 && Math.abs(q.f) < 7) animEvent(o.anim, 'brace'); }
   if (r === player) Sound.burst(300, 'lowpass', 0.25, 0.5);
 }
 // weapon strike: a short swing at whoever is alongside on that side
@@ -1753,13 +1866,21 @@ const ITEMS = {
   potion: { name: 'Healing Potion', text: 'heals the driver 50%' },
   salve: { name: 'Animal Salve', text: 'heals the most injured beast 50%' },
   stimulant: { name: 'Stimulant', text: '+20% speed for 4 s', dur: 4 },
+  repair: { name: 'Repair Kit', text: 'mends the chariot 50%' },
 };
+// how each one is used (Mack 2026-11-30): drunk by the driver, thrown at the beasts, or
+// hammered into the chariot, each with a small glow on what it mends
+const ITEM_USE = { potion: ['drink', '#e04848'], stimulant: ['drink', '#f0c040'], salve: ['throw', '#58d878'], repair: ['hammer', '#ffb040'] };
 function useItem(r) {
   if (!r.item || r.itemUsed || r.wrecked || r.finished) return false;
   r.itemUsed = true;
   if (r.item === 'potion') r.hp.driver = Math.min(100, r.hp.driver + 50);
-  else if (r.item === 'salve') { let k = 0; r.hp.beasts.forEach((b, i) => { if (b < r.hp.beasts[k]) k = i; }); r.hp.beasts[k] = Math.min(100, r.hp.beasts[k] + 50); }
+  else if (r.item === 'salve') { let k = 0; r.hp.beasts.forEach((b, i) => { if (b < r.hp.beasts[k]) k = i; }); r.hp.beasts[k] = Math.min(100, r.hp.beasts[k] + 50); r.anim.itemBeast = k; }
   else if (r.item === 'stimulant') r.stimT = ITEMS.stimulant.dur;
+  else if (r.item === 'repair') r.hp.chariot = Math.min(100, r.hp.chariot + 50);
+  const [use, col] = ITEM_USE[r.item];
+  animEvent(r.anim, use); r.model.flaskM.color.set(col); r.anim.itemCol = col;
+  if (use === 'drink') itemGlow(r, 'driver', col, 0.6);
   if (r === player) { toast(ITEMS[r.item].name.toUpperCase() + ': ' + ITEMS[r.item].text); Sound.burst(900, 'bandpass', 0.25, 0.5); }
   return true;
 }
@@ -1772,9 +1893,15 @@ const WEAPONS = {
   mace: { name: 'Mace', dmg: 6.5, reach: 1.5, side: 5.5, cost: 10, sp: 0.05 },
   lance: { name: 'Lance', dmg: 5.5, reach: 2.6, side: 3.6, cost: 12, sp: 0, held: true },
   sword: { name: 'Sword', dmg: 7.5, reach: 0.7, side: 4.4, cost: 8, sp: 0, rear: { driver: 1, beasts: 0, chariot: 0 }, front: { driver: 0, beasts: 1, chariot: 0 } },
-  javelin: { name: 'Javelins', dmg: 13.5, cost: 5, split: { driver: 0.5, beasts: 0.5, chariot: 0 } },
+  javelin: { name: 'Javelins', dmg: 13.5, cost: 5, split: { driver: 0.5, beasts: 0.5, chariot: 0 }, range: 15, ammo: 5, ammoName: 'JAVELINS', falloff: 0.01, flight: 0.28, cd: 1.0 },
+  // Mack 2026-12-02: the crossbow reaches further than the javelin but hits for less. One bolt is
+  // loaded at a time and the driver winds it back between shots (its cooldown).
+  crossbow: { name: 'Crossbow', dmg: 8.5, cost: 4, split: { driver: 0.5, beasts: 0.5, chariot: 0 }, range: 26, ammo: 10, ammoName: 'BOLTS', falloff: 0.006, flight: 0.2, cd: 1.7 },
 };
-const JAV_RANGE = 15, JAV_SEE = 40, JAV_COUNT = 5;
+const JAV_SEE = 40;
+// ranged weapons (javelins and the crossbow) are aimed while held and loosed on release
+const ranged = (r) => !!WEAPONS[r.weapon]?.range;
+const ammoOf = (w) => WEAPONS[w]?.ammo || 0;
 const wOf = (r) => WEAPONS[r.weapon] || WEAPONS.mace;
 // Each turnout has two hit boxes along the track, measured from the chariot axle:
 // the rear box holds the chariot and driver, the front box the pole and beasts.
@@ -1808,8 +1935,12 @@ function stepLance(r, inp, dt) {
 // the Combat lance: lowered to one side while X (left) or B (right) is held. Changing sides
 // raises it first. The tip strikes the first rival it meets (each one no more than once a
 // second), then is knocked back up; it also glances off walls.
+// Mack 2026-11-30: a strike across the body (to the off-hand side) reaches less far than one
+// on the primary side: 70% for the mace and sword, 85% for the lance
+const primarySide = (r) => (r.hand === 'left' ? 1 : -1);
+const crossReach = (r, dir) => (dir === primarySide(r) ? 1 : r.weapon === 'lance' ? 0.85 : 0.7);
 function lanceTip(r) {
-  const side = r.clDir || 1, fwd = 0.25 + Math.cos(CL_ANGLE) * COMBAT_LANCE_LEN, lat = side * (0.6 + Math.sin(CL_ANGLE) * COMBAT_LANCE_LEN);
+  const side = r.clDir || 1, fwd = 0.25 + Math.cos(CL_ANGLE) * COMBAT_LANCE_LEN, lat = side * (0.6 + Math.sin(CL_ANGLE) * COMBAT_LANCE_LEN * crossReach(r, side));
   return { x: r.wx + r.dx * fwd + r.dz * lat, z: r.wz + r.dz * fwd - r.dx * lat, fwd, lat };
 }
 function stepCombatLance(r, inp, dt) {
@@ -1852,7 +1983,7 @@ function landLance(att, def, zone) {
   if (att === player || def === player) { Sound.thump(0.9); Sound.burst(2400, 'highpass', 0.1, 0.7); rumble(0.8, 0.6, 200); shake = Math.max(shake, def === player ? 0.9 : 0.4); }
 }
 function startStrike(r, dir) {
-  if (r.weapon === 'javelin') { if (r.ai) throwJav(r, dir); return; } // a player's throw is made on release
+  if (ranged(r)) { if (r.ai) throwJav(r, dir); return; } // a player's throw or shot is made on release
   if (r.weapon === 'lance' && !JOUST) return; // the Combat lance is held, not swung
   if (!COMBAT() || JOUST || r.wrecked || r.finished || r.wpnCd > 0 || r.wpnT > 0 || r.stamina < wOf(r).cost) return;
   r.wpnT = WPN_SWING; r.wpnDir = dir; r.wpnHit = false; r.wpnCd = JOUST ? 1.2 : r === player ? 1.4 : rand(1.6, 2.8);
@@ -1871,17 +2002,17 @@ function strikeTarget(r, dir) {
     }
     return null;
   }
-  const W = wOf(r);
-  if (r.weapon === 'javelin') { const j = javTarget(r, dir); return j && j.dist <= JAV_RANGE ? j.o : null; }
+  const W = wOf(r), xk = crossReach(r, dir);
+  if (ranged(r)) { const j = javTarget(r, dir); return j && j.dist <= W.range ? j.o : null; }
   let best = null, bd = 99;
   for (const o of racers) {
     if (o === r || o.wrecked || o.finished) continue;
     const q = rel(r, o), ds = q.f, side = q.l * dir;
-    if (ds > -(ZONE.front[1] + W.reach) && ds < -ZONE.rear[0] + W.reach && side > 0.8 && side < W.side && side < bd) { best = o; bd = side; }
+    if (ds > -(ZONE.front[1] + W.reach * xk) && ds < -ZONE.rear[0] + W.reach * xk && side > 0.8 && side < W.side * xk && side < bd) { best = o; bd = side; }
   }
   return best;
 }
-// the closest rival on one side (javelins), and how far off they are
+// the closest rival on one side (javelins and crossbow), and how far off they are
 function javTarget(r, dir) {
   let best = null, bd = JAV_SEE;
   for (const o of racers) {
@@ -1902,28 +2033,32 @@ function updateAim() {
   const j = player && player.javAim && !player.wrecked && player.javs > 0 ? javTarget(player, player.javAim) : null;
   if (!j) { if (aimMark) aimMark.visible = false; return; }
   if (!aimMark) { aimMark = new T.Mesh(new T.RingGeometry(1.1, 1.5, 20), new T.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthTest: false, side: T.DoubleSide, toneMapped: false })); aimMark.rotation.x = -Math.PI / 2; aimMark.renderOrder = 99; scene.add(aimMark); }
-  aimMark.visible = true; aimMark.position.set(j.o.wx, 0.4 + (j.o.wy || 0), j.o.wz); aimMark.material.color.set(j.dist <= JAV_RANGE ? '#40e060' : '#ff3030'); aimMark.scale.setScalar(1 + 0.12 * Math.sin(raceTime * 12));
+  aimMark.visible = true; aimMark.position.set(j.o.wx, 0.4 + (j.o.wy || 0), j.o.wz); aimMark.material.color.set(j.dist <= wOf(player).range ? '#40e060' : '#ff3030'); aimMark.scale.setScalar(1 + 0.12 * Math.sin(raceTime * 12));
 }
 function throwJav(r, dir) {
-  if (!COMBAT() || JOUST || r.wrecked || r.finished || r.javs <= 0 || r.wpnCd > 0 || r.stamina < WEAPONS.javelin.cost) return;
+  const W = wOf(r);
+  if (!COMBAT() || JOUST || r.wrecked || r.finished || r.javs <= 0 || r.wpnCd > 0 || r.stamina < W.cost) return;
   const j = javTarget(r, dir);
-  if (!j || j.dist > JAV_RANGE) return;
-  r.javs--; r.stamina -= WEAPONS.javelin.cost; r.wpnCd = r === player ? 1.0 : rand(1.4, 2.4); r.wpnT = WPN_SWING; r.wpnDir = dir;
+  if (!j || j.dist > W.range) return;
+  const bow = r.weapon === 'crossbow';
+  r.javs--; r.stamina -= W.cost; r.wpnCd = r === player ? W.cd : W.cd + rand(0.4, 1.4); r.wpnT = WPN_SWING; r.wpnDir = dir;
   const wild = r.slide > 1 || (!ARENA && Math.abs(r.a) > 0.3);
-  const chance = clamp(0.95 - Math.max(0, r.v - 10) * 0.012 - (wild ? 0.3 : 0) - j.dist * 0.01 + (r.combat - 50) * 0.002, 0.12, 0.95);
+  const chance = clamp(0.95 - Math.max(0, r.v - 10) * 0.012 - (wild ? 0.3 : 0) - j.dist * W.falloff + (r.combat - 50) * 0.002, 0.12, 0.95);
   const hit = Math.random() < chance;
-  if (r === player) Sound.burst(1800, 'bandpass', 0.16, 0.4);
-  JAVS.push({ from: r, to: j.o, t: 0, hit, off: rand(-2, 2) });
-  if (hit) landBlow(r, j.o, dir, WEAPONS.javelin, 0);
+  if (r === player) { if (bow) { Sound.thump(0.25); Sound.burst(2600, 'highpass', 0.05, 0.5); } else Sound.burst(1800, 'bandpass', 0.16, 0.4); }
+  JAVS.push({ from: r, to: j.o, t: 0, hit, off: rand(-2, 2), bolt: bow, dur: W.flight });
+  r.anim.throwT = 0; r.anim.throwSide = dir; r.anim.reload = bow && r.javs > 0 ? 0 : null;
+  if (!hit) { animEvent(j.o.anim, 'duck'); const sd = Math.sign(rel(j.o, r).l) || 1; j.o.model.beasts.forEach((b) => beastEvent(b.anim, 'shy', { side: sd, k: 0.5 })); }
+  if (hit) landBlow(r, j.o, dir, W, 0);
 }
 function stepJavs(dt) {
   for (let i = JAVS.length - 1; i >= 0; i--) {
     const q = JAVS[i]; q.t += dt;
-    if (!q.mesh) { q.mesh = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 2.2, 4), new T.MeshBasicMaterial({ color: '#e8dcb0' })); q.mesh.geometry.rotateX(Math.PI / 2); scene.add(q.mesh); }
-    const a = q.from, b = q.to, k = Math.min(1, q.t / 0.28);
+    if (!q.mesh) { q.mesh = new T.Mesh(q.bolt ? new T.CylinderGeometry(0.03, 0.03, 0.8, 4) : new T.CylinderGeometry(0.04, 0.04, 2.2, 4), new T.MeshBasicMaterial({ color: '#e8dcb0' })); q.mesh.geometry.rotateX(Math.PI / 2); scene.add(q.mesh); }
+    const a = q.from, b = q.to, k = Math.min(1, q.t / (q.dur || 0.28)), arc = q.bolt ? 0.3 : 1.2;
     if (a.wx !== undefined && b.wx !== undefined) {
       const tx = b.wx + (q.hit ? 0 : q.off), tz = b.wz;
-      q.mesh.position.set(lerp(a.wx, tx, k), 1.6 + Math.sin(k * Math.PI) * 1.2 - k * 0.4 + lerp(a.wy || 0, b.wy || 0, k), lerp(a.wz, tz, k));
+      q.mesh.position.set(lerp(a.wx, tx, k), 1.6 + Math.sin(k * Math.PI) * arc - k * 0.4 + lerp(a.wy || 0, b.wy || 0, k), lerp(a.wz, tz, k));
       q.mesh.lookAt(tx, 1.2 + (b.wy || 0), tz);
     }
     if (k >= 1) { scene.remove(q.mesh); q.mesh.geometry.dispose(); q.mesh.material.dispose(); JAVS.splice(i, 1); }
@@ -1932,7 +2067,11 @@ function stepJavs(dt) {
 function landStrike(att) {
   att.wpnHit = true;
   const def = strikeTarget(att, att.wpnDir);
-  if (!def) return;
+  if (!def) {
+    // a swing that just misses: anyone near that side ducks
+    for (const o of racers) { if (o === att || o.wrecked) continue; const q = rel(att, o); if (q.l * att.wpnDir > 0.5 && q.l * att.wpnDir < wOf(att).side * 1.6 && Math.abs(q.f) < 8) animEvent(o.anim, 'duck'); }
+    return;
+  }
   landBlow(att, def, att.wpnDir, wOf(att), att.v * wOf(att).sp);
 }
 function landBlow(att, def, dir, W, speedPart) {
@@ -1961,6 +2100,7 @@ function ramDamage(att, def) {
 function hillGrip(p, v) { return p.cy ? clamp(1 + (v * v * p.cy) / G_ACC, 0.6, 1.12) : 1; }
 function bankGrip(p, lat) { return p.b ? -Math.sign(lat) * p.b * G_ACC * 1.2 : 0; }
 function stepRacer(r, inp, dt) {
+  r.inp = inp;
   const p = tp(r.s + START_S), k = p.k;
   if (r.sparring && r.hp.chariot < 100) { r.hp.chariot = Math.min(100, r.hp.chariot + 12 * dt); r.hp.driver = Math.min(100, r.hp.driver + 12 * dt); r.hp.beasts = r.hp.beasts.map((b) => Math.min(100, b + 12 * dt)); }
   r.ramCd = Math.max(0, r.ramCd - dt); r.hurtFlash = Math.max(0, r.hurtFlash - dt); r.wpnCd = Math.max(0, r.wpnCd - dt);
@@ -1991,7 +2131,7 @@ function stepRacer(r, inp, dt) {
   else if (r.weapon === 'lance' && COMBAT()) stepCombatLance(r, inp, dt);
   if (inp.ramLeft) startRam(r, 1);
   if (inp.ramRight) startRam(r, -1);
-  if (r.weapon === 'javelin' && !r.ai && !r.finished) { const aim = inp.holdL ? 1 : inp.holdR ? -1 : 0; if (r.javAim && !aim) throwJav(r, r.javAim); r.javAim = aim; }
+  if (ranged(r) && !r.ai && !r.finished) { const aim = inp.holdL ? 1 : inp.holdR ? -1 : 0; if (r.javAim && !aim) throwJav(r, r.javAim); r.javAim = aim; }
   if (inp.wpnLeft) startStrike(r, 1);
   if (inp.wpnRight) startStrike(r, -1);
   const ter = TERRAIN[p.terrain] || TERRAIN.dirt;
@@ -2203,6 +2343,159 @@ function updateDrafts(dt) {
 
 // position models in the world and animate them
 const _dir = new T.Vector3(), _lanceUp = new T.Vector3(), _lanceDown = new T.Vector3(), _lanceDir = new T.Vector3(), _yAx = new T.Vector3(0, 1, 0);
+// ---- beast animation (Mack 2026-11-30): see beast-anim.js for the gaits and poses
+const COLD = SNOW || BIOME_ID === 'frost' || TOD === 'night' || TOD === 'dawn' || TOD === 'cavern';
+const WXK = WX.mud || WX.wet ? 'wet' : WX.dust ? 'dust' : '';
+function animBeast(r, m, b, bi, steerVis) {
+  const sig = b.sig || (b.sig = {}), p = r.wrecked ? null : tp(r.s + START_S);
+  sig.v = r.wrecked ? 0 : r.v; sig.lean = clamp((r.lat || 0) / Math.max(8, r.grip || 8), -1.4, 1.4) / 1.4; sig.skid = clamp((r.slide || 0) / 3, 0, 1);
+  sig.brake = clamp(r.inp?.brake || 0, 0, 1); sig.slope = p && HILLY ? p.gy || 0 : 0; sig.whip = !!r.whip; sig.stim = r.stimT > 0;
+  sig.hp = r.hp.beasts[bi] ?? 100; sig.stamina = r.stamina; sig.steer = steerVis;
+  sig.mode = r.wrecked ? 'wreck' : r.finished ? 'done' : state === 'race' ? 'race' : 'gate';
+  sig.place = r.finished ? finishOrder.indexOf(r) + 1 : 0; sig.doneT = r.finished ? raceTime - r.finishTime : 0;
+  sig.call = state === 'countdown' && countdown < 1.2; sig.wreckT = r.wrecked ? raceTime - r.wreckTime : 0; sig.stand = !!b.anim.stand;
+  // the beast on the outside of the bend works harder
+  sig.outer = Math.sign(sig.lean) === -b.sx ? 1 : 0; sig.weather = WXK;
+  const out = poseBeast(b, b.anim, sig, ANIM_DT);
+  if (!nearCam(r, 70) || !ANIM_DT) return;
+  // snorts, steam on the breath in the cold, lather when spent
+  if (out.snort || (COLD && out.breath)) {
+    b.head.updateMatrixWorld(true); _hv.set(0, -0.2, 0.55); b.head.localToWorld(_hv);
+    const n = out.snort ? 6 : 3;
+    for (let i = 0; i < n; i++) emit(_hv.x, _hv.y, _hv.z, (r.dx || 0) * r.v * 0.8 + (r.dx || 0) * rand(1, 2.5) + rand(-0.4, 0.4), rand(-0.2, 0.5), (r.dz || 0) * r.v * 0.8 + (r.dz || 0) * rand(1, 2.5) + rand(-0.4, 0.4), COLD ? '#eef2f6' : '#d8ccb4', rand(0.4, 0.8), rand(0.3, 0.55));
+  }
+  if (out.lather) {
+    b.body.updateMatrixWorld(true); _hv.set(rand(-0.3, 0.3), rand(-0.1, 0.3), rand(0.2, 0.8)); b.body.localToWorld(_hv);
+    emit(_hv.x, _hv.y, _hv.z, (r.dx || 0) * r.v * 0.9 + rand(-0.5, 0.5), rand(0.2, 1), (r.dz || 0) * r.v * 0.9 + rand(-0.5, 0.5), '#f4f0e6', rand(0.3, 0.6), rand(0.15, 0.3));
+  }
+}
+// ---- driver animation (Mack 2026-11-30): see driver-anim.js for the poses
+let ANIM_DT = 0;
+const _hv = new T.Vector3(), _hv2 = new T.Vector3();
+const lookYaw = (r, o) => { if (!o || o.wx === undefined || o === r) return 0; const q = rel(r, o); return Math.atan2(q.l, q.f); };
+// whom a driver keeps an eye on: the rival being aimed at, one alongside, now and then the chaser
+function pickLook(r) {
+  if (r.javAim) return javTarget(r, r.javAim)?.o || null;
+  let best = null, bd = 14, back = null, bb2 = 30;
+  for (const o of racers) {
+    if (o === r || o.wrecked || o.wx === undefined) continue;
+    const q = rel(r, o), d = Math.hypot(q.f, q.l * 1.5);
+    if (q.f > -6 && d < bd) { best = o; bd = d; }
+    if (q.f < -6 && -q.f < bb2) { back = o; bb2 = -q.f; }
+  }
+  if (back && (r.leading || Math.random() < 0.25) && Math.random() < 0.5) return back;
+  return Math.random() < 0.75 ? best : null;
+}
+function animDriver(r, m, dt) {
+  const A = r.anim, inp = r.inp || {};
+  if (!m.rig) return;
+  // a pending gesture (a fist, a beckon, a roar) plays once its moment comes, if the rival is still close
+  if (A.pend && raceTime >= A.pend.at) {
+    const w = A.pend.who;
+    if (!r.wrecked && w && w.wx !== undefined && r.wx !== undefined && Math.hypot(w.wx - r.wx, w.wz - r.wz) < 30) { animEvent(A, A.pend.kind); if (A.act) A.act.who = w; }
+    A.pend = null;
+  }
+  if ((A.lookT -= dt) <= 0) { A.lookT = rand(1.2, 3.2); A.who = pickLook(r); }
+  if (A.act?.who) A.act.look = lookYaw(r, A.act.who) || 0.001;
+  if (A.shock?.who) A.shock.look = lookYaw(r, A.shock.who);
+  if (A.throwT != null) { A.throwT += dt; if (A.throwT > 0.6) A.throwT = null; }
+  const sig = A.sig || (A.sig = { out: {} }), wk = JOUST ? 'lance' : r.weapon;
+  const wpnOn = (COMBAT() || JOUST) && !r.wrecked && (!ranged(r) || JOUST || r.javs > 0 || A.throwT != null);
+  sig.mode = r.wrecked ? 'wreck' : r.finished ? 'done' : state === 'race' ? 'race' : 'gate';
+  sig.place = r.finished ? finishOrder.indexOf(r) + 1 : 0; sig.doneT = r.finished ? raceTime - r.finishTime : 0;
+  sig.hurt = Math.max(clamp((75 - r.hp.driver) / 60, 0, 1), 0.6 * clamp((60 - Math.min(r.hp.chariot, beastHp(r))) / 50, 0, 1));
+  sig.fear = clamp((r.strain - 0.1) / 0.5, 0, 1);
+  sig.lean = clamp((r.lat || 0) / Math.max(8, r.grip || 8), -1.4, 1.4) / 1.4;
+  sig.skid = clamp((r.slide || 0) / 3, 0, 1);
+  sig.brake = clamp(inp.brake || 0, 0, 1);
+  sig.speed = r.v; sig.gait = r.phase * 2;
+  sig.whip = !!r.whip;
+  sig.weapon = wpnOn ? wk : null;
+  sig.swing = wpnOn && r.wpnT > 0 && (wk === 'mace' || wk === 'sword') ? { t: 1 - r.wpnT / WPN_SWING, side: r.wpnDir } : null;
+  sig.lance = wpnOn && wk === 'lance' ? (JOUST ? r.lance : r.clance || 0) : null;
+  sig.aim = wpnOn && (wk === 'javelin' || wk === 'crossbow') && !r.ai ? r.javAim : 0;
+  if (A.reload != null) { A.reload += dt / wOf(r).cd; if (A.reload >= 1) A.reload = null; }
+  sig.reload = wk === 'crossbow' ? A.reload : null;
+  sig.throwT = A.throwT; sig.throwSide = A.throwSide;
+  sig.look = A.who && !A.who.wrecked ? lookYaw(r, A.who) : 0;
+  const lo = lastOrder;
+  sig.mood = ARENA || JOUST || PRACTICE || state !== 'race' ? 0 : r.leading && r.lap >= totalLaps - 1 ? 1 : lo.length > 2 && raceTime > 15 && lo[lo.length - 1] === r ? -1 : 0;
+  const out = poseDriver(m.rig, A, sig, dt);
+  // the weapon sits in the primary hand
+  m.weapon.visible = wpnOn && out.wShow;
+  if (m.weapon.userData.bolt) m.weapon.userData.bolt.visible = r.javs > 0 && A.reload == null && A.throwT == null;
+  if (m.weapon.visible) { m.weapon.position.copy(out.grip); if (out.wDir && wk !== 'lance') m.weapon.quaternion.setFromUnitVectors(_yAx, out.wDir); }
+  m.flask.visible = out.flask; m.hammer.visible = out.hammer;
+  // the whip: the stock in the off hand, the lash trailing, or cracking out over the beasts
+  m.whip.visible = m.lash.visible = !r.wrecked;
+  if (!r.wrecked) {
+    const up = _hv.set(-m.ps * 0.15, 0.85, -0.5).lerp(_hv2.set(0, 0.35, 1), out.lash).normalize();
+    m.whip.position.copy(out.offHand); m.whip.quaternion.setFromUnitVectors(_yAx, up);
+    const tx = out.offHand.x + up.x * 0.7, ty = out.offHand.y + up.y * 0.7, tz = out.offHand.z + up.z * 0.7, L = out.lash;
+    // end of the lash: hanging behind, or out over the beasts' backs
+    const ex = lerp(tx - m.ps * 0.2, -m.ps * 0.3, L), ey = lerp(ty - 1.1, 0.7, L), ez = lerp(tz - 0.5, 4.2, L), cx = lerp(tx, (tx + ex) / 2, L), cy = lerp(ty - 0.1, ty + 0.5, L), cz = lerp(tz - 0.4, (tz + ez) / 2, L);
+    const lp = m.lash.geometry.attributes.position;
+    for (let i = 0; i < 10; i++) { const k = i / 9, a = (1 - k) * (1 - k), b = 2 * k * (1 - k), c = k * k, wob = Math.sin(raceTime * 9 + k * 5) * 0.05 * k * (1 - L); lp.setXYZ(i, a * tx + b * cx + c * ex + wob, a * ty + b * cy + c * ey, a * tz + b * cz + c * ez); }
+    lp.needsUpdate = true;
+  }
+  if (out.crack) { m.beasts.forEach((b) => beastEvent(b.anim, 'crack')); if (r === player) Sound.burst(3400, 'highpass', 0.04, 0.35); }
+  // a driver who is thrown flies clear and lands in the dirt beside the tipped car
+  if (r.wrecked && r.thrownT != null) {
+    r.thrownT += dt;
+    const th = m.lean.rotation.z, ly = m.lean.position.y, X = -2.4, Y = 0.25 - ly, k = clamp(r.thrownT / 0.7, 0, 1), e = k * k * (3 - 2 * k);
+    const tx = Math.cos(th) * X + Math.sin(th) * Y, ty = -Math.sin(th) * X + Math.cos(th) * Y;
+    m.driver.position.set(lerp(m.driverBase.x, tx, e), lerp(m.driverBase.y, ty, e) + Math.sin(k * Math.PI) * 1.4, lerp(m.driverBase.z, 0.6, e));
+    m.driver.rotation.z = lerp(0, Math.PI / 2 - th, e);
+  }
+  // a scared driver sweats: blue drops fly off the head
+  if (!r.wrecked && sig.fear > 0.3 && nearCam(r, 70) && Math.random() < sig.fear * 10 * dt) {
+    m.driver.updateMatrixWorld(true); _hv.copy(out.head); _hv.y += m.rig.H * 0.3; m.driver.localToWorld(_hv);
+    emit(_hv.x, _hv.y, _hv.z, rand(-1.2, 1.2) + (r.dx || 0) * r.v * 0.8, rand(1, 2.5), rand(-1.2, 1.2) + (r.dz || 0) * r.v * 0.8, pick(['#5ab4ff', '#8ad0ff', '#3a90e0']), rand(0.35, 0.6), rand(0.25, 0.4));
+  }
+  // the consumables: the flask thrown to the beasts, the mallet's blows on the chariot
+  if (out.thrown) { m.flask.updateMatrixWorld(true); m.flask.getWorldPosition(_hv); ITEM_FX.push({ kind: 'flask', r, from: _hv.clone(), t: 0, col: A.itemCol, beast: A.itemBeast || 0 }); }
+  if (out.blow) {
+    m.hammer.updateMatrixWorld(true); _hv.set(0, 0.44, 0); m.hammer.localToWorld(_hv);
+    if (nearCam(r, 120)) for (let i = 0; i < 8; i++) poolEmit(GLOW, _hv.x, _hv.y, _hv.z, rand(-3, 3) + (r.dx || 0) * r.v, rand(1, 4), rand(-3, 3) + (r.dz || 0) * r.v, pick(SPARK), rand(0.2, 0.4), rand(0.4, 0.7));
+    if (r === player) Sound.burst(1800, 'bandpass', 0.05, 0.4);
+    itemGlow(r, 'chariot', A.itemCol || '#ffb040', 0);
+  }
+}
+// small glows on whatever a consumable mends, and the flask in flight
+const ITEM_FX = [], glowGeo = new T.IcosahedronGeometry(1, 1);
+function itemGlow(r, where, color, delay) { ITEM_FX.push({ kind: 'glow', r, where, color, t: -delay, mesh: null }); }
+function partPos(r, where, out) {
+  const m = r.model;
+  if (where === 'driver') { out.set(0, m.rig.H * 1.1, 0); m.driver.localToWorld(out); }
+  else if (where === 'chariot') { out.set(0, 0.9, 0.3); m.lean.localToWorld(out); }
+  else { const b = m.beasts[+where.slice(5)] || m.beasts[0]; out.set(0, 1.4, 0); b.group.localToWorld(out); }
+  return out;
+}
+function updateItemFx(dt) {
+  for (let i = ITEM_FX.length - 1; i >= 0; i--) {
+    const f = ITEM_FX[i]; f.t += dt;
+    if (f.kind === 'flask') {
+      if (!f.mesh) { f.mesh = new T.Mesh(new T.IcosahedronGeometry(0.13, 0), M(f.col || '#58d878')); scene.add(f.mesh); }
+      const k = Math.min(1, f.t / 0.4), to = partPos(f.r, 'beast' + f.beast, _hv2);
+      f.mesh.position.set(lerp(f.from.x, to.x, k), lerp(f.from.y, to.y, k) + Math.sin(k * Math.PI) * 1.2, lerp(f.from.z, to.z, k)); f.mesh.rotation.x += dt * 14;
+      if (k >= 1) {
+        scene.remove(f.mesh); f.mesh.geometry.dispose(); ITEM_FX.splice(i, 1);
+        for (let n = 0; n < 16; n++) emit(to.x, to.y, to.z, rand(-3, 3), rand(1, 4), rand(-3, 3), pick([f.col || '#58d878', '#e8f0e0', '#9ae0a8']), rand(0.4, 0.8), rand(0.3, 0.6));
+        itemGlow(f.r, 'beast' + f.beast, f.col || '#58d878', 0);
+        const hb = f.r.model.beasts[f.beast]; if (hb) beastEvent(hb.anim, 'shake'); // the salved beast shakes itself out
+      }
+      continue;
+    }
+    if (f.t < 0) continue;
+    const D = 1.1, k = f.t / D;
+    if (!f.mesh) { f.mesh = new T.Mesh(glowGeo, new T.MeshBasicMaterial({ color: f.color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); scene.add(f.mesh); }
+    if (k >= 1 || f.r.wrecked) { scene.remove(f.mesh); f.mesh.material.dispose(); ITEM_FX.splice(i, 1); continue; }
+    partPos(f.r, f.where, f.mesh.position);
+    const sz = f.where === 'driver' ? 0.6 : f.where === 'chariot' ? 0.75 : 0.8;
+    f.mesh.scale.setScalar(sz * (0.7 + 0.5 * k)); f.mesh.material.opacity = 0.3 * Math.sin(Math.min(1, k) * Math.PI);
+    if (nearCam(f.r, 120) && Math.random() < 25 * dt) { const p = f.mesh.position; poolEmit(GLOW, p.x + rand(-0.6, 0.6), p.y + rand(-0.4, 0.4), p.z + rand(-0.6, 0.6), (f.r.dx || 0) * f.r.v, rand(1, 2.5), (f.r.dz || 0) * f.r.v, f.color, rand(0.4, 0.7), rand(0.3, 0.5)); }
+  }
+}
 function placeRacers(dt) {
   for (const r of racers) {
     const p = tp(r.s + START_S);
@@ -2225,36 +2518,37 @@ function placeRacers(dt) {
     if (r.wrecked) {
       // tipped chariot, beasts down in the dirt
       m.lean.rotation.z = lerp(m.lean.rotation.z, 1.25, 0.08); m.lean.position.y = lerp(m.lean.position.y, 0.6, 0.08);
-      m.beasts.forEach((b, bi) => { b.group.rotation.z = lerp(b.group.rotation.z, bi ? -1.4 : 1.4, 0.06); b.group.position.y = lerp(b.group.position.y, 0.5, 0.06); });
+      // some beasts stay down; others stagger back up and stand, heads low
+      m.beasts.forEach((b, bi) => {
+        const up = b.anim.stand && raceTime - r.wreckTime > 2.6;
+        b.group.rotation.z = lerp(b.group.rotation.z, up ? 0 : bi ? -1.4 : 1.4, up ? 0.03 : 0.06); b.group.position.y = lerp(b.group.position.y, up ? 0 : 0.5, 0.06);
+        animBeast(r, m, b, bi, 0);
+      });
       m.reins.visible = false;
+      animDriver(r, m, ANIM_DT);
       continue;
     }
     // body roll toward the outside wheel of the bend, more when the beasts slide wide
     const latN = clamp((r.lat || 0) / Math.max(8, r.grip), -1.4, 1.4), bendSign = Math.sign(r.lat || 0);
     m.lean.rotation.z = lerp(m.lean.rotation.z, latN * 0.07 + bendSign * Math.min(4, r.slide) * 0.02 + steerVis * 0.02 * Math.min(1, r.v / 20) - (r.ramT > 0 ? r.ramDir * 0.12 : 0), 0.2);
-    m.driver.rotation.x = r.whip ? Math.sin(raceTime * 18) * 0.12 : 0;
-    if (JOUST) {
+    animDriver(r, m, ANIM_DT);
+    if (!m.weapon.visible) {}
+    else if (JOUST) {
       // raised and upright, or lowered diagonally across the partition; it sags if held down too long
       const droop = clamp(((r.lanceHeld || 0) - LANCE_COUCH) / 1.5, 0, 1) * 0.3;
-      _lanceUp.set(0.25, 0.75, -0.65).normalize(); _lanceDown.set(Math.sin(LANCE_ANGLE), 0.02 - droop, Math.cos(LANCE_ANGLE)).normalize();
+      _lanceUp.set(-m.ps * 0.25, 0.75, -0.65).normalize(); _lanceDown.set(Math.sin(LANCE_ANGLE), 0.02 - droop, Math.cos(LANCE_ANGLE)).normalize();
       _lanceDir.copy(_lanceUp).lerp(_lanceDown, r.lance).normalize();
       m.weapon.quaternion.setFromUnitVectors(_yAx, _lanceDir);
     } else if (m.weapon.visible && r.weapon === 'lance') {
       // the Combat lance: upright, or lowered forward-diagonal to the side it is held
       const sd = r.clDir || 1, droop = clamp(((r.clHeld || 0) - 1.5) / 3, 0, 1) * 0.12;
-      _lanceUp.set(0.25, 0.75, -0.65).normalize(); _lanceDown.set(Math.sin(CL_ANGLE) * sd, 0.05 - droop, Math.cos(CL_ANGLE)).normalize();
+      _lanceUp.set(-m.ps * 0.25, 0.75, -0.65).normalize(); _lanceDown.set(Math.sin(CL_ANGLE) * sd, 0.05 - droop, Math.cos(CL_ANGLE)).normalize();
       _lanceDir.copy(_lanceUp).lerp(_lanceDown, r.clance || 0).normalize();
       m.weapon.quaternion.setFromUnitVectors(_yAx, _lanceDir);
-    } else if (m.weapon.visible) { if (r.weapon === 'javelin') m.weapon.visible = r.javs > 0 && !r.wrecked; m.weapon.rotation.z = r.wpnT > 0 ? -r.wpnDir * Math.sin((1 - r.wpnT / WPN_SWING) * Math.PI) * 1.75 : lerp(m.weapon.rotation.z, -0.25, 0.2); }
+    }
     r.phase += r.v * dt * 0.42;
-    const amp = 0.12 + 0.6 * Math.min(1, r.v / 22);
     m.beasts.forEach((b, bi) => {
-      const ph = r.phase + bi * 0.9;
-      const off = [0, 0.35, Math.PI, Math.PI + 0.35];
-      b.legs.forEach((l, li) => { l.rotation.x = Math.sin(ph + off[li]) * amp * (r.v > 0.5 ? 1 : 0.1); });
-      b.body.position.y = b.baseY + Math.abs(Math.sin(ph)) * 0.16 * amp;
-      b.body.rotation.x = Math.sin(ph) * 0.05 * amp;
-      b.head.rotation.x = Math.sin(ph + 1) * 0.15 * amp;
+      animBeast(r, m, b, bi, steerVis);
       b.group.rotation.y = lerp(b.group.rotation.y, steerVis * 0.18, 0.15);
     });
     m.wheels.forEach((w) => { w.rotation.x += (r.v * dt) / 0.78; });
@@ -2429,7 +2723,7 @@ function arenaDrive(r) {
     r.tgtT = rand(1.4, 2.6) + P.td * 0.4;
     let best = null, bs = -1;
     for (const o of foes) { const d = Math.hypot(o.s - r.s, o.d - r.d), sc = (prey(r, o) * (o === r.lastHitBy && raceTime - r.lastHitAt < 6 ? 1.6 : 1)) / (d + 30); if (sc > bs) { bs = sc; best = o; } }
-    if (best !== r.tgt) r.charge = Math.random() < 0.2 + Math.max(0, P.ag) * 0.3 + (r.weapon === 'javelin' && r.javs <= 0 ? 0.3 : 0);
+    if (best !== r.tgt) r.charge = Math.random() < 0.2 + Math.max(0, P.ag) * 0.3 + (ranged(r) && r.javs <= 0 ? 0.3 : 0);
     r.tgt = best;
   }
   const o = r.tgt, hp = Math.min(r.hp.chariot, r.hp.driver, beastHp(r));
@@ -2452,12 +2746,12 @@ function arenaDrive(r) {
   } else if (o) {
     dist = Math.hypot(o.s - r.s, o.d - r.d);
     const oc = Math.cos(o.a), on = Math.sin(o.a), side = rel(o, r).l >= 0 ? 1 : -1, lead = Math.min(1, dist / 35) * o.v;
-    const ranged = r.weapon === 'javelin' && r.javs > 0, W = wOf(r);
-    if (r.charge && !ranged) { gu = o.s + oc * (2 + lead * 0.5); gv = o.d + on * (2 + lead * 0.5); }
+    const rng = ranged(r) && r.javs > 0, W = wOf(r);
+    if (r.charge && !rng) { gu = o.s + oc * (2 + lead * 0.5); gv = o.d + on * (2 + lead * 0.5); }
     else {
       // come alongside: level with the driver (or the beasts, for a sword or lance user who is
       // already level with them), at the weapon's reach on the side we are on
-      const off = ranged ? 9 : clamp((W.side || 5) * 0.55, 2.4, 3.6), lvl = (rel(o, r).f > 2 ? 3.5 : 0.5) + lead * (dist > 18 ? 1 : 0.3);
+      const off = rng ? (W.range > 20 ? 13 : 9) : clamp((W.side || 5) * 0.55, 2.4, 3.6), lvl = (rel(o, r).f > 2 ? 3.5 : 0.5) + lead * (dist > 18 ? 1 : 0.3);
       gu = o.s + oc * lvl - on * side * off; gv = o.d + on * lvl + oc * side * off;
       alongside = dist < 12;
     }
@@ -2513,10 +2807,11 @@ function respawn(r) {
     if (d > bd) { bd = d; best = p; }
   }
   r.wrecked = false; r.s = best.u; r.d = best.v; r.a = best.a; r.v = 0; r.slide = 0; r.spawnT = 2;
-  r.hp = { driver: 100, chariot: 100, beasts: r.hp.beasts.map(() => 100) }; r.stamina = 100; r.javs = JAV_COUNT; r.clance = 0; r.clHeld = 0; r.lowchariot = r.lowdriver = false;
+  r.hp = { driver: 100, chariot: 100, beasts: r.hp.beasts.map(() => 100) }; r.stamina = 100; r.javs = ammoOf(r.weapon); r.clance = 0; r.clHeld = 0; r.lowchariot = r.lowdriver = false;
   r.st.deaths = (r.st.deaths || 0) + 1; r.lastHitBy = null; r.killedBy = null; r.tgt = null; r.retreatT = 0;
   const w = wrecks.indexOf(r); if (w >= 0) wrecks.splice(w, 1);
-  const m = r.model; m.lean.rotation.z = 0; m.lean.position.y = 0; m.beasts.forEach((b) => { b.group.rotation.z = 0; b.group.position.y = 0; }); m.reins.visible = true; m.weapon.visible = COMBAT();
+  const m = r.model; m.lean.rotation.z = 0; m.lean.position.y = 0; m.beasts.forEach((b) => { b.group.rotation.z = 0; b.group.position.y = 0; b.anim.ev = []; }); m.reins.visible = true; m.weapon.visible = COMBAT();
+  m.driver.position.copy(m.driverBase); m.driver.rotation.set(0, 0, 0); r.thrownT = null;
   if (r === player) big('BACK IN!', 1200);
 }
 // a random spot on open ground (f: how far in from any wall)
@@ -2831,13 +3126,37 @@ function updateStrategyHud() {
   const key = (shown || '') + '|' + (next !== null) + hi;
   if (box.dataset.k !== key) {
     box.dataset.k = key;
-    $('stratIcon').innerHTML = st ? STRATEGY_ICONS[st.icon] || '' : '';
-    const side = st ? (st.side === 'off' ? 'OFFENSIVE · ' : 'DEFENSIVE · ') : '';
-    $('stratName').textContent = (hi ? '▲▼ ' : next !== null ? 'CALLING: ' : '') + (shown ? side + shown.toUpperCase() : 'NEUTRAL');
-    $('stratGain').textContent = st ? '+ ' + st.gain : 'D-pad up: offensive · down: defensive (2/1)';
-    $('stratCost').textContent = st ? '− ' + st.cost : '';
+    $('stratIcon').innerHTML = st ? STRATEGY_ICONS[st.icon] || '' : STRATEGY_ICONS.neutral || '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 10h18v4H3z"/></svg>';
+    box.classList.toggle('off', !!st && st.side === 'off'); box.classList.toggle('def', !!st && st.side !== 'off');
   }
   box.classList.toggle('pending', next !== null);
+}
+// Ready indicators (Mack 2026-12-02): picture-only pips for the ram, the weapon and the
+// consumable, filling as they recover and flashing when ready, in the colour of their text.
+const PIPS = {
+  ram: { c: '#ffb070', svg: '<svg viewBox="0 0 24 24"><path d="M3 5l8 7-8 7V5zm10 0l8 7-8 7V5z"/></svg>' },
+  wpn: { c: '#ffd040', svg: '<svg viewBox="0 0 24 24"><path d="M19 2l3 3-9 9-3-3 9-9zM9 12l3 3-2 2 1 1-2 2-3-3 1-1-1-1 2-2 1 1 1-1-1-1z"/></svg>' },
+  item: { c: '#9fe09a', svg: '<svg viewBox="0 0 24 24"><path d="M9 2h6v2h-1v5l5 9a3 3 0 01-2.6 4H7.6A3 3 0 015 18l5-9V4H9V2z"/></svg>' },
+};
+function pipSet(id, vis, frac, ready, max) {
+  const box = $('ready'); let el = box.querySelector('[data-p="' + id + '"]');
+  if (!el) { el = document.createElement('div'); el.className = 'pip'; el.dataset.p = id; el.style.setProperty('--c', PIPS[id].c); el.innerHTML = PIPS[id].svg; box.appendChild(el); el._was = ready; }
+  el.classList.toggle('hidden', !vis);
+  el.style.setProperty('--f', Math.round(clamp(frac, 0, 1) * 360) + 'deg');
+  el.classList.toggle('ready', !!ready); el.classList.toggle('wait', !ready);
+  if (ready && !el._was) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  el._was = ready; void max;
+}
+const pipMax = { ram: 2.6, wpn: 1.4 };
+function updatePips() {
+  const p = player;
+  pipSet('ram', !JOUST, 1 - p.ramCd / pipMax.ram, p.ramCd <= 0.05 && p.v >= 8);
+  const lance = p.weapon === 'lance' || JOUST, show = COMBAT() || JOUST;
+  pipMax.wpn = Math.max(pipMax.wpn, p.wpnCd);
+  const can = lance ? p.stamina >= 1 : p.wpnCd <= 0.05 && p.stamina >= wOf(p).cost && (!ranged(p) || p.javs > 0);
+  pipSet('wpn', show, lance ? 1 : 1 - p.wpnCd / pipMax.wpn, can && !p.wrecked);
+  const has = !!p.item && (!p.itemUsed || p.stimT > 0);
+  pipSet('item', has, p.itemUsed ? p.stimT / 6 : 1, has && !p.itemUsed);
 }
 function updateAbilityHud() {
   const box = $('ability'), list = player.abs;
@@ -2845,18 +3164,20 @@ function updateAbilityHud() {
   if (!list.length) return;
   // keep the highlight on one that can still be used
   if (list[player.abSel].uses <= 0 && !list[player.abSel].t) { const i = list.findIndex((a) => a.uses > 0); if (i >= 0) player.abSel = i; }
-  const a = list[player.abSel], A = ABILITIES[a.id], v = abilityValue(a.id, a.tier), combatOnly = (x) => ABILITIES[x.id].combat && !(COMBAT() || JOUST);
+  const a = list[player.abSel], combatOnly = (x) => ABILITIES[x.id].combat && !(COMBAT() || JOUST);
   const key = list.map((x) => x.id).join(',');
   if (box.dataset.ids !== key) { box.dataset.ids = key; $('abSlots').innerHTML = list.map((x, i) => `<div class="abSlot" data-i="${i}" style="--c:${ABILITIES[x.id].color}">${ABILITIES[x.id].icon}<b></b></div>`).join(''); }
   [...$('abSlots').children].forEach((el, i) => {
     const x = list[i];
+    const rdy = x.uses > 0 && !(x.t > 0) && !combatOnly(x) && !(player.abAct && player.abAct !== x);
+    el.classList.toggle('ready', rdy);
+    if (rdy && el._was === false) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+    el._was = rdy;
     el.classList.toggle('sel', i === player.abSel && list.length > 1); el.classList.toggle('on', x.t > 0); el.classList.toggle('spent', x.t <= 0 && (x.uses <= 0 || combatOnly(x)));
     el.lastChild.textContent = x.uses > 1 ? '×' + x.uses : '';
   });
-  if (box.dataset.id !== a.id) { box.dataset.id = a.id; $('abName').textContent = A.name.toUpperCase(); $('abDesc').textContent = A.text; }
-  box.style.setProperty('--ab', A.color);
+  box.style.setProperty('--ab', ABILITIES[a.id].color);
   const run = player.abAct, wait = run && run !== a;
-  $('abMeta').textContent = 'TIER ' + TIER_NAMES[a.tier - 1] + ' · ' + (A.amount ? '+' + v + ' STAMINA' : v + ' S') + ' · ' + (combatOnly(a) ? 'COMBAT ONLY' : a.uses <= 0 ? 'USED' : wait ? 'WAIT: ' + ABILITIES[run.id].name.toUpperCase() + ' RUNNING' : 'READY') + ' · Y' + (list.length > 1 ? ' (HOLD Y: NEXT)' : '');
   const shown = run || a;
   $('abBar').style.width = (shown.t > 0 && !ABILITIES[shown.id].amount ? (shown.t / shown.max) * 100 : a.uses > 0 && !combatOnly(a) && !wait ? 100 : 0) + '%';
 }
@@ -2878,11 +3199,11 @@ function updateHUD() {
   hpBar('hpChariot', player.hp.chariot); hpBar('hpBeasts', beastHp(player)); hpBar('hpDriver', player.hp.driver);
   $('dmg').classList.toggle('flash', player.hurtFlash > 0);
   const ramTxt = JOUST ? '' : player.ramCd > 0.05 ? 'RAM ' + player.ramCd.toFixed(1) : 'RAM READY';
-  const wpnTxt = JOUST ? (player.lance > 0.8 ? 'LANCE DOWN' : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE UP') : COMBAT() ? (player.weapon === 'lance' ? (player.clance > 0.8 ? 'LANCE DOWN ' + (player.clDir > 0 ? 'LEFT' : 'RIGHT') : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE: HOLD X / B') : player.weapon === 'javelin' ? (player.javs <= 0 ? 'NO JAVELINS' : 'JAVELINS ' + player.javs + (player.wpnCd > 0.05 ? ' · ' + player.wpnCd.toFixed(1) : ' · HOLD TO AIM')) : player.wpnCd > 0.05 ? wOf(player).name.toUpperCase() + ' ' + player.wpnCd.toFixed(1) : player.stamina < wOf(player).cost ? 'WEAPON: NO STAMINA' : wOf(player).name.toUpperCase() + ' READY') : '';
+  const wpnTxt = JOUST ? (player.lance > 0.8 ? 'LANCE DOWN' : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE UP') : COMBAT() ? (player.weapon === 'lance' ? (player.clance > 0.8 ? 'LANCE DOWN ' + (player.clDir > 0 ? 'LEFT' : 'RIGHT') : player.stamina < 1 ? 'LANCE: NO STAMINA' : 'LANCE: HOLD X / B') : ranged(player) ? (player.javs <= 0 ? 'NO ' + wOf(player).ammoName : wOf(player).ammoName + ' ' + player.javs + (player.wpnCd > 0.05 ? (player.weapon === 'crossbow' ? ' · RELOADING ' : ' · ') + player.wpnCd.toFixed(1) : ' · HOLD TO AIM')) : player.wpnCd > 0.05 ? wOf(player).name.toUpperCase() + ' ' + player.wpnCd.toFixed(1) : player.stamina < wOf(player).cost ? 'WEAPON: NO STAMINA' : wOf(player).name.toUpperCase() + ' READY') : '';
   updateAim();
   const itemTxt = player.item ? (player.itemUsed ? (player.stimT > 0 ? 'STIMULANT ' + player.stimT.toFixed(1) : '') : ITEMS[player.item].name.toUpperCase() + ' (D-PAD RIGHT)') : '';
   $('ramReady').textContent = [ramTxt, wpnTxt, itemTxt].filter(Boolean).join(' · ');
-  updateAbilityHud(); updateStrategyHud();
+  updatePips(); updateAbilityHud(); updateStrategyHud();
   hpBar('hpNerve', 100 - player.strain * 77);
   const lead = st[0];
   $('board').innerHTML = st.map((r, i) => {
@@ -2928,7 +3249,7 @@ function openIntro() {
   setupRace();
   $('introTitle').textContent = PRACTICE ? (PRACTICE === 'combat' ? 'COMBAT PRACTICE' : 'HONORS PRACTICE') : opts.title || 'Race day';
   if (PRACTICE) $('introSub').textContent = 'Practice Track · a solo run to test your build. Damage and fatigue are not kept. Laps run on until you end the practice from the pause menu.' + (PRACTICE === 'combat' ? ' Two sparring turnouts drift round slowly to try your weapons and rams on; they do not fight back.' : ' Clean racing rules: no weapons.');
-  else $('introSub').textContent = [opts.trackName, ARENA ? (RESPAWN ? 'Death Match with respawns: most kills in ' + ARENA_TIME / 60 + ' minutes' : 'Death Match: the last turnout standing wins') : JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), TOD !== 'day' && TOD !== 'cavern' ? TD.name : null, opts.weather && opts.weather !== 'Clear' ? (SNOW ? (WX.mud ? 'Blizzard' : 'Snow') : opts.weather) : null].filter(Boolean).join(' · ') + (ARENA ? '. No laps and no line: hunt them down. Ram with your beasts or your sides, strike as you pass, and break away when you are hurt.' : '') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
+  else $('introSub').textContent = [opts.trackName, ARENA ? (RESPAWN ? 'Death Match with respawns: most kills in ' + ARENA_TIME / 60 + ' minutes' : 'Death Match: the last turnout standing wins') : JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), TOD !== 'day' && TOD !== 'cavern' ? TD.name : null, WEATHER_PICK && WEATHER_PICK !== 'Clear' ? (SNOW ? (WX.mud ? 'Blizzard' : 'Snow') : WEATHER_PICK) : null].filter(Boolean).join(' · ') + (ARENA ? '. No laps and no line: hunt them down. Ram with your beasts or your sides, strike as you pass, and break away when you are hurt.' : '') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
   $('introField').innerHTML = racers.map((r, i) => `<tr class="${r.player ? 'me' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${r.colors.p}"></span><span class="sw" style="background:${r.colors.s}"></span></td><td>${esc(r.house)}</td><td>${esc(r.name)}</td><td>${esc((SPECIES[r.species] || SPECIES.B01).label)}</td><td><span class="cond">${esc(kitLine(r))}</span></td></tr>`).join('');
   $('intro').classList.remove('hidden');
 }
@@ -2940,12 +3261,44 @@ function startRace() {
 }
 let lastBeep = 4;
 let pauseFocus = 0;
-function pauseOpts() { return [$('pauseResume'), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
+function pauseOpts() { return [$('pauseResume'), $('pauseShot'), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
 function drawPause() { pauseOpts().forEach((el, i) => el.classList.toggle('focus', i === pauseFocus)); }
-function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
+function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
 function setPause(on) {
   if (on && (state === 'race' || state === 'countdown')) { state = 'paused:' + state; pauseFocus = 0; drawPause(); $('pause').classList.remove('hidden'); Sound.set(Sound.rumble, 0); }
   else if (!on && state.startsWith('paused:')) { state = state.slice(7); $('pause').classList.add('hidden'); }
+}
+// Photo mode (from the pause menu): a free camera over the frozen race and a PNG save.
+let photo = null, shotReq = false;
+const PHOTO_HELP = 'Move: WASD / left stick  -  Look: arrows / right stick  -  Up / down: Q E / LT RT  -  Hold Shift / RB to go faster  -  Enter / controller X: save picture  -  Esc / B: back';
+function startPhoto() {
+  const e = new T.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+  photo = { pos: camera.position.clone(), yaw: e.y, pitch: e.x };
+  $('pause').classList.add('hidden'); $('hud').classList.add('hidden'); $('toast').classList.remove('show');
+  $('photoHelp').textContent = PHOTO_HELP; $('photoHelp').classList.remove('hidden');
+}
+function endPhoto() { photo = null; $('photoHelp').classList.add('hidden'); $('pause').classList.remove('hidden'); $('hud').classList.remove('hidden'); drawPause(); }
+function photoStep(dt) {
+  const k = keys, gp = input.pad, ax = (i) => { const v = gp ? gp.axes[i] || 0 : 0; return Math.abs(v) < 0.14 ? 0 : v; };
+  const bv = (i) => (gp && gp.buttons[i] ? gp.buttons[i].value : 0);
+  const fast = k.ShiftLeft || k.ShiftRight || bv(5) > 0.5 ? 3 : 1;
+  const mv = ((k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0)) || -ax(1), st = ((k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0)) || ax(0);
+  const up = ((k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0)) || bv(7) - bv(6);
+  const yaw = ((k.ArrowLeft ? 1 : 0) - (k.ArrowRight ? 1 : 0)) || -ax(2), pit = ((k.ArrowUp ? 1 : 0) - (k.ArrowDown ? 1 : 0)) || -ax(3);
+  photo.yaw += yaw * dt * 1.6; photo.pitch = clamp(photo.pitch + pit * dt * 1.2, -1.5, 1.5);
+  const sp = 14 * fast * dt, sy = Math.sin(photo.yaw), cy = Math.cos(photo.yaw);
+  photo.pos.x += (-sy * mv + cy * st) * sp; photo.pos.z += (-cy * mv - sy * st) * sp; photo.pos.y += up * sp;
+  camera.position.copy(photo.pos); camera.rotation.set(photo.pitch, photo.yaw, 0, 'YXZ'); camera.updateMatrixWorld(true);
+}
+function savePhoto() {
+  const c = renderer.domElement;
+  c.toBlob((b) => {
+    if (!b) { toast('Could not save the picture'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+    a.download = 'blood-and-thunder-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.png';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Picture saved');
+  }, 'image/png');
 }
 let saving = false, saved = false;
 // Practice: lap times in order. Ending the run shows them and hands back a result that changes nothing.
@@ -3039,6 +3392,7 @@ function showResults() {
 $('introGo').addEventListener('click', () => { Sound.init(); startRace(); });
 $('pauseResume').addEventListener('click', () => setPause(false));
 $('pauseSetup').addEventListener('click', () => opts.onConfigure?.());
+$('pauseShot').addEventListener('click', () => startPhoto());
 $('pauseEnd').addEventListener('click', () => endPractice());
 if (PRACTICE) $('pauseEnd').classList.remove('hidden');
 if (opts.onConfigure) { $('pauseSetup').classList.remove('hidden'); $('pauseHelp').classList.add('hidden'); }
@@ -3050,6 +3404,9 @@ function handleEvents() {
   if (ev.has('look')) { applyLook(LOOK_IDS[(LOOK_IDS.indexOf(settings.look) + 1) % LOOK_IDS.length]); saveSettings(); toast('Look: ' + LOOKS[settings.look].name); }
   if (ev.has('pic')) { settings.pic = (settings.pic + 1) % PICS.length; saveSettings(); resizeAll(); toast('Picture: ' + PICS[settings.pic].name); }
   if (state === 'intro') { if (ev.has('ok') || ev.has('pause')) startRace(); }
+  else if (state.startsWith('paused') && photo) {
+    if (ev.has('ok') || ev.has('wpnL')) { shotReq = true; } else if (ev.has('pause') || ev.has('back')) endPhoto();
+  }
   else if (state.startsWith('paused')) {
     const n = pauseOpts().length;
     if (ev.has('up')) { pauseFocus = (pauseFocus + n - 1) % n; drawPause(); }
@@ -3111,7 +3468,7 @@ function updateWeather(dt, time) {
 }
 
 // ---------------------------------------------------------------- loop
-let last = performance.now(), acc = 0, frame = 0;
+let last = performance.now(), acc = 0, frame = 0, camHook = null; // camHook: a test-only camera override
 const STEP = 1 / 120;
 function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; frame++;
@@ -3121,7 +3478,7 @@ function tick(now) {
     countdown -= dt;
     const c = Math.ceil(countdown);
     if (c !== lastBeep && c >= 1) { lastBeep = c; big(String(c), 800); Sound.beep(440, 0.15); }
-    if (countdown <= 0) { state = 'race'; big('THUNDER!', 1000); Sound.beep(880, 0.4); rumble(0.3, 0.3, 200); radio.say('start', tok(), 0, 3); cheer(0.7); }
+    if (countdown <= 0) { state = 'race'; for (const r of racers) { animEvent(r.anim, 'surge'); r.model.beasts.forEach((b) => beastEvent(b.anim, 'surge')); } big('THUNDER!', 1000); Sound.beep(880, 0.4); rumble(0.3, 0.3, 200); radio.say('start', tok(), 0, 3); cheer(0.7); }
   }
   if (state === 'race') {
     acc += dt;
@@ -3150,7 +3507,9 @@ function tick(now) {
     Sound.set(Sound.crowd, 0.03); Sound.set(Sound.rumble, 0);
   }
   if (!state.startsWith('paused')) {
+    ANIM_DT = dt;
     placeRacers(state === 'race' ? dt : 0);
+    updateItemFx(dt);
     if (state === 'race') fxDriving(dt);
     updateParticles(dt);
     updateWeather(dt, now / 1000);
@@ -3158,10 +3517,12 @@ function tick(now) {
     updateGlows(dt, now);
     if (frame % 2 === 0) updateCrowd(now / 1000, state === 'race' ? 0.6 + (player && player.lap === totalLaps - 1 ? 0.4 : 0) + crowdExcite * 0.5 : 0.25);
   }
-  updateCamera(dt);
+  if (photo) photoStep(dt); else updateCamera(dt);
+  if (camHook) camHook(camera, player);
   if (state !== 'intro' && player) updateHUD();
   camera.getWorldDirection(_sunV); followSun(camera.position.x + _sunV.x * 45, camera.position.z + _sunV.z * 45);
   post.render(scene, camera);
+  if (shotReq) { shotReq = false; savePhoto(); }
   requestAnimationFrame(tick);
 }
 
@@ -3199,5 +3560,5 @@ function simulate({ playerPace = 1, maxTime = 900, sample = 0.1, expert = false,
   return { time: +raceTime.toFixed(1), leadChanges, samples, trace: tr,
     field: order.map((x) => ({ house: x.house, player: x === player, time: x.finished ? +x.finishTime.toFixed(2) : null, wrecked: x.wrecked, hp: [Math.round(x.hp.chariot), Math.round(beastHp(x)), Math.round(x.hp.driver)], hits: x.st.hits, dealt: Math.round(x.st.dealt), kills: x.st.wrecks || 0, deaths: x.st.deaths || 0, passes: x.st.passes, strat: x.strat, ab: x.abs.map((a) => a.id + ':' + a.used).join(' '), boons: x.boon.fired, wrecks: x.st.wrecks || 0, by: Object.fromEntries(Object.entries(x.st.by).map(([k, v]) => [k, Math.round(v)])), strain: +x.strain.toFixed(2) })) };
 }
-return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog, snapCam: () => updateCamera(0, true) };
+return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog, snapCam: () => updateCamera(0, true), set camHook(f) { camHook = f; }, animEvent: (r, k, o) => animEvent(r.anim, k, o), useItem: (r) => useItem(r) };
 }

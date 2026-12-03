@@ -1,4 +1,5 @@
-// Venue settings: every nation has a wilderness course and an urban one, dressed from
+// Venue settings: every nation has a wilderness course, a rural one (farmland: fields,
+// farmsteads, barns and hay; Mack 2026-12-02) and an urban one, dressed from
 // the Vaern Eight Nations canon. A setting picks the land (biome), the trees, the
 // buildings that line the track in town, the landmarks set further back and the small
 // props. Three settings are special: Ironhold's urban course runs through a mountain
@@ -8,46 +9,55 @@
 import * as T from 'three';
 import {makeKit,lathe,blob,slab,horn,shade,mix} from './paint.js';
 
-export const SETTING_IDS = ['wild', 'urban'];
-export const SETTING_LABELS = { wild: 'Wilderness', urban: 'Urban' };
+export const SETTING_IDS = ['wild', 'rural', 'urban'];
+export const SETTING_LABELS = { wild: 'Wilderness', rural: 'Rural', urban: 'Urban' };
 
 // biome: land and sky (see BIOMES in tracks.js); trees and how dense; street: buildings
 // along the track (urban); marks: landmarks further out; props: small things by the track
 export const SETTINGS = {
   classic: {
     wild: { label: 'Imperial Circus', biome: 'plains', trees: 'cypress', treeK: 1, marks: ['temple', 'arch'] },
+    rural: { label: 'Imperial farmland', biome: 'plains', trees: 'cypress', treeK: 0.5, marks: ['temple', 'windmill'], props: ['hay', 'cart', 'trough'], farm: { home: 'sd_villa', barn: 'barn', crops: ['#d2b45a', '#7a9a3a', '#a8743a'] } },
     urban: { label: 'Imperial Circus', biome: 'plains', trees: 'cypress', treeK: 0.5, marks: ['temple', 'arch'], street: ['sd_villa', 'sd_colonnade'] },
   },
   N1: {
     wild: { label: 'Northreach highlands', biome: 'highland', trees: 'pine', treeK: 1.4, marks: ['nr_tower', 'standing', 'nr_hall', 'rocks'], props: ['rock', 'heather', 'stump'] },
+    rural: { label: 'Northreach crofts', biome: 'highland', trees: 'pine', treeK: 0.6, marks: ['standing', 'nr_tower'], props: ['hay', 'stump', 'cart'], farm: { home: 'nr_cottage', barn: 'barn', crops: ['#8a9a50', '#b8a860', '#6a7a3a'] } },
     urban: { label: 'Northreach hold-town', biome: 'highland', trees: 'pine', treeK: 0.5, paved: '#7a7466', street: ['nr_cottage', 'nr_cottage', 'nr_hall', 'nr_store'], marks: ['nr_tower', 'nr_keep'], props: ['barrel', 'crates', 'cart'] },
   },
   N2: {
     wild: { label: 'Frosthall wilds', biome: 'frost', trees: 'snowpine', treeK: 1.3, marks: ['cairn', 'icelake', 'fh_tower', 'rocks'], props: ['drift', 'rock', 'icerock'] },
+    rural: { label: 'Frosthall farmsteads', biome: 'frost', trees: 'snowpine', treeK: 0.5, marks: ['cairn', 'fh_tower'], props: ['drift', 'hay', 'barrel'], farm: { home: 'fh_house', barn: 'barn', crops: ['#d8dcd8', '#b8bca8', '#c8ccc0'] } },
     urban: { label: 'Frosthall city', biome: 'frost', trees: 'snowpine', treeK: 0.4, paved: '#a8acb0', street: ['fh_house', 'fh_house', 'fh_wall', 'fh_hall'], marks: ['fh_keep', 'fh_tower'], props: ['drift', 'barrel', 'banner'] },
   },
   N3: {
     wild: { label: 'Greenvale woods', biome: 'meadow', trees: 'oak', treeK: 1.6, marks: ['windmill', 'gv_bridge', 'haybales', 'gv_cottage'], props: ['flowers', 'bush', 'hedge'] },
+    rural: { label: 'Greenvale farms', biome: 'meadow', trees: 'oak', treeK: 0.7, marks: ['windmill', 'haybales', 'gv_bridge'], props: ['hay', 'flowers', 'trough', 'cart'], farm: { home: 'gv_cottage', barn: 'barn', crops: ['#c8b040', '#6a9a3a', '#e0c860', '#8aa848'] } },
     urban: { label: 'Greenvale market town', biome: 'meadow', trees: 'oak', treeK: 0.5, paved: '#8a8270', street: ['gv_house', 'gv_house', 'gv_house', 'gv_inn'], marks: ['windmill', 'gv_bridge'], props: ['flowers', 'cart', 'barrel'] },
   },
   N4: {
     wild: { label: 'Ironhold peaks', biome: 'mountain', trees: 'pine', treeK: 0.8, marks: ['ih_gate', 'ih_foundry', 'ih_statue', 'rocks'], props: ['boulder', 'rock', 'ore'] },
+    rural: { label: 'Ironhold terraces', biome: 'mountain', trees: 'pine', treeK: 0.5, marks: ['ih_foundry', 'rocks'], props: ['boulder', 'cart', 'hay'], farm: { home: 'ih_house', barn: 'barn', crops: ['#7a8a4a', '#9a9a5a'] } },
     urban: { label: 'Ironhold deep hall', biome: 'cavern', trees: null, treeK: 0, street: ['ih_pillar', 'ih_lava', 'ih_house', 'ih_lava'], marks: ['ih_statue', 'ih_foundry', 'ih_gate'], props: ['boulder', 'ore', 'crystal'], cavern: true },
   },
   N5: {
     wild: { label: 'Sundaran coast', biome: 'coast', trees: 'olive', treeK: 1.2, marks: ['sd_villa', 'lighthouse', 'sd_temple'], props: ['dunegrass', 'rock', 'amphora'] },
+    rural: { label: 'Sundaran groves', biome: 'coast', trees: 'olive', treeK: 1.4, marks: ['sd_villa', 'sd_temple'], props: ['amphora', 'cart', 'trough'], farm: { home: 'sd_villa', barn: 'barn', crops: ['#5a7a3a', '#a89a50', '#6a8a40'] } },
     urban: { label: 'Sundaran docks', biome: 'coast', trees: 'palm', treeK: 0.3, paved: '#b8ab92', seaNear: true, street: ['sd_warehouse', 'sd_crane', 'sd_colonnade', 'sd_warehouse'], marks: ['sd_ship', 'sd_ship', 'lighthouse', 'sd_pier'], props: ['crates', 'barrel', 'amphora', 'nets'] },
   },
   N6: {
     wild: { label: 'Karthen steppe', biome: 'steppe', trees: 'shrub', treeK: 1, marks: ['kt_yurt', 'kt_stones', 'kt_wagon', 'kt_totem'], props: ['tuft', 'rock', 'skull'] },
+    rural: { label: 'Karthen pastures', biome: 'steppe', trees: 'shrub', treeK: 0.6, marks: ['kt_yurt', 'kt_stones'], props: ['tuft', 'hay', 'cart'], farm: { home: 'kt_yurt', barn: 'kt_wagon', crops: ['#a8a060', '#8a9a50'] } },
     urban: { label: 'Karthen great camp', biome: 'steppe', trees: 'shrub', treeK: 0.3, paved: '#9a8460', street: ['kt_yurt', 'kt_yurt', 'kt_wagon', 'kt_hall', 'kt_totem'], marks: ['kt_hall', 'kt_totem'], props: ['tuft', 'barrel', 'banner'] },
   },
   N7: {
     wild: { label: 'Velmora coast', biome: 'coast', biomeOver: { ground: '#a8a070', sea: '#2a5a7e' }, trees: 'cypress', treeK: 0.8, seaNear: true, marks: ['vm_cliff', 'vm_dragon', 'lighthouse', 'vm_cliff'], props: ['dunegrass', 'rock', 'rock'] },
+    rural: { label: 'Velmora estates', biome: 'plains', trees: 'cypress', treeK: 0.6, marks: ['vm_obelisk', 'vm_dragon'], props: ['urn', 'hay', 'trough'], farm: { home: 'vm_block', barn: 'barn', crops: ['#c8b45a', '#6a8a3a', '#b89a4a'] } },
     urban: { label: 'Velmora forum city', biome: 'plains', trees: 'cypress', treeK: 0.4, paved: '#c8bc9e', street: ['vm_block', 'vm_colonnade', 'vm_block', 'vm_obelisk'], marks: ['vm_ziggurat', 'vm_dragon', 'vm_forum'], props: ['urn', 'banner'] },
   },
   N8: {
     wild: { label: 'Zarashi dunes', biome: 'desert', trees: 'palm', treeK: 0.5, marks: ['zs_oasis', 'tent', 'dune', 'zs_ruin'], props: ['rock', 'dunegrass', 'skull'] },
+    rural: { label: 'Zarashi oasis farms', biome: 'desert', trees: 'palm', treeK: 0.9, marks: ['zs_oasis', 'zs_ruin'], props: ['urn', 'rug', 'trough'], farm: { home: 'zs_house', barn: 'zs_dome', crops: ['#7a9a3a', '#5a8a30', '#9aa848'] } },
     urban: { label: 'Zarashi city', biome: 'desert', trees: 'palm', treeK: 0.4, paved: '#cdb08a', street: ['zs_house', 'zs_dome', 'zs_house', 'zs_tower'], marks: ['zs_court', 'zs_tower', 'zs_dome'], props: ['urn', 'amphora', 'rug'] },
   },
 };
@@ -355,8 +365,51 @@ export const ARCH = {
   zs_ruin(K, V, r) { for (let i = 0; i < 5; i++) K.add(cyl(0.9, 0.8, 2 + r() * 8, 8), '#d9bd8a', { at: [i * 3.6 - 7, 0, 0] }); K.add(boxAt(8, 1, 2.4).translate(-5.2, 9, 0), '#c9aa7c'); for (let i = 0; i < 4; i++) K.add(blob(1.4, 0.8, 1.2, 0), '#c9aa7c', { at: [r() * 14 - 7, 0.4, 3 + r() * 3], facet: 0.3 }); },
 };
 
+// farm buildings (Rural settings and the Practice Track)
+Object.assign(ARCH, {
+  barn(K, V, r) {
+    const w = 16 + r() * 4, d = 11, h = 6, wall = ['#8a3a2a', '#7a5232', '#6a4428'][Math.floor(r() * 3)];
+    K.add(boxAt(w, 0.8, d), '#7a7468', { paint: courses() });
+    K.add(boxAt(w - 0.3, h, d - 0.3).translate(0, 0.8, 0), wall, { paint: planks(0.88) });
+    K.add(gable(w + 1, d + 1.6, 5).translate(0, h + 0.8, 0), '#4a3a30', { jit: 0.06 });
+    K.add(boxAt(4.4, 4.6, 0.25).translate(0, 0.8, d / 2), '#3a2414');
+    for (const sx of [-1, 1]) K.add(boxAt(0.25, 4.4, 0.3).translate(sx * 1.1, 0.9, d / 2 + 0.1), '#e8dcc0');
+    K.add(boxAt(1.8, 1.6, 0.25).translate(0, h + 1.6, d / 2), '#3a2414');
+    K.add(slab(2, 0.08, 2, 0.08, 0.6).translate(0, h + 3.3, d / 2 + 0.2), V.banners[0]);
+  },
+  // a stable block: a long low row of stalls with half doors, under one roof
+  stable(K, V, r) {
+    const n = 6, w = n * 3.4 + 1, d = 7, h = 3.6;
+    K.add(boxAt(w, h, d), '#7a5232', { paint: planks() });
+    K.add(gable(w + 1, d + 3, 2.6).translate(0, h, -0.6), '#4a3a30', { jit: 0.05 });
+    for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * 3.4;
+      K.add(boxAt(1.8, 1.3, 0.3).translate(x, 0, d / 2), '#5a3a22', { paint: planks(0.8) });
+      K.add(boxAt(1.8, 1.2, 0.1).translate(x, 1.3, d / 2 - 0.05), '#1a120c');
+      K.add(boxAt(2.1, 0.2, 0.4).translate(x, 2.55, d / 2), V.banners[i % 2] || '#c9a23c');
+    }
+    for (let i = 0; i < 3; i++) K.add(boxAt(0.3, h, 0.3).translate(-w / 2 + 0.2 + i * w / 2 - (i === 2 ? 0.4 : 0), 0, d / 2 + 1.4), '#4a3020');
+    K.add(boxAt(w, 0.2, 0.3).translate(0, h - 0.2, d / 2 + 1.4), '#4a3020');
+  },
+  // a planted field: rows of a crop, with a low earth border
+  field(K, V, r) {
+    const w = 34 + r() * 14, d = 24 + r() * 10, c = V.crop || '#c8b040', rows = Math.floor(d / 1.6);
+    K.add(new T.BoxGeometry(w, 0.2, d).translate(0, 0.1, 0), '#6a5238');
+    for (let i = 0; i < rows; i++) K.add(new T.BoxGeometry(w - 1.2, 0.55, 0.9).translate(0, 0.35, -d / 2 + 0.9 + i * 1.6), c, { jit: 0.04 });
+  },
+  paddock(K, V, r) {
+    const w = 22, d = 16;
+    for (let i = 0; i <= 10; i++) for (const [x, z] of [[-w / 2 + i * w / 10, -d / 2], [-w / 2 + i * w / 10, d / 2]]) K.add(boxAt(0.3, 1.6, 0.3).translate(x, 0, z), '#4a3020');
+    for (let i = 1; i < 8; i++) for (const x of [-w / 2, w / 2]) K.add(boxAt(0.3, 1.6, 0.3).translate(x, 0, -d / 2 + i * d / 8), '#4a3020');
+    for (const y of [0.7, 1.35]) { for (const z of [-d / 2, d / 2]) K.add(boxAt(w, 0.16, 0.12).translate(0, y, z), '#8a6038'); for (const x of [-w / 2, w / 2]) K.add(boxAt(0.12, 0.16, d).translate(x, y, 0), '#8a6038'); }
+  },
+});
+
 // small painted props by the track
 export const PROPS = {
+  hay(K, r) { const n = 1 + Math.floor(r() * 3); for (let i = 0; i < n; i++) K.add(new T.CylinderGeometry(0.8, 0.8, 1.2, 9).rotateZ(Math.PI / 2), '#d8b85a', { at: [i * 1.4 - (n - 1) * 0.7, 0.8, r() * 0.6], jit: 0.05, paint: (c, x) => { if (Math.abs(x) > 0.55) c.multiplyScalar(0.85); } }); },
+  trough(K) { K.add(boxAt(2.4, 0.7, 0.9), '#6a4a2a', { paint: planks() }); K.add(new T.BoxGeometry(2.1, 0.05, 0.6).translate(0, 0.62, 0), '#5a7a90'); },
+  tack(K) { K.add(boxAt(0.2, 1.6, 0.2).translate(-1, 0, 0), '#4a3020'); K.add(boxAt(0.2, 1.6, 0.2).translate(1, 0, 0), '#4a3020'); K.add(boxAt(2.2, 0.15, 0.2).translate(0, 1.3, 0), '#4a3020'); K.add(slab(0.5, 0.3, 0.5, 0.3, 0.45).translate(-0.4, 0.9, 0), '#6a3a1c'); K.add(slab(0.5, 0.3, 0.5, 0.3, 0.45).translate(0.5, 0.9, 0), '#3a2a1a'); },
   barrel(K) { K.add(lathe([[0.45, 0], [0.55, 0.5], [0.45, 1.1], [0.001, 1.1]], 8), '#7a5232', { paint: (c, x, y) => { if (Math.abs(y - 0.25) < 0.06 || Math.abs(y - 0.85) < 0.06) c.set('#3a3632'); } }); },
   crates(K, r) { for (let i = 0; i < 3; i++) K.add(boxAt(1.1, 1.1, 1.1), '#9a6a3a', { at: [i * 1.2 - 1.2, i === 2 ? 1.1 : 0, 0], rot: [0, r() * 0.4, 0], paint: planks() }); },
   cart(K) { K.add(boxAt(2, 0.8, 3.2).translate(0, 0.8, 0), '#7a5232', { paint: planks() }); for (const sx of [-1, 1]) K.add(new T.TorusGeometry(0.6, 0.1, 4, 8).rotateY(Math.PI / 2).translate(sx * 1.1, 0.6, 0), '#3a2414'); K.add(horn([[0, 0.9, 1.6], [0, 0.6, 3.4]], 0.07, 0.07, 3), '#5a3a20'); },
@@ -383,4 +436,4 @@ export function buildProp(kind, V, VC, rnd = Math.random) {
   const K = makeKit(); f(K, rnd, V); const g = new T.Group(); g.add(K.build(VC)); return g;
 }
 // footprint radius of each building, for spacing along the street
-export const FOOT = { nr_hall: 11, fh_hall: 12, fh_wall: 14, fh_keep: 16, kt_hall: 14, sd_warehouse: 13, sd_colonnade: 12, vm_colonnade: 13, vm_forum: 22, vm_ziggurat: 20, zs_court: 18, sd_temple: 12, ih_lava: 15, ih_gate: 18, gv_inn: 9, ih_pillar: 6 };
+export const FOOT = { barn: 10, stable: 12, field: 22, paddock: 13, nr_hall: 11, fh_hall: 12, fh_wall: 14, fh_keep: 16, kt_hall: 14, sd_warehouse: 13, sd_colonnade: 12, vm_colonnade: 13, vm_forum: 22, vm_ziggurat: 20, zs_court: 18, sd_temple: 12, ih_lava: 15, ih_gate: 18, gv_inn: 9, ih_pillar: 6 };
