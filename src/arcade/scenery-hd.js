@@ -92,6 +92,49 @@ const TEXDEF = {
     g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, 3, S, 2); g.fillRect(3, 0, 2, S);
     for (let i = 0; i < 8; i++) for (const y of [S * 0.1, S * 0.5 + S * 0.1, S * 0.4, S * 0.9]) { const x = (i + 0.5) * S / 8; g.fillStyle = 'rgba(25,25,32,0.55)'; g.beginPath(); g.arc(x + 1.5, y + 1.5, 4.6, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(x - 0.6, y - 0.6, 3.4, 0, 7); g.fill(); g.fillStyle = 'rgba(25,25,32,0.35)'; g.beginPath(); g.arc(x + 1, y + 1, 1.6, 0, 7); g.fill(); }
   } },
+  // terracotta barrel tiles, rows overlapping, ribs running down the slope
+  tile: { tile: 1.6, draw(g, S) {
+    const r = rng(71), n = 9, cw = S / n, rows = 8, rh = S / rows;
+    g.fillStyle = '#e8d8cc'; g.fillRect(0, 0, S, S);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+      const x = i * cw, y = j * rh, t = 0.82 + r() * 0.18;
+      const gr = g.createLinearGradient(x, 0, x + cw, 0); gr.addColorStop(0, `rgb(${215 * t | 0},${205 * t | 0},${198 * t | 0})`); gr.addColorStop(0.45, `rgb(${255 * t | 0},${248 * t | 0},${240 * t | 0})`); gr.addColorStop(1, `rgb(${200 * t | 0},${190 * t | 0},${182 * t | 0})`);
+      g.fillStyle = gr; g.fillRect(x + 1, y, cw - 2, rh + 2);
+      g.fillStyle = 'rgba(40,20,12,0.42)'; g.fillRect(x, y + rh - 6, cw, 6); g.fillStyle = 'rgba(255,240,225,0.35)'; g.fillRect(x + 1, y + 1, cw - 2, 3);
+      g.fillStyle = 'rgba(30,16,10,0.55)'; g.fillRect(x - 1, y, 3, rh);
+      if (r() < 0.12) { g.fillStyle = 'rgba(60,70,30,0.25)'; g.beginPath(); g.arc(x + r() * cw, y + r() * rh, 5 + r() * 6, 0, 7); g.fill(); }
+    }
+  } },
+  // rectangular slates in staggered courses
+  slate: { tile: 1.6, draw(g, S) {
+    const r = rng(83), rows = 9, rh = S / rows, n = 8, sw = S / n;
+    g.fillStyle = '#3a3c44'; g.fillRect(0, 0, S, S);
+    for (let j = 0; j < rows; j++) for (let i = -1; i <= n; i++) {
+      const x = i * sw + (j % 2 ? sw / 2 : 0), y = j * rh, t = 0.75 + r() * 0.25;
+      g.fillStyle = `rgb(${225 * t | 0},${230 * t | 0},${240 * t | 0})`; g.fillRect(x + 2, y + 1, sw - 4, rh * 1.35);
+      g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(x + 2, y + 1, sw - 4, 3);
+      g.fillStyle = 'rgba(15,16,22,0.5)'; g.fillRect(x + 2, y + rh * 1.35 - 3, sw - 4, 4); g.fillRect(x + sw - 4, y + 1, 3, rh * 1.35);
+    }
+  } },
+  // lime plaster with stains and hairline cracks
+  plaster: { tile: 2, draw(g, S) {
+    const r = rng(97);
+    g.fillStyle = '#f6f2ea'; g.fillRect(0, 0, S, S);
+    for (let k = 0; k < 90; k++) { const x = r() * S, y = r() * S, rr = 10 + r() * 38; const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, `rgba(120,100,70,${0.04 + r() * 0.08})`); gr.addColorStop(1, 'rgba(120,100,70,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+    for (let k = 0; k < 8; k++) { let x = r() * S, y = r() * S; g.strokeStyle = 'rgba(60,50,40,0.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < 6; i++) { x += (r() - 0.5) * 20; y += 8 + r() * 14; g.lineTo(x, y); } g.stroke(); }
+    const gr = g.createLinearGradient(0, S * 0.8, 0, S); gr.addColorStop(0, 'rgba(80,60,40,0)'); gr.addColorStop(1, 'rgba(80,60,40,0.22)'); g.fillStyle = gr; g.fillRect(0, S * 0.8, S, S * 0.2);
+  } },
+  // patched hide and felt with stitching and lashing
+  hide: { tile: 2, draw(g, S) {
+    const r = rng(101);
+    g.fillStyle = '#efe6d6'; g.fillRect(0, 0, S, S);
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const t = 0.82 + r() * 0.18; g.fillStyle = `rgb(${255 * t | 0},${248 * t | 0},${232 * t | 0})`; g.fillRect(i * S / 4 + 2, j * S / 4 + 2, S / 4 - 4, S / 4 - 4);
+      g.strokeStyle = 'rgba(60,40,24,0.55)'; g.lineWidth = 2; g.setLineDash([6, 5]); g.strokeRect(i * S / 4 + 7, j * S / 4 + 7, S / 4 - 14, S / 4 - 14); g.setLineDash([]);
+      for (let k = 0; k < 18; k++) { g.fillStyle = `rgba(80,56,30,${0.04 + r() * 0.07})`; g.beginPath(); g.arc(i * S / 4 + r() * S / 4, j * S / 4 + r() * S / 4, 1 + r() * 4, 0, 7); g.fill(); }
+    }
+    g.fillStyle = 'rgba(30,20,12,0.5)'; for (let k = 0; k <= 4; k++) { g.fillRect(k * S / 4 - 1.5, 0, 3, S); g.fillRect(0, k * S / 4 - 1.5, S, 3); }
+  } },
   // woven cloth with soft folds
   cloth: { tile: 1, draw(g, S) {
     const r = rng(67);
@@ -115,6 +158,7 @@ function texture(name) {
 }
 const matCache = new WeakMap();
 function sceneMaterial(LM, name) {
+  if (name === 'glow') return new T.MeshBasicMaterial({ vertexColors: true });
   if (!LM) return new T.MeshToonMaterial({ vertexColors: true, map: texture(name) });
   let per = matCache.get(LM); if (!per) { per = new Map(); matCache.set(LM, per); }
   if (!per.has(name)) per.set(name, LM({ vertexColors: true, map: texture(name), flatShading: false }));
@@ -173,7 +217,8 @@ export function makeSceneKit(opt = {}) {
 
 // ---------------------------------------------------------------- shapes
 // a box with softly rounded edges, centred on the origin
-export const rbox = (w, h, d, r = 0.04, seg = 2) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, Math.min(w, h, d) * 0.49));
+// (thin trim, under 0.35 across, is a plain box: the bevel would be too small to see and costs ten times the triangles)
+export const rbox = (w, h, d, r = 0.04, seg = 2) => Math.min(w, h, d) < 0.35 ? new T.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, Math.min(seg, r > 0.2 ? 2 : 1), Math.min(r, Math.min(w, h, d) * 0.49));
 // a lathe from [radius, y] points (closed to the axis by the caller)
 export const spin = (pts, seg = 14) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), seg);
 // a smooth round tube through points, tapering r0 to r1

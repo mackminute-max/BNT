@@ -20,6 +20,7 @@ import {makeChariot} from './chariots.js';
 import {makeChariotHD,hasChariotHD} from './chariots-hd.js';
 import {setSceneryLM} from './venues-hd.js';
 import {settingFor,buildArch,buildProp,PROPS,FOOT} from './venues.js';
+import {setNatureLM,makeTreeHD} from './nature-hd.js';
 import {ARCADE_STRATEGIES as STRATEGIES,strategyLadder,STRATEGY_ICONS,strategyMods,randomPersonality} from './strategies.js';
 export function startArcade(opts) {
 document.head.insertAdjacentHTML('beforeend', '<style>' + ARCADE_CSS + '</style>');
@@ -45,7 +46,7 @@ const saveSettings = () => { try { localStorage.setItem('bnt-arcade-view3', JSON
 // every lit material is a toon material sharing one band texture, so the look can change live
 const RAMP = makeRamp();
 const LM = (params) => { const { flatShading, ...rest } = params; const m = new T.MeshToonMaterial(Object.assign({ gradientMap: RAMP }, rest)); m.flatShading = flatShading !== false; return m; };
-setSceneryLM(LM);
+setSceneryLM(LM); setNatureLM(LM);
 
 // ---------------------------------------------------------------- track
 // The track is a path built from the career's course shape (see tracks.js). s is
@@ -818,13 +819,31 @@ function detailPiece(kind, D) {
   return g;
 }
 function buildDetail() {
-  const D = DETAIL[BIOME_ID] || DETAIL.plains, n = Math.min(900, Math.round(LEN / 4));
+  const D = DETAIL[BIOME_ID] || DETAIL.plains, n = Math.min(1500, Math.round(LEN / 2.4));
   for (let i = 0, tries = 0; i < n && tries < n * 3; tries++) {
     const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + 3 + Math.pow(Math.random(), 1.4) * 30);
     if (!clear(s, d, HALF + 2.5)) continue;
     if (standRanges.some(([a, b]) => s > a - 4 && s < b + 4) && Math.abs(d) < HALF + 20) continue;
     const want = SET.props && Math.random() < 0.6 ? pick(SET.props) : pick(D.kinds);
-    const g = (PROPS[want] && buildProp(want, VENUE, want === 'crystal' ? LAVA : VC)) || detailPiece(want, D); placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+    const g = buildProp(want, VENUE, want === 'crystal' ? LAVA : VC) || detailPiece(want, D); placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+  }
+  // nation banner posts every few lengths just outside the kerb, and small vignettes
+  // (three or four props grouped together) so the verge reads as lived in
+  for (let s = rand(8, 20); s < LEN; s += 26) for (const side of [-1, 1]) {
+    const d = side * (HALF + 3.4);
+    if (standRanges.some(([a, b]) => s > a - 3 && s < b + 3) || !clear(s, d, HALF + 2.2)) continue;
+    const g = buildProp('vergePost', VENUE, VC); if (g) { placeAt(g, s, d, 0); ground(g, 0.6); statics.push(g); }
+  }
+  const pool = (SET.props && SET.props.length ? SET.props : D.kinds);
+  for (let k = 0, tries = 0; k < Math.round(LEN / 48) && tries < 400; tries++) {
+    const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d0 = side * (HALF + 7 + Math.random() * 14);
+    if (!clear(s, d0, HALF + 5) || (standRanges.some(([a, b]) => s > a - 8 && s < b + 8) && Math.abs(d0) < HALF + 24)) continue;
+    const nPieces = 3 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < nPieces; i++) {
+      const want = pick(pool), g = buildProp(want, VENUE, want === 'crystal' ? LAVA : VC) || detailPiece(want, D);
+      placeAt(g, s + rand(-4, 4), d0 + side * rand(-3, 3), 0); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g);
+    }
+    k++;
   }
   if (!D.fence) return;
   // fences or walls along some of the straights, away from the stands
@@ -835,8 +854,8 @@ function buildDetail() {
       const d = side * (HALF + 11);
       for (let s = seg.s0 + 12; s < seg.s0 + seg.len - 12; s += 5) {
         if (standRanges.some(([a, b]) => s > a - 6 && s < b + 6) || !clear(s, d, HALF + 9)) continue;
-        const g = new T.Group();
-        if (D.fence === 'wood') { g.add(at(box(0.35, 1.8, 0.35, wood), 0, 0.9, -2.5)); for (const y of [0.7, 1.4]) g.add(at(box(0.15, 0.2, 5, wood), 0, y)); }
+        const hd = buildProp(D.fence === 'wood' ? 'railZ' : 'wallZ', VENUE, VC), g = hd || new T.Group();
+        if (hd) { /* HD section */ } else if (D.fence === 'wood') { g.add(at(box(0.35, 1.8, 0.35, wood), 0, 0.9, -2.5)); for (const y of [0.7, 1.4]) g.add(at(box(0.15, 0.2, 5, wood), 0, y)); }
         else { const w = at(box(1.3, rand(1, 1.3), 5.2, Math.random() < 0.5 ? stone : stone2), 0, 0.55); w.rotation.y = rand(-0.03, 0.03); g.add(w); }
         placeAt(g, s, d, 0); ground(g, 0.5); statics.push(g);
       }
@@ -845,21 +864,25 @@ function buildDetail() {
 }
 // scenery never moves, so it is merged into one mesh per material (far fewer draw calls)
 function mergeStatics() {
-  const byMat = new Map();
+  // one mesh per material per 130-unit square of ground, so the camera culls what is behind it
+  const byMat = new Map(), CELL = 130;
   for (const g of statics) {
     g.updateMatrixWorld(true);
     g.traverse((o) => {
       if (!o.isMesh) return;
       const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-      for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'color' && o.material.vertexColors)) geo.deleteAttribute(k);
+      for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'color' && o.material.vertexColors) && !(k === 'uv' && o.material.map)) geo.deleteAttribute(k);
       if (!geo.attributes.normal) geo.computeVertexNormals();
       geo.applyMatrix4(o.matrixWorld);
-      if (!byMat.has(o.material)) byMat.set(o.material, []);
-      byMat.get(o.material).push(geo);
+      geo.computeBoundingBox(); const c = geo.boundingBox.getCenter(_v);
+      const key = Math.floor(c.x / CELL) + ',' + Math.floor(c.z / CELL);
+      if (!byMat.has(o.material)) byMat.set(o.material, new Map());
+      const cells = byMat.get(o.material); if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(geo);
     });
     scene.remove(g);
   }
-  for (const [mat, list] of byMat) { const merged = mergeGeometries(list); if (merged) { const mm = new T.Mesh(merged, mat); mm.castShadow = mm.receiveShadow = true; scene.add(mm); } list.forEach((x) => x.dispose()); }
+  for (const [mat, cells] of byMat) for (const list of cells.values()) { const merged = mergeGeometries(list); if (merged) { merged.computeBoundingSphere(); const mm = new T.Mesh(merged, mat); mm.userData.scenery = true; mm.castShadow = mm.receiveShadow = true; scene.add(mm); } list.forEach((x) => x.dispose()); }
   statics.length = 0;
 }
 const CULTURE = {
@@ -944,7 +967,7 @@ function buildScenery() {
   for (let i = 0, tries = 0; i < count && tries < count * 4; tries++) {
     const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + 16 + Math.pow(Math.random(), 1.6) * 300);
     if (!clear(s, d, HALF + 12)) continue;
-    const g = new T.Group(); (TREE[kind] || TREE.cypress)(g, leafs); placeAt(g, s, d, 0); ground(g, 2); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+    const g = makeTreeHD(kind, LEAFS[kind] || LEAFS.cypress) || (() => { const o = new T.Group(); (TREE[kind] || TREE.cypress)(o, leafs); return o; })(); placeAt(g, s, d, 0); ground(g, 2); g.rotation.y = Math.random() * 6; statics.push(g); i++;
   }
   // landmarks of the host culture
   const kinds = SET.marks || CULTURE[BIOME_ID] || CULTURE.plains;
@@ -3046,14 +3069,14 @@ function buildArenaWorld() {
   for (let i = 0, tries = 0; i < count && tries < count * 6; tries++) {
     const x = rand(b.minX - 260, b.maxX + 260), z = rand(b.minZ - 260, b.maxZ + 260), r = away(x, z);
     if (r < (SET.street ? 60 : D + 6)) continue;
-    const g = new T.Group(); (TREE[kind] || TREE.cypress)(g, leafs); g.position.set(x, 0, z); scene.add(g); ground(g, 2); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+    const g = makeTreeHD(kind, LEAFS[kind] || LEAFS.cypress) || (() => { const o = new T.Group(); (TREE[kind] || TREE.cypress)(o, leafs); return o; })(); g.position.set(x, 0, z); scene.add(g); ground(g, 2); g.rotation.y = Math.random() * 6; statics.push(g); i++;
   }
   const DT = DETAIL[BIOME_ID] || DETAIL.plains;
   for (let i = 0, tries = 0; i < 160 && tries < 900; tries++) {
     const x = rand(b.minX - 120, b.maxX + 120), z = rand(b.minZ - 120, b.maxZ + 120), r = away(x, z);
     if (r < 3.5 || r > 90 || (A.connected ? false : r < D + 2)) continue;
     const want = SET.props && Math.random() < 0.6 ? pick(SET.props) : pick(DT.kinds);
-    const g = (PROPS[want] && buildProp(want, VENUE, want === 'crystal' ? LAVA : VC)) || detailPiece(want, DT); g.position.set(x, 0, z); scene.add(g); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+    const g = buildProp(want, VENUE, want === 'crystal' ? LAVA : VC) || detailPiece(want, DT); g.position.set(x, 0, z); scene.add(g); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g); i++;
   }
   const marks = (SET.marks || CULTURE[BIOME_ID] || CULTURE.plains).filter((k) => k !== 'sd_ship' && k !== 'sd_pier');
   for (let i = 0; i < 3 && marks.length; i++) {
@@ -3626,5 +3649,5 @@ function simulate({ playerPace = 1, maxTime = 900, sample = 0.1, expert = false,
   return { time: +raceTime.toFixed(1), leadChanges, samples, trace: tr,
     field: order.map((x) => ({ house: x.house, player: x === player, time: x.finished ? +x.finishTime.toFixed(2) : null, wrecked: x.wrecked, hp: [Math.round(x.hp.chariot), Math.round(beastHp(x)), Math.round(x.hp.driver)], hits: x.st.hits, dealt: Math.round(x.st.dealt), kills: x.st.wrecks || 0, deaths: x.st.deaths || 0, passes: x.st.passes, strat: x.strat, ab: x.abs.map((a) => a.id + ':' + a.used).join(' '), boons: x.boon.fired, wrecks: x.st.wrecks || 0, by: Object.fromEntries(Object.entries(x.st.by).map(([k, v]) => [k, Math.round(v)])), strain: +x.strain.toFixed(2) })) };
 }
-return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog, snapCam: () => updateCamera(0, true), set camHook(f) { camHook = f; }, animEvent: (r, k, o) => animEvent(r.anim, k, o), useItem: (r) => useItem(r), pow: (n, c) => powAlert(n, c), alert: (t, c, s) => alertMsg(t, c, s) };
+return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, drawnTris: (() => { const fr = new T.Frustum(), pm = new T.Matrix4(); camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); let n = 0; scene.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const sp = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (o.isInstancedMesh || fr.intersectsSphere(sp)) n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return Math.round(n); })(), sceneryTris: (() => { let n = 0, d = 0; const fr = new T.Frustum(), pm = new T.Matrix4(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); scene.traverse((o) => { if (!o.userData.scenery) return; const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3; n += t; if (fr.intersectsSphere(g.boundingSphere.clone().applyMatrix4(o.matrixWorld))) d += t; }); return [Math.round(n), Math.round(d)]; })(), sceneTris: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh && o.visible) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return Math.round(n); })(), ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog, snapCam: () => updateCamera(0, true), set camHook(f) { camHook = f; }, animEvent: (r, k, o) => animEvent(r.anim, k, o), useItem: (r) => useItem(r), pow: (n, c) => powAlert(n, c), alert: (t, c, s) => alertMsg(t, c, s) };
 }

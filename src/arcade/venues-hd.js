@@ -3,67 +3,17 @@
 // fortified halls and practical outbuildings. Built with the scenery toolkit; each piece
 // keeps the footprint and facing of the one it replaces (front toward +z, base at y = 0).
 import * as T from 'three';
-import {makeSceneKit,rbox,spin,pipe,gableRoof,gableEnd,shadeHex,mixHex} from './scenery-hd.js';
+import {makeSceneKit} from './scenery-hd.js';
+import {rbox,spin,pipe,gableRoof,gableEnd,shadeHex,mixHex,footing,frame,windowAt,doorAt,chimney,torch,banner,PI,TIMBER,BOARD,STONE,IRON,IRON_D} from './parts-hd.js';
 import {addWheel} from './chariots-hd.js';
+import {N23_ARCH,N23_PROPS} from './venues-hd-n23.js';
+import {N678_ARCH,N678_PROPS} from './venues-hd-n678.js';
+import {N45_ARCH,N45_PROPS} from './venues-hd-n45.js';
+import {EXTRA_ARCH,EXTRA_PROPS} from './venues-hd-extra.js';
+import {buildNatureHD,variant} from './nature-hd.js';
 
 let LMref = null;
 export const setSceneryLM = (lm) => { LMref = lm; };
-const PI = Math.PI;
-const TIMBER = '#4e3020', BOARD = '#8a5a38', STONE = '#8e887c', IRON = '#8a8684', IRON_D = '#3e3a38';
-
-// ---------------------------------------------------------------- parts
-function footing(K, w, d, h) {
-  K.add(rbox(w, h, d, 0.12, 2), STONE, { tex: 'stone', tile: 2, at: [0, h / 2, 0], grad: 0.12 });
-  K.add(rbox(w + 0.3, 0.2, d + 0.3, 0.06, 1), shadeHex(STONE, 1.08), { tex: 'stone', tile: 2, at: [0, h + 0.02, 0] });
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.add(rbox(0.7, h, 0.7, 0.08, 1), shadeHex(STONE, 1.1), { tex: 'stone', tile: 1.2, at: [sx * (w / 2 - 0.1), h / 2, sz * (d / 2 - 0.1)] });
-}
-// the timber frame round a boarded wall, y0..y0+h
-function frame(K, w, h, d, y0, o = {}) {
-  const t = o.t ?? 0.3, col = o.color || TIMBER;
-  K.add(rbox(w - 0.2, h, d - 0.2, 0.05, 1), o.infill || BOARD, { tex: 'wood', tile: 2, at: [0, y0 + h / 2, 0], grad: 0.08 });
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.add(rbox(t, h + 0.1, t, 0.06, 1), col, { tex: 'wood', tile: 1, at: [sx * w / 2, y0 + h / 2, sz * d / 2] });
-  for (const sz of [-1, 1]) for (const [y, hh] of [[y0 + 0.15, 0.3], [y0 + h * 0.52, 0.2], [y0 + h - 0.15, 0.3]]) K.add(rbox(w, hh, t * 0.8, 0.05, 1), col, { tex: 'wood', tile: 1.2, at: [0, y, sz * d / 2] });
-  for (const sx of [-1, 1]) for (const [y, hh] of [[y0 + 0.15, 0.3], [y0 + h * 0.52, 0.2], [y0 + h - 0.15, 0.3]]) K.add(rbox(t * 0.8, hh, d, 0.05, 1), col, { tex: 'wood', tile: 1.2, at: [sx * w / 2, y, 0] });
-  const n = Math.max(1, Math.round(w / 3) - 1);
-  for (const sz of [-1, 1]) for (let i = 1; i <= n; i++) K.add(rbox(0.2, h, 0.2, 0.05, 1), col, { tex: 'wood', tile: 1, at: [-w / 2 + w * i / (n + 1), y0 + h / 2, sz * (d / 2 + 0.01)] });
-  // corner braces
-  const bl = Math.hypot(h * 0.42, 1.1), ba = Math.atan2(1.1, h * 0.42);
-  for (const sz of [-1, 1]) for (const sx of [-1, 1]) K.add(rbox(0.16, bl, 0.18, 0.04, 1), col, { tex: 'wood', tile: 1, at: [sx * (w / 2 - 0.65), y0 + h * 0.74 - 0.05, sz * (d / 2 + 0.02)], rot: [0, 0, sx * ba] });
-}
-function windowAt(K, x, y, z, face, o = {}) {
-  const ww = o.w ?? 1.0, wh = o.h ?? 1.2;
-  K.add(rbox(ww + 0.3, wh + 0.3, 0.14, 0.04, 1), TIMBER, { tex: 'wood', tile: 1, at: [x, y, z + face * 0.04], rot: [0, face > 0 ? 0 : PI, 0] });
-  K.add(new T.PlaneGeometry(ww, wh), '#242a34', { at: [x, y, z + face * 0.13], rot: [0, face > 0 ? 0 : PI, 0], noAo: true });
-  K.add(rbox(0.07, wh, 0.08, 0.02, 1), TIMBER, { at: [x, y, z + face * 0.15] }); K.add(rbox(ww, 0.07, 0.08, 0.02, 1), TIMBER, { at: [x, y, z + face * 0.15] });
-  K.add(rbox(ww + 0.5, 0.12, 0.34, 0.04, 1), shadeHex(STONE, 1.05), { tex: 'stone', tile: 1, at: [x, y - wh / 2 - 0.2, z + face * 0.14] });
-  for (const sx of [-1, 1]) K.add(rbox(ww / 2 - 0.02, wh, 0.07, 0.02, 1), o.shutter || '#5a6a50', { tex: 'wood', tile: 1.2, at: [x + sx * (ww / 2 + 0.2), y, z + face * (0.3)], rot: [0, face * sx * -0.95, 0] });
-}
-function doorAt(K, x, z, face, w = 1.5, h = 2.4, y0 = 1.2, o = {}) {
-  const r = face > 0 ? 0 : PI;
-  K.add(rbox(w + 0.5, h + 0.35, 0.22, 0.05, 1), TIMBER, { tex: 'wood', tile: 1, at: [x, y0 + h / 2 + 0.1, z + face * 0.05], rot: [0, r, 0] });
-  K.add(rbox(w, h, 0.12, 0.03, 1), o.door || '#6a4428', { tex: 'wood', tile: w * 1.2, uoff: 0, at: [x, y0 + h / 2, z + face * 0.14], rot: [0, r, 0] });
-  for (const y of [0.25, 0.75]) K.add(rbox(w * 0.96, 0.13, 0.04, 0.015, 1), IRON, { tex: 'metal', tile: 0.8, at: [x, y0 + h * y, z + face * 0.22], rot: [0, r, 0] });
-  K.add(new T.TorusGeometry(0.1, 0.025, 6, 10), IRON_D, { at: [x + (w * 0.32), y0 + h * 0.5, z + face * 0.24] });
-  K.add(rbox(w + 1.4, 0.18, 1.1, 0.04, 1), shadeHex(STONE, 1.1), { tex: 'stone', tile: 1.2, at: [x, y0 - 0.2 + 0.1, z + face * 0.6] });
-}
-function chimney(K, x, z, y0, h) {
-  K.add(rbox(1.3, h, 1.3, 0.08, 1), STONE, { tex: 'stone', tile: 1.6, at: [x, y0 + h / 2, z] });
-  K.add(rbox(1.7, 0.22, 1.7, 0.05, 1), shadeHex(STONE, 1.1), { tex: 'stone', tile: 1.6, at: [x, y0 + h + 0.11, z] });
-  K.add(rbox(0.8, 0.12, 0.8, 0.03, 1), '#22201e', { at: [x, y0 + h + 0.25, z], noAo: true });
-}
-function torch(K, x, y, z) {
-  K.add(rbox(0.1, 0.9, 0.1, 0.02, 1), IRON_D, { tex: 'metal', tile: 0.5, at: [x, y, z] });
-  K.add(spin([[0.001, 0], [0.12, 0.05], [0.14, 0.2], [0.001, 0.2]], 8), '#5a3a20', { at: [x, y + 0.45, z] });
-  K.add(new T.ConeGeometry(0.11, 0.34, 6), '#ff9a3a', { at: [x, y + 0.77, z], noAo: true, grad: 0.5 });
-}
-const banner = (K, x, y, z, w, h, col, face = 1, o = {}) => {
-  K.add(rbox(w + 0.3, 0.1, 0.1, 0.03, 1), TIMBER, { tex: 'wood', tile: 1, at: [x, y + h + 0.05, z] });
-  const seg = 6, g = new T.PlaneGeometry(w, h, seg, 4), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w + 0.5, v = p.getY(i) / h + 0.5; p.setZ(i, Math.sin(u * PI * 2) * 0.05 * (1 - v)); if (v < 0.04 && Math.abs(u - 0.5) < 0.25 + 0.0) p.setY(i, p.getY(i) + h * 0.14 * (1 - Math.abs(u - 0.5) * 3.2)); }
-  g.computeVertexNormals();
-  K.add(g, col, { tex: 'cloth', tile: 1, at: [x, y + h / 2, z + face * 0.02], rot: [0, face > 0 ? 0 : PI, 0], grad: 0.05, ...o });
-  K.add(new T.PlaneGeometry(w * 0.8, 0.08), o.trim || '#d8b050', { at: [x, y + h - 0.12, z + face * 0.06], rot: [0, face > 0 ? 0 : PI, 0], noAo: true });
-};
 
 // ---------------------------------------------------------------- buildings
 export const HD_ARCH = {
@@ -150,7 +100,7 @@ export const HD_PROPS = {
   },
   crates(K, r) {
     for (let i = 0; i < 3; i++) {
-      const x = i * 1.2 - 1.2, y = i === 2 ? 1.1 : 0, rot = r() * 0.4, W = 1.1;
+      const x = i === 2 ? 0 : (i ? 0.62 : -0.62) + (r() - 0.5) * 0.08, y = i === 2 ? 1.1 - 0.02 : -0.06, rot = (i === 2 ? 0.3 : 0) + (r() - 0.5) * 0.3, W = 1.1;
       const at = (dx, dy, dz) => { const c = Math.cos(rot), s = Math.sin(rot); return [x + dx * c + dz * s, y + dy, -dx * s + dz * c]; };
       K.add(rbox(W, W, W, 0.05, 1), '#a07040', { tex: 'wood', tile: 1.1, at: at(0, W / 2, 0), rot: [0, rot, 0] });
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.add(rbox(0.12, W + 0.04, 0.12, 0.03, 1), '#5a3a22', { tex: 'wood', tile: 0.6, at: at(sx * W / 2, W / 2, sz * W / 2), rot: [0, rot, 0] });
@@ -166,7 +116,7 @@ export const HD_PROPS = {
     K.add(rbox(2.5, 0.12, 0.12, 0.03, 1), '#4e3020', { tex: 'wood', tile: 1, at: [0, 0.6, 0.05] });
     K.add(pipe([[0, 0.8, 1.5], [0, 0.7, 3.2], [0, 0.55, 4.6]], 0.07, 0.06, 6, 6), '#6a4428', { tex: 'wood', tile: 0.8 });
     for (const [x, z, s] of [[-0.4, -0.6, 1], [0.5, 0.2, 0.9], [-0.3, 0.9, 0.8]]) K.add(new T.SphereGeometry(0.5 * s, 8, 6).scale(1, 0.7, 0.9), '#c0a870', { tex: 'cloth', tile: 0.8, at: [x, 1.2, z], grad: 0.2 });
-    for (const sx of [-1, 1]) { const wk = makeSceneKit({ ao: false }); addWheel(wk, sx, 0.6, { spokes: 8, ft: 0.06, hub: IRON }); const g = wk.build(LMref); g.position.set(sx * 1.2, 0.6, 0); K.__wheels = (K.__wheels || []); K.__wheels.push(g); }
+    for (const sx of [-1, 1]) { const wk = makeSceneKit({ ao: false }); addWheel(wk, sx, 0.6, { spokes: 8, ft: 0.06, hub: IRON, light: true }); const g = wk.build(LMref); g.position.set(sx * 1.2, 0.6, 0); K.__wheels = (K.__wheels || []); K.__wheels.push(g); }
   },
   hay(K, r) {
     const n = 1 + Math.floor(r() * 3);
@@ -196,13 +146,14 @@ export const HD_PROPS = {
   },
 };
 
+Object.assign(HD_ARCH, N23_ARCH, N678_ARCH, N45_ARCH, EXTRA_ARCH); Object.assign(HD_PROPS, N23_PROPS, N678_PROPS, N45_PROPS, EXTRA_PROPS);
+HD_ARCH.standing = N23_ARCH.gv_menhir;
+HD_PROPS.cvcrystals = (K, r, V) => N45_ARCH.cv_crystals(K, V, r); HD_PROPS.cvmush = (K, r, V) => N45_ARCH.cv_mushrooms(K, V, r);
 export function buildArchHD(kind, V, rnd = Math.random) {
   const f = HD_ARCH[kind]; if (!f || !LMref) return null;
-  const K = makeSceneKit(); f(K, V, rnd); const g = new T.Group(); g.add(K.build(LMref)); return g;
+  return variant('arch:' + kind + ':' + (V?.id || ''), 3, () => { const K = makeSceneKit(); f(K, V, rnd); const g = new T.Group(); g.add(K.build(LMref)); return g; });
 }
 export function buildPropHD(kind, V, rnd = Math.random) {
-  const f = HD_PROPS[kind]; if (!f || !LMref) return null;
-  const K = makeSceneKit(); f(K, rnd, V); const g = new T.Group(); g.add(K.build(LMref));
-  if (K.__wheels) K.__wheels.forEach((w) => g.add(w));
-  return g;
+  const f = HD_PROPS[kind]; if (!LMref) return null; if (!f) return buildNatureHD(kind, V, rnd);
+  return variant('prop:' + kind + ':' + (V?.id || ''), 5, () => { const K = makeSceneKit(); f(K, rnd, V); const g = new T.Group(); g.add(K.build(LMref)); if (K.__wheels) K.__wheels.forEach((w) => g.add(w)); return g; });
 }
