@@ -37,6 +37,7 @@ body{background:radial-gradient(ellipse at 50% 0%,#3a1d14 0%,var(--bt-umber) 45%
 .bt-logo .bt-blood{color:#d01c22;font-size:.62em;-webkit-text-stroke:2px #3a0508;letter-spacing:.02em}
 .bt-logo .bt-thunder{color:var(--bt-gold);font-size:1em;-webkit-text-stroke:3px #3a1a02;letter-spacing:.02em}
 .bt-logo svg{width:90%;height:.28em;margin-top:.02em}
+.bt-logo.bt-logo-img{transform:none;filter:none;line-height:0}.bt-logo-img img{display:block;height:1.9em;width:auto;max-width:100%}
 .bt-placeholder-tag{position:absolute;right:10px;bottom:8px;font:11px var(--bt-body);letter-spacing:.12em;text-transform:uppercase;color:#ffffff88;background:#0008;padding:3px 7px;border-radius:2px;pointer-events:none}
 
 /* ---------- 01.01 Title splash ---------- */
@@ -255,3 +256,11 @@ img.m3ui-portrait-img{width:96px;height:96px;object-fit:cover;border:2px solid v
 #m1-title-actions button:focus-visible{outline:3px solid var(--bt-gold);outline-offset:3px}
 #m1-title-actions button:hover:enabled,#bt-splash #bt-start:hover{background:linear-gradient(180deg,#ffe08a 0%,var(--bt-gold) 60%,#b8862e 100%)!important;color:var(--bt-ink)!important;text-shadow:none}
 /* Clarity pass (Mack 2026-11-27): small "?" help tips. */
+
+/* Options opens on a menu page (Mack 2026-11-30): big logo, the option list as a column. */
+#m1-options[data-page=menu] header{flex-direction:column-reverse;gap:10px}
+#m1-options[data-page=menu] header .bt-logo{font-size:min(8vw,84px)}
+#m1-options[data-page=menu] header #m1-close{align-self:flex-end}
+#m1-options[data-page=menu] nav[aria-label=Options]{display:flex;flex-direction:column;gap:10px;max-width:420px;margin:0 auto 12px}
+#m1-options[data-page=menu] nav [data-options=menu]{display:none}
+#m1-options[data-page=menu] #m1-options-body{text-align:center}

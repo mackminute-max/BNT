@@ -3,7 +3,7 @@ const freeze=o=>{for(const v of Object.values(o))if(v&&typeof v==='object')freez
 export const COPY=freeze(COPY_DATA);
 export const COPY_ENABLED=typeof BNT_M3A_BUILD!=='undefined'&&BNT_M3A_BUILD;
 export const escapeCopy=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const activationText=text=>(globalThis.BNT_M1?.port?.durableView?.state?.schema===8||globalThis.BNT_M1?.port?.store?.current?.schema===8||globalThis.P1?.session?.setup?.entrants?.some(e=>[2,3].includes(e.progressionContext?.version)))?'Select a Sign to activate it on the next simulation tick. The race-wide allowance is available from the start; No Sign is free. Selecting an already active Sign does not spend another use.':text;
+const activationText=text=>(globalThis.BNT_M1?.port?.durableView?.state?.schema===8||globalThis.BNT_M1?.port?.store?.current?.schema===8||globalThis.P1?.session?.setup?.entrants?.some(e=>[2,3].includes(e.progressionContext?.version)))?'Pick a Strategy to switch to it on the next simulation tick. Your changes for the race are available from the start; No Strategy is free. Picking the Strategy already active does not spend a change.':text;
 export function descriptionFor(category,key,fallback=''){return Object.hasOwn(COPY,category)&&Object.hasOwn(COPY[category],key)?COPY[category][key].text:fallback;}
 export function textParagraph(text,identity=''){return text?`<p class="m3-copy" data-m3-copy="${escapeCopy(identity)}">${escapeCopy(text)}</p>`:'';}
 export function copyParagraph(category,key,enabled=COPY_ENABLED){return enabled?textParagraph(descriptionFor(category,key),category+':'+key):'';}

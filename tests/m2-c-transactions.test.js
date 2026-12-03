@@ -122,3 +122,12 @@ import {transactionMark} from '../src/career/legacy-state.js';import {protectTra
 test('M2-C malformed retained economic result is rejected even when no active gameplay receipt survives',()=>{
  const {store,storage}=migrated(),earlier=JSON.stringify(store.export());buyUpgrade(store,'staff-quarters');store.importSave(earlier,{confirmed:true});const raw=storage.value,e=store.export();const p=e.protectedHistory.value.find(x=>x.commandVersion===2);p.result.cost=0;e.protectedHistory=seal(e.protectedHistory.value);assert.throws(()=>store.importSave(JSON.stringify(e),{confirmed:true}),/economic/);assert.equal(storage.value,raw);
 });
+test('Equipment can be installed on a chariot after it was detached, and cycled again',()=>{
+ const {store}=migrated(),r=()=>store.state.management.registries,item=Object.values(r().equipment)[0],chariot=Object.values(r().chariots)[0];
+ assert.throws(()=>economicCommand(store.state,'equipment.install',{equipmentId:item.id,chariotId:chariot.id}),/already fitted/);
+ commit(store,'equipment.detach',{equipmentId:item.id});
+ const gold=store.state.career.treasury;commit(store,'equipment.install',{equipmentId:item.id,chariotId:chariot.id});
+ assert.deepEqual(r().equipment[item.id].references.installedOn,[chariot.id]);assert.equal(r().chariots[chariot.id].references.equipment.filter(k=>k===item.id).length,1);assert.equal(store.state.career.treasury,gold);
+ commit(store,'equipment.detach',{equipmentId:item.id});commit(store,'equipment.install',{equipmentId:item.id,chariotId:chariot.id});
+ assert.deepEqual(r().equipment[item.id].references.installedOn,[chariot.id]);
+});

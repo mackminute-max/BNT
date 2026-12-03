@@ -1,9 +1,9 @@
 // Placeholder art for the game frame. Everything here is drawn in code so the
 // prototype stays one offline file; owner-supplied artwork replaces it later.
-const LIGHTNING = '<svg viewBox="0 0 200 24" aria-hidden="true"><path d="M0 14 L120 10 L112 4 L200 12 L84 16 L92 22 Z" fill="#FFBC19" stroke="#3a1a02" stroke-width="2"/></svg>';
 
-/** Placeholder wordmark: red BLOOD & above gold THUNDER with a lightning underline. */
-export const logo = (extra = '') => `<span class="bt-logo ${extra}" role="img" aria-label="Blood and Thunder"><span class="bt-blood">Blood &amp;</span><span class="bt-thunder">Thunder</span>${LIGHTNING}</span>`;
+import {LOGO_SRC} from './logo.generated.js';
+/** Mack's logo (2026-11-30): used anywhere the game shows a logo. */
+export const logo = (extra = '') => `<span class="bt-logo bt-logo-img ${extra}"><img src="${LOGO_SRC}" alt="Blood and Thunder" draggable="false"></span>`;
 
 /** A ram-drawn chariot silhouette, facing right, roughly 220 x 90 units. */
 export function chariot(x, y, s = 1, fill = '#1a0c10') {

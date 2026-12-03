@@ -58,6 +58,11 @@ export function quoteEconomy(state,type,payload){
   cost=contract.baseWage*TERMS[contract.term].termination;details={personId:record.id,kind,contractId:contract.id,fee:cost};
  }else if(type==='equipment.detach'){
   const {record}=asset(state,payload.equipmentId,['equipment']);const key=record.references.installedOn?.[0];if(!key||!r.chariots[key]?.references.equipment?.includes(record.id))throw Error('Equipment is already detached or references are inconsistent');details={equipmentId:record.id,chariotId:key};
+ }else if(type==='equipment.install'){
+  const {record}=asset(state,payload.equipmentId,['equipment']),{record:chariot}=asset(state,payload.chariotId,['chariots']);
+  if(record.references.installedOn?.length)throw Error('This equipment is already fitted to a chariot. Detach it first.');
+  if(chariot.status==='Destroyed'||!(chariot.integrity>0))throw Error('This chariot is too damaged to fit equipment.');
+  details={equipmentId:record.id,chariotId:chariot.id};
  }else if(type==='facility.purchase'){
   const property=r.properties[payload.propertyId],upgrade=UPGRADES[payload.upgradeId];if(!property||!upgrade)throw Error('Invalid property or upgrade');if(hasUpgrade(state,payload.upgradeId))throw Error('Upgrade already owned');cost=upgrade.cost;details={propertyId:property.id,upgradeId:payload.upgradeId,facilityId:upgradeRecordId(property.id,payload.upgradeId)};
  }else if(type==='service.apply'){
@@ -96,6 +101,7 @@ export function executeEconomy(state,tx){
  }else if(tx.type==='asset.sell'){const found=asset(state,p.assetId);delete r[found.kind][p.assetId];}
  else if(tx.type==='personnel.terminate'){delete r[d.kind][p.personId];delete r.contracts[d.contractId];}
  else if(tx.type==='equipment.detach'){r.chariots[d.chariotId].references.equipment=r.chariots[d.chariotId].references.equipment.filter(key=>key!==p.equipmentId);r.equipment[p.equipmentId].references.installedOn=[];}
+ else if(tx.type==='equipment.install'){const ch=r.chariots[d.chariotId];ch.references.equipment=[...(ch.references.equipment??[]),p.equipmentId];r.equipment[p.equipmentId].references.installedOn=[d.chariotId];}
  else if(tx.type==='facility.purchase'){
   const u=UPGRADES[p.upgradeId],property=r.properties[p.propertyId];r.facilities[d.facilityId]={id:d.facilityId,ownerCareerId:state.career.id,references:{property:[property.id]},recordVersion:2,name:u.name,descriptiveOnly:false,upgradeId:p.upgradeId};property.references.facilities.push(d.facilityId);if(u.capacity)property.capacities[u.capacity]+=u.amount;
  }else if(tx.type==='service.apply'){

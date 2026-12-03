@@ -65,7 +65,7 @@ export const SYSTEM_HELP = Object.freeze({
   services: 'Services heal drivers and beasts and repair chariots between Series, for Gold.',
   wages: 'Drivers and staff draw wages each Series, paid from your Gold.',
   affinity: 'Some peoples work best with certain beasts. A matching driver and beast species gives a bonus in races.',
-  regional: 'The Regional Market opens in the host nation during a Series, after its first race. Its stock leaves when the Series ends.',
+  regional: 'The Regional Market opens in the host nation during a Series, once you have raced its first event and chosen your Endowment. Its stock leaves when the Series ends.',
   den: 'The Gambling Den: bet Gold on races and play Bones and the Beast Pit. Winnings go to your treasury.',
   permadeath: 'Drivers and beasts can die in wrecks, mostly in Combat races. Chariots can be destroyed. Losses are permanent.'
 });

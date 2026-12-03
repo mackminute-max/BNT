@@ -68,7 +68,7 @@ export const TERMS = [
   // Ratings and condition
   ...Object.entries({...STAT_HELP.driver, ...STAT_HELP.beast, ...STAT_HELP.chariot}).filter(([k]) => k !== 'combat').map(([k, t]) => [`stat-${k}`, new RegExp(`\\b${label(k)}\\b`), t]),
   ['combat', /\bCombat\b/, 'Combat races let turnouts strike each other: hits damage chariots and can injure or kill. As a driver rating, Combat is weapon skill: harder hits that land more often.'],
-  ['pure', /\bPure\b/, 'Pure races have no fighting: speed, handling and stamina decide them. Wrecks can still happen.'],
+  ['pure', /\b(Pure|Honors)\b/, 'Honors races have no fighting: speed, handling and stamina decide them. Wrecks can still happen.'],
   ...Object.entries(STAT_HELP.condition).map(([k, t]) => [`cond-${k}`, new RegExp(`\\b${k[0].toUpperCase()}${k.slice(1)}\\b`), t]),
   ['injury', /\b(Healthy|[Ii]njur(y|ies|ed))\b/, 'Injuries go Minor, Major, Critical. Each step weakens the driver or beast more, and a Critical injury keeps them out of races. Treat injury lowers it one step.'],
   ['destroyed', /\bDestroyed\b/, 'A destroyed chariot is gone for good. Chariot status: Functional (80+ integrity), Light (60+), Moderate (30+), Critical (above 0), Destroyed (0).'],
