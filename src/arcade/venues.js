@@ -8,6 +8,7 @@
 // street merges into a few meshes.
 import * as T from 'three';
 import {makeKit,lathe,blob,slab,horn,shade,mix} from './paint.js';
+import {buildArchHD,buildPropHD} from './venues-hd.js';
 
 export const SETTING_IDS = ['wild', 'rural', 'urban'];
 export const SETTING_LABELS = { wild: 'Wilderness', rural: 'Rural', urban: 'Urban' };
@@ -427,11 +428,13 @@ export const PROPS = {
 };
 
 // build a building or prop as one painted mesh
-export function buildArch(kind, V, VC, rnd = Math.random) {
+export function buildArch(kind, V, VC, rnd = Math.random, old = false) {
+  const hd = old ? null : buildArchHD(kind, V, rnd); if (hd) return hd;
   const f = ARCH[kind] || null; if (!f) return null;
   const K = makeKit(); f(K, V, rnd); const g = new T.Group(); g.add(K.build(VC)); return g;
 }
-export function buildProp(kind, V, VC, rnd = Math.random) {
+export function buildProp(kind, V, VC, rnd = Math.random, old = false) {
+  const hd = old ? null : buildPropHD(kind, V, rnd); if (hd) return hd;
   const f = PROPS[kind] || null; if (!f) return null;
   const K = makeKit(); f(K, rnd, V); const g = new T.Group(); g.add(K.build(VC)); return g;
 }

@@ -17,6 +17,8 @@ import {makeAnim,animEvent,poseDriver} from './driver-anim.js';
 import {makeBeastAnim,beastEvent,poseBeast} from './beast-anim.js';
 import {makeBeast as buildBeast} from './beasts.js';
 import {makeChariot} from './chariots.js';
+import {makeChariotHD,hasChariotHD} from './chariots-hd.js';
+import {setSceneryLM} from './venues-hd.js';
 import {settingFor,buildArch,buildProp,PROPS,FOOT} from './venues.js';
 import {ARCADE_STRATEGIES as STRATEGIES,strategyLadder,STRATEGY_ICONS,strategyMods,randomPersonality} from './strategies.js';
 export function startArcade(opts) {
@@ -43,6 +45,7 @@ const saveSettings = () => { try { localStorage.setItem('bnt-arcade-view3', JSON
 // every lit material is a toon material sharing one band texture, so the look can change live
 const RAMP = makeRamp();
 const LM = (params) => { const { flatShading, ...rest } = params; const m = new T.MeshToonMaterial(Object.assign({ gradientMap: RAMP }, rest)); m.flatShading = flatShading !== false; return m; };
+setSceneryLM(LM);
 
 // ---------------------------------------------------------------- track
 // The track is a path built from the career's course shape (see tracks.js). s is
@@ -1104,7 +1107,7 @@ function makeTurnout(colors, speciesId, o = {}) {
   const lean = new T.Group(); root.add(lean);
   const wood = M('#6b4526'), metal = M('#9da1a8');
   // chariot and driver
-  const wheels = makeChariot(o.chariot || 'basic', P, S, lean, VC);
+  const wheels = (hasChariotHD(o.chariot || 'basic') ? makeChariotHD(o.chariot || 'basic', P, S, lean, VC, LM) : makeChariot(o.chariot || 'basic', P, S, lean, VC));
   const dv = (hasHDDriver(o.ancestry, o.sex) ? makeDriverHD : makeDriver)({ ancestry: o.ancestry || 'A01', sex: o.sex || 'male', P, S, emblem: o.emblem }, VC, LM), driver = dv.group, cape = dv.cape, rig = dv.rig;
   driver.position.set(0, 0.86 + dv.step, -0.1); lean.add(driver);
   const driverBase = driver.position.clone();

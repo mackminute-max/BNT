@@ -9,6 +9,10 @@ import {makeDriverHD} from './people-hd.js';
 import {makeBeast,COATS,BEAST_IDS} from './beasts.js';
 const BEAST_LABEL = { B01: 'Horse', B02: 'Storm Elk', B03: 'Crown Boar', B04: 'Meadowstrider', B05: 'Racing Ram', B06: 'Grun\u2019Jho', B07: 'Dire Wolf', B08: 'Wingless Drake', B09: 'Sunhorn' };
 import {makeBeastHD} from './beasts-hd.js';
+import {makeChariot} from './chariots.js';
+import {makeChariotHD} from './chariots-hd.js';
+import {setSceneryLM,buildArchHD,buildPropHD} from './venues-hd.js';
+import {buildArch,buildProp,SETTINGS} from './venues.js';
 
 const L = LOOKS.saturday;
 const RAMP = makeRamp(); RAMP.set(L.ramp);
@@ -72,6 +76,21 @@ for (const id of BEAST_IDS) for (const c of [0, 1, 2]) SUBJECTS[id + c] = {
   build: () => [makeBeast(id, c, '#8e2a1e', '#d8a040', VC), makeBeastHD(id, c, '#8e2a1e', '#d8a040', VC, LM)],
   size: 3.0, gap: 1.6, look: 1.5, head: 2.6,
 };
+SUBJECTS.chB = { label: 'Basic chariot', group: 'Chariots', ref: REFS.Chariot_Basic,
+  build: () => [0, 1].map((n) => { const g = new T.Group(), lean = new T.Group(); g.add(lean); (n ? makeChariotHD : makeChariot)('basic', '#8e2a1e', '#d8a040', lean, VC, LM); return { group: g }; }),
+  size: 5.2, gap: 2.6, look: 1.0, head: 1.0 };
+setSceneryLM(LM);
+const VEN = { banners: ['#8e2a1e', '#d8a040', '#2a4a7a', '#3a6a3a'] };
+const seeded = (n) => () => { n = (n * 16807) % 2147483647; return (n - 1) / 2147483646; };
+const LONGS = { nr_hall: 18, nr_tower: 6, nr_cottage: 11, nr_store: 7, hay: 3, cart: 4, crates: 3.4, banner: 2.4, barrel: 1.2, trough: 2.5 };
+const NR = ['nr_cottage', 'nr_hall', 'nr_store', 'nr_tower'], PR = ['barrel', 'crates', 'cart', 'hay', 'banner', 'trough'];
+const BIG = { nr_cottage: [14, 6], nr_hall: [24, 7], nr_store: [11, 4.5], nr_tower: [18, 8] };
+for (const k of NR) SUBJECTS[k] = { label: k.replace('nr_', 'Northreach ').replace(/^./, (c) => c.toUpperCase()), group: 'Northreach buildings',
+  build: () => [{ group: buildArch(k, VEN, VC, seeded(7), true) }, { group: buildArchHD(k, VEN, seeded(7)) }],
+  size: BIG[k][0], gap: BIG[k][0] * 0.62, look: BIG[k][1], head: BIG[k][1] };
+for (const k of PR) SUBJECTS['p_' + k] = { label: 'Prop: ' + k, group: 'Props', build: () => [{ group: buildProp(k, VEN, VC, seeded(5), true) }, { group: buildPropHD(k, VEN, seeded(5)) }],
+  size: 4.2, gap: 2.4, look: 1.2, head: 1.2 };
+SUBJECTS.propsAll = { label: 'All six props', group: 'Props', build: () => PR.map((k) => ({ group: buildPropHD(k, VEN, seeded(5)) })), size: 7, look: 1.3, head: 1.3, line: true, gapL: 4.2 };
 const state = { subj: 'lineM', view: 'three', pose: 'stand', race: false, spin: 0, zoom: false };
 let pair = [];
 
@@ -92,7 +111,7 @@ function setSubject(id) {
   const S = SUBJECTS[id];
   pair = S.build();
   pair.forEach((p, i) => {
-    if (S.line) { const gapL = S.beasts ? 2.2 : 1.25; p.group.position.set((i - (pair.length - 1) / 2) * gapL, 0, 0); S.width = (pair.length - 1) * gapL + gapL; }
+    if (S.line) { const gapL = S.gapL || (S.beasts ? 2.2 : 1.25); p.group.position.set((i - (pair.length - 1) / 2) * gapL, 0, 0); S.width = (pair.length - 1) * gapL + gapL; }
     else p.group.position.set((i ? 1 : -1) * S.gap, 0, 0);
     p.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     scene.add(p.group);
