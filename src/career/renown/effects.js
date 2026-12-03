@@ -104,6 +104,8 @@ export function championshipTerms(s) {
     repair: combineDiscounts([factionValues(s, 'repair'), [pct(m['career.repair.pct'] ?? 0)]]),
     care: combineDiscounts([factionValues(s, 'care'), factionValues(s, 'treatBeast')]),
     treatDriver: combineDiscounts([factionValues(s, 'treatDriver'), [pct(m['career.treatment.pct'] ?? 0)]]),
+    // Mastery race modifiers, frozen for the arcade race packet (Step 2 reads x.m4.terms.race).
+    race: Object.fromEntries(Object.entries(m).filter(([k]) => k.startsWith('race.')).sort(([a], [b]) => a.localeCompare(b))),
   };
 }
 // Mastery adds to the transferred tree values used by facilities and the market grade.
@@ -143,7 +145,7 @@ export function effectReport() {
   const talents = TALENTS.map(t => {
     const keys = t.effect.map(([k]) => k), wired = keys.filter(k => MASTERY_WIRED[k]);
     const status = wired.length === keys.length ? 'wired' : wired.length ? 'partial' : 'waiting';
-    const where = keys.map(k => MASTERY_WIRED[k] ?? (k.startsWith('race.') ? 'arcade race packet (Step 2)' : 'Step 2: ' + k)).join('; ');
+    const where = keys.map(k => MASTERY_WIRED[k] ?? (k.startsWith('race.') ? 'frozen for the arcade race packet (Step 2 reads it)' : 'Step 2: ' + k)).join('; ');
     return {id: t.id, name: t.name, status, where};
   });
   return {upgrades, talents};
