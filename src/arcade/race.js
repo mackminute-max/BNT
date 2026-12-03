@@ -136,7 +136,9 @@ const WEATHER = {
   'Dust/Wind': { grip: 0.9, vis: 0.45, fatigue: 1.15, recovery: 0.9, rolling: 1.1, dust: 600, sky: ['#9a8562', '#c4aa7e', '#d4b98c'], tint: '#c2a678', sun: 0.7, wind: 0.12 },
   'Extreme Heat': { grip: 0.95, vis: 0.9, fatigue: 1.7, recovery: 0.55, rolling: 1.05, sky: ['#6a94cc', '#dcdcc8', '#fff0c4'], tint: '#f4e2b4', sun: 1.35, heat: true },
 };
-const WX = { ...(WEATHER[opts.weather] || WEATHER.Clear) };
+// the deep hall is indoors (Mack 2026-12-02): no weather there, whatever was picked
+const WEATHER_PICK = SET.cavern ? 'Clear' : opts.weather;
+const WX = { ...(WEATHER[WEATHER_PICK] || WEATHER.Clear) };
 // in the frozen north the rain comes down as snow (same effect on the race)
 const SNOW = !!WX.rain && BIOME_ID === 'frost';
 if (SNOW) Object.assign(WX, { sky: ['#8a96a4', '#b8c2cc', '#dce2e8'], tint: '#dfe6ea', hiss: 0.02, wet: 0.92 });
@@ -389,14 +391,14 @@ function buildWorld() {
   }
   // kerbs in the host's colours
   const kerb = VENUE.banners[0];
-  ribbon({ dA: HALF - 1.1, dB: HALF, yA: 0.05, color: (i) => (i % 2 ? '#e9e0cc' : kerb) });
-  ribbon({ dA: -HALF, dB: -HALF + 1.1, yA: 0.05, color: (i) => (i % 2 ? '#e9e0cc' : kerb) });
+  ribbon({ dA: HALF - 1.1, dB: HALF, yA: 0.05, skip: levelCross, color: (i) => (i % 2 ? '#e9e0cc' : kerb) });
+  ribbon({ dA: -HALF, dB: -HALF + 1.1, yA: 0.05, skip: levelCross, color: (i) => (i % 2 ? '#e9e0cc' : kerb) });
   // walls
   const wallA = new T.Color(VENUE.stone).multiplyScalar(0.85).getStyle(), wallB = new T.Color(VENUE.stone).multiplyScalar(0.75).getStyle();
-  ribbon({ dA: HALF + 0.2, dB: HALF + 0.2, yA: 0, yB: 1.3, step: 4, color: (i) => (i % 2 ? wallA : wallB) });
-  ribbon({ dA: HALF + 0.2, dB: HALF + 1.2, yA: 1.3, step: 4, color: () => wallB });
-  ribbon({ dA: -HALF - 0.2, dB: -HALF - 0.2, yA: 0, yB: 1.5, step: 4, color: (i) => (i % 2 ? wallA : wallB) });
-  ribbon({ dA: -HALF - 0.2, dB: -HALF - 1.4, yA: 1.5, step: 4, color: () => VENUE.stone });
+  ribbon({ dA: HALF + 0.2, dB: HALF + 0.2, yA: 0, yB: 1.3, step: 4, skip: levelCross, color: (i) => (i % 2 ? wallA : wallB) });
+  ribbon({ dA: HALF + 0.2, dB: HALF + 1.2, yA: 1.3, step: 4, skip: levelCross, color: () => wallB });
+  ribbon({ dA: -HALF - 0.2, dB: -HALF - 0.2, yA: 0, yB: 1.5, step: 4, skip: levelCross, color: (i) => (i % 2 ? wallA : wallB) });
+  ribbon({ dA: -HALF - 0.2, dB: -HALF - 1.4, yA: 1.5, step: 4, skip: levelCross, color: () => VENUE.stone });
   if (HILLY) buildEarthworks();
   buildFootbridges();
 
@@ -437,6 +439,22 @@ function buildPracticeVenue() {
 // a stretch of road carried on a bridge (an overpass): no verge or bank under it
 const BRIDGES = PATH.segs ? PATH.segs.filter((g) => g.bridge) : [];
 function onBridge(s) { if (!BRIDGES.length) return false; const q = PATH.closed ? ((s % LEN) + LEN) % LEN : s; return BRIDGES.some((g) => q >= g.s0 - 2 && q < g.s0 + g.len + 2); }
+// a level crossing: another stretch of road crosses this one on the flat (neither is a
+// bridge). Walls and kerbs are left out there so they don't run across the other road.
+const crossCache = new Map();
+function levelCross(s) {
+  const q = PATH.closed ? ((s % LEN) + LEN) % LEN : s, key = Math.round(q);
+  if (crossCache.has(key)) return crossCache.get(key);
+  let hit = false;
+  if (!JOUST && !ARENA && !onBridge(q)) {
+    const p = tp(s), S = PATH.samples;
+    for (let i = 0; i < S.length; i += 2) {
+      const si = i * 2; let ds = Math.abs(si - q); if (PATH.closed) ds = Math.min(ds, LEN - ds);
+      if (ds > 60 && Math.hypot(S[i] - p.x, S[i + 1] - p.z) < HALF + 3.5 && !onBridge(si)) { hit = true; break; }
+    }
+  }
+  crossCache.set(key, hit); return hit;
+}
 // On a track with heights the road sits on an embankment: earth sides run down from the
 // verges to below the ground, so no gap shows under a raised or banked edge. Bridges get
 // a deck, rails and stone piers instead.
@@ -3140,7 +3158,7 @@ function openIntro() {
   setupRace();
   $('introTitle').textContent = PRACTICE ? (PRACTICE === 'combat' ? 'COMBAT PRACTICE' : 'HONORS PRACTICE') : opts.title || 'Race day';
   if (PRACTICE) $('introSub').textContent = 'Practice Track · a solo run to test your build. Damage and fatigue are not kept. Laps run on until you end the practice from the pause menu.' + (PRACTICE === 'combat' ? ' Two sparring turnouts drift round slowly to try your weapons and rams on; they do not fight back.' : ' Clean racing rules: no weapons.');
-  else $('introSub').textContent = [opts.trackName, ARENA ? (RESPAWN ? 'Death Match with respawns: most kills in ' + ARENA_TIME / 60 + ' minutes' : 'Death Match: the last turnout standing wins') : JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), TOD !== 'day' && TOD !== 'cavern' ? TD.name : null, opts.weather && opts.weather !== 'Clear' ? (SNOW ? (WX.mud ? 'Blizzard' : 'Snow') : opts.weather) : null].filter(Boolean).join(' · ') + (ARENA ? '. No laps and no line: hunt them down. Ram with your beasts or your sides, strike as you pass, and break away when you are hurt.' : '') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
+  else $('introSub').textContent = [opts.trackName, ARENA ? (RESPAWN ? 'Death Match with respawns: most kills in ' + ARENA_TIME / 60 + ' minutes' : 'Death Match: the last turnout standing wins') : JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), TOD !== 'day' && TOD !== 'cavern' ? TD.name : null, WEATHER_PICK && WEATHER_PICK !== 'Clear' ? (SNOW ? (WX.mud ? 'Blizzard' : 'Snow') : WEATHER_PICK) : null].filter(Boolean).join(' · ') + (ARENA ? '. No laps and no line: hunt them down. Ram with your beasts or your sides, strike as you pass, and break away when you are hurt.' : '') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
   $('introField').innerHTML = racers.map((r, i) => `<tr class="${r.player ? 'me' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${r.colors.p}"></span><span class="sw" style="background:${r.colors.s}"></span></td><td>${esc(r.house)}</td><td>${esc(r.name)}</td><td>${esc((SPECIES[r.species] || SPECIES.B01).label)}</td><td><span class="cond">${esc(kitLine(r))}</span></td></tr>`).join('');
   $('intro').classList.remove('hidden');
 }
@@ -3152,12 +3170,44 @@ function startRace() {
 }
 let lastBeep = 4;
 let pauseFocus = 0;
-function pauseOpts() { return [$('pauseResume'), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
+function pauseOpts() { return [$('pauseResume'), $('pauseShot'), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
 function drawPause() { pauseOpts().forEach((el, i) => el.classList.toggle('focus', i === pauseFocus)); }
-function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
+function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
 function setPause(on) {
   if (on && (state === 'race' || state === 'countdown')) { state = 'paused:' + state; pauseFocus = 0; drawPause(); $('pause').classList.remove('hidden'); Sound.set(Sound.rumble, 0); }
   else if (!on && state.startsWith('paused:')) { state = state.slice(7); $('pause').classList.add('hidden'); }
+}
+// Photo mode (from the pause menu): a free camera over the frozen race and a PNG save.
+let photo = null, shotReq = false;
+const PHOTO_HELP = 'Move: WASD / left stick  -  Look: arrows / right stick  -  Up / down: Q E / LT RT  -  Hold Shift / RB to go faster  -  Enter / controller X: save picture  -  Esc / B: back';
+function startPhoto() {
+  const e = new T.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+  photo = { pos: camera.position.clone(), yaw: e.y, pitch: e.x };
+  $('pause').classList.add('hidden'); $('hud').classList.add('hidden'); $('toast').classList.remove('show');
+  $('photoHelp').textContent = PHOTO_HELP; $('photoHelp').classList.remove('hidden');
+}
+function endPhoto() { photo = null; $('photoHelp').classList.add('hidden'); $('pause').classList.remove('hidden'); $('hud').classList.remove('hidden'); drawPause(); }
+function photoStep(dt) {
+  const k = keys, gp = input.pad, ax = (i) => { const v = gp ? gp.axes[i] || 0 : 0; return Math.abs(v) < 0.14 ? 0 : v; };
+  const bv = (i) => (gp && gp.buttons[i] ? gp.buttons[i].value : 0);
+  const fast = k.ShiftLeft || k.ShiftRight || bv(5) > 0.5 ? 3 : 1;
+  const mv = ((k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0)) || -ax(1), st = ((k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0)) || ax(0);
+  const up = ((k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0)) || bv(7) - bv(6);
+  const yaw = ((k.ArrowLeft ? 1 : 0) - (k.ArrowRight ? 1 : 0)) || -ax(2), pit = ((k.ArrowUp ? 1 : 0) - (k.ArrowDown ? 1 : 0)) || -ax(3);
+  photo.yaw += yaw * dt * 1.6; photo.pitch = clamp(photo.pitch + pit * dt * 1.2, -1.5, 1.5);
+  const sp = 14 * fast * dt, sy = Math.sin(photo.yaw), cy = Math.cos(photo.yaw);
+  photo.pos.x += (-sy * mv + cy * st) * sp; photo.pos.z += (-cy * mv - sy * st) * sp; photo.pos.y += up * sp;
+  camera.position.copy(photo.pos); camera.rotation.set(photo.pitch, photo.yaw, 0, 'YXZ'); camera.updateMatrixWorld(true);
+}
+function savePhoto() {
+  const c = renderer.domElement;
+  c.toBlob((b) => {
+    if (!b) { toast('Could not save the picture'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+    a.download = 'blood-and-thunder-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.png';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Picture saved');
+  }, 'image/png');
 }
 let saving = false, saved = false;
 // Practice: lap times in order. Ending the run shows them and hands back a result that changes nothing.
@@ -3251,6 +3301,7 @@ function showResults() {
 $('introGo').addEventListener('click', () => { Sound.init(); startRace(); });
 $('pauseResume').addEventListener('click', () => setPause(false));
 $('pauseSetup').addEventListener('click', () => opts.onConfigure?.());
+$('pauseShot').addEventListener('click', () => startPhoto());
 $('pauseEnd').addEventListener('click', () => endPractice());
 if (PRACTICE) $('pauseEnd').classList.remove('hidden');
 if (opts.onConfigure) { $('pauseSetup').classList.remove('hidden'); $('pauseHelp').classList.add('hidden'); }
@@ -3262,6 +3313,9 @@ function handleEvents() {
   if (ev.has('look')) { applyLook(LOOK_IDS[(LOOK_IDS.indexOf(settings.look) + 1) % LOOK_IDS.length]); saveSettings(); toast('Look: ' + LOOKS[settings.look].name); }
   if (ev.has('pic')) { settings.pic = (settings.pic + 1) % PICS.length; saveSettings(); resizeAll(); toast('Picture: ' + PICS[settings.pic].name); }
   if (state === 'intro') { if (ev.has('ok') || ev.has('pause')) startRace(); }
+  else if (state.startsWith('paused') && photo) {
+    if (ev.has('ok') || ev.has('wpnL')) { shotReq = true; } else if (ev.has('pause') || ev.has('back')) endPhoto();
+  }
   else if (state.startsWith('paused')) {
     const n = pauseOpts().length;
     if (ev.has('up')) { pauseFocus = (pauseFocus + n - 1) % n; drawPause(); }
@@ -3372,11 +3426,12 @@ function tick(now) {
     updateGlows(dt, now);
     if (frame % 2 === 0) updateCrowd(now / 1000, state === 'race' ? 0.6 + (player && player.lap === totalLaps - 1 ? 0.4 : 0) + crowdExcite * 0.5 : 0.25);
   }
-  updateCamera(dt);
+  if (photo) photoStep(dt); else updateCamera(dt);
   if (camHook) camHook(camera, player);
   if (state !== 'intro' && player) updateHUD();
   camera.getWorldDirection(_sunV); followSun(camera.position.x + _sunV.x * 45, camera.position.z + _sunV.z * 45);
   post.render(scene, camera);
+  if (shotReq) { shotReq = false; savePhoto(); }
   requestAnimationFrame(tick);
 }
 
