@@ -97,23 +97,11 @@
  },
  "snort_0": {
   "kind": "shot",
-  "dur": 0.72,
-  "src": "655071__gingerhoney__horse-long-snort-owi.wav",
-  "lic": "Freesound (confirm licence)"
- },
- "snort_1": {
-  "kind": "shot",
-  "dur": 1.6,
-  "src": "418427__soundslikewillem__snorting-horse.wav",
-  "lic": "Freesound (confirm licence)"
- },
- "snort_2": {
-  "kind": "shot",
   "dur": 1.8,
   "src": "322454__goodlistener__horse-snort-2.wav",
   "lic": "Freesound (confirm licence)"
  },
- "snort_3": {
+ "snort_1": {
   "kind": "shot",
   "dur": 2.0,
   "src": "538697__brunoauzet__horse-snort.wav",
@@ -142,12 +130,6 @@
   "dur": 1.6,
   "src": "CREAHmn_Designed Orc Male Attack Long Heavy Hit Charged Up 03_ESM_HC4.wav",
   "lic": "Sonniss GDC 2026 licence (royalty-free)"
- },
- "shout_0": {
-  "kind": "shot",
-  "dur": 1.8,
-  "src": "334915__akrythael__battlecry.wav",
-  "lic": "Freesound (confirm licence)"
  },
  "shout_win": {
   "kind": "shot",

@@ -1425,7 +1425,7 @@ const Sound = {
   clang(v = 1) { if (!this.play('clang', 0.7 * v, { jit: 0.12, gap: 0.05 })) this.burst(2400, 'highpass', 0.08, 0.6 * v); },
   hit(kind, v = 1) { const set = { metal: 'hit_metal', gore: 'hit_gore', spear: 'hit_spear', punch: 'hit_punch' }[kind] || 'hit_metal'; if (!this.play(set, 0.7 * v, { jit: 0.1, gap: 0.08 })) this.burst(2400, 'highpass', 0.08, 0.6 * v); },
   arrow(v = 1) { if (!this.play('arrow', 0.8 * v, { gap: 0.1 })) this.burst(2600, 'highpass', 0.05, 0.5 * v); },
-  pow() { if (!this.play('pow_a', 0.85, { jit: 0.04, gap: 0.2 })) { this.burst(900, 'bandpass', 0.35, 0.6); this.beep(1180, 0.12); } if (Math.random() < 0.4) this.play(Math.random() < 0.5 ? 'shout' : 'shout_orc', 0.55, { gap: 1 }); },
+  pow() { if (!this.play('pow_a', 0.85, { jit: 0.04, gap: 0.2 })) { this.burst(900, 'bandpass', 0.35, 0.6); this.beep(1180, 0.12); } if (Math.random() < 0.4) this.play('shout_orc', 0.55, { gap: 1 }); },
   pickup() { if (!this.play('coins', 0.7, { gap: 0.1 })) this.burst(900, 'bandpass', 0.25, 0.5); },
   ui(kind = 'click') { if (!this.play(kind === 'ok' ? 'ui_ok' : kind === 'move' ? 'ui_move' : 'ui_click', 0.6, { jit: 0.02, gap: 0.03 })) this.beep(660, 0.04); },
   skid(v = 1) { if (!this.play('skid', 0.5 * v, { jit: 0.1, gap: 0.5 })) this.burst(1500, 'bandpass', 0.22, 0.2 * v); },
