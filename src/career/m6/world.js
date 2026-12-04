@@ -1,3 +1,4 @@
+import {ARENA_IDS} from '../../arcade/arenas.js';
 import {WORLD_CONTENT} from './world-content.generated.js';
 import {D2_CONTENT as D,D2_PIN} from '../m5/d2/content.generated.js';
 import {resolveVenue} from '../m5/d2/catalog.js';
@@ -54,7 +55,7 @@ function specialDefinition(careerId,nationId,n,kind,factionId=null){
  const kinds=inv?.kinds??(kind==='drag'?['Rally']:null),venues=D.competition.venue.filter(v=>v.nationId===nationId&&v.permanence!=='prestige'&&(!kinds||kinds.includes(KIND_OF_VENUE(v))));
  if(!venues.length)throw Error('No venues for '+kind);
  const length=rule.races,events=[];
- for(let i=0;i<length;i++){const context=[M6_WORLD_RULES,careerId,nationId,n.epoch,kind,factionId,i],h=fingerprint(context),venue=venues[parseInt(h.slice(0,8),16)%venues.length],format=inv?.format??rule.format??base.schedule[i%base.schedule.length].format;let v=resolveVenue(venue,context,{format,laps:1,grid:i?'standings':'random'});if(kind==='drag')v=dragStrip(v,v.disclosure.seed,format);else if(kind==='joust')v=joustLists(v,v.disclosure.seed,format);else{v.schedule.laps=minimumLaps(v.schedule.course??venue.geometryWeights[0].id.replace('geometry.',''));v.disclosure.laps=v.schedule.laps;}v.disclosure.eventId=templateId+'-race-'+(i+1);v.disclosure.eventName=length>1?name+' — Race '+(i+1):name;events.push(v);}
+ for(let i=0;i<length;i++){const context=[M6_WORLD_RULES,careerId,nationId,n.epoch,kind,factionId,i],h=fingerprint(context),venue=venues[parseInt(h.slice(0,8),16)%venues.length],format=inv?.format??rule.format??base.schedule[i%base.schedule.length].format;let v=resolveVenue(venue,context,{format,laps:1,grid:i?'standings':'random'});if(kind==='drag')v=dragStrip(v,v.disclosure.seed,format);else if(kind==='joust')v=joustLists(v,v.disclosure.seed,format);else if(kind==='arena'){v.schedule.laps=minimumLaps(v.schedule.course??venue.geometryWeights[0].id.replace('geometry.',''));v.disclosure.laps=v.schedule.laps;v.disclosure.arenaId=ARENA_IDS[parseInt(fingerprint([context,'arena']).slice(0,8),16)%ARENA_IDS.length];}else{v.schedule.laps=minimumLaps(v.schedule.course??venue.geometryWeights[0].id.replace('geometry.',''));v.disclosure.laps=v.schedule.laps;}v.disclosure.eventId=templateId+'-race-'+(i+1);v.disclosure.eventName=length>1?name+' — Race '+(i+1):name;events.push(v);}
  const fieldSize=rule.fieldSize??base.fieldSize,fee=Math.round(base.entryFee*rule.fee),pool=fee*fieldSize,points=base.points.slice(0,fieldSize).concat(Array(Math.max(0,fieldSize-base.points.length)).fill(0));
  const terms={...structuredClone(native.terms),trophyId:null};
  if(rule.purse==='winner-takes-most'){terms.purses=[Array.from({length:fieldSize},(_,i)=>[Math.round(pool*.75),Math.round(pool*.2)][i]??0)];terms.placement=terms.placement.map(()=>0);terms.titleGold=0;}

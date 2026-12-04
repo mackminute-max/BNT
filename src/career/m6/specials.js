@@ -20,6 +20,7 @@ export const SPECIALS = Object.freeze({
   drag: {label: 'Drag Race', slot: 'always', races: 1, fee: .5, purse: 'sprint', format: 'Pure', short: 'One flat-out sprint down a straight strip.', blurb: 'A straight sprint down a 600-metre strip. No corners, no tricks, just raw speed.'},
   pinks: {label: 'Turnout Takedown', slot: 'rotation', races: 1, fee: 0, purse: 'none', fieldSize: 2, short: 'Winner takes the loser’s chariot and beasts.', blurb: 'One rival, one race. Both sides stake their chariot and both beasts, and the winner takes them. The loser gets nothing else. Your driver stays yours.'},
   joust: {label: 'Jousting', slot: 'rotation', races: 1, fee: 1, purse: 'duel', fieldSize: 2, format: 'Combat', short: 'Duel across the partition until one is wrecked.', blurb: 'One rival on the narrow lists, half a lap apart, striking across the centre partition each time you pass. It ends when one turnout is wrecked, or on points if both last seven minutes. The loser gets nothing. Strategies are unlimited.'},
+  arena: {label: 'Arena Death Match', slot: 'rotation', races: 1, fee: 2, purse: 'winner-takes-most', format: 'Combat', short: 'Freeform arena brawl; the last turnout standing wins.', blurb: 'No laps and no track: a walled arena, a full field, and a fight. The last turnout standing wins the pot. Wrecked turnouts are out, and the usual wreck risks apply.'},
   invitational: {label: 'Invitational', slot: 'unlocked', races: 3, fee: 1.5, purseScale: 2, short: 'A faction’s private Series, double purses.', blurb: 'A faction’s private three-race Series, run their way. Double purses, and extra Reputation with the faction that invited you.'},
 });
 export const INVITATION_AT = 50;
@@ -31,10 +32,11 @@ const nationName = id => (WORLD_CONTENT.profiles.find(p => p.id === id)?.name ??
 const BUYIN_NAMES = ['High Stakes Night', 'The Golden Gate', 'Purse of Iron', 'The Heavy Wallet', 'Kingmaker’s Pot', 'All-In Derby'];
 const DRAG_NAMES = ['Straight Shot', 'Quarter-Mile Thunder', 'The Long Straight', 'Dead Run', 'Bolt Sprint', 'The Starting Gun'];
 const JOUST_NAMES = ['Lists of Iron', 'The Broken Lance', 'Partition Duel', 'Tilt of Champions', 'The Crossing Blades'];
+const ARENA_NAMES = ['Blood Ring', 'The Last Chariot', 'Iron Pit Brawl', 'Sandpit Reckoning', 'The Bone Yard Melee'];
 const PINKS_NAMES = ['Takedown Duel', 'Winner Takes the Turnout', 'Back-Alley Takedown', 'The Title Takedown'];
 export function specialName(kind, factionId, nationId, h) {
   if (kind === 'invitational') return `${FACTIONS[factionId].name.replace(/^The /, '')} Invitational`;
-  const pool = kind === 'buyin' ? BUYIN_NAMES : kind === 'drag' ? DRAG_NAMES : kind === 'joust' ? JOUST_NAMES : PINKS_NAMES;
+  const pool = kind === 'buyin' ? BUYIN_NAMES : kind === 'drag' ? DRAG_NAMES : kind === 'joust' ? JOUST_NAMES : kind === 'arena' ? ARENA_NAMES : PINKS_NAMES;
   return `${nationName(nationId)} ${pool[h % pool.length]}`.slice(0, 100);
 }
 // An Invitational runs the faction's way: its preferred track kinds and format.
