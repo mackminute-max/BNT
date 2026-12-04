@@ -10,6 +10,7 @@ import {boonState,boonBonus,boonFire,STYLE_COLOURS} from './boons.js';
 import {makeRadio} from './radio.js';
 import {LOOKS,LOOK_IDS,TIMES,pickTime,makeRamp,makePost} from './look.js';
 import {makeModels} from './models.js';
+import {Sound} from './sound.js';
 import {makeDriver} from './people.js';
 import {makeDriverHD,hasHDDriver,setDriverDetail} from './people-hd.js';
 import {makeBeastHD,setBeastDetail} from './beasts-hd.js';
@@ -17,7 +18,10 @@ import {makeAnim,animEvent,poseDriver} from './driver-anim.js';
 import {makeBeastAnim,beastEvent,poseBeast} from './beast-anim.js';
 import {makeBeast as buildBeast} from './beasts.js';
 import {makeChariot} from './chariots.js';
+import {makeChariotHD,hasChariotHD} from './chariots-hd.js';
+import {setSceneryLM} from './venues-hd.js';
 import {settingFor,buildArch,buildProp,PROPS,FOOT} from './venues.js';
+import {setNatureLM,makeTreeHD} from './nature-hd.js';
 import {ARCADE_STRATEGIES as STRATEGIES,strategyLadder,STRATEGY_ICONS,strategyMods,randomPersonality} from './strategies.js';
 export function startArcade(opts) {
 document.head.insertAdjacentHTML('beforeend', '<style>' + ARCADE_CSS + '</style>');
@@ -43,6 +47,7 @@ const saveSettings = () => { try { localStorage.setItem('bnt-arcade-view3', JSON
 // every lit material is a toon material sharing one band texture, so the look can change live
 const RAMP = makeRamp();
 const LM = (params) => { const { flatShading, ...rest } = params; const m = new T.MeshToonMaterial(Object.assign({ gradientMap: RAMP }, rest)); m.flatShading = flatShading !== false; return m; };
+setSceneryLM(LM); setNatureLM(LM);
 
 // ---------------------------------------------------------------- track
 // The track is a path built from the career's course shape (see tracks.js). s is
@@ -815,13 +820,31 @@ function detailPiece(kind, D) {
   return g;
 }
 function buildDetail() {
-  const D = DETAIL[BIOME_ID] || DETAIL.plains, n = Math.min(900, Math.round(LEN / 4));
+  const D = DETAIL[BIOME_ID] || DETAIL.plains, n = Math.min(1500, Math.round(LEN / 2.4));
   for (let i = 0, tries = 0; i < n && tries < n * 3; tries++) {
     const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + 3 + Math.pow(Math.random(), 1.4) * 30);
     if (!clear(s, d, HALF + 2.5)) continue;
     if (standRanges.some(([a, b]) => s > a - 4 && s < b + 4) && Math.abs(d) < HALF + 20) continue;
     const want = SET.props && Math.random() < 0.6 ? pick(SET.props) : pick(D.kinds);
-    const g = (PROPS[want] && buildProp(want, VENUE, want === 'crystal' ? LAVA : VC)) || detailPiece(want, D); placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+    const g = buildProp(want, VENUE, want === 'crystal' ? LAVA : VC) || detailPiece(want, D); placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+  }
+  // nation banner posts every few lengths just outside the kerb, and small vignettes
+  // (three or four props grouped together) so the verge reads as lived in
+  for (let s = rand(8, 20); s < LEN; s += 26) for (const side of [-1, 1]) {
+    const d = side * (HALF + 3.4);
+    if (standRanges.some(([a, b]) => s > a - 3 && s < b + 3) || !clear(s, d, HALF + 2.2)) continue;
+    const g = buildProp('vergePost', VENUE, VC); if (g) { placeAt(g, s, d, 0); ground(g, 0.6); statics.push(g); }
+  }
+  const pool = (SET.props && SET.props.length ? SET.props : D.kinds);
+  for (let k = 0, tries = 0; k < Math.round(LEN / 48) && tries < 400; tries++) {
+    const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d0 = side * (HALF + 7 + Math.random() * 14);
+    if (!clear(s, d0, HALF + 5) || (standRanges.some(([a, b]) => s > a - 8 && s < b + 8) && Math.abs(d0) < HALF + 24)) continue;
+    const nPieces = 3 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < nPieces; i++) {
+      const want = pick(pool), g = buildProp(want, VENUE, want === 'crystal' ? LAVA : VC) || detailPiece(want, D);
+      placeAt(g, s + rand(-4, 4), d0 + side * rand(-3, 3), 0); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g);
+    }
+    k++;
   }
   if (!D.fence) return;
   // fences or walls along some of the straights, away from the stands
@@ -832,8 +855,8 @@ function buildDetail() {
       const d = side * (HALF + 11);
       for (let s = seg.s0 + 12; s < seg.s0 + seg.len - 12; s += 5) {
         if (standRanges.some(([a, b]) => s > a - 6 && s < b + 6) || !clear(s, d, HALF + 9)) continue;
-        const g = new T.Group();
-        if (D.fence === 'wood') { g.add(at(box(0.35, 1.8, 0.35, wood), 0, 0.9, -2.5)); for (const y of [0.7, 1.4]) g.add(at(box(0.15, 0.2, 5, wood), 0, y)); }
+        const hd = buildProp(D.fence === 'wood' ? 'railZ' : 'wallZ', VENUE, VC), g = hd || new T.Group();
+        if (hd) { /* HD section */ } else if (D.fence === 'wood') { g.add(at(box(0.35, 1.8, 0.35, wood), 0, 0.9, -2.5)); for (const y of [0.7, 1.4]) g.add(at(box(0.15, 0.2, 5, wood), 0, y)); }
         else { const w = at(box(1.3, rand(1, 1.3), 5.2, Math.random() < 0.5 ? stone : stone2), 0, 0.55); w.rotation.y = rand(-0.03, 0.03); g.add(w); }
         placeAt(g, s, d, 0); ground(g, 0.5); statics.push(g);
       }
@@ -842,21 +865,25 @@ function buildDetail() {
 }
 // scenery never moves, so it is merged into one mesh per material (far fewer draw calls)
 function mergeStatics() {
-  const byMat = new Map();
+  // one mesh per material per 130-unit square of ground, so the camera culls what is behind it
+  const byMat = new Map(), CELL = 130;
   for (const g of statics) {
     g.updateMatrixWorld(true);
     g.traverse((o) => {
       if (!o.isMesh) return;
       const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-      for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'color' && o.material.vertexColors)) geo.deleteAttribute(k);
+      for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'color' && o.material.vertexColors) && !(k === 'uv' && o.material.map)) geo.deleteAttribute(k);
       if (!geo.attributes.normal) geo.computeVertexNormals();
       geo.applyMatrix4(o.matrixWorld);
-      if (!byMat.has(o.material)) byMat.set(o.material, []);
-      byMat.get(o.material).push(geo);
+      geo.computeBoundingBox(); const c = geo.boundingBox.getCenter(_v);
+      const key = Math.floor(c.x / CELL) + ',' + Math.floor(c.z / CELL);
+      if (!byMat.has(o.material)) byMat.set(o.material, new Map());
+      const cells = byMat.get(o.material); if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(geo);
     });
     scene.remove(g);
   }
-  for (const [mat, list] of byMat) { const merged = mergeGeometries(list); if (merged) { const mm = new T.Mesh(merged, mat); mm.castShadow = mm.receiveShadow = true; scene.add(mm); } list.forEach((x) => x.dispose()); }
+  for (const [mat, cells] of byMat) for (const list of cells.values()) { const merged = mergeGeometries(list); if (merged) { merged.computeBoundingSphere(); const mm = new T.Mesh(merged, mat); mm.userData.scenery = true; mm.castShadow = mm.receiveShadow = true; scene.add(mm); } list.forEach((x) => x.dispose()); }
   statics.length = 0;
 }
 const CULTURE = {
@@ -941,7 +968,7 @@ function buildScenery() {
   for (let i = 0, tries = 0; i < count && tries < count * 4; tries++) {
     const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + 16 + Math.pow(Math.random(), 1.6) * 300);
     if (!clear(s, d, HALF + 12)) continue;
-    const g = new T.Group(); (TREE[kind] || TREE.cypress)(g, leafs); placeAt(g, s, d, 0); ground(g, 2); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+    const g = makeTreeHD(kind, LEAFS[kind] || LEAFS.cypress) || (() => { const o = new T.Group(); (TREE[kind] || TREE.cypress)(o, leafs); return o; })(); placeAt(g, s, d, 0); ground(g, 2); g.rotation.y = Math.random() * 6; statics.push(g); i++;
   }
   // landmarks of the host culture
   const kinds = SET.marks || CULTURE[BIOME_ID] || CULTURE.plains;
@@ -1104,7 +1131,7 @@ function makeTurnout(colors, speciesId, o = {}) {
   const lean = new T.Group(); root.add(lean);
   const wood = M('#6b4526'), metal = M('#9da1a8');
   // chariot and driver
-  const wheels = makeChariot(o.chariot || 'basic', P, S, lean, VC);
+  const wheels = (hasChariotHD(o.chariot || 'basic') ? makeChariotHD(o.chariot || 'basic', P, S, lean, VC, LM) : makeChariot(o.chariot || 'basic', P, S, lean, VC));
   const dv = (hasHDDriver(o.ancestry, o.sex) ? makeDriverHD : makeDriver)({ ancestry: o.ancestry || 'A01', sex: o.sex || 'male', P, S, emblem: o.emblem }, VC, LM), driver = dv.group, cape = dv.cape, rig = dv.rig;
   driver.position.set(0, 0.86 + dv.step, -0.1); lean.add(driver);
   const driverBase = driver.position.clone();
@@ -1256,7 +1283,7 @@ function fxDriving(dt) {
       for (let i = 0; i < 2; i++) { const side = rand(-5, 5); poolEmit(STREAK, r.wx + r.dx * rand(2, 22) + lx * side, rand(0.6, 4), r.wz + r.dz * rand(2, 22) + lz * side, -r.dx * (r.v + 30), 0, -r.dz * (r.v + 30), '#eaf6ff', 0.28, 1, 2.6); }
     }
     if (r.slide > 1.2 && Math.random() < 50 * dt) {
-      if (r === player) { shake = Math.max(shake, Math.min(0.5, r.slide * 0.1)); if (Math.random() < 0.3) Sound.burst(1500 + Math.random() * 700, 'bandpass', 0.22, Math.min(0.35, 0.12 + r.slide * 0.06)); }
+      if (r === player) { shake = Math.max(shake, Math.min(0.5, r.slide * 0.1)); if (Math.random() < 0.3) Sound.skid(Math.min(1, 0.4 + r.slide * 0.15)); }
       const out = -Math.sign(tp(r.s + START_S).k || 1), col = (TERRAIN[tp(r.s + START_S).terrain] || TERRAIN.dirt).road[0];
       for (let i = 0; i < 5; i++) emit(r.wx + r.dx * rand(3, 6) + lx * out * 1.2, 0.4, r.wz + r.dz * rand(3, 6) + lz * out * 1.2, lx * out * rand(3, 7) + r.dx * r.v * 0.4, rand(1.5, 4), lz * out * rand(3, 7) + r.dz * r.v * 0.4, col, rand(0.4, 0.7), rand(0.5, 0.9));
     }
@@ -1305,71 +1332,20 @@ function updateParticles(dt) {
   parts.instanceMatrix.needsUpdate = true;
 }
 
-// ---------------------------------------------------------------- audio
-const Sound = {
-  ctx: null, muted: false,
-  init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
-    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-    const ctx = this.ctx = new C();
-    this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.55; this.master.connect(ctx.destination);
-    const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    this.noise = buf;
-    const loop = (type, freq, q) => {
-      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
-      const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
-      const g = ctx.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(this.master); src.start();
-      return g;
-    };
-    this.crowd = loop('bandpass', 750, 0.5);
-    this.rumble = loop('lowpass', 150, 0.7);
-    this.rain = loop('highpass', 3500, 0.4);
-    this.wind = loop('bandpass', 380, 1.2);
-  },
-  set(g, v) { if (this.ctx && g) g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.08); },
-  toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 0.55; return this.muted; },
-  burst(freq, type, dur, vol, hp) {
-    if (!this.ctx) return;
-    const ctx = this.ctx, t = ctx.currentTime;
-    const src = ctx.createBufferSource(); src.buffer = this.noise;
-    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq;
-    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(f); f.connect(g); g.connect(this.master); src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.02);
-  },
-  hoof(vol) { this.burst(420, 'lowpass', 0.07, 0.5 * vol); },
-  // the crowd: a cheer swells and fades; an "ooh" is lower and longer
-  cheer(vol, ooh) {
-    if (!this.ctx) return;
-    const ctx = this.ctx, t = ctx.currentTime, dur = ooh ? 2.2 : 1.8;
-    const src = ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;
-    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(ooh ? 520 : 900, t); f.frequency.linearRampToValueAtTime(ooh ? 380 : 1150, t + dur); f.Q.value = ooh ? 2.5 : 0.9;
-    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * vol, t + 0.35); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(f); f.connect(g); g.connect(this.master); src.start(t, Math.random()); src.stop(t + dur + 0.05);
-  },
-  scrape(vol) { this.burst(2400, 'highpass', 0.12, 0.25 * vol); },
-  thump(vol) {
-    if (!this.ctx) return;
-    const ctx = this.ctx, t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.22);
-    g.gain.setValueAtTime(0.9 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.3);
-    this.burst(900, 'bandpass', 0.15, 0.4 * vol);
-  },
-  beep(freq, dur) {
-    if (!this.ctx) return;
-    const ctx = this.ctx, t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'square'; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
-  },
-  horn() { [196, 247, 294].forEach((f, i) => setTimeout(() => this.beep(f, 0.5), i * 30)); },
-};
+// which hoof clips and wheel bed suit the ground under a racer
+const hoofSurf = (r) => { const t = (WX.mud || 0) > 0.5 ? 'mud' : tp(r.s + START_S).terrain; return t === 'mud' ? 'mud' : t === 'stone' || t === 'gravel' ? 'hard' : 'dirt'; };
+let howlNext = rand(20, 40);
+function wheelBeds(r) {
+  const t = (WX.mud || 0) > 0.5 ? 'mud' : tp(r.s + START_S).terrain, name = t === 'mud' ? 'wheel_wood' : t === 'stone' || t === 'gravel' ? 'wheel_gravel' : 'wheel_roll';
+  const v = r.wrecked ? 0 : clamp(r.v / 32, 0, 1), lvl = Math.pow(v, 0.8) * 0.65, rate = 0.7 + v * 0.7;
+  for (const n of ['wheel_gravel', 'wheel_roll', 'wheel_wood']) Sound.bed(n, n === name ? lvl : 0, n === name ? rate : 0);
+}
 
 // ---------------------------------------------------------------- input
 const keys = {};
 const pressedQ = new Set();
 window.addEventListener('keydown', (e) => {
+  if (e.target && e.target.closest && e.target.closest('#sfxT')) return;
   if (!keys[e.code]) pressedQ.add(e.code);
   keys[e.code] = true; Sound.init();
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
@@ -1423,7 +1399,7 @@ function pollInput(dt) {
     if (!abDown) { abDown = true; abHold = 0; abCycled = false; if (!many) ev.add('ability'); }
     else if (many) { abHold += dt; if (abHold >= 0.35) { abHold -= 0.5; abCycled = true; ev.add('abCycle'); } }
   } else if (abDown) { abDown = false; if (many && !abCycled) ev.add('ability'); }
-  if (ev.has('abCycle') && many) { const n = player.abs.length; for (let k = 1; k <= n; k++) { const i = (player.abSel + k) % n; if (player.abs[i].uses > 0 || k === n) { player.abSel = i; break; } } Sound.beep(660, 0.04); }
+  if (ev.has('abCycle') && many) { const n = player.abs.length; for (let k = 1; k <= n; k++) { const i = (player.abSel + k) % n; if (player.abs[i].uses > 0 || k === n) { player.abSel = i; break; } } Sound.ui('click'); }
   input.wpnLeft = ev.has('wpnL'); input.wpnRight = ev.has('wpnR'); input.ability = ev.has('ability'); input.item = ev.has('item');
   input.holdL = !!(keys.KeyZ || (gp && (gp.buttons[2]?.value || 0) > 0.5)); input.holdR = !!(keys.KeyX || (gp && (gp.buttons[1]?.value || 0) > 0.5));
   input.lance = !!(keys.KeyZ || keys.KeyX || (gp && ((gp.buttons[2]?.value || 0) > 0.5 || (gp.buttons[1]?.value || 0) > 0.5)));
@@ -1693,6 +1669,7 @@ function hurt(r, part, amount, side, src) {
 }
 function wreck(r) {
   if (r.wrecked || r.finished) return;
+  if (nearCam(r, 120)) Sound.woodBreak(r === player ? 1 : 0.7);
   r.wrecked = true; r.wreckTime = raceTime; r.wreckProgress = ARENA ? clamp(raceTime / 1000, 0, 0.999) : clamp(r.s / (totalLaps * LAP), 0, 0.999);
   // whoever hit them last, in the last few seconds, is credited with the wreck
   const by = r.lastHitBy && raceTime - r.lastHitAt < (ARENA ? 8 : 4) && !r.lastHitBy.wrecked ? r.lastHitBy : null;
@@ -1832,7 +1809,7 @@ function useAbility(r, a) {
   fxBurst(r, A.color);
   r.st.abilities++;
   if (r === player || nearCam(r, 90)) radio.say('ability', { ...tok(r), ability: A.name }, raceTime, r === player ? 2 : 1);
-  if (r === player) { Sound.burst(900, 'bandpass', 0.35, 0.6); Sound.beep(1180, 0.12); rumble(0.4, 0.6, 220); powAlert(A.name, A.color); }
+  if (r === player) { Sound.pow(a.id); rumble(0.4, 0.6, 220); powAlert(A.name, A.color); }
 }
 // a cartoon "Pow!" burst with the ability's name when the player fires one (Mack 2026-12-03)
 // Bursts that land within half a second of each other share one burst: the names stack and
@@ -1882,7 +1859,7 @@ function boonFlash(col) {
 }
 function boonFeed(f) {
   alertMsg(f.name, STYLE_COLOURS[f.style] || '#f0b030', f.text);
-  Sound.beep(1320, 0.06);
+  Sound.ui('ok');
 }
 // short colour-coded text alerts on the left (Mack 2026-12-03): strategy changes, Boons, and
 // the ram, weapon and abilities coming ready
@@ -1899,7 +1876,7 @@ function startRam(r, dir) {
   r.ramT = 0.38; r.ramDir = dir; r.ramCd = r === player ? 2.6 : rand(2.6, 4.5); r.ramHit = false;
   // whoever is about to take it braces
   for (const o of racers) { if (o === r || o.wrecked) continue; const q = rel(r, o); if (q.l * dir > 0.5 && Math.abs(q.l) < 7 && Math.abs(q.f) < 7) animEvent(o.anim, 'brace'); }
-  if (r === player) Sound.burst(300, 'lowpass', 0.25, 0.5);
+  if (r === player) { Sound.brace(); }
 }
 // weapon strike: a short swing at whoever is alongside on that side
 // Pure races allow rams but no weapons; a ram there does 60% of a Combat ram, split evenly
@@ -1925,7 +1902,7 @@ function useItem(r) {
   const [use, col] = ITEM_USE[r.item];
   animEvent(r.anim, use); r.model.flaskM.color.set(col); r.anim.itemCol = col;
   if (use === 'drink') itemGlow(r, 'driver', col, 0.6);
-  if (r === player) { toast(ITEMS[r.item].name.toUpperCase() + ': ' + ITEMS[r.item].text); Sound.burst(900, 'bandpass', 0.25, 0.5); }
+  if (r === player) { toast(ITEMS[r.item].name.toUpperCase() + ': ' + ITEMS[r.item].text); Sound.pickup(); }
   return true;
 }
 const WPN_SWING = 0.32, WPN_COST = 10, WPN_REACH = 1.5;
@@ -1997,7 +1974,7 @@ function stepCombatLance(r, inp, dt) {
   const t = lanceTip(r);
   // a wall or an obstacle knocks the tip up
   const wall = ARENA ? ARENA.free(t.x, -t.z) > 0 : Math.abs(r.d + t.fwd * Math.sin(r.a) + t.lat * Math.cos(r.a)) > HALF + 0.4;
-  if (wall) { r.clance = 0.35; r.stamina = Math.max(0, r.stamina - 2); if (nearCam(r)) for (let n = 0; n < 4; n++) poolEmit(GLOW, t.x, 1.4, t.z, rand(-3, 3), rand(1, 4), rand(-3, 3), pick(SPARK), 0.3, 0.8); if (r === player) Sound.burst(900, 'bandpass', 0.06, 0.3); return; }
+  if (wall) { r.clance = 0.35; r.stamina = Math.max(0, r.stamina - 2); if (nearCam(r)) for (let n = 0; n < 4; n++) poolEmit(GLOW, t.x, 1.4, t.z, rand(-3, 3), rand(1, 4), rand(-3, 3), pick(SPARK), 0.3, 0.8); if (r === player) Sound.clang(0.5); return; }
   r.clCd = r.clCd || {};
   for (const o of racers) {
     if (o === r || o.wrecked || o.wx === undefined || (r.clCd[o.id] || 0) > raceTime || (ARENA && o.spawnT > 0)) continue;
@@ -2015,7 +1992,7 @@ function landCombatLance(att, def, front, t) {
   hurt(def, 'driver', dmg * split.driver, dir, 'weapon'); hurt(def, 'beasts', dmg * split.beasts, dir, 'weapon'); hurt(def, 'chariot', dmg * split.chariot, dir, 'weapon');
   def.a += dir * 0.05; att.clCd[def.id] = raceTime + CL_CD; att.clance = 0.45;
   if (nearCam(att) || nearCam(def)) for (let n = 0; n < 10; n++) emit(t.x, 1.6, t.z, rand(-4, 4), rand(2, 5), rand(-4, 4), pick(['#9e1b1b', '#c0241e', '#ffe070', '#9da1a8']), 0.5, 0.5);
-  if (att === player || def === player) { Sound.thump(0.75); Sound.burst(2200, 'highpass', 0.09, 0.6); rumble(0.7, 0.5, 160); if (def === player) shake = Math.max(shake, 0.6); }
+  if (att === player || def === player) { Sound.thump(0.75); Sound.clang(0.9); rumble(0.7, 0.5, 160); if (def === player) shake = Math.max(shake, 0.6); }
 }
 function landLance(att, def, zone) {
   const dmg = Math.max(2, (6.5 + (att.combat - 50) * 0.12 + (att.v + def.v) * 0.14) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * JOUST_BLOW * (abOn(att, 'savage') ? 1.2 : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
@@ -2024,7 +2001,7 @@ function landLance(att, def, zone) {
   att.st.hits++; att.st.dealt += dmg;
   def.a -= 0.08; def.v *= 0.9;
   onHit(att, def, 'lance', dmg);
-  if (att === player || def === player) { Sound.thump(0.9); Sound.burst(2400, 'highpass', 0.1, 0.7); rumble(0.8, 0.6, 200); shake = Math.max(shake, def === player ? 0.9 : 0.4); }
+  if (att === player || def === player) { Sound.thump(0.9); Sound.hit('metal', 1); rumble(0.8, 0.6, 200); shake = Math.max(shake, def === player ? 0.9 : 0.4); }
 }
 function startStrike(r, dir) {
   if (ranged(r)) { if (r.ai) throwJav(r, dir); return; } // a player's throw or shot is made on release
@@ -2032,7 +2009,7 @@ function startStrike(r, dir) {
   if (!COMBAT() || JOUST || r.wrecked || r.finished || r.wpnCd > 0 || r.wpnT > 0 || r.stamina < wOf(r).cost) return;
   r.wpnT = WPN_SWING; r.wpnDir = dir; r.wpnHit = false; r.wpnCd = JOUST ? 1.2 : r === player ? 1.4 : rand(1.6, 2.8);
   r.stamina -= wOf(r).cost;
-  if (r === player) Sound.burst(1400, 'bandpass', 0.18, 0.4);
+  if (r === player) Sound.swing();
 }
 const worldOf = (r) => { const p = tp(r.s + START_S); return { x: p.x + p.nx * r.d, z: p.z + p.nz * r.d, nx: p.nx, nz: p.nz }; };
 function strikeTarget(r, dir) {
@@ -2095,7 +2072,7 @@ function throwJav(r, dir) {
   const wild = r.slide > 1 || (!ARENA && Math.abs(r.a) > 0.3);
   const chance = clamp(0.95 - Math.max(0, r.v - 10) * 0.012 - (wild ? 0.3 : 0) - j.dist * W.falloff + (r.combat - 50) * 0.002, 0.12, 0.95);
   const hit = !j.wild && Math.random() < chance;
-  if (r === player) { if (bow) { Sound.thump(0.25); Sound.burst(2600, 'highpass', 0.05, 0.5); } else Sound.burst(1800, 'bandpass', 0.16, 0.4); }
+  if (r === player) { if (bow) { Sound.thump(0.25); Sound.arrow(); } else Sound.swing(); }
   JAVS.push({ from: r, to: j.o, t: 0, hit, off: rand(-2, 2), bolt: bow, dur: W.flight });
   r.anim.throwT = 0; r.anim.throwSide = dir; r.anim.reload = bow && r.javs > 0 ? 0 : null;
   if (!hit && !j.wild) { animEvent(j.o.anim, 'duck'); const sd = Math.sign(rel(j.o, r).l) || 1; j.o.model.beasts.forEach((b) => beastEvent(b.anim, 'shy', { side: sd, k: 0.5 })); }
@@ -2136,7 +2113,7 @@ function landBlow(att, def, dir, W, speedPart) {
   const p = tp(def.s + START_S);
   for (let n = 0; n < 10; n++) emit(p.x + p.nx * def.d, 1.8, p.z + p.nz * def.d, rand(-4, 4), rand(2, 5), rand(-4, 4), pick(['#9e1b1b', '#c0241e', '#ffe070', '#9da1a8']), 0.5, 0.5);
   if (att === player || def === player) {
-    Sound.thump(0.6); Sound.burst(2400, 'highpass', 0.08, 0.6); rumble(0.6, 0.4, 140);
+    Sound.thump(0.6); Sound.hit(Math.random() < 0.5 ? 'gore' : 'spear', 0.9); rumble(0.6, 0.4, 140);
     if (def === player) shake = Math.max(shake, 0.5);
   }
 }
@@ -2494,7 +2471,7 @@ function animDriver(r, m, dt) {
     for (let i = 0; i < 10; i++) { const k = i / 9, a = (1 - k) * (1 - k), b = 2 * k * (1 - k), c = k * k, wob = Math.sin(raceTime * 9 + k * 5) * 0.05 * k * (1 - L); lp.setXYZ(i, a * tx + b * cx + c * ex + wob, a * ty + b * cy + c * ey, a * tz + b * cz + c * ez); }
     lp.needsUpdate = true;
   }
-  if (out.crack) { m.beasts.forEach((b) => beastEvent(b.anim, 'crack')); if (r === player) Sound.burst(3400, 'highpass', 0.04, 0.35); }
+  if (out.crack) { m.beasts.forEach((b) => beastEvent(b.anim, 'crack')); if (r === player) Sound.whip(0.45); }
   // a driver who is thrown flies clear and lands in the dirt beside the tipped car
   if (r.wrecked && r.thrownT != null) {
     r.thrownT += dt;
@@ -2513,7 +2490,7 @@ function animDriver(r, m, dt) {
   if (out.blow) {
     m.hammer.updateMatrixWorld(true); _hv.set(0, 0.44, 0); m.hammer.localToWorld(_hv);
     if (nearCam(r, 120)) for (let i = 0; i < 8; i++) poolEmit(GLOW, _hv.x, _hv.y, _hv.z, rand(-3, 3) + (r.dx || 0) * r.v, rand(1, 4), rand(-3, 3) + (r.dz || 0) * r.v, pick(SPARK), rand(0.2, 0.4), rand(0.4, 0.7));
-    if (r === player) Sound.burst(1800, 'bandpass', 0.05, 0.4);
+    if (r === player) Sound.clang(0.5);
     itemGlow(r, 'chariot', A.itemCol || '#ffb040', 0);
   }
 }
@@ -2637,7 +2614,7 @@ function placeRacers(dt) {
       if (beat !== r.lastHoof) {
         r.lastHoof = beat;
         const dist = Math.hypot(x - camera.position.x, z - camera.position.z);
-        Sound.hoof(clamp(1 - dist / 120, 0, 1) * (r === player ? 1 : 0.6));
+        Sound.hoof(clamp(1 - dist / 120, 0, 1) * (r === player ? 1 : 0.6), hoofSurf(r));
       }
     }
   }
@@ -2848,7 +2825,7 @@ function arenaCheck() {
     const standing = racers.filter((r) => !r.wrecked);
     if (standing.length === 1 && racers.length > 1) {
       const w = standing[0]; w.finished = true; w.finishTime = raceTime; finishOrder.push(w);
-      big(w === player ? 'LAST ONE STANDING!' : w.house.toUpperCase() + ' WINS', 2400); cheer(1, w); if (w === player) { Sound.horn(); rumble(0.6, 0.6, 400); }
+      big(w === player ? 'LAST ONE STANDING!' : w.house.toUpperCase() + ' WINS', 2400); cheer(1, w); if (w === player) { Sound.horn(); Sound.winCry(); rumble(0.6, 0.6, 400); }
       endTimer = 0; return;
     }
     // no stalemates: after ARENA_LIMIT the fittest still standing takes it
@@ -3043,14 +3020,14 @@ function buildArenaWorld() {
   for (let i = 0, tries = 0; i < count && tries < count * 6; tries++) {
     const x = rand(b.minX - 260, b.maxX + 260), z = rand(b.minZ - 260, b.maxZ + 260), r = away(x, z);
     if (r < (SET.street ? 60 : D + 6)) continue;
-    const g = new T.Group(); (TREE[kind] || TREE.cypress)(g, leafs); g.position.set(x, 0, z); scene.add(g); ground(g, 2); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+    const g = makeTreeHD(kind, LEAFS[kind] || LEAFS.cypress) || (() => { const o = new T.Group(); (TREE[kind] || TREE.cypress)(o, leafs); return o; })(); g.position.set(x, 0, z); scene.add(g); ground(g, 2); g.rotation.y = Math.random() * 6; statics.push(g); i++;
   }
   const DT = DETAIL[BIOME_ID] || DETAIL.plains;
   for (let i = 0, tries = 0; i < 160 && tries < 900; tries++) {
     const x = rand(b.minX - 120, b.maxX + 120), z = rand(b.minZ - 120, b.maxZ + 120), r = away(x, z);
     if (r < 3.5 || r > 90 || (A.connected ? false : r < D + 2)) continue;
     const want = SET.props && Math.random() < 0.6 ? pick(SET.props) : pick(DT.kinds);
-    const g = (PROPS[want] && buildProp(want, VENUE, want === 'crystal' ? LAVA : VC)) || detailPiece(want, DT); g.position.set(x, 0, z); scene.add(g); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g); i++;
+    const g = buildProp(want, VENUE, want === 'crystal' ? LAVA : VC) || detailPiece(want, DT); g.position.set(x, 0, z); scene.add(g); ground(g, 1); g.rotation.y = Math.random() * 6; statics.push(g); i++;
   }
   const marks = (SET.marks || CULTURE[BIOME_ID] || CULTURE.plains).filter((k) => k !== 'sd_ship' && k !== 'sd_pier');
   for (let i = 0; i < 3 && marks.length; i++) {
@@ -3253,7 +3230,7 @@ function updateHUD() {
   const pos = st.indexOf(player) + 1;
   $('posBox').style.display = PRACTICE ? 'none' : ''; $('board').style.display = PRACTICE ? 'none' : '';
   $('pos').textContent = pos; $('posSuf').textContent = ORD(pos);
-  if (state === 'race' && pos < lastPos && raceTime > 2) Sound.beep(880, 0.08);
+  if (state === 'race' && pos < lastPos && raceTime > 2) Sound.ui('ok');
   lastPos = pos;
   $('lap').textContent = PRACTICE ? String(player.lap + 1) : ARENA ? (RESPAWN ? fmt(Math.max(0, ARENA_TIME - raceTime)).replace(/\.\d+$/, '') : racers.filter((x) => !x.wrecked).length + '/' + racers.length) : JOUST ? fmt(Math.max(0, JOUST_TIME - raceTime)).replace(/\.\d+$/, '') : Math.min(totalLaps, Math.max(1, player.lap + 1)) + '/' + totalLaps;
   $('time').textContent = fmt(raceTime);
@@ -3289,8 +3266,8 @@ function updateHUD() {
 }
 
 function onPlayerLap(lt) {
-  if (PRACTICE) { player.lastLap = lt; practiceLaps.push(+lt.toFixed(3)); big('LAP ' + fmt(lt) + (lt <= player.best ? ' · BEST' : ''), 1400); Sound.beep(660, 0.1); return; }
-  if (player.lap === totalLaps - 1) { big('FINAL LAP', 1400); Sound.beep(660, 0.15); }
+  if (PRACTICE) { player.lastLap = lt; practiceLaps.push(+lt.toFixed(3)); big('LAP ' + fmt(lt) + (lt <= player.best ? ' · BEST' : ''), 1400); Sound.ui('ok'); return; }
+  if (player.lap === totalLaps - 1) { big('FINAL LAP', 1400); Sound.horn('lap'); }
   else if (player.lap < totalLaps) big('LAP ' + fmt(lt), 1200);
 }
 function onPlayerFinish() {
@@ -3324,11 +3301,11 @@ function startRace() {
 }
 let lastBeep = 4;
 let pauseFocus = 0;
-function pauseOpts() { return [$('pauseResume'), $('pauseShot'), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
+function pauseOpts() { return [$('pauseResume'), $('pauseShot'), ...(opts.tuner ? [$('pauseTune')] : []), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
 function drawPause() { pauseOpts().forEach((el, i) => el.classList.toggle('focus', i === pauseFocus)); }
-function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
+function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseTune') && opts.tuner) opts.tuner.open(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
 function setPause(on) {
-  if (on && (state === 'race' || state === 'countdown')) { state = 'paused:' + state; pauseFocus = 0; drawPause(); $('pause').classList.remove('hidden'); Sound.set(Sound.rumble, 0); }
+  if (on && (state === 'race' || state === 'countdown')) { state = 'paused:' + state; pauseFocus = 0; drawPause(); $('pause').classList.remove('hidden'); Sound.set(Sound.rumble, 0); Sound.hush(); }
   else if (!on && state.startsWith('paused:')) { state = state.slice(7); $('pause').classList.add('hidden'); }
 }
 // Photo mode (from the pause menu): a free camera over the frozen race and a PNG save.
@@ -3456,6 +3433,7 @@ $('introGo').addEventListener('click', () => { Sound.init(); startRace(); });
 $('pauseResume').addEventListener('click', () => setPause(false));
 $('pauseSetup').addEventListener('click', () => opts.onConfigure?.());
 $('pauseShot').addEventListener('click', () => startPhoto());
+if (opts.tuner) { $('pauseTune').classList.remove('hidden'); $('pauseTune').addEventListener('click', () => opts.tuner.open()); }
 $('pauseEnd').addEventListener('click', () => endPractice());
 if (PRACTICE) $('pauseEnd').classList.remove('hidden');
 if (opts.onConfigure) { $('pauseSetup').classList.remove('hidden'); $('pauseHelp').classList.add('hidden'); }
@@ -3505,10 +3483,11 @@ function updateWeather(dt, time) {
   GUST = WX.wind ? (Math.sin(time * 0.13) > 0 ? 1 : -1) * Math.max(0, Math.sin(time * 0.37) * 0.7 + Math.sin(time * 1.1) * 0.3) * 4.2 : 0;
   // lightning in a downpour: a white flash, then thunder
   if (WX.mud && state === 'race') {
-    if ((flashNext -= dt) < 0) { flashT = 0.22; flashNext = rand(8, 20); setTimeout(() => { try { Sound.thump(1); rumble(0.5, 0.8, 500); } catch {} }, rand(300, 1400)); }
+    if ((flashNext -= dt) < 0) { flashT = 0.22; flashNext = rand(8, 20); setTimeout(() => { try { Sound.thunder(); rumble(0.5, 0.8, 500); } catch {} }, rand(300, 1400)); }
     if (flashT > 0) { flashT -= dt; post.uniforms.bright.value = LOOKS[settings.look].post.bright * (1 + (flashT > 0.12 || flashT < 0.05 ? 0.9 : 0.2)); if (flashT <= 0) applyLook(settings.look); }
   }
   Sound.set(Sound.rain, WX.hiss || 0); Sound.set(Sound.wind, WX.wind ? WX.wind * (0.7 + 0.3 * Math.sin(time * 0.7)) : 0);
+  if (state === 'race' || state === 'countdown') Sound.bed('wind_loop', WX.wind ? Math.min(0.5, WX.wind * 0.6) : 0.0);
   if (!wxMesh) return;
   const cx = camera.position.x, cz = camera.position.z, n = wxVel.length;
   const gust = WX.dust ? 18 + Math.sin(time * 0.6) * 8 : 4;
@@ -3541,7 +3520,7 @@ function tick(now) {
     countdown -= dt;
     const c = Math.ceil(countdown);
     if (c !== lastBeep && c >= 1) { lastBeep = c; big(String(c), 800); Sound.beep(440, 0.15); }
-    if (countdown <= 0) { state = 'race'; for (const r of racers) { animEvent(r.anim, 'surge'); r.model.beasts.forEach((b) => beastEvent(b.anim, 'surge')); } big('THUNDER!', 1000); Sound.beep(880, 0.4); rumble(0.3, 0.3, 200); radio.say('start', tok(), 0, 3); cheer(0.7); }
+    if (countdown <= 0) { state = 'race'; for (const r of racers) { animEvent(r.anim, 'surge'); r.model.beasts.forEach((b) => beastEvent(b.anim, 'surge')); } big('THUNDER!', 1000); Sound.horn('start'); Sound.snort(1); rumble(0.3, 0.3, 200); radio.say('start', tok(), 0, 3); cheer(0.7); }
   }
   if (state === 'race') {
     acc += dt;
@@ -3560,14 +3539,19 @@ function tick(now) {
     if (JOUST) joustCheck();
     if (ARENA) arenaCheck();
     if (player.finished || (player.wrecked && !RESPAWN)) { endTimer += dt; if (endTimer > 6 || finishOrder.length + wrecks.length === racers.length && endTimer > 2.5) showResults(); }
-    if (player.whip && !player.wasWhip) Sound.burst(3200, 'highpass', 0.06, 0.7);
-    if (player.whip && Math.floor(raceTime / 0.55) !== Math.floor((raceTime - dt) / 0.55)) Sound.burst(3000, 'highpass', 0.05, 0.5);
+    if (player.whip && !player.wasWhip) { Sound.whip(); if (Math.random() < 0.5) Sound.snort(0.6); }
+    if (player.whip && Math.floor(raceTime / 0.55) !== Math.floor((raceTime - dt) / 0.55)) Sound.whip(0.7);
     player.wasWhip = player.whip;
-    Sound.set(Sound.rumble, Math.min(0.35, player.v / 120));
+    Sound.set(Sound.rumble, Math.min(0.2, player.v / 200));
+    wheelBeds(player);
     const ps = (((player.s + START_S) % LEN) + LEN) % LEN, nearStand = standRanges.some(([a, b]) => ps > a && ps < b);
-    Sound.set(Sound.crowd, PRACTICE ? 0 : (nearStand || ARENA ? 0.12 : 0.04) + (player.finished ? 0.1 : 0) + crowdExcite * 0.06);
+    Sound.set(Sound.crowd, PRACTICE ? 0 : ((nearStand || ARENA ? 0.12 : 0.04) + (player.finished ? 0.1 : 0) + crowdExcite * 0.06) * 0.5);
+    { const cv = PRACTICE ? 0 : (nearStand || ARENA ? 0.5 : 0.12) + (player.finished ? 0.3 : 0) + crowdExcite * 0.25; Sound.bed(SET.cavern ? 'crowd_hall' : 'crowd_loop', cv); Sound.bed(SET.cavern ? 'crowd_loop' : 'crowd_hall', 0); }
+    Sound.bed('fire_loop', SET.cavern || TOD === 'night' || TOD === 'dusk' ? 0.22 : 0);
+    if ((howlNext -= dt) < 0) { howlNext = rand(30, 70); if (TOD === 'night' || TOD === 'dusk') Sound.howl(); }
   } else if (state === 'results' || state === 'intro') {
     Sound.set(Sound.crowd, 0.03); Sound.set(Sound.rumble, 0);
+    Sound.bed('crowd_loop', 0.08); Sound.bed('wheel_gravel', 0); Sound.bed('wheel_roll', 0); Sound.bed('wheel_wood', 0); Sound.bed('wind_loop', 0); Sound.bed('fire_loop', 0);
   }
   if (!state.startsWith('paused')) {
     ANIM_DT = dt;
@@ -3623,5 +3607,5 @@ function simulate({ playerPace = 1, maxTime = 900, sample = 0.1, expert = false,
   return { time: +raceTime.toFixed(1), leadChanges, samples, trace: tr,
     field: order.map((x) => ({ house: x.house, player: x === player, time: x.finished ? +x.finishTime.toFixed(2) : null, wrecked: x.wrecked, hp: [Math.round(x.hp.chariot), Math.round(beastHp(x)), Math.round(x.hp.driver)], hits: x.st.hits, dealt: Math.round(x.st.dealt), kills: x.st.wrecks || 0, deaths: x.st.deaths || 0, passes: x.st.passes, strat: x.strat, ab: x.abs.map((a) => a.id + ':' + a.used).join(' '), boons: x.boon.fired, wrecks: x.st.wrecks || 0, by: Object.fromEntries(Object.entries(x.st.by).map(([k, v]) => [k, Math.round(v)])), strain: +x.strain.toFixed(2) })) };
 }
-return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog, snapCam: () => updateCamera(0, true), set camHook(f) { camHook = f; }, animEvent: (r, k, o) => animEvent(r.anim, k, o), useItem: (r) => useItem(r), pow: (n, c) => powAlert(n, c), alert: (t, c, s) => alertMsg(t, c, s) };
+return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, drawnTris: (() => { const fr = new T.Frustum(), pm = new T.Matrix4(); camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); let n = 0; scene.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const sp = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (o.isInstancedMesh || fr.intersectsSphere(sp)) n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return Math.round(n); })(), sceneryTris: (() => { let n = 0, d = 0; const fr = new T.Frustum(), pm = new T.Matrix4(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); scene.traverse((o) => { if (!o.userData.scenery) return; const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3; n += t; if (fr.intersectsSphere(g.boundingSphere.clone().applyMatrix4(o.matrixWorld))) d += t; }); return [Math.round(n), Math.round(d)]; })(), sceneTris: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh && o.visible) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return Math.round(n); })(), ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog, snapCam: () => updateCamera(0, true), set camHook(f) { camHook = f; }, animEvent: (r, k, o) => animEvent(r.anim, k, o), sound: Sound, useItem: (r) => useItem(r), pow: (n, c) => powAlert(n, c), alert: (t, c, s) => alertMsg(t, c, s) };
 }

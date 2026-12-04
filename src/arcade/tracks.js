@@ -37,6 +37,7 @@ export const VENUES={
  N7:{label:'Velmora plains',biome:'plains',banners:['#493e5d','#c99751','#527478','#e6dcc4'],stone:'#d6c8a6',awning:['#493e5d','#c99751'],letter:{font:'Marcellus SC',style:'bronze',bg:'#493e5d',fg:'#d9a35a',edge:'#22182c'}},
  N8:{label:'Zarashi desert',biome:'desert',banners:['#664e37','#e6cb79','#4f7b7a','#a3231c'],stone:'#d9b98a',awning:['#664e37','#4f7b7a'],letter:{font:'Almendra',w:700,style:'gilded',bg:'#4f7b7a',fg:'#f0d78a',edge:'#2c2416'}},
 };
+for(const [k,v] of Object.entries(VENUES))v.id=k;
 export const BIOMES={
  plains:{ground:'#9b8a52',verge:'#7f8a45',sky:['#3f74c4','#9cc2ea','#ead9b4'],fog:'#d9c6a0',hills:['#8a7d6b','#7a7060','#9b8d74'],snow:true,trees:'cypress'},
  highland:{ground:'#6f7d4e',verge:'#5e6e40',sky:['#4a6a8e','#a9bccc','#d8dcd6'],fog:'#c4ccc8',hills:['#6c6f66','#5d6058','#7a7b70'],snow:true,trees:'pine'},

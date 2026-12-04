@@ -31,7 +31,7 @@ const OPTS=[
  {key:'respawn',label:'Arena respawns',values:[[0,'Off (last one standing wins)'],[1,'On (3 minutes, most kills wins)']]},
  {key:'surface',label:'Surface',values:[['','Course default'],...Object.entries(TERRAIN).map(([k,t])=>[k,t.label])]},
  {key:'venue',label:'Venue',values:Object.entries(VENUES).map(([k,v])=>[k,v.label])},
- {key:'setting',label:'Setting',values:[['wild','Wilderness'],['rural','Rural'],['urban','Urban']]},
+ {key:'setting',label:'Setting',values:[['wild','Wilderness'],['rural','Rural'],['urban','Urban'],['cwild','Caverns: wilderness (Ironhold)'],['crural','Caverns: rural (Ironhold)'],['curban','Caverns: urban (Ironhold)'],['pwild','Prestige: wilderness (Sundaran)'],['prural','Prestige: rural (Sundaran)'],['purban','Prestige: urban (Sundaran)']]},
  {key:'weather',label:'Weather',values:['Clear','Rain','Heavy Rain/Mud','Dust/Wind','Extreme Heat'].map(w=>[w,w])},
  {key:'laps',label:'Laps (loops)',values:[1,2,3,4,5].map(n=>[n,String(n)])},
  {key:'rivals',label:'Rivals',values:[1,2,3,4,5,6,7].map(n=>[n,String(n)])},
