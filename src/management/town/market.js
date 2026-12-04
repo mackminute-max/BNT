@@ -108,9 +108,10 @@ function profile(c, tab, mode, x) {
     actions = `${kv('Asking price', gold(x.price))}${x.reason ? `<p class="hq-reason">${esc(x.reason)}</p>` : ''}${stamp(label, x.reason ? 'off' : 'go', `data-tw-buy="${esc(x.id)}"`, !!x.reason)}`;
   } else {
     const label = {beasts: 'Sell Beast', chariots: 'Sell Chariot', gear: 'Sell Gear', weapons: 'Sell Weapon'}[tab];
-    const carry = x.gearId && !x.assigned && (GEAR[x.gearId].kind === 'weapon' || x.stock > 0) ? stamp(GEAR[x.gearId].kind === 'weapon' ? 'Carry This Weapon' : 'Carry Into Races', 'nav', `data-tw-equip="${esc(x.gearId)}"`) : '';
+    // Carrying a weapon or supply is set in the Workshop and Barn (Stable phase): link to the item's Workshop profile.
+    const carry = x.gearId ? stamp('View in Workshop', 'nav', `data-tw-goto="workshop|${GEAR[x.gearId].kind === 'weapon' ? 'weapons|weapons' : 'gear|gear'}:${esc(x.id)}"`) : '';
     actions = `${x.price != null ? kv('Sale value', gold(x.price)) : ''}${x.reason ? `<p class="hq-reason">${esc(x.reason)}</p>` : ''}${stamp(label, x.reason ? 'off' : 'urgent', `data-tw-sell="${esc(x.id)}"`, !!x.reason)}${carry}
-      ${x.kind ? stamp(tab === 'beasts' ? 'View Beast Profile' : 'View Chariot Profile', 'nav', `data-tw-go="${tab === 'beasts' ? 'roster' : 'workshop'}"`) : ''}${x.assigned && x.kind ? stamp('View Turnout', 'nav', 'data-tw-go="roster"') : ''}`;
+      ${x.kind ? stamp(tab === 'beasts' ? 'View Beast Profile' : 'View Chariot Profile', 'nav', `data-tw-goto="${tab === 'beasts' ? 'roster|beasts|beasts' : 'workshop|chariots|chariots'}:${esc(x.id)}"`) : ''}${x.assigned && x.kind ? stamp('View Turnout', 'nav', 'data-tw-goto="roster|turnouts||roster"') : ''}`;
   }
   return `${head}<div class="hq-scroll">${effects}${compat ? `<p class="hq-muted">${esc(compat)}</p>` : ''}${mode === 'buy' && x.gearId && GEAR[x.gearId].kind === 'weapon' && x.owned ? '<p class="hq-ok">Already owned.</p>' : ''}${actions}</div>`;
 }

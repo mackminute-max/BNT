@@ -70,15 +70,27 @@ export function removeAsset(s, kind, id) {
   delete r[kind][id];
   return true;
 }
+function remembrance(s, entry, id, driver) {
+  const p = s.m6.identities?.[id];
+  entry.assetId = id;
+  if (s.m6.stable) entry.cycle = s.m6.stable.cycle;
+  entry.label = (driver ? p?.ancestryLabel : p?.speciesLabel) ?? null;
+  entry.art = driver
+    ? {role: 'driver', ancestry: p?.ancestryId ?? null, sex: s.m6.driverVisuals?.[id]?.sex ?? p?.authored?.sex ?? null, nation: p?.originNationId ?? p?.residentNationId ?? null, key: id}
+    : {species: p?.speciesId ?? null, nation: p?.originNationId ?? p?.residentNationId ?? null, key: id};
+}
 export function buryFallen(s, x, removePerson) {
   const lost = x?.m6?.casualties ?? [];
   if (!lost.length) return;
   const r = s.management.registries, m = s.m6, player = x.entrants.find(e => e.player);
   m.fallen ??= [];
   for (const c of lost) {
-    m.fallen.push({name: c.name, team: c.team, role: c.member === 'driver' ? 'Driver' : c.member === 'chariot' ? 'Chariot' : 'Beast', kind: c.kind, series: x.offer.value.name, race: c.raceIndex + 1, player: c.player, nationId: x.m6.nationId});
+    const entry = {name: c.name, team: c.team, role: c.member === 'driver' ? 'Driver' : c.member === 'chariot' ? 'Chariot' : 'Beast', kind: c.kind, series: x.offer.value.name, race: c.raceIndex + 1, player: c.player, nationId: x.m6.nationId};
+    m.fallen.push(entry);
     if (!c.player) continue;
     const id = playerAssetId(player, c.member);
+    // Rock of Legend Memorial (bible GF-002.06.03 compact retention): keep who they were and how to draw them.
+    if (c.member !== 'chariot') remembrance(s, entry, id, c.member === 'driver');
     if (c.member === 'driver') { const p = r.personnel[id]; if (p) removePerson(s, p, {resolveAssignment: true, reason: 'died'}); continue; }
     removeAsset(s, c.member === 'chariot' ? 'chariots' : 'beasts', id);
   }

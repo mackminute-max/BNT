@@ -63,7 +63,7 @@ function recipient(c, x) {
   const offer = o => `<div class="hq-slot"><span class="hq-slot-h">${esc(o.label)}</span><b>${esc(o.provider)}</b><p>${esc(o.text)}</p>${o.cost != null && !o.reason ? kv('Cost', gold(o.cost)) : ''}${(o.quote.p?.lines ?? []).filter(l => /→|discount/i.test(l)).map(l => `<p class="hq-muted">${esc(l)}</p>`).join('')}${o.reason ? `<p class="hq-reason">${esc(o.reason)}</p>` : ''}${stamp(x.kind === 'chariots' ? 'Arrange Repairs' : 'Arrange Treatment', o.reason ? 'off' : 'go', `data-tw-buy="${esc(x.id)}|${o.service}|${o.amount ?? ''}"`, !!o.reason)}</div>`;
   return `<h2 class="hq-title">${esc(x.name)}</h2><div class="tw-prof">${picture(c.s, x.id, pk, 'tw-art', x.name)}<div><p><b>${esc(x.sub)}</b></p>${cond}${x.assigned ? kv('Assignment', 'In your Turnout') : ''}</div></div>
     <div class="hq-scroll"><h3>Available services</h3>${x.offers.map(offer).join('')}<p class="hq-muted">Work completes as soon as you confirm it. Your own Staff and facilities make it cheaper.</p>
-    ${stamp(x.kind === 'chariots' ? 'View Chariot' : x.kind === 'beasts' ? 'View Beast' : 'View Driver', 'nav', `data-tw-go="${x.kind === 'chariots' ? 'workshop' : x.kind === 'beasts' ? 'roster' : 'facilities'}"`)}${x.assigned ? stamp('View Turnout', 'nav', 'data-tw-go="roster"') : ''}</div>`;
+    ${stamp(x.kind === 'chariots' ? 'View Chariot' : x.kind === 'beasts' ? 'View Beast' : 'View Driver', 'nav', `data-tw-goto="${x.kind === 'chariots' ? 'workshop|chariots|chariots' : x.kind === 'beasts' ? 'roster|beasts|beasts' : 'facilities|drivers|drivers'}:${esc(x.id)}"`)}${x.assigned ? stamp('View Turnout', 'nav', 'data-tw-go="roster"') : ''}</div>`;
 }
 
 function specialists(c) {
@@ -72,7 +72,7 @@ function specialists(c) {
   const left = mode === 'providers'
     ? `<h2 class="hq-title">Specialists</h2>${kv('Available Gold', gold(s.career.treasury))}${empty('No visiting specialists are offering their services in this district.')}<p class="hq-muted">Outside professionals post their arrival on the Town Square Noticeboard. Medical and repair work is under Treatment and Repairs.</p>${stamp('View Noticeboard', 'nav', 'data-tw-notice="Services"')}${stamp('Treatment', 'nav', 'data-tw-tab="treatment"')}${stamp('Repairs', 'nav', 'data-tw-tab="repairs"')}`
     : `<h2 class="hq-title">Contracts</h2>${kv('Active outside contracts', '0')}${kv('Unpaid obligations', gold(0))}${empty('No specialist arrangements.')}${stamp('Browse Providers', 'nav', 'data-tw-mark="providers"')}${stamp('View Treasury', 'nav', 'data-tw-hq="treasury"')}`;
-  const right = `<h2 class="hq-title">Your Own Professionals</h2><div class="hq-scroll">${coverage}<p class="hq-muted">Permanent Staff are hired at the Recruitment Hall.</p>${stamp('View Employed Staff', 'nav', 'data-tw-go="facilities"')}${stamp('Recruitment Hall', 'nav', 'data-tw-go="recruitment"')}</div>`;
+  const right = `<h2 class="hq-title">Your Own Professionals</h2><div class="hq-scroll">${coverage}<p class="hq-muted">Permanent Staff are hired at the Recruitment Hall.</p>${stamp('View Employed Staff', 'nav', 'data-tw-goto="facilities|staff"')}${stamp('Recruitment Hall', 'nav', 'data-tw-go="recruitment"')}</div>`;
   return {left, right, marks: SERVICE_MARKS.specialists, mark: mode};
 }
 

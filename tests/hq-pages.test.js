@@ -15,9 +15,10 @@ test('Every HQ tab and bookmark renders with seven tabs in the approved order',(
  hq.open('daytoday','Events');assert.match(hq.html(s,{}),/data-hq-advance/);
 });
 test('Landings: World, Stable and Town with the approved travel arrows; every page has a parent location',()=>{
- assert.deepEqual(TRAVEL,{vaern:['town','stable'],stable:['vaern','town'],town:['stable','vaern']});
- for(const loc of Object.keys(LOCATIONS))assert.match(landingHtml(loc,s),/bt-travel-left[\s\S]*bt-travel-right/);
+ assert.deepEqual(TRAVEL,{vaern:['town','stable'],stable:['vaern','town'],town:['stable','vaern'],training:[]});
+ for(const loc of ['vaern','stable','town'])assert.match(landingHtml(loc,s),/bt-travel-left[\s\S]*bt-travel-right/);
+ assert.match(landingHtml('training',s),/bt-travel-down" data-go="stable"/);assert.match(landingHtml('stable',s),/data-go="training"/);
  assert.match(landingHtml('stable',s),/data-go="overview"[\s\S]*data-go="roster"|data-go="roster"[\s\S]*data-go="overview"/);
  assert.match(landingHtml('town',s),/data-go="championships"/);
- for(const p of ['overview','roster','markets','gambling','world','rivals','championships'])assert.ok(LOCATIONS[PARENT[p]]);
+ for(const p of ['yard','practice','overview','roster','markets','gambling','world','rivals','championships'])assert.ok(LOCATIONS[PARENT[p]]);
 });

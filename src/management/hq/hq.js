@@ -25,7 +25,7 @@ const STAFF_FACILITIES = Object.freeze([
   {id: 'barn', name: 'Barn', job: 'Beasts and Turnouts.', page: 'roster', build: 'barn'},
   {id: 'workshop', name: 'Workshop', job: 'Chariots, gear and weapons.', page: 'workshop', build: 'workshop'},
   {id: 'bunkhouse', name: 'Bunk House', job: 'Drivers and staff.', page: 'facilities', build: 'bunkhouse'},
-  {id: 'yard', name: 'Training Grounds', job: 'Training and the Practice Track.', page: 'practice', build: 'yard'},
+  {id: 'yard', name: 'Training Grounds', job: 'Training and the Practice Track.', page: 'training', build: 'yard'},
   {id: 'rock', name: 'Rock of Legend', job: 'The Stable’s sporting honors and its fallen.', page: 'records'},
   {id: 'infirmary', name: 'Infirmary', job: 'Care for the injured and better odds in a deadly wreck.', page: 'services', build: 'infirmary'},
 ]);
@@ -86,7 +86,7 @@ export function createHeadquarters({port, run, navigate, render}) {
     if (st && !st.long) add('Assignments', 'Long Term Goal slot is open.', 'Find Goal', 'data-hq-open="goals:Long Term"', 'go');
     if (st && !st.short) add('Assignments', 'Short Term Goal slot is open.', 'Find Goal', 'data-hq-open="goals:Short Term"', 'go');
     if (s.m6.renown.goals.active.length < ACTIVE_LIMIT) add('Assignments', `${ACTIVE_LIMIT - s.m6.renown.goals.active.length} Renown Goal slot(s) open.`, 'Find Renown Goal', 'data-hq-open="renown:Goals"', 'go');
-    add('Assignments', 'Drivers and beasts can be trained.', 'Assign Training', 'data-go="facilities" data-tab="Training"', 'nav');
+    add('Assignments', 'Drivers and beasts can be trained.', 'Assign Training', 'data-go="yard"', 'nav');
     const lv = facilityLevels(s), next = FACILITY_IDS.find(id => levelOf(lv, id) < 3 && buildPrice(s, id, levelOf(lv, id)) <= s.career.treasury);
     if (next && between(s)) add('Assignments', `${FACILITIES[next].name} can be improved.`, 'Upgrade Facility', `data-hq-open="facilities" data-hq-sel="facility:${next === 'bunkhouse' ? 'bunkhouse' : next}"`, 'go');
     const wages = Math.ceil(cycleSalaries(s)), upkeep = upkeepFor(s, lv);

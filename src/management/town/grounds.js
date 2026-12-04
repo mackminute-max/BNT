@@ -91,7 +91,7 @@ function compPage(c) {
   const selId = ui.sel.comp && rows.some(x => x.id === ui.sel.comp) ? ui.sel.comp : rows[0]?.id, sel = rows.find(x => x.id === selId);
   const lines = rows.map(x => item('comp', x.id, x.id === selId, {thumb: `<span class="hq-thumb tw-glyph" aria-hidden="true">${x.category === 'Championships' ? '&#127942;' : x.category === 'Invitationals' ? '&#9993;' : x.special ? '&#9733;' : '&#9873;'}</span>`, name: x.name, sub: `${x.category} · ${x.races} race${x.races > 1 ? 's' : ''} · ${x.format}`, note: `${gold(x.fee)}<br>${esc(x.status === 'Open' ? 'Open' : x.status)}`, off: !x.open}));
   const left = `<h2 class="hq-title">Competitions</h2>${kv('Available Gold', gold(s.career.treasury))}${fl}${list(lines, all.length ? 'No matching competitions.' : 'No competitions currently offered.')}
-    <div>${stamp('View Turnouts', 'nav', 'data-tw-go="roster"')}${stamp('View Treasury', 'nav', 'data-tw-hq="treasury"')}${c.canPostSpecials ? stamp('Post Special Events', 'nav', 'data-tw-specials') : ''}${rows.length > 1 ? stamp('Compare', 'nav', 'data-tw-ov="ccompare"') : ''}</div>`;
+    <div>${stamp('View Turnouts', 'nav', 'data-tw-goto="roster|turnouts||roster"')}${stamp('View Treasury', 'nav', 'data-tw-hq="treasury"')}${c.canPostSpecials ? stamp('Post Special Events', 'nav', 'data-tw-specials') : ''}${rows.length > 1 ? stamp('Compare', 'nav', 'data-tw-ov="ccompare"') : ''}</div>`;
   let right = `<h2 class="hq-title">Competitions</h2>${empty('Select a competition.')}`;
   if (sel) {
     const {a, reasons} = registrationReasons(c, sel), val = sel.def.offer.value;
@@ -103,7 +103,7 @@ function compPage(c) {
       <h3>Your Turnout</h3><p>${esc(turnoutLine(c, a))}</p>
       ${reasons.length ? reasons.map(r => `<p class="hq-reason">${esc(r)}</p>`).join('') : ''}
       ${c.v.active?.offer?.value?.templateId === sel.id ? stamp('Entered', 'done') + stamp('Open Current Series', 'nav', 'data-tw-tab="current"') : stamp('Enter Series', reasons.length ? 'off' : 'go', `data-tw-buy="${esc(sel.id)}"`, !!reasons.length)}
-      ${reasons.some(r => /Barn|Turnout/.test(r)) ? stamp('Go to the Barn', 'nav', 'data-tw-go="roster"') : ''}</div>`;
+      ${reasons.some(r => /Barn|Turnout/.test(r)) ? stamp('Go to the Barn', 'nav', 'data-tw-goto="roster|turnouts||roster"') : ''}</div>`;
   }
   let ov = '';
   const o = ui.overlay?.kind;
@@ -124,7 +124,7 @@ function currentPage(c) {
   if (!x) {
     const last = s.m6?.summaries?.at(-1);
     return {left: `<h2 class="hq-title">Current Series</h2>${empty('Your Stable is not entered in a Series.')}${stamp('View Competitions', 'go', 'data-tw-tab="competitions"')}`,
-      right: `<h2 class="hq-title">Last Series</h2>${last ? `<h3>${esc(last.name)}</h3>${kv('Final place', last.withdrawal ? 'Withdrew' : String(last.placement ?? '—'))}${kv('Race wins', String(last.raceWins))}${kv('Podiums', String(last.podiums))}${kv('Gold', (last.netGold >= 0 ? '+' : '') + last.netGold)}${stamp('View Honors', 'nav', 'data-tw-go="records"')}` : empty('Your racing story in this region is yet to be written.')}`};
+      right: `<h2 class="hq-title">Last Series</h2>${last ? `<h3>${esc(last.name)}</h3>${kv('Final place', last.withdrawal ? 'Withdrew' : String(last.placement ?? '—'))}${kv('Race wins', String(last.raceWins))}${kv('Podiums', String(last.podiums))}${kv('Gold', (last.netGold >= 0 ? '+' : '') + last.netGold)}${stamp('View Honors', 'nav', 'data-tw-goto="records|honors"')}` : empty('Your racing story in this region is yet to be written.')}`};
   }
   const val = x.offer.value, n = val.schedule.length, done = x.raceResults.length, names = x.m6?.names ?? {}, who = id => id === x.playerId ? s.career.name : names[id]?.organization ?? id;
   const sched = val.schedule.map((e, i) => `<div class="hq-row"><span class="${i === x.raceIndex && !x.withdrawal ? 'hq-here' : ''}"><b>${i + 1}. ${esc(x.m6?.competition?.events?.[i]?.venueName ?? trackLabel(e))}</b> <small>${esc(formatLabel(e.format))} · ${esc(distanceLabel(e))}</small></span><small>${x.raceResults[i] ? (r => { const row = r.rows.find(w => w.id === x.playerId); return row?.place ? `You placed ${row.place}` : esc(row?.status ?? 'Run'); })(x.raceResults[i]) : i === x.raceIndex ? 'Next' : 'Upcoming'}</small></div>`).join('');
@@ -176,8 +176,8 @@ function overview(c) {
     <p class="hq-brand" style="justify-content:center">${esc(FACTIONS[fac]?.name ?? 'Racing Authority')}</p>
     ${R ? kv('Regional Renown', `${factionTotal(R.ledger, fac)} total · ${raceEarned(R.ledger, fac)} race-earned`) : ''}${stamp('View Regional Renown', 'nav', 'data-tw-hq="renown"')}
     <h3>Stable readiness</h3>${kv('Current Gold', gold(s.career.treasury))}${kv('Assembled Turnouts', String(Object.keys(s.management?.registries?.assignments ?? {}).length))}${kv('Committed to a Series', v.active ? 'Yes' : 'No')}
-    ${(v.readiness?.reasons ?? []).slice(0, 2).map(r => `<p class="hq-cond">${esc(r)}</p>`).join('')}${stamp('View Turnouts', 'nav', 'data-tw-go="roster"')}
-    <h3>Regional record</h3>${rec}${sums.length ? stamp('View Honors', 'nav', 'data-tw-go="records"') : ''}`;
+    ${(v.readiness?.reasons ?? []).slice(0, 2).map(r => `<p class="hq-cond">${esc(r)}</p>`).join('')}${stamp('View Turnouts', 'nav', 'data-tw-goto="roster|turnouts||roster"')}
+    <h3>Regional record</h3>${rec}${sums.length ? stamp('View Honors', 'nav', 'data-tw-goto="records|honors"') : ''}`;
   const right = v.active
     ? `<h2 class="hq-title">Your Series</h2><div class="hq-scroll"><h3>${esc(v.active.offer.value.name)}</h3>${kv('Progress', `Race ${Math.min(v.active.raceIndex + 1, v.active.offer.value.schedule.length)} of ${v.active.offer.value.schedule.length}`)}${kv('Stage', esc(c.step?.label ?? ''))}${stamp('Open Current Series', 'go', 'data-tw-tab="current"')}${stamp('Prepare for Race', 'nav', 'data-tw-raceday')}</div>`
     : `<h2 class="hq-title">Competition</h2><div class="hq-scroll">${kv('Ordinary Series on offer', String(ord))}

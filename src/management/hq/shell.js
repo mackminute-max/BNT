@@ -10,18 +10,18 @@ import {NATION_NAME} from './text.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 export const art = key => globalThis.__BNT_SHELL_ART__?.[key] ?? '';
 
-export const LOCATIONS = Object.freeze({stable: 'Stable', town: 'Town', vaern: 'World'});
+export const LOCATIONS = Object.freeze({stable: 'Stable', town: 'Town', vaern: 'World', training: 'Training Grounds'});
 // Every page belongs to one location; its return arrow goes there.
 export const PARENT = Object.freeze({
-  overview: 'stable', roster: 'stable', workshop: 'stable', facilities: 'stable', records: 'stable', practice: 'stable',
+  overview: 'stable', roster: 'stable', workshop: 'stable', facilities: 'stable', records: 'stable', training: 'stable', yard: 'training', practice: 'training',
   markets: 'town', services: 'town', gambling: 'town', championships: 'town', square: 'town', recruitment: 'town',
   world: 'vaern', rivals: 'vaern', finances: 'stable', saves: 'stable',
 });
-export const TRAVEL = Object.freeze({vaern: ['town', 'stable'], stable: ['vaern', 'town'], town: ['stable', 'vaern']});
+export const TRAVEL = Object.freeze({vaern: ['town', 'stable'], stable: ['vaern', 'town'], town: ['stable', 'vaern'], training: []});
 // Page titles shown in the shell bar for pages that still use the older layout.
 export const PAGE_TITLES = Object.freeze({roster: 'Barn', workshop: 'Workshop', facilities: 'Bunk House', records: 'Rock of Legend',
   markets: 'Marketplace', services: 'Service District', gambling: 'Gambling Den', championships: 'Racing Grounds', square: 'Town Square',
-  recruitment: 'Recruitment Hall', world: 'Nations', rivals: 'Rival Stables', finances: 'Treasury', saves: 'Save and Load'});
+  recruitment: 'Recruitment Hall', yard: 'Training Yard', practice: 'Practice Track', world: 'Nations', rivals: 'Rival Stables', finances: 'Treasury', saves: 'Save and Load'});
 
 // Buildings on each landing: [key, label, page, overlay art, left %, top %, width %]. Positions follow the approved
 // composites (Stable Home v01 layout, Town Landing v02), overlays scaled from their standalone artwork.
@@ -39,6 +39,11 @@ const TOWN = [
   ['square', 'Town Square', 'square', 'ov-square', 38, 47, 27],
   ['market', 'Marketplace', 'markets', 'ov-market', 0, 50, 36.5],
   ['den', 'Gambling Den', 'gambling', 'ov-den', 61, 54, 38],
+];
+// Training Grounds (GF-002.05): Training Yard left, Practice Track right, Stable button bottom centre.
+const TRAINING = [
+  ['yard', 'Training Yard', 'yard', 'ov-yard', 0, 21, 45],
+  ['track', 'Practice Track', 'practice', 'ov-track', 50.5, 26.5, 48.5],
 ];
 const WORLD = [['Nations', 'world'], ['Continental Racing', 'championships'], ['Rival Stables', 'rivals']];
 
@@ -61,12 +66,14 @@ export function landingHtml(loc, s, presentation) {
   let scene = '';
   if (loc === 'stable') scene = STABLE.map(building).join('') + `<div class="bt-sign" style="left:65%;top:59%;width:34%"><img src="${art('ov-sign')}" alt="" draggable="false"><span class="bt-sign-name">${esc(s?.career.name ?? '')}</span></div>`;
   if (loc === 'town') scene = TOWN.map(building).join('');
+  if (loc === 'training') scene = TRAINING.map(building).join('');
   const bottom = loc === 'vaern'
     ? `<div class="bt-world-dest">${WORLD.map(([label, page]) => `<button type="button" class="bt-dest" data-go="${page}">${esc(label)}</button>`).join('')}</div>`
-    : loc === 'stable' ? `<div class="bt-down"><button type="button" class="bt-travel bt-travel-down" data-go="practice"><span class="bt-travel-ico" aria-hidden="true">&#8595;</span><span>Training Grounds</span></button></div>` : '';
+    : loc === 'stable' ? `<div class="bt-down"><button type="button" class="bt-travel bt-travel-down" data-go="training"><span class="bt-travel-ico" aria-hidden="true">&#8595;</span><span>Training Grounds</span></button></div>`
+    : loc === 'training' ? `<div class="bt-down"><button type="button" class="bt-travel bt-travel-down" data-go="stable"><span class="bt-travel-ico" aria-hidden="true">&#8595;</span><span>Stable</span></button></div>` : '';
   return `<section class="bt-landing bt-landing-${loc}" aria-label="${esc(LOCATIONS[loc])}"><h2 class="bt-sr">${esc(LOCATIONS[loc])}</h2>
    <div class="bt-stage" style="background-image:url(${art(loc === 'vaern' ? 'world-bg' : loc + '-bg')})">${scene}</div>
-   ${arrow('left', left)}${arrow('right', right)}${bottom}</section>`;
+   ${left ? arrow('left', left) : ''}${right ? arrow('right', right) : ''}${bottom}</section>`;
 }
 export function returnButton(page) {
   const to = PARENT[page] ?? 'stable';

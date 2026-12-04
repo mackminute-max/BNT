@@ -1,0 +1,34 @@
+/* Stable ledgers (Step 2 phase 4): Barn, Workshop, Bunk House, Rock of Legend, Training Yard, Practice Track.
+   Built on the Headquarters and Town ledger classes; these rules add capacity gauges, the Turnout 2x2 and tags. */
+#homeStable .st-cap{margin:.2cqw 0}
+#homeStable .st-seg{display:flex;gap:.15cqw;margin:.1cqw 0 .3cqw}
+#homeStable .st-seg i{flex:1;max-width:2.2cqw;height:.55cqw;border:.08cqw solid #7d0f1a;border-radius:.1cqw;background:#fff3cc}
+#homeStable .st-seg i.st-on{background:#7d0f1a}
+#homeStable .st-seg i.st-over{border-color:var(--st-red);background:var(--st-red)}
+#homeStable .st-count{color:#7d0f1a;margin-left:.3cqw}
+#homeStable .st-tag{display:inline-block;font:.85cqw/1.2 Bangers,Impact,sans-serif;letter-spacing:.04em;padding:.05cqw .45cqw;margin:0 .3cqw .1cqw 0;border:.1cqw solid currentColor;border-radius:.2cqw;transform:rotate(-2deg)}
+#homeStable .st-ready{color:var(--st-go)}
+#homeStable .st-incomplete{color:var(--st-off)}
+#homeStable .st-notready{color:var(--st-red)}
+#homeStable .st-committed{color:var(--st-nav)}
+#homeStable .st-quad{display:grid;grid-template-columns:1fr 1fr;gap:.4cqw;margin:.3cqw 0}
+#homeStable .st-slot{display:flex;align-items:center;gap:.5cqw;padding:.3cqw;border:.08cqw solid #8a6a4a66;border-radius:.25cqw;background:#fff3cc66;font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0}
+#homeStable div.st-slot{cursor:default}
+#homeStable .st-slot.hq-sel,#homeStable .st-pos.hq-sel{background:#d9b35a88;outline:.12cqw solid #997022}
+#homeStable .st-slot b{overflow-wrap:anywhere}
+#homeStable .st-quad-art{width:4.6cqw;height:4.6cqw;object-fit:cover;border:.15cqw solid #7d0f1a;border-radius:.25cqw;flex:none}
+#homeStable .st-empty{display:grid;place-items:center;background:#e7d3a3;color:#8a6a4a;font-size:2.4cqw;border-style:dashed}
+#homeStable .st-pos{width:100%;background:none;border:0;border-bottom:.06cqw dotted #8a6a4a66;font:inherit;color:inherit;text-align:left;cursor:pointer}
+#homeStable .st-gear summary,#homeStable .st-rename summary{cursor:pointer;color:var(--st-nav);margin:.2cqw 0}
+#homeStable .st-rename input{font:inherit;background:#fff3cc;border:.1cqw solid #8a6a4a;border-radius:.2cqw;padding:.1cqw .3cqw;margin-right:.4cqw}
+#homeStable .st-center{text-align:center;justify-content:center}
+#homeStable .st-cairn{max-height:9cqw}
+#homeStable .st-mem{filter:grayscale(1) contrast(.9)}
+#homeStable .st-trophy{color:#997022}
+#homeStable .st-epitaph{font-style:italic;text-align:center;margin-top:.8cqw}
+#homeStable .st-controls{width:100%;border-collapse:collapse;font-size:1.1cqw}
+#homeStable .st-controls td{color:var(--ink)!important}
+#homeStable .st-controls th{font-family:Bangers,Impact,sans-serif;color:#7d0f1a!important;background:none!important}
+#homeStable .st-controls td{background:none!important}
+#homeStable .st-controls th,#homeStable .st-controls td{text-align:left;padding:.2cqw .4cqw;border-bottom:.06cqw dotted #8a6a4a66}
+#homeStable .hq-row>span.hq-thumb{flex:none}

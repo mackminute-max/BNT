@@ -16,22 +16,26 @@ import {RECRUIT_TABS, recruitPage, recruitConfirm} from './recruit.js';
 import {SERVICE_TABS, servicesPage, serviceConfirm} from './services.js';
 import {GROUNDS_TABS, groundsPage, groundsConfirm} from './grounds.js';
 import {SQUARE_TABS, squarePage} from './square.js';
+import {STABLE_PAGES, saveTurnout} from '../stable/stable.js';
+import {activeTeam as currentTeam} from '../headquarters/active-team.js';
 
 export const TOWN_PAGES = Object.freeze({
   square: {label: 'Town Square', tabs: SQUARE_TABS, build: squarePage},
-  markets: {label: 'Marketplace', tabs: MARKET_TABS, build: marketPage},
-  recruitment: {label: 'Recruitment Hall', tabs: RECRUIT_TABS, build: recruitPage},
-  services: {label: 'Service District', tabs: SERVICE_TABS, build: servicesPage},
-  championships: {label: 'Racing Grounds', tabs: GROUNDS_TABS, build: groundsPage},
+  markets: {label: 'Marketplace', tabs: MARKET_TABS, build: marketPage, confirm: marketConfirm},
+  recruitment: {label: 'Recruitment Hall', tabs: RECRUIT_TABS, build: recruitPage, confirm: (c, k, id) => recruitConfirm(c, id)},
+  services: {label: 'Service District', tabs: SERVICE_TABS, build: servicesPage, confirm: (c, k, id) => serviceConfirm(c, id)},
+  championships: {label: 'Racing Grounds', tabs: GROUNDS_TABS, build: groundsPage, confirm: (c, k, id) => groundsConfirm(c, id)},
 });
+// Every ledger this controller draws: the Town facilities and the Stable facilities (stable/stable.js).
+export const LEDGER_PAGES = Object.freeze({...TOWN_PAGES, ...STABLE_PAGES});
 const DEFAULT_MARK = {markets: 'buy', services: {treatment: 'drivers', specialists: 'providers'}};
 const markFor = (page, tab) => page === 'markets' ? (tab === 'overview' ? null : 'buy') : page === 'services' ? DEFAULT_MARK.services[tab] ?? null : null;
 const REASONS = [[/no effect/i, 'Nothing to do: already in good order.'], [/Capacity exceeded: ?(\w+)/i, m => `No room: your ${m[1]} places are full. Build more in Headquarters Facilities.`], [/insufficient|not enough|afford/i, 'Not enough Gold.'], [/assigned|Deactivate this asset/i, 'In your Turnout: take it out of the Turnout in the Barn first.']];
 export const plainReason = msg => { for (const [re, out] of REASONS) { const m = String(msg).match(re); if (m) return typeof out === 'function' ? out(m) : out; } return friendly(String(msg)); };
 
-export function createTown(port, {run, navigate, render, openHq = () => navigate('overview')}) {
+export function createTown(port, {run, navigate, render, openHq = () => navigate('overview'), practice = () => {}}) {
   const ui = {pages: {}, raceday: false, confirm: null, receipt: null};
-  const fac = page => ui.pages[page] ??= {tab: 'overview', mark: null, sel: {}, f: {}, overlay: null, term: {}};
+  const fac = page => ui.pages[page] ??= {tab: LEDGER_PAGES[page]?.first ?? 'overview', mark: null, sel: {}, f: {}, overlay: null, term: {}};
   const pres = () => port.durableView?.presentation ?? port.store?.presentation ?? null;
 
   function context(page, s, v) {
@@ -54,14 +58,14 @@ export function createTown(port, {run, navigate, render, openHq = () => navigate
       return '';
     };
     let step = null; try { step = v.active ? championshipStep(s, port.durableView ?? {}) : null; } catch { step = null; }
-    return {s, v, ui: f, pres: p, quote, gearReason, step, teamRecord, team: () => { const t = teamRecord(); return [t.driverId, ...(t.beastIds ?? []), t.chariotId].filter(Boolean); },
+    return {s, v, ui: f, pres: p, quote, gearReason, step, teamRecord, facility: fac, team: () => { const t = teamRecord(); return [t.driverId, ...(t.beastIds ?? []), t.chariotId].filter(Boolean); },
       name: a => a ? recruitIdentity(a, p, s).name : '—', filter: () => f.f[f.tab + '-' + (f.mark ?? '')] ??= {},
       canPostSpecials: s.schema === 8 && !!s.m6?.world?.introCompleted && !s.championshipFoundation?.activeId && !(s.e5?.board ?? []).some(d => d.m6?.special)};
   }
 
   function html(page, s, v) {
-    const def = TOWN_PAGES[page], c = context(page, s, v), f = c.ui;
-    if (!def.tabs.some(([k]) => k === f.tab)) f.tab = 'overview';
+    const def = LEDGER_PAGES[page], c = context(page, s, v), f = c.ui;
+    if (!def.tabs.some(([k]) => k === f.tab)) f.tab = def.tabs[0][0];
     const out = def.build(c);
     let overlay = out.overlay ?? '';
     if (ui.confirm?.page === page) overlay = confirmSheet(ui.confirm.spec, s.career.treasury);
@@ -82,6 +86,17 @@ export function createTown(port, {run, navigate, render, openHq = () => navigate
       if (!a) throw Error('Assemble a Turnout in the Barn first.');
       await port.e5('e5.register', {templateId: act.templateId, instanceId: port.newId('champ'), selection: {assignmentId: a.id, driverId: a.driverId, beastIds: [...a.beastIds], chariotId: a.chariotId}});
       fac('championships').tab = 'current';
+    } else if (act.t === 'train') await port.e5('m6.train', {assetId: act.assetId, attribute: act.attribute, points: 1, currency: act.currency, confirmed: true});
+    else if (act.t === 'assemble') {
+      const pr = () => port.durableView?.presentation ?? port.store?.presentation ?? null;
+      await saveTurnout(act.draft, {
+        state: () => port.store.state,
+        team: () => currentTeam(port.store.state, pr()),
+        selectTeam: (kind, assetId) => { const st = port.store.state, request = {kind, assetId, slot: null, id: port.newId('active-team'), expectedRevision: st.revision, expectedMaintenanceRevision: st.maintenanceRevision, expectedPresentationRevision: pr()?.revision ?? 0}; return port.durable ? port.game('activeTeam', request) : port.perform(store => store.setActiveTeam(request)); },
+        ctx: async (type, payload) => { const q = contextQuote(port.store.state, type, payload, port.newId('context'), pr()); await port.perform(store => store.transaction(q.command)); },
+        e5: (type, payload) => port.e5(type, payload),
+      });
+      fac('roster').draft = null;
     }
     if (spec.receipt) ui.receipt = {page, spec: spec.receipt};
   }
@@ -100,32 +115,36 @@ export function createTown(port, {run, navigate, render, openHq = () => navigate
     change('[data-tw-other]', el => { f.overlay = {...f.overlay, other: el.value}; render(); });
     on('[data-tw-close]', () => { f.overlay = null; ui.confirm = null; ui.receipt = null; render(); });
     on('[data-tw-go]', el => { ui.receipt = null; ui.confirm = null; navigate(el.dataset.twGo); });
+    on('[data-tw-do]', el => { const [name, ...rest] = el.dataset.twDo.split(':'), to = LEDGER_PAGES[page].act?.(context(page, s, v), name, rest.join(':')); if (to && to !== page) navigate(to); else render(); });
+    change('[data-tw-ovset]', el => { f.overlay = {...f.overlay, [el.dataset.twOvset]: el.value}; render(); });
+    on('[data-tw-rename]', el => { const id = el.dataset.twRename, input = root.querySelector(`[data-tw-rename-input="${CSS.escape(id)}"]`); run(() => port.e5('m6.rename', {assetId: id, name: input?.value ?? '', confirmed: true}), 'Name saved.'); });
+    on('[data-tw-practice]', el => practice(el.dataset.twPractice));
     on('[data-tw-hq]', el => { ui.receipt = null; openHq(el.dataset.twHq); });
     on('[data-tw-notice]', el => { const q = fac('square'); q.tab = 'notices'; q.mark = null; q.f['notices-'] = {cat: el.dataset.twNotice}; navigate('square'); });
-    on('[data-tw-goto]', el => { const [to, tab, sel] = el.dataset.twGoto.split('|'), t = fac(to); t.tab = tab; t.mark = markFor(to, tab); t.overlay = null; pick(t, sel); if (to === page) render(); else navigate(to); });
+    on('[data-tw-goto]', el => { const [to, tab, sel, mark] = el.dataset.twGoto.split('|'), t = fac(to); t.tab = tab; t.mark = mark || markFor(to, tab); t.overlay = null; pick(t, sel); ui.receipt = null; if (to === page) render(); else navigate(to); });
     change('[data-tw-term]', el => { f.term[el.dataset.twTerm] = el.value; render(); });
     const open = (kind, id) => {
-      const c = context(page, s, v);
-      const spec = page === 'markets' ? marketConfirm(c, kind, id) : page === 'recruitment' ? recruitConfirm(c, id) : page === 'services' ? serviceConfirm(c, id) : page === 'championships' ? groundsConfirm(c, id) : null;
+      const spec = LEDGER_PAGES[page].confirm?.(context(page, s, v), kind, id);
       if (spec) { ui.confirm = {page, spec}; render(); }
     };
     on('[data-tw-buy]', el => open('buy', el.dataset.twBuy));
     on('[data-tw-sell]', el => open('sell', el.dataset.twSell));
+    on('[data-tw-act]', el => { const [k, ...rest] = el.dataset.twAct.split(':'); open(k, rest.join(':')); });
     on('[data-tw-confirm]', () => { const c = ui.confirm; if (!c) return; ui.confirm = null; run(() => execute(page, c.spec), c.spec.title.replace(/^Confirm /, '') + ' complete.'); });
-    on('[data-tw-equip]', el => { const id = el.dataset.twEquip; run(() => port.e5('m6.gearEquip', {kind: GEAR[id].kind === 'weapon' ? 'weapon' : 'item', gearId: id, confirmed: true}), `${GEAR[id].name} will be carried into races.`); });
     on('[data-tw-raceday]', () => { ui.raceday = true; navigate('championships'); render(); });
     on('[data-tw-specials]', () => run(() => port.e5('e5.refresh', {}), 'Special events posted.'));
   }
 
   return {
     html, bind, ui,
-    has: (page, s) => Object.hasOwn(TOWN_PAGES, page) && s?.schema === 8 && !!s.m6?.renown,
+    has: (page, s) => Object.hasOwn(LEDGER_PAGES, page) && s?.schema === 8 && !!s.m6?.renown,
     // Race Day: the existing Series flow (race preparation, Endowments, live race, results, settlement).
     raceday: (v) => { if (ui.raceday && !v?.active) ui.raceday = false; return ui.raceday; },
     setRaceday(on = true) { ui.raceday = on; },
     exitButton: () => `<button type="button" class="bt-return" data-tw-raceday-exit aria-label="Return to the Racing Grounds"><span aria-hidden="true">&#8630;</span></button>`,
     bindExit(root) { const b = root.querySelector('[data-tw-raceday-exit]'); if (b) b.onclick = () => { ui.raceday = false; fac('championships').tab = 'current'; render(); }; },
-    open(page, tab, sel) { const t = fac(page); if (tab) { t.tab = tab; t.mark = markFor(page, tab); } if (sel) { const [k, ...r] = sel.split(':'); t.sel[k] = r.join(':'); } },
+    open(page, tab, sel, mark) { const t = fac(page); if (tab) { t.tab = tab; t.mark = mark || markFor(page, tab); t.overlay = null; } if (sel) { const [k, ...r] = sel.split(':'); t.sel[k] = r.join(':'); } },
+    dirty: () => !!fac('roster').draft,
   };
 }
 export {esc};
