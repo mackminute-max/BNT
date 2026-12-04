@@ -221,9 +221,9 @@ if ALT:
         altclip(f, 'a150_' + clean(cat)[:10] + '_' + clean(stem), '150 pack: ' + cat, 'CC0')
     for f in sorted(glob.glob(os.path.join(ALT, '400_Sounds_Pack', '**', '*.wav'), recursive=True)):
         rel = os.path.relpath(f, os.path.join(ALT, '400_Sounds_Pack')); folder = rel.split(os.sep)[0]
-        altclip(f, 'a400_' + clean(folder.replace('Musical Effects', 'music'))[:8] + '_' + clean(os.path.basename(f)[:-4]), '400 pack: ' + folder, UNC)
-    for f in sorted(glob.glob(os.path.join(ALT, '96_Extra_SFX', '*.wav'))): altclip(f, 'a96_' + clean(os.path.basename(f)[:-4]), '96 Extra SFX', UNC)
-    for f in sorted(glob.glob(os.path.join(ALT, 'Arcade_Sound_FX', '*.wav'))): altclip(f, 'arc_' + clean(os.path.basename(f)[:-4]), 'Arcade Sound FX', UNC)
+        altclip(f, 'a400_' + clean(folder.replace('Musical Effects', 'music'))[:8] + '_' + clean(os.path.basename(f)[:-4]), '400 pack: ' + folder, 'CC0 (ci.itch.io/400-sounds-pack)')
+    for f in sorted(glob.glob(os.path.join(ALT, '96_Extra_SFX', '*.wav'))): altclip(f, 'a96_' + clean(os.path.basename(f)[:-4]), '96 Extra SFX', 'CC0 (ci.itch.io/400-sounds-pack)')
+    for f in sorted(glob.glob(os.path.join(ALT, 'Arcade_Sound_FX', '*.wav'))): altclip(f, 'arc_' + clean(os.path.basename(f)[:-4]), 'Arcade Sound FX', 'CC0 (ci.itch.io/arcade-sound-effects-pack)')
     for z in ('magic', 'pickups', 'moments', 'ambient'):
         for f in sorted(glob.glob(os.path.join(ALT, 'spritepilot-sound-effects-' + z, '*', 'wav', '*', '*.wav'))):
             altclip(f, 'sp_' + z + '_' + clean(os.path.basename(f)[:-4]), 'SpritePilot ' + z, 'CC0', 4.0, loopseam=(z == 'ambient'))
