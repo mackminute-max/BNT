@@ -13,6 +13,11 @@
 import {trainingRepSpent} from './stable-care.js';
 import {upgradeSpent} from './upgrades.js';
 import {exact} from '../legacy-state.js';
+import {renownWallet} from '../renown/career.js';
+import {stockAtRenewal} from '../renown/upgrades.js';
+// Renown (Mack 2026-12-03) replaces this system in new careers: the old commands below refuse, the old after-Series
+// awards do nothing, and wallet() reads the Renown ledger. Kept for the old pages until the interface rebuild.
+const retired = s => { if (s.m6.renown) throw Error('Factions now use Renown: use the Renown actions'); };
 import {fingerprint} from '../cycles/contracts.js';
 import {WORLD_CONTENT} from './world-content.generated.js';
 
@@ -141,9 +146,12 @@ function upgrade(f) {
 export const factionsOf = s => upgrade(s.m6.factions);
 const ensure = s => (s.m6.factions = upgrade(s.m6.factions));
 function note(f, text) { f.log.unshift(text.slice(0, 200)); f.log = f.log.slice(0, 12); }
-export const wallet = s => Math.max(0, (s.championshipFoundation?.facts?.reputation ?? 0) - (s.m6.factions?.spent ?? 0) - upgradeSpent(s) - trainingRepSpent(s));
+export const wallet = s => s.m6.renown ? renownWallet(s) : Math.max(0, (s.championshipFoundation?.facts?.reputation ?? 0) - (s.m6.factions?.spent ?? 0) - upgradeSpent(s) - trainingRepSpent(s));
 export const credit = (s, id) => { const f = factionsOf(s); return Math.max(0, f.earned[id] - f.spentOn[id]); };
-export const owns = (s, id, unlockId) => !!s?.m6?.factions?.owned?.[id]?.includes(unlockId);
+// Renown careers: the old unlock ids read the new faction upgrades (same effects, new owners and prices).
+const RENOWN_UNLOCK = {'discount-1': 'trade-terms', 'discount-2': 'preferred-buyer', unique: 'house-stock', 'boon-1': 'signature-endowment-i', 'boon-2': 'signature-endowment-ii', 'boon-3': 'signature-endowment-iii', odds: 'inside-odds'};
+export const owns = (s, id, unlockId) => s?.m6?.renown ? !!RENOWN_UNLOCK[unlockId] && s.m6.renown.upgrades.owned.includes(id + ':' + RENOWN_UNLOCK[unlockId]) : !!s?.m6?.factions?.owned?.[id]?.includes(unlockId);
+export const stockedNations = s => s.m6.renown ? s.m6.renown.upgrades.stocked.map(f => f.slice(6)) : s.m6.factions?.stocked ?? [];
 
 // Earned Reputation with one faction (quests, faction actions, Series credit).
 export function addEarned(s, id, amount, why) {
@@ -160,7 +168,7 @@ export function factionDiscount(s, nationId) {
   return owns(s, id, 'discount-2') ? 20 : owns(s, id, 'discount-1') ? 10 : 0;
 }
 export const eligibleUnique = s => NATIONS.filter(id => owns(s, factionForNation(id), 'unique'));
-export function stockUnique(s) { if (s.m6.factions) s.m6.factions.stocked = eligibleUnique(s).slice(0, 3); }
+export function stockUnique(s) { if (s.m6.renown) return stockAtRenewal(s.m6.renown.upgrades); if (s.m6.factions) s.m6.factions.stocked = eligibleUnique(s).slice(0, 3); }
 export const bannersEarned = s => FACTION_IDS.filter(id => owns(s, id, 'banner'));
 export const insideOdds = s => owns(s, 'ring', 'odds');
 // Highest signature Endowment tier unlocked per faction: [{factionId, boonId, tier}].
@@ -170,6 +178,7 @@ export function factionBoons(s) {
 
 // ---- Commands ----------------------------------------------------------------
 export function takeQuest(s, {questId, factionId}) {
+  retired(s);
   if (s.championshipFoundation.activeId) throw Error('Take quests between Series');
   const q = questDef(factionId, questId);
   if (!q || LEGACY[questId]) throw Error('Unknown quest');
@@ -181,6 +190,7 @@ export function takeQuest(s, {questId, factionId}) {
   return {questId, factionId};
 }
 export function dropQuest(s, {factionId}) {
+  retired(s);
   const f = ensure(s);
   if (!f.quests[factionId]) throw Error('No quest to drop');
   delete f.quests[factionId];
@@ -189,6 +199,7 @@ export function dropQuest(s, {factionId}) {
 }
 // Buy an unlock with Reputation (the command keeps its old name, m6.callFavor).
 export function callFavor(s, {factionId, unlockId = 'favor'}) {
+  retired(s);
   if (s.championshipFoundation.activeId) throw Error('Spend Reputation between Series');
   if (!FACTIONS[factionId]) throw Error('Unknown faction');
   const f = ensure(s), u = unlocksFor(factionId).find(x => x.id === unlockId);
@@ -217,7 +228,7 @@ export function setBanner(s, {factionId}) {
 }
 const PENDING_NAMES = {authority: 'Steward’s leniency', ring: 'Bookie’s insurance', ledger: 'Clean ledger'};
 export const pendingName = k => PENDING_NAMES[k] ?? k;
-export function usePending(s, kind) { const f = s.m6.factions; if (!f?.pending?.includes(kind)) return false; f.pending = f.pending.filter(k => k !== kind); note(f, `${pendingName(kind)} used.`); return true; }
+export function usePending(s, kind) { if (s.m6.renown) { const p = s.m6.renown.upgrades.pending, k = kind === 'authority' ? 'leniency' : kind === 'ring' ? 'insurance' : null; if (!k || !p[k]) return false; p[k] = false; return true; } const f = s.m6.factions; if (!f?.pending?.includes(kind)) return false; f.pending = f.pending.filter(k => k !== kind); note(f, `${pendingName(kind)} used.`); return true; }
 
 // ---- Hooks --------------------------------------------------------------------
 // How well a race matches a faction's preferences (0 to 1).
@@ -229,7 +240,7 @@ export function matchShare(id, races, nationId) {
   const share = races.reduce((n, r) => n + fit(r), 0) / races.length;
   return house ? .5 + .5 * share : share; // racing in a nation always counts half for its house
 }
-function raceFacts(x) {
+export function raceFacts(x) {
   const sched = x.offer.value.schedule;
   return x.raceResults.map((r, i) => {
     const row = r.rows?.find(w => w.id === x.playerId), ev = x.m6?.competition?.events?.[i] ?? {};
@@ -240,6 +251,7 @@ function raceFacts(x) {
 // After every closed Series: share the Series' Reputation out to the factions
 // whose way you raced, then check quests.
 export function factionsAfterSeries(s, x, summary) {
+  if (s.m6.renown) return;
   const f = ensure(s), races = raceFacts(x), lost = (x.m6?.casualties ?? []).some(c => c.player);
   if (summary.starts > 0 && !summary.withdrawal) {
     const rep = Math.max(0, summary.reputation ?? 0);

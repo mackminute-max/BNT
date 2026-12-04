@@ -11,6 +11,7 @@ import {FACTIONS, FACTION_IDS, factionsOf, addEarned} from './factions.js';
 import {removeAsset} from '../p3/stakes.js';
 import {exact} from '../legacy-state.js';
 import {WORLD_CONTENT} from './world-content.generated.js';
+import {invitedNational} from '../renown/career.js';
 
 // races: Series length. fee: entry fee times the board's normal fee.
 // slot: always | rotation | unlocked.
@@ -42,6 +43,7 @@ export function invitationRules(factionId) {
   return {kinds: p.kinds ?? null, format: p.formats?.[0] ?? null};
 }
 export function invitedFactions(s, nationId) {
+  if (s.m6.renown) return invitedNational(s, nationId);
   if (!s.m6.factions) return [];
   const f = factionsOf(s);
   return FACTION_IDS.filter(id => f.earned[id] >= INVITATION_AT && (!FACTIONS[id].nationId || FACTIONS[id].nationId === nationId));
@@ -55,6 +57,7 @@ export function specialsAfterSeries(s, x, summary) {
   const sp = x.m6?.competition?.special;
   if (!sp || summary.starts === 0 || summary.withdrawal) return null;
   if (sp.kind === 'invitational') {
+    if (s.m6.renown) return null;   // Renown: Invitationals pay the ordinary Series award (renown/career.js)
     addEarned(s, sp.factionId, INVITATION_BONUS.start + (summary.won ? INVITATION_BONUS.win : 0), 'raced their Invitational');
     return null;
   }

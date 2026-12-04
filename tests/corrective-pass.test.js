@@ -5,8 +5,9 @@ import {createM6,transactM6} from '../src/career/m6/current.js';
 import {makeE5Command} from '../src/career/championships/e5/contracts.js';
 import {initialFactions,wallet} from '../src/career/m6/factions.js';
 import {repPerPoint,GOLD_PER_REP} from '../src/career/m6/stable-care.js';
+import {bonusReputation} from '../src/career/renown/career.js';
 const f=fixture('veteran','corrective-test');
-const initial=(rep=500)=>{const s=validateM6(createM6(f.store.state,{version:1,nationality:'N6',ancestry:'A02',sex:'female',startingNation:'N6'}));s.m6.factions=initialFactions();s.championshipFoundation.facts.reputation=rep;return validateM6(s);};
+const initial=(rep=500)=>{const s=validateM6(createM6(f.store.state,{version:1,nationality:'N6',ancestry:'A02',sex:'female',startingNation:'N6'}));s.m6.factions=initialFactions();if(rep)bonusReputation(s,rep,'Test grant');return validateM6(s);};
 let n=0;const cmd=(s,type,p)=>transactM6(s,makeE5Command(s,type,{...p,confirmed:true},'cp'+(n++))).state;
 test('training is paid in Reputation or Gold, Gold costing more',()=>{
  let s=initial();const id=Object.keys(s.management.registries.personnel)[0],before=s.management.registries.personnel[id].attributes.driving,w=wallet(s),g=s.career.treasury;
