@@ -40,6 +40,7 @@ fs.mkdirSync(out, {recursive: true});
     summary.series = (await p.locator('.hq-left .hq-title').first().textContent()).trim();
     await click('[data-tw-raceday]', 1500);
     for (let race = 1; race <= 9; race++) {
+      await p.waitForTimeout(2000);
       for (let k = 0; k < 3; k++) { const pick = p.locator('button[data-m4-reward]:enabled:visible').first(); if (await pick.count()) { summary.endowments = (summary.endowments ?? 0) + 1; await pick.click(); await p.waitForTimeout(1200); if (await p.locator('#m1-confirm-accept').waitFor({state: 'visible', timeout: 5000}).then(() => true, () => false)) await click('#m1-confirm-accept', 2500); } else break; }
       if (!(await p.locator('#hs-career-continue:visible').count())) { summary.stopAt = race; break; }
       const label = (await p.locator('#hs-career-continue').textContent()).trim();
@@ -63,13 +64,21 @@ fs.mkdirSync(out, {recursive: true});
       await p.setViewportSize({width: 1600, height: 900}); await p.waitForTimeout(1500);
       summary.races.push({race, states, seconds: Math.round((Date.now() - t0) / 1000), closed: !(await p.locator('#careerRaceFrame').count())});
       await shot(`2${race}-after-race`);
-      // Endowment picks or result cards between races.
-      for (let k = 0; k < 4; k++) {
-        const pick = p.locator('button[data-m4-reward]:enabled:visible').first();
-        if (await pick.count()) { await pick.click(); await p.waitForTimeout(800); } else break;
-      }
     }
     await shot('30-series-end');
+    // Series close: collect the reward (one settlement) and read the card.
+    const collect = p.locator('button:visible', {hasText: /Collect Reward/i}).first();
+    if (await collect.count()) {
+      summary.beforeCollect = await info();
+      await collect.click(); await p.waitForTimeout(1500);
+      if (await p.locator('#m1-confirm-accept').waitFor({state: 'visible', timeout: 4000}).then(() => true, () => false)) await click('#m1-confirm-accept', 3000);
+      await p.waitForTimeout(2000); await shot('31-series-reward');
+      const gold = p.locator('button[data-m4-reward]:enabled:visible', {hasText: /bonus Gold/i}).first();
+      if (await gold.count()) { await gold.click(); await p.waitForTimeout(1200); if (await p.locator('#m1-confirm-accept').waitFor({state: 'visible', timeout: 4000}).then(() => true, () => false)) await click('#m1-confirm-accept', 4000); await p.waitForTimeout(2000); await shot('32-series-settled'); }
+      else errors.push('no bonus Gold choice on the completion card');
+      summary.afterCollect = await info();
+      summary.rewardText = (await p.locator('#hs-content').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 500);
+    } else errors.push('no Collect Reward button at Series end');
     summary.raceDayText = (await p.locator('#hs-content').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400);
     if (await p.locator('[data-tw-raceday-exit]:visible').count()) await click('[data-tw-raceday-exit]', 800);
     summary.after = await info();
