@@ -26,7 +26,7 @@ installTips(document);{const st=document.createElement('style');st.textContent='
 // Help pass (Mack 2026-11-28): race tips and the page guide. The radio log and
 // Developer Tools are left alone.
 for(const id of ['radio','developerView'])document.getElementById(id)?.setAttribute('data-noguide','');
-installGuide(document,()=>({page:'race',roots:[document.getElementById('playerView')??document.querySelector('main')]}),{headings:true,extraTerms:RACE_TERMS,corner:'top'});
+installGuide(document,()=>({page:'race',roots:[document.getElementById('playerView')??document.querySelector('main')]}),{headings:true,extraTerms:RACE_TERMS,corner:'top',tips:false}); // small ? tips off everywhere (Mack 2026-12-03)
 
 // Gambling Den spectator race (Mack 2026-12-04): the same full sim race display, in spectator mode. There is no
 // player turnout: race orders, Strategies and the driver panel are hidden and the only control is playback.

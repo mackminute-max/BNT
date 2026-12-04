@@ -32,7 +32,7 @@ export class ArcadePracticeHost{
   const token='practice-'+Math.random().toString(36).slice(2),root=this.root=document.createElement('section');root.id='careerRace';
   root.innerHTML=`<header class="career-toolbar"><strong>Practice Track · ${esc(PRACTICE_MODES[mode].label)}</strong><span id="careerRaceStatus" role="status">Nothing is saved: damage and fatigue are not kept.</span><button id="careerRaceContinue" hidden>Return to Stable</button><button id="careerRaceReturn">Leave practice</button></header><iframe title="Practice Track" id="careerRaceFrame"></iframe>`;
   document.body.append(root);document.body.classList.add('career-race-open');
-  const iframe=root.querySelector('iframe');
+  const iframe=root.querySelector('iframe');iframe.dataset.padOwner='frame'; // the arcade viewer reads the controller itself
   this.listener=e=>{if(e.source!==iframe.contentWindow||e.data?.kind!=='BNT-career-connect'||e.data.token!==token)return;removeEventListener('message',this.listener);const channel=new MessageChannel();this.connection=channel.port1;
    this.connection.onmessage=({data})=>{if(data.type==='read')this.connection.postMessage({id:data.id,result:packet});
     else if(data.type==='practice'){this.summary=data.payload?.outcome?.practice??null;const b=root.querySelector('#careerRaceContinue');b.hidden=false;this.connection.postMessage({id:data.id,result:{accepted:true,kept:false}});}

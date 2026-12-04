@@ -9,6 +9,7 @@ import {installMusic} from '../../presentation/media/music.js';
 import {startShell} from './shell.js';
 import {installFrame} from '../../presentation/frame/frame.js';
 import {installGuide} from '../../presentation/frame/guide.js';
+import {installGamepad} from '../../presentation/frame/gamepad.js';
 globalThis.__BNT_E5_C__=true;
 if(typeof BNT_M3BC_P1_BUILD!=='undefined'&&BNT_M3BC_P1_BUILD)globalThis.__BNT_BOUNDARY_RACES__=true;
 if(typeof BNT_M2_BUILD!=='undefined'&&BNT_M2_BUILD)globalThis.__BNT_E5_D_M2__=true;
@@ -29,4 +30,6 @@ installGuide(document,()=>{
   return null;
 },{tips:false});
 installMusic(document);
+// Controller support for every management screen (Step 2 phase 6).
+globalThis.__BNT_PAD__=installGamepad(document);
 startShell(()=>import('../../ui/app.js'));
