@@ -2,7 +2,7 @@
 // candidates from Kenney, Sonniss and extra recordings, a test play at the chosen settings, live
 // trigger flashes, and an export of the tuning to send back (Mack 2026-12-04).
 import {Sound} from './sound.js';
-import {TRIGGERS, GROUPS, BY_ID} from './sfx-triggers.js';
+import {TRIGGERS, GROUPS, BY_ID, PRESETS} from './sfx-triggers.js';
 import {SFX} from './sfx-data.js';
 import {CAND, META} from './sfx-candidates.js';
 
@@ -35,7 +35,7 @@ export function mountTuner() {
   document.head.insertAdjacentHTML('beforeend', '<style>' + CSS + '</style>');
   const root = document.createElement('div'); root.id = 'sfxT'; document.body.appendChild(root);
   const logEl = document.createElement('div'); logEl.id = 'sfxLog'; document.body.appendChild(logEl);
-  let group = 'all', filter = '', showLog = false, general = '', openIds = new Set(), sel = {}, pick = {}, loops = {}, flash = {}, log = [];
+  let preset = 'current', group = 'all', filter = '', showLog = false, general = '', openIds = new Set(), sel = {}, pick = {}, loops = {}, flash = {}, log = [];
   const ALL = [...SHIPPED, ...Object.keys(CAND)];
   const meta = (n) => META[n] || { pack: 'In the game', src: n, dur: 0, lic: '' };
   // ---- saving
@@ -73,7 +73,7 @@ export function mountTuner() {
   function render() {
     const keepScroll = root.querySelector('main')?.scrollTop || 0, nav = [['all', 'All triggers', TRIGGERS.length], ...GROUPS.map(([g, l]) => [g, l, TRIGGERS.filter((t) => t.group === g).length]), ['export', 'Export / import', '']];
     const list = TRIGGERS.filter((t) => (group === 'all' || group === t.group) && (!filter || (t.label + t.id + t.where).toLowerCase().includes(filter)));
-    root.innerHTML = `<header><h1>AUDIO TUNING</h1><label>Master <input type="range" id="sfxMaster" min="0" max="1" step="0.01" value="${Sound.masterLevel ?? 0.55}"></label><input id="sfxFilter" placeholder="filter triggers" value="${esc(filter)}"><label><input type="checkbox" id="sfxShowLog" ${showLog ? 'checked' : ''}> show trigger names in the race</label><button class="g" data-act="stopall">■ Stop all</button><button data-act="export">Export tuning</button><button class="g" data-act="close">Close (Esc)</button></header>
+    root.innerHTML = `<header><h1>AUDIO TUNING</h1><label>Master <input type="range" id="sfxMaster" min="0" max="1" step="0.01" value="${Sound.masterLevel ?? 0.55}"></label><input id="sfxFilter" placeholder="filter triggers" value="${esc(filter)}"><label>Preset <select id="sfxPreset">${Object.entries(PRESETS).map(([k, v]) => `<option value="${k}"${k === preset ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label><button data-act="preset">Load preset</button><label><input type="checkbox" id="sfxShowLog" ${showLog ? 'checked' : ''}> show trigger names in the race</label><button class="g" data-act="stopall">■ Stop all</button><button data-act="export">Export tuning</button><button class="g" data-act="close">Close (Esc)</button></header>
     <div class="body"><nav>${nav.map(([g, l, n]) => `<div class="${group === g ? 'on' : ''}" data-g="${g}">${l} <small>${n}</small></div>`).join('')}<div style="margin-top:14px;font-size:12px;opacity:.7">Triggers light up when the race fires them. Press Play to hear one at its current settings. Changes are saved in this browser.</div></nav>
     <main>${group === 'export' ? exportPanel() : (Sound.solo.size ? '<div class="warn">Solo is on: only soloed triggers will play.</div>' : '') + list.map(trig).join('')}</main></div>`;
     root.querySelector('main').scrollTop = keepScroll;
@@ -110,6 +110,7 @@ export function mountTuner() {
     if (act === 'on') { const c = Sound.cfg[id]; c.on = !c.on; save(); render(); return; }
     if (act === 'solo') { if (Sound.solo.has(id)) Sound.solo.delete(id); else Sound.solo.add(id); render(); return; }
     if (act === 'reset') { Sound.resetTrigger(id); save(); render(); return; }
+    if (act === 'preset') { const k = root.querySelector('#sfxPreset').value; preset = k; for (const t of TRIGGERS) Sound.resetTrigger(t.id); Sound.solo.clear(); Sound.applyTune(PRESETS[k].tune); Sound.init(); const need = new Set(); for (const id in Sound.cfg) for (const n of Sound.cfg[id].clips) need.add(n); await Promise.all([...need].map((n) => Sound.ensure(n))); save(); render(); return; }
     if (act === 'stopall') { stopLoops(); Sound.solo.clear(); render(); return; }
     if (act === 'close') { close(); return; }
     if (act === 'export') { group = 'export'; render(); return; }

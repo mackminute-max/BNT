@@ -23,6 +23,14 @@ export const TRIGGERS = [
   T('weapons', 'hit_spear', 'Hit: spear on wood', 'Weapon hit (the other half)', ['hit_spear'], 0.7, { gap: 0.08 }),
   T('weapons', 'arrow', 'Crossbow bolt', 'You fire the crossbow', ['arrow'], 0.8, { gap: 0.1 }),
   T('abilities', 'pow', 'Ability fires', 'The big Pow when you use an Active Ability', ['pow_a'], 0.85, { jit: 0.04, gap: 0.2 }),
+  T('abilities', 'pow_thunder', 'Ability: Thunder Burst', 'The Pow when Thunder Burst fires (by default the same sound as every ability)', ['pow_a'], 0.85, { jit: 0.04, gap: 0.2 }),
+  T('abilities', 'pow_secondwind', 'Ability: Second Wind', 'The Pow when Second Wind fires (by default the same sound as every ability)', ['pow_a'], 0.85, { jit: 0.04, gap: 0.2 }),
+  T('abilities', 'pow_brace', 'Ability: Brace for Impact', 'The Pow when Brace for Impact fires (by default the same sound as every ability)', ['pow_a'], 0.85, { jit: 0.04, gap: 0.2 }),
+  T('abilities', 'pow_perfectline', 'Ability: Perfect Line', 'The Pow when Perfect Line fires (by default the same sound as every ability)', ['pow_a'], 0.85, { jit: 0.04, gap: 0.2 }),
+  T('abilities', 'pow_savage', 'Ability: Savage Assault', 'The Pow when Savage Assault fires (by default the same sound as every ability)', ['pow_a'], 0.85, { jit: 0.04, gap: 0.2 }),
+  T('abilities', 'pow_focus', 'Ability: Absolute Focus', 'The Pow when Absolute Focus fires (by default the same sound as every ability)', ['pow_a'], 0.85, { jit: 0.04, gap: 0.2 }),
+  T('abilities', 'pow_breath', 'Ability: Catch Your Breath', 'The Pow when Catch Your Breath fires (by default the same sound as every ability)', ['pow_a'], 0.85, { jit: 0.04, gap: 0.2 }),
+  T('abilities', 'pow_steady', 'Ability: Steady the Team', 'The Pow when Steady the Team fires (by default the same sound as every ability)', ['pow_a'], 0.85, { jit: 0.04, gap: 0.2 }),
   T('abilities', 'pow_shout', 'Ability shout', 'Sometimes added to the Pow (40%)', ['shout_orc'], 0.55, { gap: 1 }),
   T('abilities', 'pickup', 'Item picked up / used', 'You use an item', ['coins'], 0.7, { gap: 0.1 }),
   T('beasts', 'snort', 'Beast snort', 'Beasts snort when you whip (half of them) and at the start', n('snort', 2), 0.6, { gap: 0.8 }),
@@ -50,3 +58,39 @@ export const TRIGGERS = [
   T('menus', 'ui_ok', 'Menu: confirm / chime', 'A boon alert, lap time, gaining a place', ['ui_ok'], 0.6, { jit: 0.02 }),
 ];
 export const BY_ID = Object.fromEntries(TRIGGERS.map((t) => [t.id, t]));
+
+// Presets for the tuning tool. "current" is the game as shipped; "gamey" swaps in the arcade-style
+// clips from the Sound_alt packs (Mack 2026-12-04). Real recordings (hooves, beasts, wheels, crowd loops) stay.
+const gp = (clips, vol, o = {}) => ({ clips, vol, ...o });
+export const PRESETS = {
+  current: { label: 'Current sounds (as shipped)', tune: {} },
+  gamey: {
+    label: 'Gamey proposal (arcade, magic, brass)',
+    tune: {
+      ram: gp(['a150_combat_mel_impact_punch_heavy_000', 'a150_combat_mel_impact_punch_heavy_001', 'a150_combat_mel_impact_punch_heavy_002', 'a150_combat_mel_retro_impact_20'], 0.9),
+      ram_layer: gp(['a400_weapons_harsh_thud'], 0.45),
+      clang: gp(['a400_weapons_sword_clash', 'a400_weapons_sword_clash_2', 'a400_material_metal_clang'], 0.7),
+      scrape: gp(['a96_wood_scrape_1', 'a96_wood_scrape_2', 'a96_stone_scrape'], 0.5),
+      skid: gp(['arc_slippery'], 0.5, { rate: 1 }),
+      brace: gp(['a400_other_whoosh_1', 'a400_other_whoosh_2'], 0.55),
+      wood_break: gp(['a96_wooden_door_break'], 0.85),
+      swing: gp(['a400_weapons_sword_slice', 'a400_weapons_sword_light', 'a150_combat_mel_knife_slice'], 0.6),
+      hit_metal: gp(['a400_weapons_sword_clash_2'], 0.7),
+      hit_gore: gp(['a400_combat_a_crunch_splat', 'a400_combat_a_squelching_1', 'a400_combat_a_splat_quick'], 0.7),
+      hit_spear: gp(['a400_combat_a_punch', 'a400_combat_a_punch_2'], 0.7),
+      arrow: gp(['a400_weapons_shot_muffled'], 0.8),
+      pow: gp(['sp_pickups_power_up', 'sp_magic_buff', 'arc_powerup_2', 'a400_retro_power_up_2'], 0.8),
+      pow_thunder: gp(['sp_magic_lightning'], 0.8), pow_secondwind: gp(['sp_magic_wind_spell'], 0.8), pow_brace: gp(['sp_magic_magic_shield'], 0.8),
+      pow_perfectline: gp(['sp_magic_spell_cast'], 0.8), pow_savage: gp(['sp_magic_fireball'], 0.8), pow_focus: gp(['a150_magic_spel_retro_charge_magic_11'], 0.8),
+      pow_breath: gp(['sp_magic_heal'], 0.8), pow_steady: gp(['sp_magic_earth_spell'], 0.8),
+      pickup: gp(['sp_pickups_coin_bell', 'sp_pickups_gem', 'x_coin_powerup', 'arc_collect_3'], 0.65),
+      horn_start: gp(['a400_music_brass_level_start'], 0.8), horn_lap: gp(['sp_moments_checkpoint'], 0.8), horn_win: gp(['a400_music_brass_level_complete'], 0.8),
+      shout_win: gp(['sp_moments_victory'], 0.8),
+      cheer: gp(['cheer_a_0', 'cheer_b_0', 'cheer_c_0', 'sp_moments_crowd_cheer'], 0.8),
+      thunder: gp(['sp_magic_lightning', 'thunder_0'], 0.9),
+      ui_click: gp(['a400_ui_select_1', 'a400_ui_select_2', 'a400_ui_select_3', 'a400_ui_select_4'], 0.5),
+      ui_ok: gp(['sp_pickups_bonus'], 0.5),
+      bed_fire: gp(['sp_ambient_campfire'], 1), bed_wind: gp(['sp_ambient_wind'], 1),
+    },
+  },
+};

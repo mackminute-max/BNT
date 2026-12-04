@@ -44,3 +44,9 @@ Free for personal and commercial use. The raw files may not be resold or redistr
 Add this block to the game's credits screen before release:
 
 Sound effects: "VICTORY CRY REVERB 2.wav" by chripei (https://freesound.org/s/165491/, Attribution 4.0); "Crowd_cheering_football_01.wav" by wanna73 (https://freesound.org/s/20784/, Attribution 3.0); "Horse Snort 2.wav" by GoodListener (https://freesound.org/s/322454/, Attribution 4.0); "Horse galloping (coconut shells) version 1" by alanmcki (https://freesound.org/s/403025/, Attribution 4.0); "wagon cart on gravel" by Martineerok (https://freesound.org/s/486410/, Attribution 4.0); "Power Up Buff Positive / Level Up" by EminYILDIRIM (https://freesound.org/s/611193/, Attribution 4.0); "wooden_slide_sounds" by Artninja (https://freesound.org/s/752798/, Attribution 4.0). Kenney (kenney.nl) sound packs, CC0. Sonniss GDC Game Audio Bundle 2026 (sonniss.com).
+
+## Sound_alt candidates (tuning tool only until chosen; added 2026-12-04)
+- **150 Game Effect Sounds** (a150_ clips): all CC0 (LICENSES.txt in the zip lists the sources: CoMiGo, Kenney, Kronbits, lentikula).
+- **SpritePilot packs** magic, pickups, moments, ambient (sp_ clips): CC0.
+- **Stand-alone files:** `x_coin_powerup` = 8-Bit Coin Or Power Up FX by Cloud-10 (freesound.org/s/647977), CC0. `x_double_jump` = Double Jump (16-Bit FM SFX) by oddwaveaudio (freesound.org/s/882099), CC BY 4.0, credit needed if used (not used in the Gamey preset).
+- **LICENCE UNCONFIRMED (no licence file in the zip): 400 Sounds Pack (a400_), 96 Extra SFX (a96_), Arcade Sound FX (arc_).** The Gamey preset uses clips from all three, so they must be confirmed before shipping. Clips used: a400_weapons_*, a400_combat_a_*, a400_other_whoosh_1/2, a400_music_brass_level_start/complete, a400_ui_select_1-4, a400_retro_power_up_2, a400_material_metal_clang, a96_wood_scrape_1/2, a96_stone_scrape, a96_wooden_door_break, arc_slippery, arc_powerup_2, arc_collect_3.

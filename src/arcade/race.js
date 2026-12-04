@@ -1809,7 +1809,7 @@ function useAbility(r, a) {
   fxBurst(r, A.color);
   r.st.abilities++;
   if (r === player || nearCam(r, 90)) radio.say('ability', { ...tok(r), ability: A.name }, raceTime, r === player ? 2 : 1);
-  if (r === player) { Sound.pow(); rumble(0.4, 0.6, 220); powAlert(A.name, A.color); }
+  if (r === player) { Sound.pow(a.id); rumble(0.4, 0.6, 220); powAlert(A.name, A.color); }
 }
 // a cartoon "Pow!" burst with the ability's name when the player fires one (Mack 2026-12-03)
 // Bursts that land within half a second of each other share one burst: the names stack and

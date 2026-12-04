@@ -55,6 +55,7 @@ export const Sound = {
   // decode the shipped clips once
   load() {
     for (const name in SFX) this.decode(name, SFX[name]);
+    for (const id in this.cfg) for (const n of this.cfg[id].clips) this.ensure(n); // tuned clips from the tuning tool
   },
   decode(name, b64) {
     const ctx = this.ctx; if (!ctx || this.buf[name]) return Promise.resolve(this.buf[name]);
@@ -164,7 +165,7 @@ export const Sound = {
   clang(v = 1) { if (!this.fire('clang', v)) this.burst(2400, 'highpass', 0.08, 0.6 * v); },
   hit(kind, v = 1) { if (!this.fire('hit_' + (['metal', 'gore', 'spear'].includes(kind) ? kind : 'metal'), v)) this.burst(2400, 'highpass', 0.08, 0.6 * v); },
   arrow(v = 1) { if (!this.fire('arrow', v)) this.burst(2600, 'highpass', 0.05, 0.5 * v); },
-  pow() { if (!this.fire('pow')) { this.burst(900, 'bandpass', 0.35, 0.6); this.beep(1180, 0.12); } if (Math.random() < 0.4) this.fire('pow_shout'); },
+  pow(id) { if (!(id && this.cfg['pow_' + id] && this.fire('pow_' + id)) && !this.fire('pow')) { this.burst(900, 'bandpass', 0.35, 0.6); this.beep(1180, 0.12); } if (Math.random() < 0.4) this.fire('pow_shout'); },
   pickup() { if (!this.fire('pickup')) this.burst(900, 'bandpass', 0.25, 0.5); },
   ui(kind = 'click') { if (!this.fire(kind === 'ok' ? 'ui_ok' : 'ui_click')) this.beep(660, 0.04); },
   skid(v = 1) { if (!this.fire('skid', v)) this.burst(1500, 'bandpass', 0.22, 0.2 * v); },
