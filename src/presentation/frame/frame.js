@@ -9,7 +9,7 @@ import {icon} from './art.js';
 const GROUPS = {
   overview: [['Overview', /stable progress/i, '.m3ui-identity,.hs-stats'], ['Legacy', /legacy/i, '#m4-legacy'], ['Career Highlights', /accomplishment|highlight/i], ['Active Quests', /^active quests$/i]],
   roster: [['Turnout', /active racing unit|turnout/i], ['Owned Roster', /owned roster|roster/i], ['Drivers', /^drivers$/i], ['Draft Team', /draft team/i], ['Chariots', /^chariots/i]],
-  gambling: [['Race Book', /race book|spectator/i], ['Bones', /^bones$/i], ['Beast Pit', /beast pit/i]],
+  // gambling: the Den ledger has its own tabs (src/management/den/den.js).
   workshop: [['Facilities', /facilit/i], ['Workshop', /workshop|engineering|training/i], ['Upgrades', /builders/i]],
   // Schema 8 Market and Staff tag each section (data-bt-tab); older saves fall to the first tab.
   markets: [['Beasts', /^beasts$/i], ['Chariots', /^chariots$/i], ['Equipment', /^equipment$/i], ['Regional Market', /regional/i], ['Sell', /sell/i], ['Upgrades', /connections/i]],
