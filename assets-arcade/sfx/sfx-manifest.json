@@ -1,0 +1,536 @@
+{
+ "hoof_dirt_0": {
+  "kind": "shot",
+  "dur": 0.22,
+  "src": "403025__alanmcki__horse-galloping-dirt-version-1.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_dirt_1": {
+  "kind": "shot",
+  "dur": 0.22,
+  "src": "403025__alanmcki__horse-galloping-dirt-version-1.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_dirt_2": {
+  "kind": "shot",
+  "dur": 0.22,
+  "src": "403025__alanmcki__horse-galloping-dirt-version-1.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_dirt_3": {
+  "kind": "shot",
+  "dur": 0.22,
+  "src": "403025__alanmcki__horse-galloping-dirt-version-1.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_dirt_4": {
+  "kind": "shot",
+  "dur": 0.22,
+  "src": "403025__alanmcki__horse-galloping-dirt-version-1.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_dirt_5": {
+  "kind": "shot",
+  "dur": 0.22,
+  "src": "403025__alanmcki__horse-galloping-dirt-version-1.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_hard_0": {
+  "kind": "shot",
+  "dur": 0.2,
+  "src": "479722__craigsmith__r13-50-horse-heavy-gallop.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_hard_1": {
+  "kind": "shot",
+  "dur": 0.2,
+  "src": "479722__craigsmith__r13-50-horse-heavy-gallop.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_hard_2": {
+  "kind": "shot",
+  "dur": 0.2,
+  "src": "479722__craigsmith__r13-50-horse-heavy-gallop.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_hard_3": {
+  "kind": "shot",
+  "dur": 0.2,
+  "src": "479722__craigsmith__r13-50-horse-heavy-gallop.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_hard_4": {
+  "kind": "shot",
+  "dur": 0.2,
+  "src": "479722__craigsmith__r13-50-horse-heavy-gallop.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_hard_5": {
+  "kind": "shot",
+  "dur": 0.2,
+  "src": "479722__craigsmith__r13-50-horse-heavy-gallop.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_mud_0": {
+  "kind": "shot",
+  "dur": 0.4,
+  "src": "434811__kalhan__hooves-hard-muddy-surface-layer-10.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_mud_1": {
+  "kind": "shot",
+  "dur": 0.4,
+  "src": "434811__kalhan__hooves-hard-muddy-surface-layer-10.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_mud_2": {
+  "kind": "shot",
+  "dur": 0.4,
+  "src": "434811__kalhan__hooves-hard-muddy-surface-layer-10.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "hoof_mud_3": {
+  "kind": "shot",
+  "dur": 0.4,
+  "src": "434811__kalhan__hooves-hard-muddy-surface-layer-10.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "snort_0": {
+  "kind": "shot",
+  "dur": 0.72,
+  "src": "655071__gingerhoney__horse-long-snort-owi.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "snort_1": {
+  "kind": "shot",
+  "dur": 1.6,
+  "src": "418427__soundslikewillem__snorting-horse.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "snort_2": {
+  "kind": "shot",
+  "dur": 1.8,
+  "src": "322454__goodlistener__horse-snort-2.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "snort_3": {
+  "kind": "shot",
+  "dur": 2.0,
+  "src": "538697__brunoauzet__horse-snort.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "huff_0": {
+  "kind": "shot",
+  "dur": 1.4,
+  "src": "867549__thekingofgeeks360__bovines-american-bison-nasal-huffs-close-perspective.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "howl_0": {
+  "kind": "shot",
+  "dur": 5.0,
+  "src": "380156__taure__howl_echo.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "growl_0": {
+  "kind": "shot",
+  "dur": 2.2,
+  "src": "CREABeast_Creature Werewolf Growl Menacing Monstrous 06_ESM_HALG.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "shout_orc": {
+  "kind": "shot",
+  "dur": 1.6,
+  "src": "CREAHmn_Designed Orc Male Attack Long Heavy Hit Charged Up 03_ESM_HC4.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "shout_0": {
+  "kind": "shot",
+  "dur": 1.8,
+  "src": "334915__akrythael__battlecry.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "shout_win": {
+  "kind": "shot",
+  "dur": 3.2,
+  "src": "165491__chripei__victory-cry-reverb-2.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "wheel_gravel": {
+  "kind": "loop",
+  "dur": 6.0,
+  "src": "486410__martineerok__wagon-cart-on-gravel.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "wheel_roll": {
+  "kind": "loop",
+  "dur": 5.0,
+  "src": "849492__wolfpackbrickfilms__rolling-wheels.mp3",
+  "lic": "Freesound (confirm licence)"
+ },
+ "wheel_wood": {
+  "kind": "loop",
+  "dur": 6.0,
+  "src": "480042__craigsmith__r26-09-heavy-wood-cart-crosses-bridge.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "scrape_0": {
+  "kind": "shot",
+  "dur": 0.8,
+  "src": "752798__artninja__wooden_slide_sounds.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "scrape_1": {
+  "kind": "shot",
+  "dur": 0.8,
+  "src": "752798__artninja__wooden_slide_sounds.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "scrape_2": {
+  "kind": "shot",
+  "dur": 0.8,
+  "src": "752798__artninja__wooden_slide_sounds.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "scrape_3": {
+  "kind": "shot",
+  "dur": 0.8,
+  "src": "752798__artninja__wooden_slide_sounds.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "wood_break": {
+  "kind": "shot",
+  "dur": 0.95,
+  "src": "GAMEBoard_Event Board Reset Organic Multiple Pieces Wood Small 02_ESM_BG.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "splat_wood": {
+  "kind": "shot",
+  "dur": 0.332,
+  "src": "WOODImpt_Hit Blood Spill Splat Wood Impact Light Hit Squelch Small Thump 03_ESM_TDG.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "cheer_a_0": {
+  "kind": "shot",
+  "dur": 3.6,
+  "src": "649156__tylermyers1992__mlb-crowd-cheer-09032022.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "cheer_a_1": {
+  "kind": "shot",
+  "dur": 3.6,
+  "src": "649156__tylermyers1992__mlb-crowd-cheer-09032022.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "cheer_b_0": {
+  "kind": "shot",
+  "dur": 3.6,
+  "src": "20784__wanna73__crowd_cheering_football_01.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "cheer_b_1": {
+  "kind": "shot",
+  "dur": 3.6,
+  "src": "20784__wanna73__crowd_cheering_football_01.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "cheer_c_0": {
+  "kind": "shot",
+  "dur": 3.6,
+  "src": "856541__artiom_constantinov__skal-cheers-vikings-banquet.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "cheer_c_1": {
+  "kind": "shot",
+  "dur": 3.6,
+  "src": "856541__artiom_constantinov__skal-cheers-vikings-banquet.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "crowd_loop": {
+  "kind": "loop",
+  "dur": 8.0,
+  "src": "20784__wanna73__crowd_cheering_football_01.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "crowd_hall": {
+  "kind": "loop",
+  "dur": 8.0,
+  "src": "856541__artiom_constantinov__skal-cheers-vikings-banquet.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "horn_start": {
+  "kind": "shot",
+  "dur": 5.0,
+  "src": "704440__roemergruft__viking-horn-in-d.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "horn_lap": {
+  "kind": "shot",
+  "dur": 3.2,
+  "src": "392180__kirmm__battle_horn_1.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "horn_win": {
+  "kind": "shot",
+  "dur": 5.0,
+  "src": "328541__vendarro__deep-horn.mp3",
+  "lic": "Freesound (confirm licence)"
+ },
+ "pow_a": {
+  "kind": "shot",
+  "dur": 1.088,
+  "src": "368651__jofae__game-powerup.mp3",
+  "lic": "Freesound (confirm licence)"
+ },
+ "pow_b": {
+  "kind": "shot",
+  "dur": 2.4,
+  "src": "611193__eminyildirim__power-up-buff-positive-level-up.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "charge": {
+  "kind": "shot",
+  "dur": 2.3,
+  "src": "881263__qvantor__weapon-charge-up.wav",
+  "lic": "Freesound (confirm licence)"
+ },
+ "whip_0": {
+  "kind": "shot",
+  "dur": 0.7,
+  "src": "WEAPWhip_WHIP Snap Crack 05_DDUMAIS_MWP2.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "swing_0": {
+  "kind": "shot",
+  "dur": 0.8,
+  "src": "DSGNStngr_Action Deploy Units Sword Slice Special Move Layered Swish 04_ESM_TDG.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "swing_1": {
+  "kind": "shot",
+  "dur": 0.9,
+  "src": "METLFric_SWING SCRAPE Swift Melee Weapon Swing With A Long Blade 14_DDUMAIS_MWP2.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "hit_metal": {
+  "kind": "shot",
+  "dur": 1.4,
+  "src": "METLImpt_METAL SWING HIT Weapon Swing To Metallic Body Impact And Resonant Tail 01_DDUMAIS_MWP2.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "hit_thud": {
+  "kind": "shot",
+  "dur": 1.0,
+  "src": "DSGNImpt_Metal Hit Thud Thump Low Ring Geofon 1_The Noisery_Moaning Metal.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "arrow": {
+  "kind": "shot",
+  "dur": 0.5,
+  "src": "Arrow Hit Rattle.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "hit_punch": {
+  "kind": "shot",
+  "dur": 0.5,
+  "src": "FGHTImpt_Combat Punch Impact Light Hit Delay Crunchy Vintage Quick Smack 05_ESM_AG.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "hit_gore": {
+  "kind": "shot",
+  "dur": 0.9,
+  "src": "GORESplt_Gore Designed Transient Heavy Impact Smash 01_ESM_HALG.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "hit_spear": {
+  "kind": "shot",
+  "dur": 0.8,
+  "src": "WEAPBlnt_Spear And Stick Impact, Wooden MKH 2_344 Audio_Medieval Weapons Vol 2.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "skid": {
+  "kind": "shot",
+  "dur": 1.6,
+  "src": "VEHSkid Tire Skids on Gravel",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "thunder_0": {
+  "kind": "shot",
+  "dur": 4.5,
+  "src": "THUN_Interior Thunder Rumble_JF_INT Storm_01.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "thunder_1": {
+  "kind": "shot",
+  "dur": 4.5,
+  "src": "THUN_Interior Thunder Rumble_JF_INT Storm_01.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "wind_loop": {
+  "kind": "loop",
+  "dur": 6.0,
+  "src": "WINDInt_Loop Weather Wind Whipping Constricted Flow Turbulent 01_ESM_SNLS.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "fire_loop": {
+  "kind": "loop",
+  "dur": 5.0,
+  "src": "FIREBurn_Loop Elements Fire Crackling Crunchy Flame Burn 03_ESM_SNLS.wav",
+  "lic": "Sonniss GDC 2026 licence (royalty-free)"
+ },
+ "ram_wood_0": {
+  "kind": "shot",
+  "dur": 0.31,
+  "src": "impactWood_heavy_000.ogg",
+  "lic": "Kenney CC0"
+ },
+ "ram_wood_1": {
+  "kind": "shot",
+  "dur": 0.31,
+  "src": "impactWood_heavy_001.ogg",
+  "lic": "Kenney CC0"
+ },
+ "ram_wood_2": {
+  "kind": "shot",
+  "dur": 0.31,
+  "src": "impactWood_heavy_002.ogg",
+  "lic": "Kenney CC0"
+ },
+ "clang_0": {
+  "kind": "shot",
+  "dur": 0.165,
+  "src": "impactMetal_heavy_000.ogg",
+  "lic": "Kenney CC0"
+ },
+ "clang_1": {
+  "kind": "shot",
+  "dur": 0.356,
+  "src": "impactMetal_heavy_001.ogg",
+  "lic": "Kenney CC0"
+ },
+ "clang_2": {
+  "kind": "shot",
+  "dur": 0.114,
+  "src": "impactMetal_heavy_002.ogg",
+  "lic": "Kenney CC0"
+ },
+ "plate_0": {
+  "kind": "shot",
+  "dur": 0.489,
+  "src": "impactPlate_heavy_000.ogg",
+  "lic": "Kenney CC0"
+ },
+ "plate_1": {
+  "kind": "shot",
+  "dur": 0.349,
+  "src": "impactPlate_heavy_001.ogg",
+  "lic": "Kenney CC0"
+ },
+ "wood_med_0": {
+  "kind": "shot",
+  "dur": 0.33,
+  "src": "impactWood_medium_000.ogg",
+  "lic": "Kenney CC0"
+ },
+ "wood_med_1": {
+  "kind": "shot",
+  "dur": 0.33,
+  "src": "impactWood_medium_001.ogg",
+  "lic": "Kenney CC0"
+ },
+ "wood_med_2": {
+  "kind": "shot",
+  "dur": 0.33,
+  "src": "impactWood_medium_002.ogg",
+  "lic": "Kenney CC0"
+ },
+ "soft_0": {
+  "kind": "shot",
+  "dur": 0.527,
+  "src": "impactSoft_heavy_000.ogg",
+  "lic": "Kenney CC0"
+ },
+ "soft_1": {
+  "kind": "shot",
+  "dur": 0.569,
+  "src": "impactSoft_heavy_001.ogg",
+  "lic": "Kenney CC0"
+ },
+ "tick": {
+  "kind": "shot",
+  "dur": 0.161,
+  "src": "impactGeneric_light_000.ogg",
+  "lic": "Kenney CC0"
+ },
+ "creak_0": {
+  "kind": "shot",
+  "dur": 0.661,
+  "src": "creak1.ogg",
+  "lic": "Kenney CC0"
+ },
+ "creak_1": {
+  "kind": "shot",
+  "dur": 0.83,
+  "src": "creak2.ogg",
+  "lic": "Kenney CC0"
+ },
+ "creak_2": {
+  "kind": "shot",
+  "dur": 0.338,
+  "src": "creak3.ogg",
+  "lic": "Kenney CC0"
+ },
+ "coins": {
+  "kind": "shot",
+  "dur": 0.846,
+  "src": "handleCoins.ogg",
+  "lic": "Kenney CC0"
+ },
+ "latch": {
+  "kind": "shot",
+  "dur": 0.446,
+  "src": "metalClick.ogg",
+  "lic": "Kenney CC0"
+ },
+ "cloth_0": {
+  "kind": "shot",
+  "dur": 0.661,
+  "src": "cloth1.ogg",
+  "lic": "Kenney CC0"
+ },
+ "cloth_1": {
+  "kind": "shot",
+  "dur": 0.415,
+  "src": "cloth2.ogg",
+  "lic": "Kenney CC0"
+ },
+ "ui_click_0": {
+  "kind": "shot",
+  "dur": 0.091,
+  "src": "click1.ogg",
+  "lic": "Kenney CC0"
+ },
+ "ui_click_1": {
+  "kind": "shot",
+  "dur": 0.053,
+  "src": "click2.ogg",
+  "lic": "Kenney CC0"
+ },
+ "ui_click_2": {
+  "kind": "shot",
+  "dur": 0.083,
+  "src": "click3.ogg",
+  "lic": "Kenney CC0"
+ },
+ "ui_move": {
+  "kind": "shot",
+  "dur": 0.224,
+  "src": "rollover1.ogg",
+  "lic": "Kenney CC0"
+ },
+ "ui_ok": {
+  "kind": "shot",
+  "dur": 0.318,
+  "src": "switch2.ogg",
+  "lic": "Kenney CC0"
+ }
+}

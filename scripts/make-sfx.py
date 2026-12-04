@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Cut, normalise and encode the arcade sound effects (Mack 2026-12-04).
+
+Usage: make-sfx.py EFFECTS_DIR SONNISS_DIR KENNEY_DIR [OUT_DIR]
+  EFFECTS_DIR  Assets/Sound/effects (Freesound files, names start with the Freesound id)
+  SONNISS_DIR  Assets/Sound/sonniss-candidates
+  KENNEY_DIR   folder holding the unzipped Kenney packs (kenney_impact-sounds, kenney_rpg-audio, kenney_ui-audio)
+Writes mono mp3 clips to OUT_DIR (default assets-arcade/sfx), sfx-manifest.json, and
+src/arcade/sfx-data.js (base64 of every clip, imported by race.js). The source recordings are
+not in the repo. Licence notes: assets-arcade/sfx/SOUNDS-LICENSES.md
+"""
+import sys, os, json, base64, subprocess, glob
+import numpy as np
+
+EF, SO, KE = sys.argv[1:4]
+OUT = sys.argv[4] if len(sys.argv) > 4 else 'assets-arcade/sfx'
+os.makedirs(OUT, exist_ok=True)
+SR = 32000
+
+def load(path):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True).stdout
+    return np.frombuffer(raw, dtype=np.float32).copy()
+
+def rms_env(x, win=0.05):
+    n = int(SR * win); k = len(x) // n
+    return np.sqrt((x[:k * n].reshape(k, n) ** 2).mean(1)), win
+
+def first_onset(x, thr=0.3):
+    e, w = rms_env(x, 0.004); e = e / (e.max() + 1e-9)
+    i = int(np.argmax(e > thr)); return max(0.0, i * w - 0.01)
+
+def windows(x, dur, n=1, mode='loud', gap=0.5):
+    """start times of n windows of dur seconds: loudest (mode loud) or steadiest and fairly loud (steady)"""
+    e, w = rms_env(x); k = max(1, int(dur / w)); res = []; used = np.zeros(len(e), bool)
+    if len(e) <= k: return [0.0]
+    scores = []
+    for i in range(len(e) - k + 1):
+        seg = e[i:i + k]
+        scores.append(seg.mean() if mode == 'loud' else (seg.mean() - 2.5 * seg.std() if seg.mean() > 0.3 * e.max() else -1))
+    scores = np.array(scores)
+    for _ in range(n):
+        s = scores.copy(); s[used[:len(s)]] = -9
+        i = int(np.argmax(s))
+        if s[i] <= -9: break
+        res.append(i * w)
+        lo = max(0, i - int((dur + gap) / w)); used[lo:i + int((dur + gap) / w)] = True
+    return sorted(res)
+
+def fades(y, fi, fo):
+    a = int(SR * fi); b = int(SR * fo)
+    if a: y[:a] *= np.linspace(0, 1, a)
+    if b: y[-b:] *= np.linspace(1, 0, b)
+    return y
+
+def encode(name, y, br):
+    y = np.clip(y, -1, 1).astype(np.float32)
+    path = os.path.join(OUT, name + '.mp3')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', br, path], input=y.tobytes(), check=True)
+    return path
+
+MAN = {}
+def put(name, y, kind, br='48k', peak=0.85, rms=None, src='', lic=''):
+    y = y - y.mean()
+    if rms:  # beds: match loudness first, then protect the peak
+        g = rms / (np.sqrt((y ** 2).mean()) + 1e-9); y = y * g
+    pk = np.abs(y).max() + 1e-9
+    y = y * min(peak / pk, 1e3) if not rms else y * min(1.0, peak / pk)
+    encode(name, y, br)
+    MAN[name] = {'kind': kind, 'dur': round(len(y) / SR, 3), 'src': src, 'lic': lic}
+
+def cut(src, name, kind='shot', start=None, dur=1.0, fi=0.004, fo=0.08, br='48k', win='loud', idx=0, rms=None, lic='', lp=None):
+    x = load(src)
+    if start is None: start = first_onset(x) if kind == 'shot' else windows(x, dur, idx + 1, win)[idx if idx < len(windows(x, dur, idx + 1, win)) else -1]
+    seg = x[int(start * SR):int((start + dur) * SR)]
+    put(name, fades(seg.copy(), fi, fo), kind, br, rms=rms, src=os.path.basename(src), lic=lic)
+    return x
+
+def loop(src, name, dur=6.0, xf=0.4, start=None, br='40k', rms=0.07, lic='', win='steady'):
+    x = load(src)
+    if start is None: start = windows(x, dur + xf, 1, win)[0]
+    seg = x[int(start * SR):int((start + dur + xf) * SR)].copy(); n = int(xf * SR)
+    if len(seg) < n * 2 + SR: seg = np.tile(seg, 3)[:int((dur + xf) * SR)]
+    y = seg[:-n].copy(); fi = np.linspace(0, 1, n); y[:n] = y[:n] * fi + seg[-n:] * (1 - fi)
+    put(name, y, 'loop', br, rms=rms, peak=0.6, src=os.path.basename(src), lic=lic)
+
+def multi(src, prefix, n, dur, kind='shot', fi=0.004, fo=0.06, br='48k', gap=0.1, mode='onsets', lic='', thr=0.3, rms=None, lead=0.012):
+    """n slices from one recording: at successive loud onsets (mode onsets) or loudest windows (mode loud)"""
+    x = load(src); out = []
+    if mode == 'onsets':
+        e, w = rms_env(x, 0.004); e = e / (e.max() + 1e-9); last = -9
+        cand = []
+        for i in range(2, len(e) - 2):
+            if e[i] > thr and e[i] >= e[i - 1] and e[i] >= e[i + 1] and (i * w - last) > gap:
+                cand.append((e[i], i * w)); last = i * w
+        cand = sorted(cand, reverse=True)[:n]; starts = sorted(t for _, t in cand)
+        starts = [max(0, t - lead) for t in starts]
+    else:
+        starts = windows(x, dur, n, 'loud', gap)
+    for j, s in enumerate(starts[:n]):
+        seg = x[int(s * SR):int((s + dur) * SR)].copy()
+        put(f'{prefix}_{j}', fades(seg, fi, fo), kind, br, src=os.path.basename(src), lic=lic, rms=rms)
+    return len(starts[:n])
+
+F = lambda n: glob.glob(os.path.join(EF, n + '*'))[0]
+S = lambda sub, n: glob.glob(os.path.join(SO, sub, n + '*'))[0]
+K = lambda pack, n: os.path.join(KE, pack, 'Audio', n)
+FS, SN, KN = 'Freesound (confirm licence)', 'Sonniss GDC 2026 licence (royalty-free)', 'Kenney CC0'
+
+# hooves: single strikes cut from gallops; terrain picks the set
+multi(F('403025'), 'hoof_dirt', 6, 0.22, gap=0.12, thr=0.35, lic=FS, fo=0.1)
+multi(F('479722'), 'hoof_hard', 6, 0.2, gap=0.12, thr=0.35, lic=FS, fo=0.1)
+multi(F('434811'), 'hoof_mud', 4, 0.4, gap=0.2, thr=0.3, lic=FS, fo=0.15)
+# beasts
+cut(F('655071'), 'snort_0', dur=0.9, lic=FS); cut(F('418427'), 'snort_1', dur=1.6, lic=FS)
+cut(F('322454'), 'snort_2', dur=1.8, lic=FS); cut(F('538697'), 'snort_3', dur=2.0, lic=FS)
+cut(F('867549'), 'huff_0', dur=1.4, lic=FS)
+cut(F('380156'), 'howl_0', 'shot', start=0.0, dur=5.0, fo=0.5, lic=FS, br='40k')
+cut(S('beasts', 'CREABeast'), 'growl_0', dur=2.2, fo=0.2, lic=SN)
+cut(S('beasts', 'CREAHmn_Designed Orc'), 'shout_orc', dur=1.6, fo=0.15, lic=SN)
+cut(F('334915'), 'shout_0', start=0.0, dur=1.8, fo=0.15, lic=FS)
+cut(F('165491'), 'shout_win', start=0.0, dur=3.2, fo=0.4, lic=FS)
+# wheels and wood
+loop(F('486410'), 'wheel_gravel', 6.0, lic=FS)
+loop(F('849492'), 'wheel_roll', 5.0, lic=FS)
+loop(F('480042'), 'wheel_wood', 6.0, lic=FS)
+multi(F('752798'), 'scrape', 4, 0.8, mode='loud', gap=1.0, fo=0.25, lic=FS)
+cut(S('wood', 'GAMEBoard'), 'wood_break', dur=0.95, fo=0.1, lic=SN)
+cut(S('wood', 'WOODImpt'), 'splat_wood', dur=0.9, fo=0.12, lic=SN)
+for i in range(3):
+    pass
+# crowd
+multi(F('649156'), 'cheer_a', 2, 3.6, kind='shot', mode='loud', gap=1.0, fi=0.5, fo=1.0, br='40k', lic=FS)
+multi(F('20784'), 'cheer_b', 2, 3.6, kind='shot', mode='loud', gap=1.0, fi=0.5, fo=1.0, br='40k', lic=FS)
+multi(F('856541'), 'cheer_c', 2, 3.6, kind='shot', mode='loud', gap=1.5, fi=0.4, fo=1.0, br='40k', lic=FS)
+loop(F('20784'), 'crowd_loop', 8.0, lic=FS, win='steady')
+loop(F('856541'), 'crowd_hall', 8.0, lic=FS, win='steady')
+# horns
+cut(F('704440'), 'horn_start', start=0.0, dur=5.0, fo=0.6, lic=FS, br='56k')
+cut(F('392180'), 'horn_lap', start=0.0, dur=3.2, fo=0.5, lic=FS, br='56k')
+cut(F('328541'), 'horn_win', start=0.0, dur=5.0, fo=0.8, lic=FS, br='56k')
+# powers
+cut(F('368651'), 'pow_a', start=0.0, dur=1.1, fo=0.1, lic=FS)
+cut(F('611193'), 'pow_b', start=0.0, dur=2.4, fo=0.4, lic=FS)
+cut(F('881263'), 'charge', start=0.0, dur=2.3, fo=0.15, lic=FS)
+# weapons
+multi(S('whip', 'WEAPWhip'), 'whip', 3, 0.7, gap=0.5, thr=0.4, lic=SN, fo=0.15)
+cut(S('weapons', 'DSGNStngr'), 'swing_0', dur=0.8, fo=0.2, lic=SN)
+cut(S('weapons', 'METLFric'), 'swing_1', dur=0.9, fo=0.25, lic=SN)
+cut(S('weapons', 'METLImpt_METAL SWING'), 'hit_metal', dur=1.4, fo=0.4, lic=SN)
+cut(S('weapons', 'DSGNImpt'), 'hit_thud', dur=1.0, fo=0.3, lic=SN)
+cut(S('weapons', 'Arrow'), 'arrow', dur=0.5, fo=0.1, lic=SN)
+cut(S('weapons', 'FGHTImpt'), 'hit_punch', dur=0.5, fo=0.1, lic=SN)
+cut(S('weapons', 'GORESplt'), 'hit_gore', dur=0.9, fo=0.2, lic=SN)
+cut(S('weapons', 'WEAPBlnt'), 'hit_spear', dur=0.8, fo=0.15, lic=SN)
+cut(S('wheels', 'VEHSkid'), 'skid', 'shot', dur=1.6, fi=0.05, fo=0.5, win='loud', lic=SN) if False else None
+x0 = load(S('wheels', 'VEHSkid')); st = windows(x0, 1.6, 1, 'loud')[0]; put('skid', fades(x0[int(st*SR):int((st+1.6)*SR)].copy(), 0.05, 0.5), 'shot', '48k', src='VEHSkid Tire Skids on Gravel', lic=SN)
+# weather and fire
+multi(S('weather', 'THUN'), 'thunder', 2, 4.5, kind='shot', mode='loud', gap=1.0, fi=0.05, fo=1.2, br='40k', lic=SN)
+loop(S('weather', 'WINDInt'), 'wind_loop', 6.0, lic=SN)
+loop(S('fire', 'FIREBurn'), 'fire_loop', 5.0, lic=SN, rms=0.09)
+# Kenney (decoded from ogg)
+def kenney(pack, src, name, dur=None):
+    path = K(pack, src); x = load(path)
+    d = dur or len(x) / SR
+    put(name, fades(x[:int(d * SR)].copy(), 0.002, 0.04), 'shot', '48k', src=src, lic=KN)
+for i in range(3): kenney('kenney_impact-sounds', f'impactWood_heavy_00{i}.ogg', f'ram_wood_{i}')
+for i in range(3): kenney('kenney_impact-sounds', f'impactMetal_heavy_00{i}.ogg', f'clang_{i}')
+for i in range(2): kenney('kenney_impact-sounds', f'impactPlate_heavy_00{i}.ogg', f'plate_{i}')
+for i in range(3): kenney('kenney_impact-sounds', f'impactWood_medium_00{i}.ogg', f'wood_med_{i}')
+for i in range(2): kenney('kenney_impact-sounds', f'impactSoft_heavy_00{i}.ogg', f'soft_{i}')
+kenney('kenney_impact-sounds', 'impactGeneric_light_000.ogg', 'tick')
+for i in (1, 2, 3): kenney('kenney_rpg-audio', f'creak{i}.ogg', f'creak_{i-1}')
+kenney('kenney_rpg-audio', 'handleCoins.ogg', 'coins'); kenney('kenney_rpg-audio', 'metalClick.ogg', 'latch')
+for i in (1, 2): kenney('kenney_rpg-audio', f'cloth{i}.ogg', f'cloth_{i-1}')
+for i in (1, 2, 3): kenney('kenney_ui-audio', f'click{i}.ogg', f'ui_click_{i-1}')
+kenney('kenney_ui-audio', 'rollover1.ogg', 'ui_move'); kenney('kenney_ui-audio', 'switch2.ogg', 'ui_ok')
+
+json.dump(MAN, open(os.path.join(OUT, 'sfx-manifest.json'), 'w'), indent=1)
+data = {n: base64.b64encode(open(os.path.join(OUT, n + '.mp3'), 'rb').read()).decode() for n in MAN}
+total = sum(len(v) for v in data.values())
+with open('src/arcade/sfx-data.js', 'w') as f:
+    f.write('// Generated by scripts/make-sfx.py (do not edit): the arcade sound clips, mono mp3, base64.\nexport const SFX = ' + json.dumps(data, separators=(',', ':')) + ';\n')
+print(len(MAN), 'clips', round(total / 1e6, 2), 'MB base64')
+for n, m in MAN.items(): print(n, m['dur'], m['kind'])
