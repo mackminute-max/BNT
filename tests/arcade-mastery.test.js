@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {masteryEffects,NO_MASTERY} from '../src/arcade/mastery.js';
-import {pickShortTrack,SHORT_TRACKS} from '../src/arcade/short-tracks.js';
+import {pickShortTrack,pickSeriesTrack,SHORT_TRACKS} from '../src/arcade/short-tracks.js';
 import {arcadeField} from '../src/arcade/field.js';
 test('no Mastery changes nothing',()=>{assert.equal(NO_MASTERY.active,false);assert.equal(NO_MASTERY.top,1);assert.equal(NO_MASTERY.dealt,1);});
 test('Mastery modifiers become bounded arcade multipliers',()=>{
@@ -19,4 +19,8 @@ test('the player field carries Mastery, rivals do not',()=>{
 test('the player carries the career weapon and consumable into the race',()=>{
  const ru=id=>({id,driver:{},beasts:[{}],chariot:{}}),packet={setup:{playerId:'p',format:'Combat',entrants:[{ru:ru('p')},{ru:ru('r')}]},display:{arcade:{p:{weapon:'crossbow',item:'repair'}}}};
  const f=arcadeField(packet);assert.equal(f[0].weapon,'crossbow');assert.equal(f[0].item,'repair');assert.equal(f[1].weapon,'mace');assert.equal(f[1].item,null);
+});
+test('the Series pool is the 15 originals plus the 15 short circuits, about half each',()=>{
+ let short=0;const N=3000,seen=new Set();for(let i=0;i<N;i++){const t=pickSeriesTrack('s'+i+':'+(i%7));if(t){short++;seen.add(t.id);}}
+ assert.ok(short/N>0.45&&short/N<0.55,'short share '+short/N);assert.equal(seen.size,15);assert.deepEqual(pickSeriesTrack('a:1'),pickSeriesTrack('a:1'));
 });
