@@ -83,7 +83,8 @@ export function installFrame() {
       for (const el of content.querySelectorAll('.a1-card[data-bt-off]')) el.removeAttribute('data-bt-off');
       const market = page === 'markets' && content.querySelector('#m4-ordinary-market');
       const cards = market ? [...market.querySelectorAll('.a1-card')] : [];
-      const groups = content.hidden ? [] : market
+      // The Step 2 ledgers (Headquarters, Den, Town) carry their own tabs; never split them into section tabs.
+      const groups = content.hidden || content.querySelector(':scope > section.hq') ? [] : market
         ? CARD_KINDS.map(name => ({name, items: cards.filter(c => cardKind(c) === name)})).filter(g => g.items.length)
         : grouping(page, children);
       if (!bar) {

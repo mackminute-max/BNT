@@ -49,7 +49,7 @@ export function infoBar(s, presentation) {
   return `<div class="bt-info" role="group" aria-label="Stable information">
    <span class="bt-info-emblem">${p.emblem ? emblemSvg(p.emblem, p.primary, p.secondary) : ''}</span>
    <span class="bt-info-text"><strong>${esc(s.career.name)}</strong>
-   <span><b>${s.career.treasury}</b> Gold · <b>${rep}</b> Reputation · Cycle <b>${currentCycle(s)}</b> · ${esc(NATION_NAME[region] ?? region)}</span></span></div>`;
+   <span><b>${s.career.treasury}</b> Gold · <b>${rep}</b> Renown · Cycle <b>${currentCycle(s)}</b> · ${esc(NATION_NAME[region] ?? region)}</span></span></div>`;
 }
 const arrow = (dir, to) => `<button type="button" class="bt-travel bt-travel-${dir}" data-go="${to}"><span class="bt-travel-ico" aria-hidden="true">${dir === 'left' ? '&#8592;' : dir === 'right' ? '&#8594;' : '&#8595;'}</span><span>${esc(LOCATIONS[to] ?? to)}</span></button>`;
 const building = ([key, label, page, ov, x, y, w, h]) => ov
