@@ -181,7 +181,7 @@ ${order.length ? `<h3>Tabs on this page</h3><dl>${order.map(([n, t]) => `<div cl
 }
 
 // context(): {page, tab, roots: [elements to decorate]} for what is on screen now.
-export function installGuide(doc = globalThis.document, context, {headings = false, extraTerms = [], corner = 'bottom'} = {}) {
+export function installGuide(doc = globalThis.document, context, {headings = false, extraTerms = [], corner = 'bottom', tips = true} = {}) {
   const terms = [...extraTerms, ...TERMS], skip = SKIP_BASE + (headings ? '' : ',h1,h2');
   if (!doc || doc.__btGuide) return;
   doc.__btGuide = true;
@@ -220,6 +220,7 @@ export function installGuide(doc = globalThis.document, context, {headings = fal
     if (has) { btn.dataset.label = PAGES[c.page].title + ' guide'; btn.setAttribute('aria-label', `Page guide: ${PAGES[c.page].title}`); }
     for (const root of c?.roots ?? []) {
       if (!root || !visibleEl(root)) continue;
+      if (!tips) continue;
       const seen = seenKeys(root);
       decorateControls(doc, root, seen);
       decorateTerms(doc, root, seen, terms, skip);

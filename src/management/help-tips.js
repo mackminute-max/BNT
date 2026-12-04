@@ -70,10 +70,8 @@ export const SYSTEM_HELP = Object.freeze({
   permadeath: 'Drivers and beasts can die in wrecks, mostly in Combat races. Chariots can be destroyed. Losses are permanent.'
 });
 
-export function helpTip(text, label = 'What is this?') {
-  if (!text) return '';
-  return `<button type="button" class="bt-help" aria-label="${esc(label)}: ${esc(text)}" data-help="${esc(text)}"></button>`;
-}
+// The small "?" tips were removed from management (Mack 2026-12-03, pending item 8); page guides remain.
+export function helpTip() { return ''; }
 export const systemTip = key => helpTip(SYSTEM_HELP[key], 'Help');
 
 // Plain-language versions of engine messages that reach the player.

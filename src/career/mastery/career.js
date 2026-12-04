@@ -1,13 +1,13 @@
 // Mastery in the career (Step 1 wiring, 2026-12-03). Mastery replaces the Legacy page.
-//  - The profile copy lives in browser storage (MASTERY_KEY) and seeds every new career; the career keeps its own
-//    copy in s.m6.mastery, which is written back to the profile whenever the career is saved.
+//  - Mastery belongs to the career only (Game Flow Bible v1.0 section 9): every new career starts with an empty
+//    build in s.m6.mastery. A cross-career Player Profile is future work.
 //  - Mastery Points are earned through the old Legacy Point rule (completion card: 2 for a win, 1 for a podium).
 //  - The build is changed with m6.masteryCommit between championships; it is frozen into each championship at
 //    registration (freezeProgression) by mapping talents onto the existing Legacy effect hooks.
-import {initialMastery, validateMastery, commit, earn, buyExchange, buildCost} from './build.js';
+import {initialMastery, validateMastery, commit, earn, buyExchange, buildCost, savePreset, deletePreset, renamePreset} from './build.js';
+import {bonusReputation} from '../renown/career.js';
 import {TALENT_BY_ID} from './catalog.js';
 
-export const MASTERY_KEY = 'bnt.mastery.v1';
 export const GRANT_GOLD = Object.freeze({'gold-300': 300, 'gold-500': 500});
 // Talents that reuse an existing Legacy effect hook. Permanent ones change stats; active ones are loadout flags.
 export const LEGACY_PERMANENT = Object.freeze({'master-engineers': 'engineers', 'beastmasters-legacy': 'beastmaster', 'elite-coaching': 'distinguished', 'racing-dynasty': 'dynasty'});
@@ -16,17 +16,7 @@ export const LEGACY_ACTIVE = Object.freeze({'influential-patron': 'patron', 'mas
 export const masteryOf = s => s?.m6?.mastery ?? null;
 export const ownsTalent = (s, id) => (masteryOf(s)?.owned[id] ?? 0) > 0;
 
-// A profile copy is trusted only if it validates; anything else starts fresh (clean-break save rule).
-export function seedMastery(profile) {
-  if (!profile) return initialMastery();
-  try { return validateMastery(structuredClone(profile)); } catch { return initialMastery(); }
-}
-export function loadProfile(storage = globalThis.localStorage) {
-  try { const raw = storage?.getItem(MASTERY_KEY); return raw ? seedMastery(JSON.parse(raw)) : null; } catch { return null; }
-}
-export function saveProfile(m, storage = globalThis.localStorage) {
-  try { if (m) storage?.setItem(MASTERY_KEY, JSON.stringify(m)); } catch { /* storage unavailable: the career copy still holds it */ }
-}
+export const newCareerMastery = () => initialMastery();
 
 // Sum of every owned effect, rank-scaled: {key: value}.
 export function masteryEffects(m) {
@@ -60,6 +50,16 @@ export function masteryCommit(s, {owned}, hooks = {}) {
   if (!hadRecruiters && ownsTalent(s, 'veteran-recruiters')) hooks.addRecruiter?.(s);
   return {cost: buildCost(m.owned), grants, gold};
 }
-export function masteryExchange(s, {itemId}) { between(s); const item = buyExchange(masteryOf(s), itemId); return {itemId, cost: item.cost}; }
+export function masteryExchange(s, {itemId}) {
+  between(s);
+  const item = buyExchange(masteryOf(s), itemId);
+  if (item.gold) s.career.treasury += item.gold;
+  if (item.reputation && s.m6.renown) bonusReputation(s, item.reputation, item.name);
+  return {itemId, cost: item.cost};
+}
+// Presets store configurations only (never points). Loading one is an ordinary masteryCommit of its build.
+export function masteryPresetSave(s, {name, owned}) { between(s); savePreset(masteryOf(s), String(name ?? '').trim(), owned); return {name}; }
+export function masteryPresetDelete(s, {name}) { between(s); deletePreset(masteryOf(s), name); return {name}; }
+export function masteryPresetRename(s, {name, newName}) { between(s); renamePreset(masteryOf(s), name, String(newName ?? '').trim()); return {name, newName}; }
 export function earnMastery(s, amount) { const m = masteryOf(s); if (m && amount > 0) earn(m, amount); }
 export {validateMastery};
