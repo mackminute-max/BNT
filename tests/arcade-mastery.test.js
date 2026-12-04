@@ -16,3 +16,7 @@ test('the player field carries Mastery, rivals do not',()=>{
  const f=arcadeField(packet),base=arcadeField({...packet,display:{arcade:{}}});
  assert.ok(f[0].handling.top>base[0].handling.top);assert.equal(f[1].handling.top,base[1].handling.top);assert.ok(f[0].mast&&!f[1].mast);
 });
+test('the player carries the career weapon and consumable into the race',()=>{
+ const ru=id=>({id,driver:{},beasts:[{}],chariot:{}}),packet={setup:{playerId:'p',format:'Combat',entrants:[{ru:ru('p')},{ru:ru('r')}]},display:{arcade:{p:{weapon:'crossbow',item:'repair'}}}};
+ const f=arcadeField(packet);assert.equal(f[0].weapon,'crossbow');assert.equal(f[0].item,'repair');assert.equal(f[1].weapon,'mace');assert.equal(f[1].item,null);
+});
