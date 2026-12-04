@@ -1,5 +1,6 @@
 // Builds the arcade field from the career's race setup and display data.
 import {arcadeHandling,fieldMean} from './handling.js';
+import {masteryEffects} from './mastery.js';
 const ANCESTRIES=['A01','A02','A03','A04','A05','A06','A07','A08','A09','A10','A11','A12','A13'],EMBLEMS=['wheel','shield','bolt','crown','skull','flame','star','sun','hammer','horseshoe','moon','tower','spears'];
 // the chariot build from its ratings, as the management art picks it (see buildVariant in portraits.js)
 const chariotKind=c=>{const n=k=>Number(c?.[k])||0,d=n('rollingEfficiency')+n('maneuverability')-n('protection')-n('durability');return d>=6?'speed':d<=-6?'combat':'basic';};
@@ -26,9 +27,10 @@ export function fight(ru){
   // the driver's temperament and nerve shape how the AI races and how stress tells
   nerve:num(ru.driver?.nerve),personality:ru.driver?.personality??null};
 }
+const withMastery=(h,m)=>m&&m.active?{...h,top:+(h.top*m.top).toFixed(2),accel:+(h.accel*m.accel).toFixed(2),grip:+(h.grip*m.grip).toFixed(2),steer:+(h.steer*m.steer).toFixed(3)}:h;
 export function arcadeField(packet){
  const d=packet.display??{},extra=d.arcade??{},entries=new Map((d.entries??[]).map(e=>[e.id,e]));
- const playerId=packet.setup.playerId,used=[],mean=fieldMean(packet.setup.entrants.map(e=>e.ru));
+ const mast=masteryEffects(extra.$mods,{format:packet.setup.format}),playerId=packet.setup.playerId,used=[],mean=fieldMean(packet.setup.entrants.map(e=>e.ru));
  const player=extra[playerId];if(player?.primary)used.push(player.primary);
  return packet.setup.entrants.map((e,i)=>{
   const id=e.ru.id,x=extra[id]??{},entry=entries.get(id)??{},isPlayer=id===playerId;
@@ -38,7 +40,7 @@ export function arcadeField(packet){
   return {id,player:isPlayer,house:entry.trackName??entry.stableName??entry.label??('Rival '+(i+1)),name:x.driver??(isPlayer?d.driverName:null)??'Driver',
    colors,species:SPECIES.includes(x.species)?x.species:'B01',
    ancestry:ANCESTRIES.includes(x.ancestry)?x.ancestry:ANCESTRIES[hash('a:'+id)%ANCESTRIES.length],sex:x.sex==='female'||x.sex==='male'?x.sex:(hash('s:'+id)%2?'female':'male'),
-   emblem:EMBLEMS.includes(x.emblem)?x.emblem:EMBLEMS[hash('e:'+(entry.stableName??id))%EMBLEMS.length],coat:hash('c:'+id)%3,chariot:chariotKind(e.ru.chariot),handling:arcadeHandling(e.ru,mean),...fight(e.ru),
+   emblem:EMBLEMS.includes(x.emblem)?x.emblem:EMBLEMS[hash('e:'+(entry.stableName??id))%EMBLEMS.length],coat:hash('c:'+id)%3,chariot:chariotKind(e.ru.chariot),handling:withMastery(arcadeHandling(e.ru,mean),isPlayer?mast:null),mast:isPlayer&&mast.active?mast:null,...fight(e.ru),
    // handedness: from management when it sends one (Mack 2026-11-30), else right-handed for
    // the player and about one rival in eight left-handed
    hand:HANDS.includes(x.hand)?x.hand:HANDS.includes(e.ru.driver?.hand)?e.ru.driver.hand:isPlayer?'right':hash('h:'+id)%8===0?'left':'right',
