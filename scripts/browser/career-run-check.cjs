@@ -40,7 +40,8 @@ fs.mkdirSync(out, {recursive: true});
     summary.series = (await p.locator('.hq-left .hq-title').first().textContent()).trim();
     await click('[data-tw-raceday]', 1500);
     for (let race = 1; race <= 9; race++) {
-      if (!(await p.locator('#hs-career-continue:visible').count())) break;
+      for (let k = 0; k < 3; k++) { const pick = p.locator('button[data-m4-reward]:enabled:visible').first(); if (await pick.count()) { summary.endowments = (summary.endowments ?? 0) + 1; await pick.click(); await p.waitForTimeout(1200); if (await p.locator('#m1-confirm-accept').waitFor({state: 'visible', timeout: 5000}).then(() => true, () => false)) await click('#m1-confirm-accept', 2500); } else break; }
+      if (!(await p.locator('#hs-career-continue:visible').count())) { summary.stopAt = race; break; }
       const label = (await p.locator('#hs-career-continue').textContent()).trim();
       if (!/race/i.test(label)) { summary.lastButton = label; break; }
       await click('#hs-career-continue', 2000);
@@ -54,7 +55,7 @@ fs.mkdirSync(out, {recursive: true});
         const st = await frame()?.evaluate(() => { const a = globalThis.__bntArcade; if (!a) return null; const me = a.racers?.find(r => !r.ai); if (me) me.ai = true; return a.state; }).catch(() => null);
         if (st && states[states.length - 1] !== st) states.push(st);
         if (st === 'intro' || /result|done|finish|podium/i.test(st ?? '')) await pressA();
-        if (await p.locator('#careerRaceContinue:visible').count()) await click('#careerRaceContinue', 2500);
+        if (await p.locator('#careerRaceContinue:visible').count()) { await p.locator('#careerRaceContinue').click({timeout: 3000}).catch(() => {}); await p.waitForTimeout(2500); }
         if (st === 'race' && race === 1 && !summary.raceShot) { await p.waitForTimeout(3000); await shot('10-race-1'); summary.raceShot = true; }
         if (st === 'race') summary.raceClock = await frame()?.evaluate(() => document.body.innerText.match(/\d+:\d\d\.\d\d/)?.[0]).catch(() => null);
         await p.waitForTimeout(1500);
@@ -64,7 +65,7 @@ fs.mkdirSync(out, {recursive: true});
       await shot(`2${race}-after-race`);
       // Endowment picks or result cards between races.
       for (let k = 0; k < 4; k++) {
-        const pick = p.locator('[data-endowment-pick]:visible, [data-e5-select]:visible, .bt-endowment-card button:visible').first();
+        const pick = p.locator('button[data-m4-reward]:enabled:visible').first();
         if (await pick.count()) { await pick.click(); await p.waitForTimeout(800); } else break;
       }
     }

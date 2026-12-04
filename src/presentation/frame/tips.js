@@ -1,7 +1,7 @@
 // Clickable tooltips: any element with data-tip opens a small explanation box
 // when clicked or tapped, and closes on a second click, Escape, or a click
 // elsewhere. One delegated listener per document, so re-rendered panels work.
-const CSS = `.bt-tag{display:inline-flex;align-items:center;gap:.25rem;margin:0 .3rem .3rem 0;padding:0 .45rem;border:1px solid rgba(184,153,104,.6);border-radius:999px;background:rgba(184,153,104,.12);color:#e9d3a8;font:500 .74rem/1.55 system-ui,sans-serif;letter-spacing:0;text-transform:none;text-shadow:none;box-shadow:none;cursor:help;user-select:none}.bt-tag[data-tip]::after{content:'?';display:inline-grid;place-items:center;width:1.1em;height:1.1em;border-radius:50%;background:#b89968;color:#1d1410;font:700 .66rem/1 system-ui,sans-serif}
+const CSS = `.bt-tag{display:inline-flex;align-items:center;gap:.25rem;margin:0 .3rem .3rem 0;padding:0 .45rem;border:1px solid rgba(184,153,104,.6);border-radius:999px;background:rgba(184,153,104,.12);color:#e9d3a8;font:500 .74rem/1.55 system-ui,sans-serif;letter-spacing:0;text-transform:none;text-shadow:none;box-shadow:none;cursor:help;user-select:none}.bt-tag[data-tip]::after{content:none}
 .bt-tag[data-tip]:hover,.bt-tag:focus-visible,.bt-tag[aria-expanded=true]{background:rgba(255,201,74,.16);border-color:#ffc94a;color:#ffe3a3;outline:none}
 .bt-tag-plain{cursor:default;text-decoration:none}
 .bt-tags{margin:.15rem 0 .35rem}
