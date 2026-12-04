@@ -10,7 +10,7 @@ import {boonState,boonBonus,boonFire,STYLE_COLOURS} from './boons.js';
 import {makeRadio} from './radio.js';
 import {LOOKS,LOOK_IDS,TIMES,pickTime,makeRamp,makePost} from './look.js';
 import {makeModels} from './models.js';
-import {SFX} from './sfx-data.js';
+import {Sound} from './sound.js';
 import {makeDriver} from './people.js';
 import {makeDriverHD,hasHDDriver,setDriverDetail} from './people-hd.js';
 import {makeBeastHD,setBeastDetail} from './beasts-hd.js';
@@ -1332,127 +1332,6 @@ function updateParticles(dt) {
   parts.instanceMatrix.needsUpdate = true;
 }
 
-// ---------------------------------------------------------------- audio
-const Sound = {
-  ctx: null, muted: false,
-  init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
-    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-    const ctx = this.ctx = new C();
-    this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.55; this.master.connect(ctx.destination);
-    const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    this.noise = buf;
-    const loop = (type, freq, q) => {
-      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
-      const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
-      const g = ctx.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(this.master); src.start();
-      return g;
-    };
-    this.crowd = loop('bandpass', 750, 0.5);
-    this.rumble = loop('lowpass', 150, 0.7);
-    this.rain = loop('highpass', 3500, 0.4);
-    this.wind = loop('bandpass', 380, 1.2);
-    this.load();
-  },
-  // ---- recorded clips (sfx-data.js, made by scripts/make-sfx.py): decoded once, played with a little
-  // pitch variation; the synthesised sounds stay as the fallback until a clip is ready
-  buf: {}, sets: {}, lastN: {}, lastT: {}, beds: {}, live: 0,
-  load() {
-    const ctx = this.ctx, BEDS = ['wheel_gravel', 'wheel_roll', 'wheel_wood', 'crowd_loop', 'crowd_hall', 'wind_loop', 'fire_loop'];
-    for (const name in SFX) {
-      const m = /^(.*)_(\d+)$/.exec(name), set = m ? m[1] : name;
-      (this.sets[set] || (this.sets[set] = [])).push(name);
-      let u; try { const bin = atob(SFX[name]); u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); } catch { continue; }
-      const ok = (b) => {
-        this.buf[name] = b;
-        if (BEDS.includes(name)) {
-          const src = ctx.createBufferSource(); src.buffer = b; src.loop = true;
-          const g = ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.master); src.start(0, Math.random() * b.duration);
-          this.beds[name] = { g, src };
-        }
-      };
-      try { const pr = ctx.decodeAudioData(u.buffer, ok, () => {}); if (pr && pr.catch) pr.catch(() => {}); } catch {}
-    }
-  },
-  play(set, vol = 1, o = {}) {
-    const ctx = this.ctx, names = this.sets[set];
-    if (!ctx || !names || this.muted || vol <= 0.01) return false;
-    const avail = names.filter((n) => this.buf[n]); if (!avail.length) return false;
-    const t = ctx.currentTime; if (t - (this.lastT[set] || -9) < (o.gap ?? 0.03)) return true;
-    if (this.live > 28) return true;
-    let n = avail[(Math.random() * avail.length) | 0]; if (avail.length > 1 && n === this.lastN[set]) n = avail[(avail.indexOf(n) + 1) % avail.length];
-    this.lastN[set] = n; this.lastT[set] = t;
-    const src = ctx.createBufferSource(); src.buffer = this.buf[n];
-    src.playbackRate.value = (o.rate || 1) * (1 + (Math.random() - 0.5) * (o.jit ?? 0.1));
-    const g = ctx.createGain(); g.gain.value = vol; src.connect(g); g.connect(this.master);
-    this.live++; src.onended = () => { this.live--; }; src.start(t);
-    return true;
-  },
-  // a looping bed (wheels, crowd, wind, fire): level and pitch follow the race
-  bed(name, v, rate) {
-    const b = this.beds[name]; if (!b) return false;
-    b.g.gain.setTargetAtTime(this.muted ? 0 : v, this.ctx.currentTime, 0.12);
-    if (rate) b.src.playbackRate.setTargetAtTime(rate, this.ctx.currentTime, 0.2);
-    return true;
-  },
-  hush() { for (const n in this.beds) this.bed(n, 0); },
-  set(g, v) { if (this.ctx && g) g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.08); },
-  toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 0.55; return this.muted; },
-  burst(freq, type, dur, vol, hp) {
-    if (!this.ctx) return;
-    const ctx = this.ctx, t = ctx.currentTime;
-    const src = ctx.createBufferSource(); src.buffer = this.noise;
-    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq;
-    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(f); f.connect(g); g.connect(this.master); src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.02);
-  },
-  hoof(vol, surf = 'dirt') { if (!this.play('hoof_' + surf, 0.85 * vol, { jit: 0.12, gap: 0.015 })) this.burst(420, 'lowpass', 0.07, 0.5 * vol); },
-  // the crowd: a cheer swells and fades; an "ooh" is lower and longer
-  cheer(vol, ooh) {
-    if (this.play(['cheer_a', 'cheer_b', 'cheer_c'][(Math.random() * 3) | 0], (ooh ? 0.55 : 0.8) * vol, { rate: ooh ? 0.82 : 1, jit: 0.06, gap: 0.5 })) return;
-    if (!this.ctx) return;
-    const ctx = this.ctx, t = ctx.currentTime, dur = ooh ? 2.2 : 1.8;
-    const src = ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;
-    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(ooh ? 520 : 900, t); f.frequency.linearRampToValueAtTime(ooh ? 380 : 1150, t + dur); f.Q.value = ooh ? 2.5 : 0.9;
-    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * vol, t + 0.35); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(f); f.connect(g); g.connect(this.master); src.start(t, Math.random()); src.stop(t + dur + 0.05);
-  },
-  scrape(vol) { if (!this.play('scrape', 0.55 * vol, { gap: 0.25 })) this.burst(2400, 'highpass', 0.12, 0.25 * vol); },
-  // named effects: a recorded clip when it is ready, else the old synthesised burst
-  whip(v = 1) { if (!this.play('whip', 0.8 * v, { jit: 0.08, gap: 0.12 })) this.burst(3200, 'highpass', 0.06, 0.7 * v); },
-  swing(v = 1) { if (!this.play('swing', 0.6 * v, { jit: 0.1, gap: 0.2 })) this.burst(1800, 'bandpass', 0.16, 0.4 * v); },
-  clang(v = 1) { if (!this.play('clang', 0.7 * v, { jit: 0.12, gap: 0.05 })) this.burst(2400, 'highpass', 0.08, 0.6 * v); },
-  hit(kind, v = 1) { const set = { metal: 'hit_metal', gore: 'hit_gore', spear: 'hit_spear', punch: 'hit_punch' }[kind] || 'hit_metal'; if (!this.play(set, 0.7 * v, { jit: 0.1, gap: 0.08 })) this.burst(2400, 'highpass', 0.08, 0.6 * v); },
-  arrow(v = 1) { if (!this.play('arrow', 0.8 * v, { gap: 0.1 })) this.burst(2600, 'highpass', 0.05, 0.5 * v); },
-  pow() { if (!this.play('pow_a', 0.85, { jit: 0.04, gap: 0.2 })) { this.burst(900, 'bandpass', 0.35, 0.6); this.beep(1180, 0.12); } if (Math.random() < 0.4) this.play('shout_orc', 0.55, { gap: 1 }); },
-  pickup() { if (!this.play('coins', 0.7, { gap: 0.1 })) this.burst(900, 'bandpass', 0.25, 0.5); },
-  ui(kind = 'click') { if (!this.play(kind === 'ok' ? 'ui_ok' : kind === 'move' ? 'ui_move' : 'ui_click', 0.6, { jit: 0.02, gap: 0.03 })) this.beep(660, 0.04); },
-  skid(v = 1) { if (!this.play('skid', 0.5 * v, { jit: 0.1, gap: 0.5 })) this.burst(1500, 'bandpass', 0.22, 0.2 * v); },
-  snort(v = 1) { this.play(Math.random() < 0.25 ? 'huff' : 'snort', 0.6 * v, { jit: 0.1, gap: 0.8 }); },
-  thunder() { if (!this.play('thunder', 0.9, { jit: 0.05, gap: 2 })) this.thump(1); },
-  woodBreak(v = 1) { this.play('wood_break', 0.8 * v, { gap: 0.15 }); },
-  thump(vol) {
-    const rec = this.play('ram_wood', 0.9 * vol, { jit: 0.16, gap: 0.04 });
-    if (rec && vol > 0.55) this.play('hit_thud', 0.4 * vol, { gap: 0.12 });
-    if (rec) vol *= 0.3;
-    if (!this.ctx) return;
-    const ctx = this.ctx, t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.22);
-    g.gain.setValueAtTime(0.9 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.3);
-    this.burst(900, 'bandpass', 0.15, 0.4 * vol);
-  },
-  beep(freq, dur) {
-    if (!this.ctx) return;
-    const ctx = this.ctx, t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'square'; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
-  },
-  horn(kind = 'win') { if (!this.play(kind === 'start' ? 'horn_start' : kind === 'lap' ? 'horn_lap' : 'horn_win', 0.85, { jit: 0.02, gap: 1 })) [196, 247, 294].forEach((f, i) => setTimeout(() => this.beep(f, 0.5), i * 30)); },
-};
-
 // which hoof clips and wheel bed suit the ground under a racer
 const hoofSurf = (r) => { const t = (WX.mud || 0) > 0.5 ? 'mud' : tp(r.s + START_S).terrain; return t === 'mud' ? 'mud' : t === 'stone' || t === 'gravel' ? 'hard' : 'dirt'; };
 let howlNext = rand(20, 40);
@@ -1466,6 +1345,7 @@ function wheelBeds(r) {
 const keys = {};
 const pressedQ = new Set();
 window.addEventListener('keydown', (e) => {
+  if (e.target && e.target.closest && e.target.closest('#sfxT')) return;
   if (!keys[e.code]) pressedQ.add(e.code);
   keys[e.code] = true; Sound.init();
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
@@ -1789,6 +1669,7 @@ function hurt(r, part, amount, side, src) {
 }
 function wreck(r) {
   if (r.wrecked || r.finished) return;
+  if (nearCam(r, 120)) Sound.woodBreak(r === player ? 1 : 0.7);
   r.wrecked = true; r.wreckTime = raceTime; r.wreckProgress = ARENA ? clamp(raceTime / 1000, 0, 0.999) : clamp(r.s / (totalLaps * LAP), 0, 0.999);
   // whoever hit them last, in the last few seconds, is credited with the wreck
   const by = r.lastHitBy && raceTime - r.lastHitAt < (ARENA ? 8 : 4) && !r.lastHitBy.wrecked ? r.lastHitBy : null;
@@ -1995,7 +1876,7 @@ function startRam(r, dir) {
   r.ramT = 0.38; r.ramDir = dir; r.ramCd = r === player ? 2.6 : rand(2.6, 4.5); r.ramHit = false;
   // whoever is about to take it braces
   for (const o of racers) { if (o === r || o.wrecked) continue; const q = rel(r, o); if (q.l * dir > 0.5 && Math.abs(q.l) < 7 && Math.abs(q.f) < 7) animEvent(o.anim, 'brace'); }
-  if (r === player) { if (!Sound.play('cloth', 0.6, { gap: 0.3 })) Sound.burst(300, 'lowpass', 0.25, 0.5); }
+  if (r === player) { Sound.brace(); }
 }
 // weapon strike: a short swing at whoever is alongside on that side
 // Pure races allow rams but no weapons; a ram there does 60% of a Combat ram, split evenly
@@ -2944,7 +2825,7 @@ function arenaCheck() {
     const standing = racers.filter((r) => !r.wrecked);
     if (standing.length === 1 && racers.length > 1) {
       const w = standing[0]; w.finished = true; w.finishTime = raceTime; finishOrder.push(w);
-      big(w === player ? 'LAST ONE STANDING!' : w.house.toUpperCase() + ' WINS', 2400); cheer(1, w); if (w === player) { Sound.horn(); Sound.play('shout_win', 0.7, { gap: 2 }); rumble(0.6, 0.6, 400); }
+      big(w === player ? 'LAST ONE STANDING!' : w.house.toUpperCase() + ' WINS', 2400); cheer(1, w); if (w === player) { Sound.horn(); Sound.winCry(); rumble(0.6, 0.6, 400); }
       endTimer = 0; return;
     }
     // no stalemates: after ARENA_LIMIT the fittest still standing takes it
@@ -3420,9 +3301,9 @@ function startRace() {
 }
 let lastBeep = 4;
 let pauseFocus = 0;
-function pauseOpts() { return [$('pauseResume'), $('pauseShot'), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
+function pauseOpts() { return [$('pauseResume'), $('pauseShot'), ...(opts.tuner ? [$('pauseTune')] : []), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
 function drawPause() { pauseOpts().forEach((el, i) => el.classList.toggle('focus', i === pauseFocus)); }
-function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
+function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseTune') && opts.tuner) opts.tuner.open(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
 function setPause(on) {
   if (on && (state === 'race' || state === 'countdown')) { state = 'paused:' + state; pauseFocus = 0; drawPause(); $('pause').classList.remove('hidden'); Sound.set(Sound.rumble, 0); Sound.hush(); }
   else if (!on && state.startsWith('paused:')) { state = state.slice(7); $('pause').classList.add('hidden'); }
@@ -3552,6 +3433,7 @@ $('introGo').addEventListener('click', () => { Sound.init(); startRace(); });
 $('pauseResume').addEventListener('click', () => setPause(false));
 $('pauseSetup').addEventListener('click', () => opts.onConfigure?.());
 $('pauseShot').addEventListener('click', () => startPhoto());
+if (opts.tuner) { $('pauseTune').classList.remove('hidden'); $('pauseTune').addEventListener('click', () => opts.tuner.open()); }
 $('pauseEnd').addEventListener('click', () => endPractice());
 if (PRACTICE) $('pauseEnd').classList.remove('hidden');
 if (opts.onConfigure) { $('pauseSetup').classList.remove('hidden'); $('pauseHelp').classList.add('hidden'); }
@@ -3666,7 +3548,7 @@ function tick(now) {
     Sound.set(Sound.crowd, PRACTICE ? 0 : ((nearStand || ARENA ? 0.12 : 0.04) + (player.finished ? 0.1 : 0) + crowdExcite * 0.06) * 0.5);
     { const cv = PRACTICE ? 0 : (nearStand || ARENA ? 0.5 : 0.12) + (player.finished ? 0.3 : 0) + crowdExcite * 0.25; Sound.bed(SET.cavern ? 'crowd_hall' : 'crowd_loop', cv); Sound.bed(SET.cavern ? 'crowd_loop' : 'crowd_hall', 0); }
     Sound.bed('fire_loop', SET.cavern || TOD === 'night' || TOD === 'dusk' ? 0.22 : 0);
-    if ((howlNext -= dt) < 0) { howlNext = rand(30, 70); if (TOD === 'night' || TOD === 'dusk') Sound.play('howl', 0.22, { gap: 5 }); }
+    if ((howlNext -= dt) < 0) { howlNext = rand(30, 70); if (TOD === 'night' || TOD === 'dusk') Sound.howl(); }
   } else if (state === 'results' || state === 'intro') {
     Sound.set(Sound.crowd, 0.03); Sound.set(Sound.rumble, 0);
     Sound.bed('crowd_loop', 0.08); Sound.bed('wheel_gravel', 0); Sound.bed('wheel_roll', 0); Sound.bed('wheel_wood', 0); Sound.bed('wind_loop', 0); Sound.bed('fire_loop', 0);

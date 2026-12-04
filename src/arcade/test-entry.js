@@ -2,6 +2,7 @@
 // settings, race, then go back to the setup screen. The result is shown on the
 // results screen but never written anywhere.
 import {startArcade} from './race.js';
+import {mountTuner} from './sfx-tuner.js';
 import {ABILITIES,ABILITY_IDS,TIER_NAMES} from './abilities.js';
 import {LOOKS,LOOK_IDS,TIMES,TIME_IDS} from './look.js';
 import {ANCESTRIES,ANCESTRY_IDS,EMBLEM_IDS} from './people.js';
@@ -139,6 +140,7 @@ const CSS=`#setup{position:fixed;inset:0;display:flex;align-items:center;justify
 @media (max-height:560px){#setup .row{padding:1px 12px;margin:1px 0;font-size:14px}#setup h1{font-size:22px}#setup .go{font-size:18px}}
 @media (max-width:600px){#setup h1{font-size:24px}#setup .row{font-size:14px}}`;
 
+const tuner=mountTuner();
 function setup(){
  document.head.insertAdjacentHTML('beforeend','<title>Arcade race test</title><style>'+CSS+'</style>');
  const el=document.createElement('div');el.id='setup';document.body.appendChild(el);
@@ -160,7 +162,7 @@ function setup(){
   const arenaId=String(cfg.track).startsWith('arena-')?cfg.track.slice(6):null;
   const shape=arenaId?null:shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=arenaId?buildArena(arenaId,cfg.surface||(cfg.setting==='urban'?'stone':'dirt')):buildPath(shape);
   const joust=path.kind==='Joust',arena=path.kind==='Arena',practice=path.kind==='Practice';
-  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):practice?practiceField():entrants(),practice:practice?cfg.practice:undefined,laps:path.closed?cfg.laps:1,format:joust||arena?'Combat':cfg.format,respawn:arena&&!!+cfg.respawn,weather:cfg.weather,title:arena?'Arena Death Match':joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:path.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:path.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
+  globalThis.__bntArcade=startArcade({tuner,entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):practice?practiceField():entrants(),practice:practice?cfg.practice:undefined,laps:path.closed?cfg.laps:1,format:joust||arena?'Combat':cfg.format,respawn:arena&&!!+cfg.respawn,weather:cfg.weather,title:arena?'Arena Death Match':joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:path.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:path.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
    onFinish:async o=>{globalThis.__bntArcadeOutcome=o;return o;},onContinue:()=>location.reload(),onConfigure:()=>location.reload()});};
  const stops=()=>goIdx()+1;
  const key=e=>{const k=e.key;
@@ -173,6 +175,8 @@ function setup(){
   else if(k==='Enter'||k===' ')(focus===goIdx()?go():change(focus,1));
   else return;e.preventDefault();};
  addEventListener('keydown',key);
+ const tb=document.createElement('div');tb.textContent='Audio tuning (T)';tb.style.cssText='position:fixed;right:12px;top:10px;z-index:5;background:#8e2a1e;color:#fff;border:2px solid #d8b050;border-radius:6px;padding:6px 12px;cursor:pointer;font:13px Verdana,sans-serif';tb.onclick=()=>tuner.open();el.appendChild(tb);
+ const tkey=e=>{if(document.body.contains(el)&&(e.key==='t'||e.key==='T')&&!tuner.isOpen()&&!/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||'')){tuner.open();e.stopPropagation();}};addEventListener('keydown',tkey,true);
  el.addEventListener('click',e=>{const t=e.target.closest('.tab');if(t)return setTab(+t.dataset.tab);
   const r=e.target.closest('.row');if(!r)return;const i=+r.dataset.i;focus=i;if(i===goIdx())return go();
   const rect=r.getBoundingClientRect();change(i,e.clientX<rect.left+rect.width*0.4?-1:1);});
