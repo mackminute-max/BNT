@@ -177,7 +177,11 @@ kenney('kenney_ui-audio', 'rollover1.ogg', 'ui_move'); kenney('kenney_ui-audio',
 
 json.dump(MAN, open(os.path.join(OUT, 'sfx-manifest.json'), 'w'), indent=1)
 
-# ---- candidates for the audio tuning tool (dev only, not in the shipped game)
+# ---- candidates for the audio tuning tool (dev only, not in the shipped game; on the test/sound-tuning branch).
+# Off unless SFX_CAND=1, so the main build never writes src/arcade/sfx-candidates.js.
+if os.environ.get('SFX_CAND') != '1':
+    print('skipping candidates'); sys.exit(0)
+
 import re, tempfile
 CAND = {}; CMETA = {}
 def cand(name, y, pack, src, lic, br='32k'):
