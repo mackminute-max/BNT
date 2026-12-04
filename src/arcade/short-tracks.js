@@ -85,3 +85,7 @@ export function practiceShape(terrain='dirt'){
  const ps=closeUp([S(110),L(180,34),S(110),L(180,34)]).map(({free,...p})=>({...p,terrain:terrain||'dirt'}));
  return {kind:'Practice',name:'Practice Track',closed:true,scale:1,startS:55,pieces:ps};
 }
+
+// Management picks one of the short circuits for a Series race by a stable seed (the same race always
+// gets the same road). Returns the id, name and note for the race header and the course list.
+export function pickShortTrack(seed){let h=2166136261;for(const c of String(seed))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;const t=SHORT_TRACKS[h%SHORT_TRACKS.length];return {id:t.id,name:t.name,desc:t.desc};}

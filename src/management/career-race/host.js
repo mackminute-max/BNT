@@ -10,6 +10,7 @@ import {styleCounts} from '../../career/p3/boons.js';
 // One icon per Endowment held (repeats and upgrades collapse), plus capstones.
 export function raceEndowments(state,x){const m=state.e5?.instances[x.id],seen=new Map();for(const r of (m?.runSelections??[]).filter(r=>r.active)){const d=r.definition;if(d.kind==='treatment')continue;const key=d.kind==='boon'?'boon:'+d.boonId:d.kind==='ability'?'ability:'+(d.abilityId??d.name):'id:'+d.id;seen.set(key,{name:d.name,icon:iconKey(d),text:d.description,category:d.category??''});}const out=[...seen.values()];try{const counts=styleCounts(x);for(const st of Object.keys(CAPSTONES).filter(st=>(counts[st]??0)>=CAPSTONE_AT))out.push({name:CAPSTONES[st].name+' capstone',icon:'capstone',text:CAPSTONES[st].text,category:'Capstone'});}catch{}return out.map(e=>({...e,help:[e.text,...(e.category?e.category.split(' · ').map(t=>tagHelp(t,null)).filter(Boolean).slice(0,1):[])].join(' ')}));}
 import {identity} from '../content.js';
+import {pickShortTrack} from '../../arcade/short-tracks.js';
 import {trackNames} from '../../career/m5/team-name.js';
 const withTrackNames=(playerId,list)=>{const short=trackNames(list.map(e=>e.id===playerId?null:e.stableName));return list.map((e,i)=>({...e,trackName:short[i]??e.stableName}));};
 // Mack 2026-11-27: the race header names the event type. Today: a Series race, or
@@ -22,7 +23,9 @@ function arcadeDisplay(port,state,x,setup){const names=x.m6?.names??{},look=port
  const event=x.m6?.competition?.events?.[x.raceIndex],nationId=x.m6?.competition?.nationId??event?.nationId??x.m6?.nationId??null; // Mack 2026-11-29: the Series' own nation tag sets the venue for every race in it
  return {...Object.fromEntries(setup.entrants.map(e=>{const id=e.ru.id,n=names[id]??{},player=id===x.playerId;const ent=(x.entrants??[]).find(a=>a.native?.id===id||a.id===id),f=ent?.assetIds?.driver?personFacts(state,ent.assetIds.driver,'driver'):null;return [id,{driver:n.driver??null,species:typeof n.speciesId==='string'?n.speciesId:null,ancestry:f?.ancestry??n.ancestryId??null,sex:f?.sex??null,...(player&&look.emblem?{emblem:look.emblem}:{}),...(player&&look.primary?{primary:look.primary,secondary:look.secondary??'#dfb863'}:{})}];})),$venue:{nationId:typeof nationId==='string'?nationId:null,series:x.m6?.competition?.name??x.offer?.value?.name??null,
   // Mack 2026-11-29: each nation has a wilderness and an urban course; until the event data names one, the event's slot picks it. Time of day is random until management adds it.
-  setting:event?.setting??(arcadeHash(String(x.id)+':'+(x.raceIndex??0))%2?'urban':'wild'),tod:event?.timeOfDay??'random'}};}
+  setting:event?.setting??(arcadeHash(String(x.id)+':'+(x.raceIndex??0))%2?'urban':'wild'),tod:event?.timeOfDay??'random',course:arcadeCourse(x,event)},$mods:x.m4?.terms?.race??{}};}
+// Series races on ovals and circuits run on one of the arcade's short circuits (the opening cup keeps its plain oval; rally, drag and joust keep theirs).
+const arcadeCourse=(x,event)=>{if(event?.arcadeCourse)return {id:event.arcadeCourse};const kind=event?.geometryKind;if(x.m6?.type==='intro'||x.m6?.competition?.special||!['Oval','Circuit'].includes(kind))return null;const t=pickShortTrack(x.id+':'+(x.raceIndex??0));return {id:t.id,name:t.name,desc:t.desc};};
 const arcadeHash=t=>{let h=2166136261;for(const c of String(t))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h;};
 export class CareerRaceHost {
  constructor(port,{onReturn=()=>{}}={}){this.boundary=globalThis.__BNT_BOUNDARY_RACES__===true;this.port=port;this.onReturn=onReturn;this.root=document.createElement('section');this.root.id='careerRace';this.root.hidden=true;document.body.append(this.root);this.sequence=0;this.busy=false;this.latest=null;}
