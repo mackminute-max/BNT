@@ -59,6 +59,7 @@ export function mountTuner() {
   const slider = (id, key, label, min, max, step, unit = '') => { const c = Sound.cfg[id]; return `<div class="sl"><span>${label}</span><input type="range" data-id="${id}" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${c[key]}"><span data-v="${id}:${key}">${(+c[key]).toFixed(2)}${unit}</span></div>`; };
   const pickOptions = (id) => { const q = (pick[id] || '').toLowerCase(), by = {}; for (const n of ALL) { const m = meta(n); if (q && !(n + ' ' + m.src + ' ' + m.pack).toLowerCase().includes(q)) continue; (by[m.pack] = by[m.pack] || []).push(n); } return Object.keys(by).sort().map((p) => `<optgroup label="${esc(p)} (${by[p].length})">${by[p].map((n) => `<option value="${n}">${esc(n)}  (${meta(n).dur}s)</option>`).join('')}</optgroup>`).join(''); };
   const trig = (t) => {
+    if (t.loop === 'synth') { const c = Sound.cfg[t.id], diff = Math.abs(c.vol - t.vol) > 1e-6 || !c.on; return `<details data-d="${t.id}"${openIds.has(t.id) ? ' open' : ''}><summary><span class="dot"></span><button data-act="synth" data-id="${t.id}">▶ Hear 3 s</button><span class="lbl"><b>${esc(t.label)}${diff ? ' <span class="warn">• changed</span>' : ''}${c.on ? '' : ' <span class="warn">(off)</span>'}</b><small>${esc(t.where)}</small></span><span class="meta">generated · level ${(+c.vol).toFixed(2)}</span></summary><div class="det">${slider(t.id, 'vol', 'Level', 0, 2, 0.01)}<div class="row"><button data-act="synth" data-id="${t.id}">▶ Hear it for 3 s</button><button class="${c.on ? 'g' : 'on'}" data-act="on" data-id="${t.id}">${c.on ? 'Mute this' : 'Unmute'}</button><button class="g" data-act="reset" data-id="${t.id}">Reset</button><input data-act="note" data-id="${t.id}" placeholder="note for Claude" value="${esc(c.note || '')}" size="30"></div></div></details>`; }
     const c = Sound.cfg[t.id], diff = JSON.stringify(c.clips) !== JSON.stringify(t.clips) || ['vol', 'rate', 'jit', 'gap', 'off'].some((k) => Math.abs(c[k] - t[k]) > 1e-6) || !c.on;
     const cur = sel[t.id] && c.clips.includes(sel[t.id]) ? sel[t.id] : c.clips[0];
     const open = openIds.has(t.id) ? ' open' : '';
@@ -99,6 +100,7 @@ export function mountTuner() {
     const g = e.target.closest('[data-g]'); if (g) { group = g.dataset.g; render(); return; }
     const b = e.target.closest('[data-act]'); if (!b) return; const id = b.dataset.id, act = b.dataset.act;
     if (b.tagName === 'BUTTON' || act === 'sel') e.preventDefault();
+    if (act === 'synth') { e.stopPropagation(); Sound.init(); Sound.previewSynth(id.slice(6)); return; }
     if (act === 'play') { e.stopPropagation(); playTrig(id); return; }
     if (act === 'pat') { pattern(id); return; }
     if (act === 'aud') { const c = Sound.cfg[id]; await ready([b.dataset.n]); sel[id] = b.dataset.n; Sound.playClip(b.dataset.n, c.vol, c.rate, c.off); updateStats(id); return; }

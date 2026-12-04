@@ -3,7 +3,7 @@
 // candidate from the tuning tool). vol: level, rate: pitch, jit: random pitch spread, gap: shortest time
 // between plays (s), off: start offset into the clip (s).
 export const GROUPS = [['hooves', 'Hooves'], ['impacts', 'Chariot hits and wood'], ['weapons', 'Weapons'], ['abilities', 'Abilities and pickups'], ['beasts', 'Beasts and voices'], ['crowd', 'Crowd and horns'], ['weather', 'Weather'], ['beds', 'Loops that follow the race'], ['menus', 'Menu sounds']];
-const T = (group, id, label, where, clips, vol, o = {}) => ({ group, id, label, where, clips, vol, rate: o.rate ?? 1, jit: o.jit ?? 0.1, gap: o.gap ?? 0.03, off: o.off ?? 0, loop: !!o.loop });
+const T = (group, id, label, where, clips, vol, o = {}) => ({ group, id, label, where, clips, vol, rate: o.rate ?? 1, jit: o.jit ?? 0.1, gap: o.gap ?? 0.03, off: o.off ?? 0, loop: o.loop || false });
 const n = (p, k) => Array.from({ length: k }, (_, i) => p + '_' + i);
 export const TRIGGERS = [
   T('hooves', 'hoof_dirt', 'Hoofbeat: dirt and sand', 'Every beast stride beat near the camera on dirt or sand (quieter for rivals)', n('hoof_dirt', 6), 0.85, { jit: 0.12, gap: 0.015 }),
@@ -42,6 +42,10 @@ export const TRIGGERS = [
   T('beds', 'bed_hall', 'Crowd murmur: caverns', 'Loop used in cavern halls', ['crowd_hall'], 1, { loop: true, jit: 0 }),
   T('beds', 'bed_wind', 'Wind', 'Loop in windy weather', ['wind_loop'], 1, { loop: true, jit: 0 }),
   T('beds', 'bed_fire', 'Fire crackle', 'Loop in caverns and at dusk and night', ['fire_loop'], 1, { loop: true, jit: 0 }),
+  T('beds', 'synth_crowd', 'Old generated crowd hiss', 'The synthesised crowd noise that swells near the stands (the recorded crowd loops replace it; default off)', [], 0, { loop: 'synth' }),
+  T('beds', 'synth_rumble', 'Old generated ground rumble', 'Low rumble that follows your speed', [], 1, { loop: 'synth' }),
+  T('beds', 'synth_rain', 'Generated rain hiss', 'Rain in wet weather (there is no recorded rain yet)', [], 1, { loop: 'synth' }),
+  T('beds', 'synth_wind', 'Generated wind', 'Wind in gusty weather (the recorded wind loop plays on top)', [], 1, { loop: 'synth' }),
   T('menus', 'ui_click', 'Menu: click', 'Switching the highlighted ability', ['ui_click_0', 'ui_click_1', 'ui_click_2'], 0.6, { jit: 0.02 }),
   T('menus', 'ui_ok', 'Menu: confirm / chime', 'A boon alert, lap time, gaining a place', ['ui_ok'], 0.6, { jit: 0.02 }),
 ];

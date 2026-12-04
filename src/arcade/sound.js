@@ -68,7 +68,11 @@ export const Sound = {
   // tuning-tool candidates (Kenney, Sonniss, extras): clip name -> base64, decoded when first needed
   addCandidates(map) { Object.assign(this.cand, map); },
   ensure(name) { if (this.buf[name]) return Promise.resolve(this.buf[name]); const b64 = SFX[name] || this.cand[name]; return b64 ? this.decode(name, b64) : Promise.resolve(null); },
-  set(g, v) { if (this.ctx && g) g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.08); },
+  // the generated loops (crowd hiss, rumble, rain, wind) go through the tuning too
+  synthGain(g) { const k = g === this.crowd ? 'crowd' : g === this.rumble ? 'rumble' : g === this.rain ? 'rain' : g === this.wind ? 'wind' : null; if (!k) return 1; const id = 'synth_' + k, c = this.cfg[id]; return c.on && (!this.solo.size || this.solo.has(id)) ? c.vol : 0; },
+  set(g, v) { if (this.ctx && g) g.gain.setTargetAtTime(v * this.synthGain(g), this.ctx.currentTime, 0.08); },
+  // hear a generated loop for a few seconds at a typical level (tuning tool)
+  previewSynth(k, sec = 3) { const g = this[k], typ = { crowd: 0.12, rumble: 0.2, rain: 0.5, wind: 0.4 }[k]; if (!g) return; this.set(g, typ); setTimeout(() => this.set(g, 0), sec * 1000); },
   toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : (this.masterLevel ?? 0.55); return this.muted; },
   setMaster(v) { this.masterLevel = v; if (this.master && !this.muted) this.master.gain.value = v; },
   // play one clip directly (tuning tool); returns the source so it can be stopped
