@@ -6,6 +6,8 @@ import {wallet} from '../../career/renown/ledger.js';
 import {emblemSvg} from '../../presentation/frame/emblems.js';
 import {currentCycle} from '../../career/stable/career.js';
 import {NATION_NAME} from './text.js';
+import {MAP_REGIONS} from '../m6-map.js';
+import {MAP_POINT} from '../world/nations.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 export const art = key => globalThis.__BNT_SHELL_ART__?.[key] ?? '';
@@ -15,13 +17,13 @@ export const LOCATIONS = Object.freeze({stable: 'Stable', town: 'Town', vaern: '
 export const PARENT = Object.freeze({
   overview: 'stable', roster: 'stable', workshop: 'stable', facilities: 'stable', records: 'stable', training: 'stable', yard: 'training', practice: 'training',
   markets: 'town', services: 'town', gambling: 'town', championships: 'town', square: 'town', recruitment: 'town',
-  world: 'vaern', rivals: 'vaern', finances: 'stable', saves: 'stable',
+  world: 'vaern', continental: 'vaern', rivals: 'vaern', finances: 'stable', saves: 'stable',
 });
 export const TRAVEL = Object.freeze({vaern: ['town', 'stable'], stable: ['vaern', 'town'], town: ['stable', 'vaern'], training: []});
 // Page titles shown in the shell bar for pages that still use the older layout.
 export const PAGE_TITLES = Object.freeze({roster: 'Barn', workshop: 'Workshop', facilities: 'Bunk House', records: 'Rock of Legend',
   markets: 'Marketplace', services: 'Service District', gambling: 'Gambling Den', championships: 'Racing Grounds', square: 'Town Square',
-  recruitment: 'Recruitment Hall', yard: 'Training Yard', practice: 'Practice Track', world: 'Nations', rivals: 'Rival Stables', finances: 'Treasury', saves: 'Save and Load'});
+  recruitment: 'Recruitment Hall', yard: 'Training Yard', practice: 'Practice Track', world: 'Nations', continental: 'Continental Racing', rivals: 'Rival Stables', finances: 'Treasury', saves: 'Save and Load'});
 
 // Buildings on each landing: [key, label, page, overlay art, left %, top %, width %]. Positions follow the approved
 // composites (Stable Home v01 layout, Town Landing v02), overlays scaled from their standalone artwork.
@@ -45,7 +47,16 @@ const TRAINING = [
   ['yard', 'Training Yard', 'yard', 'ov-yard', 0, 21, 45],
   ['track', 'Practice Track', 'practice', 'ov-track', 50.5, 26.5, 48.5],
 ];
-const WORLD = [['Nations', 'world'], ['Continental Racing', 'championships'], ['Rival Stables', 'rivals']];
+const WORLD = [['Nations', 'world', '&#128214;'], ['Continental Racing', 'continental', '&#127942;'], ['Rival Stables', 'rivals', '&#128737;']];
+// The World map (GF-005): each territory is live (gold on hover) and opens its national profile without travelling.
+// Home is a gold house, the current location a blue target; they combine when they are the same nation.
+function worldMap(s) {
+  const w = s?.m6?.world, home = s?.m6?.renown?.regions?.start ?? s?.m6?.owner?.startingNation, here = w?.currentNation ?? home;
+  const poly = Object.entries(MAP_REGIONS).map(([id, r]) => `<a href="#" class="bt-nation" data-world-nation="${id}" aria-label="${esc(NATION_NAME[id])}"><polygon points="${r.shape.map(p => p.join(',')).join(' ')}"/></a>`).join('');
+  const mark = (id, kind, label) => { const [x, y] = MAP_POINT[id] ?? [50, 50]; return `<span class="bt-marker bt-marker-${kind}" style="left:${x}%;top:${y}%" title="${esc(label)}" aria-hidden="true">${kind === 'home' ? '&#8962;' : kind === 'here' ? '&#9673;' : '&#8962;&#9673;'}</span>`; };
+  const markers = !home ? '' : home === here ? mark(home, 'both', 'Home and current location') : mark(home, 'home', 'Home Region') + (here ? mark(here, 'here', 'Current location') : '');
+  return `<svg class="bt-worldmap" viewBox="0 0 100 100" preserveAspectRatio="none" role="group" aria-label="Nations of Vaern">${poly}</svg>${markers}`;
+}
 
 export function infoBar(s, presentation) {
   if (!s?.m6) return '';
@@ -67,8 +78,9 @@ export function landingHtml(loc, s, presentation) {
   if (loc === 'stable') scene = STABLE.map(building).join('') + `<div class="bt-sign" style="left:65%;top:59%;width:34%"><img src="${art('ov-sign')}" alt="" draggable="false"><span class="bt-sign-name">${esc(s?.career.name ?? '')}</span></div>`;
   if (loc === 'town') scene = TOWN.map(building).join('');
   if (loc === 'training') scene = TRAINING.map(building).join('');
+  if (loc === 'vaern') scene = worldMap(s);
   const bottom = loc === 'vaern'
-    ? `<div class="bt-world-dest">${WORLD.map(([label, page]) => `<button type="button" class="bt-dest" data-go="${page}">${esc(label)}</button>`).join('')}</div>`
+    ? `<div class="bt-world-dest">${WORLD.map(([label, page, ico]) => `<button type="button" class="bt-dest" data-go="${page}"><span aria-hidden="true">${ico}</span> ${esc(label)}</button>`).join('')}</div>`
     : loc === 'stable' ? `<div class="bt-down"><button type="button" class="bt-travel bt-travel-down" data-go="training"><span class="bt-travel-ico" aria-hidden="true">&#8595;</span><span>Training Grounds</span></button></div>`
     : loc === 'training' ? `<div class="bt-down"><button type="button" class="bt-travel bt-travel-down" data-go="stable"><span class="bt-travel-ico" aria-hidden="true">&#8595;</span><span>Stable</span></button></div>` : '';
   return `<section class="bt-landing bt-landing-${loc}" aria-label="${esc(LOCATIONS[loc])}"><h2 class="bt-sr">${esc(LOCATIONS[loc])}</h2>
@@ -83,6 +95,7 @@ export function shellBar(page) {
   const title = PAGE_TITLES[page];
   return title ? `<h1 class="bt-page-title">${esc(title)}</h1>` : '';
 }
-export function bindShell(root, go) {
+export function bindShell(root, go, openNation = null) {
   for (const b of root.querySelectorAll('[data-go]')) b.onclick = () => go(b.dataset.go);
+  for (const a of root.querySelectorAll('[data-world-nation]')) a.onclick = e => { e.preventDefault(); openNation?.(a.dataset.worldNation); };
 }

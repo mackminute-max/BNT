@@ -17,6 +17,7 @@ import {SERVICE_TABS, servicesPage, serviceConfirm} from './services.js';
 import {GROUNDS_TABS, groundsPage, groundsConfirm} from './grounds.js';
 import {SQUARE_TABS, squarePage} from './square.js';
 import {STABLE_PAGES, saveTurnout} from '../stable/stable.js';
+import {WORLD_PAGES} from '../world/world.js';
 import {activeTeam as currentTeam} from '../headquarters/active-team.js';
 
 export const TOWN_PAGES = Object.freeze({
@@ -26,8 +27,9 @@ export const TOWN_PAGES = Object.freeze({
   services: {label: 'Service District', tabs: SERVICE_TABS, build: servicesPage, confirm: (c, k, id) => serviceConfirm(c, id)},
   championships: {label: 'Racing Grounds', tabs: GROUNDS_TABS, build: groundsPage, confirm: (c, k, id) => groundsConfirm(c, id)},
 });
-// Every ledger this controller draws: the Town facilities and the Stable facilities (stable/stable.js).
-export const LEDGER_PAGES = Object.freeze({...TOWN_PAGES, ...STABLE_PAGES});
+// Every ledger this controller draws: the Town facilities, the Stable facilities (stable/stable.js) and the World
+// ledgers (world/world.js).
+export const LEDGER_PAGES = Object.freeze({...TOWN_PAGES, ...STABLE_PAGES, ...WORLD_PAGES});
 const DEFAULT_MARK = {markets: 'buy', services: {treatment: 'drivers', specialists: 'providers'}};
 const markFor = (page, tab) => page === 'markets' ? (tab === 'overview' ? null : 'buy') : page === 'services' ? DEFAULT_MARK.services[tab] ?? null : null;
 const REASONS = [[/no effect/i, 'Nothing to do: already in good order.'], [/Capacity exceeded: ?(\w+)/i, m => `No room: your ${m[1]} places are full. Build more in Headquarters Facilities.`], [/insufficient|not enough|afford/i, 'Not enough Gold.'], [/assigned|Deactivate this asset/i, 'In your Turnout: take it out of the Turnout in the Barn first.']];
@@ -80,7 +82,8 @@ export function createTown(port, {run, navigate, render, openHq = () => navigate
       if (q.quote.canAfford === false) throw Error('Not enough Gold.');
       if (act.sig && q.signature !== act.sig) throw Error('The terms changed before you confirmed. Review them again.');
       await port.perform(store => store.transaction(q.command));
-    } else if (act.t === 'gear') await port.e5('m6.gearBuy', {gearId: act.gearId, confirmed: true});
+    } else if (act.t === 'e5') await port.e5(act.type, act.payload);
+    else if (act.t === 'gear') await port.e5('m6.gearBuy', {gearId: act.gearId, confirmed: true});
     else if (act.t === 'register') {
       const a = s.management.registries.assignments[act.assignmentId];
       if (!a) throw Error('Assemble a Turnout in the Barn first.');
@@ -121,7 +124,7 @@ export function createTown(port, {run, navigate, render, openHq = () => navigate
     on('[data-tw-practice]', el => practice(el.dataset.twPractice));
     on('[data-tw-hq]', el => { ui.receipt = null; openHq(el.dataset.twHq); });
     on('[data-tw-notice]', el => { const q = fac('square'); q.tab = 'notices'; q.mark = null; q.f['notices-'] = {cat: el.dataset.twNotice}; navigate('square'); });
-    on('[data-tw-goto]', el => { const [to, tab, sel, mark] = el.dataset.twGoto.split('|'), t = fac(to); t.tab = tab; t.mark = mark || markFor(to, tab); t.overlay = null; pick(t, sel); ui.receipt = null; if (to === page) render(); else navigate(to); });
+    on('[data-tw-goto]', el => { const [to, tab, sel, mark, flt] = el.dataset.twGoto.split('|'), t = fac(to); t.tab = tab; t.mark = mark || markFor(to, tab); t.overlay = null; pick(t, sel); if (flt) { const [k, val] = flt.split('='); t.f[tab + '-' + (t.mark ?? '')] = val === 'all' ? {} : {[k]: val}; } ui.receipt = null; if (to === page) render(); else navigate(to); });
     change('[data-tw-term]', el => { f.term[el.dataset.twTerm] = el.value; render(); });
     const open = (kind, id) => {
       const spec = LEDGER_PAGES[page].confirm?.(context(page, s, v), kind, id);

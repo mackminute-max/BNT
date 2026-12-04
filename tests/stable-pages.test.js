@@ -7,6 +7,7 @@ import {createM6} from '../src/career/m6/current.js';
 import {managementView} from '../src/management/model.js';
 import {createTown, LEDGER_PAGES, TOWN_PAGES} from '../src/management/town/town.js';
 import {STABLE_PAGES, saveTurnout} from '../src/management/stable/stable.js';
+import {WORLD_PAGES} from '../src/management/world/world.js';
 import {WEAPON_STATS} from '../src/management/stable/workshop.js';
 import {honors, memorial, record} from '../src/management/stable/rock.js';
 import {buryFallen} from '../src/career/p3/stakes.js';
@@ -19,7 +20,7 @@ const mk=()=>createTown(port,{run(){},navigate(){},render(){}});
 const clean=(h,where)=>assert.ok(!/undefined|NaN|\[object/.test(h),`${where}: ${(h.match(/.{60}(undefined|NaN|\[object).{40}/)||[])[0]}`);
 
 test('every Stable tab, bookmark and overlay renders without undefined or NaN',()=>{
- const town=mk();assert.deepEqual(Object.keys(LEDGER_PAGES),[...Object.keys(TOWN_PAGES),...Object.keys(STABLE_PAGES)]);
+ const town=mk();assert.deepEqual(Object.keys(LEDGER_PAGES),[...Object.keys(TOWN_PAGES),...Object.keys(STABLE_PAGES),...Object.keys(WORLD_PAGES)]);
  for(const [page,def] of Object.entries(STABLE_PAGES)){assert.ok(town.has(page,s),page);
   for(const [tab] of def.tabs)for(const mark of tab==='turnouts'?['roster','assembly']:[null])for(const ov of [null,'compare','perf','repair','upgrade','employment','record','controls']){
    town.open(page,tab);const u=town.ui.pages[page];u.mark=mark;u.overlay=ov?{kind:ov}:null;const h=town.html(page,s,v);
