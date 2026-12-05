@@ -61,7 +61,7 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable[data-paper="1"] .hq{background-image:var(--bt-art-paper)}
 /* Headquarters ledger */
 #homeStable .hq{position:absolute;inset:0;display:grid;place-items:center;background:#2a1208 var(--bt-art-table) center/cover no-repeat;overflow:hidden}
-#homeStable .hq-book{--bw:min(73vw,calc((100vh - 16px) * 1.6667));position:relative;width:var(--bw);justify-self:start;margin-left:2.1vw;aspect-ratio:5/3;background:center/100% 100% no-repeat;container-type:inline-size;color:var(--ink);font:1.08cqw/1.35 Georgia,'Times New Roman',serif}
+#homeStable .hq-book{--bw:min(73vw,calc((100vh - 16px) * 1.6667));position:relative;width:var(--bw);justify-self:start;margin-left:calc((100vw - 14px - 1.155 * var(--bw)) / 2);aspect-ratio:5/3;background:center/100% 100% no-repeat;container-type:inline-size;color:var(--ink);font:1.08cqw/1.35 Georgia,'Times New Roman',serif}
 #homeStable .hq-page{position:absolute;top:14.2%;height:66.2%;overflow:hidden}
 #homeStable .hq-left{left:10.2%;width:33.4%}
 #homeStable .hq-right{left:57.2%;width:33.4%}
@@ -143,7 +143,7 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .bt-stamp-urgent:hover:enabled,#homeStable .bt-stamp-urgent:focus-visible:enabled{background:var(--st-red)!important;color:#fff3cc!important}
 #homeStable .bt-stamp:focus-visible{outline:.2cqw solid #244B83;outline-offset:.15cqw}
 /* Physical tabs and ribbon bookmarks */
-#homeStable .hq-tabs{position:absolute;left:calc(100% + 2.1vw);top:11%;width:15.5cqw;display:flex;flex-direction:column;gap:.8cqw}
+#homeStable .hq-tabs{position:absolute;left:calc(100% + (100vw - 14px - 1.155 * var(--bw)) / 2);top:11%;width:15.5cqw;display:flex;flex-direction:column;gap:.8cqw}
 #homeStable button.hq-tab{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:.7cqw;padding:.35cqw 1.4cqw .35cqw .4cqw;font:1.55cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#f4d39b;background:linear-gradient(180deg,#7a1622,#4a0b13);border:.2cqw solid #ffbc19;border-radius:999px;box-shadow:0 .25cqw 0 #2a0608,0 .4cqw .9cqw #000a;text-shadow:.1cqw .1cqw 0 #3a060c}
 #homeStable .hq-tab-ico{display:grid;place-items:center;flex:none;width:2.3cqw;height:2.3cqw;border-radius:50%;background:#ffbc19;color:#4a0b13;font:1.3cqw/1 Georgia,'Segoe UI Symbol',serif;text-shadow:none}
 #homeStable button.hq-tab:hover,#homeStable button.hq-tab:focus-visible{filter:brightness(1.2);transform:translateY(-.1cqw)}
