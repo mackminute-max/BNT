@@ -1,3 +1,4 @@
+import {meterText} from '../meters.js';
 // Barn (Game Flow Bible v1.0 GF-002.02; Stable Facility Completion Specifications 1.0): Overview, Beasts and
 // Turnouts (Roster and Assembly bookmarks). Beasts and the assembled Turnout only; drivers live in the Bunk House,
 // chariots and weapons in the Workshop. The career keeps one Turnout: Assembly edits a draft of it and Save Turnout
@@ -33,7 +34,7 @@ function overview(c) {
   const notices = [];
   for (const x of rows) {
     if (x.injured) notices.push([`${x.name}: ${x.a.injury} injury.`, 'Review', `data-tw-goto="roster|beasts|beasts:${esc(x.id)}"`, 'cond']);
-    else if ((x.a.fatigue ?? 0) > 0) notices.push([`${x.name} is tired (fatigue ${Math.round(x.a.fatigue)}).`, 'Review', `data-tw-goto="roster|beasts|beasts:${esc(x.id)}"`, 'nav']);
+    else if ((x.a.fatigue ?? 0) > 0) notices.push([`${x.name} is tired (Endurance ${meterText(x.a.fatigue)}).`, 'Review', `data-tw-goto="roster|beasts|beasts:${esc(x.id)}"`, 'nav']);
   }
   if (t.exists && !t.complete) notices.push([`${t.name} is incomplete.`, 'Review', 'data-tw-goto="roster|turnouts||assembly"', 'urgent']);
   else if (t.exists && !t.ready.eligible) notices.push([`${t.name} cannot race: ${plainReasons(t.ready.reasons)}`, 'Review', 'data-tw-goto="roster|turnouts||roster"', 'urgent']);

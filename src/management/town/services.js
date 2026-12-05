@@ -1,3 +1,4 @@
+import {meterText} from '../meters.js';
 // Service District (Game Flow Bible v1.0 GF-004.04): Overview, Treatment (Drivers/Beasts), Repairs and
 // Specialists (Providers/Contracts). The services are the career's existing care and repair work
 // (service.apply): recipient first, each offering with its real cost, discount and effect. Work completes
@@ -11,11 +12,11 @@ export const SERVICE_TABS = Object.freeze([['overview', 'Overview'], ['treatment
 export const SERVICE_MARKS = Object.freeze({treatment: [['drivers', 'Drivers'], ['beasts', 'Beasts']], specialists: [['providers', 'Providers'], ['contracts', 'Contracts']]});
 const PROVIDER = {
   'driver-treatment': ['Injury Treatment', 'The District Healers', 'Treats a driver’s injury one step.'],
-  'driver-recovery': ['Rest and Recovery', 'The District Healers', 'Clears a driver’s fatigue.'],
+  'driver-recovery': ['Rest and Recovery', 'The District Healers', 'Restores 25 of a driver’s Nerve.'],
   'beast-treatment': ['Veterinary Treatment', 'The Beast Physicians', 'Treats a beast’s injury one step.'],
-  'beast-care': ['Beast Care', 'The Beast Physicians', 'Clears a beast’s fatigue.'],
+  'beast-care': ['Beast Care', 'The Beast Physicians', 'Restores 25 of a beast’s Endurance.'],
   'chariot-repair': ['Repairs', 'The District Wrights', 'Restores lost integrity.'],
-  'chariot-refurbishment': ['Refurbishment', 'The District Wrights', 'Removes accumulated wear.'],
+  'chariot-refurbishment': ['Refurbishment', 'The District Wrights', 'Restores 25 Wear.'],
 };
 const FLAVOR = 'Healers, herbalists and wrights keep their doors open to any Stable that can pay.';
 const why = r => /no effect/i.test(r) ? 'Nothing to treat.' : r;
@@ -29,7 +30,7 @@ export function recipients(c, kind) {
     const offers = services.flatMap(sv => sv === 'chariot-repair'
       ? (dmg > 0 ? [...(dmg >= 2 ? [[sv, Math.round(dmg / 2), 'Partial repair']] : []), [sv, Math.ceil(dmg), 'Full repair']] : [[sv, 0, 'Full repair']])
       : [[sv, null, PROVIDER[sv][0]]]).map(([sv, amount, label]) => { const q = c.quote('service.apply', {assetId: a.id, service: sv, amount: sv === 'chariot-repair' ? Math.max(amount, 1) : null}); return {service: sv, amount, label, provider: PROVIDER[sv][1], text: PROVIDER[sv][2], quote: q, cost: q.p ? -q.p.quote.delta : null, reason: sv === 'chariot-repair' && !dmg ? 'Nothing to repair.' : why(q.reason)}; });
-    const needs = kind === 'chariots' ? (dmg > 0 ? 1 : 0) + ((a.wear ?? 0) > 0 ? 1 : 0) : severity(a) * 2 + ((a.fatigue ?? 0) > 0 ? 1 : 0);
+    const needs = kind === 'chariots' ? (dmg > 0 ? 1 : 0) + ((a.wear ?? 0) > 0 ? 1 : 0) : severity(a) * 2 + ((kind === 'drivers' ? a.strain : a.fatigue) > 0 ? 1 : 0);
     return {id: a.id, a, name: id.name, ident: id, kind, needs, offers, assigned: team.includes(a.id), status: kind === 'chariots' ? (a.status ?? 'Functional') : a.injury ?? 'Healthy', sub: kind === 'drivers' ? id.ancestry : kind === 'beasts' ? (id.cosmeticSpecies ?? 'Draft beast') : 'Chariot'};
   });
 }
@@ -58,8 +59,8 @@ export function servicesPage(c) {
 function recipient(c, x) {
   const a = x.a, pk = x.kind === 'drivers' ? 'driver' : x.kind === 'beasts' ? 'beast' : 'chariot';
   const cond = x.kind === 'chariots'
-    ? kv('Integrity', `${Math.round(a.integrity ?? 100)} / 100`) + kv('Wear', String(Math.round(a.wear ?? 0))) + kv('Condition', `${Math.round(a.condition ?? 100)} / 100`) + kv('Status', esc(a.status ?? 'Functional'))
-    : kv('Injury', a.injury === 'Healthy' ? 'Healthy' : `<span class="hq-neg">${esc(a.injury)}</span>`) + kv('Fatigue', String(Math.round(a.fatigue ?? 0))) + kv('Condition', `${Math.round(a.condition ?? 100)} / 100`);
+    ? kv('Integrity', `${Math.round(a.integrity ?? 100)} / 100`) + kv('Wear', meterText(a.wear)) + kv('Condition', `${Math.round(a.condition ?? 100)} / 100`) + kv('Status', esc(a.status ?? 'Functional'))
+    : kv('Injury', a.injury === 'Healthy' ? 'Healthy' : `<span class="hq-neg">${esc(a.injury)}</span>`) + (x.kind === 'drivers' ? kv('Nerve', meterText(a.strain)) : kv('Endurance', meterText(a.fatigue))) + kv('Condition', `${Math.round(a.condition ?? 100)} / 100`);
   const offer = o => `<div class="hq-slot"><span class="hq-slot-h">${esc(o.label)}</span><b>${esc(o.provider)}</b><p>${esc(o.text)}</p>${o.cost != null && !o.reason ? kv('Cost', gold(o.cost)) : ''}${(o.quote.p?.lines ?? []).filter(l => /→|discount/i.test(l)).map(l => `<p class="hq-muted">${esc(l)}</p>`).join('')}${o.reason ? `<p class="hq-reason">${esc(o.reason)}</p>` : ''}${stamp(x.kind === 'chariots' ? 'Arrange Repairs' : 'Arrange Treatment', o.reason ? 'off' : 'go', `data-tw-buy="${esc(x.id)}|${o.service}|${o.amount ?? ''}"`, !!o.reason)}</div>`;
   return `<h2 class="hq-title">${esc(x.name)}</h2><div class="tw-prof">${picture(c.s, x.id, pk, 'tw-art', x.name)}<div><p><b>${esc(x.sub)}</b></p>${cond}${x.assigned ? kv('Assignment', 'In your Turnout') : ''}</div></div>
     <div class="hq-scroll"><h3>Available services</h3>${x.offers.map(offer).join('')}<p class="hq-muted">Work completes as soon as you confirm it. Your own Staff and facilities make it cheaper.</p>

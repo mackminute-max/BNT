@@ -71,7 +71,7 @@ function drivers(c) {
   return {left, right, overlay: ov};
 }
 function driverProfile(c, x) {
-  const id = x.ident, needsCare = x.injured || (x.a.fatigue ?? 0) > 0;
+  const id = x.ident, needsCare = x.injured || (x.a.strain ?? 0) > 0 || (x.a.fatigue ?? 0) > 0;
   return `<h2 class="hq-title">${esc(x.name)}</h2><div class="tw-prof">${picture(c.s, x.id, 'driver', 'tw-art', x.name)}<div>
     <p><b>${esc(x.sub)}</b>${id.nationalOrigin ? ` · <span class="hq-muted">${esc(id.nationalOrigin)}</span>` : ''}</p>
     ${kv('Turnout', x.assigned ? esc(turnout(c).name) : 'Unassigned')}${kv('Employment', esc(contractNote(x)))}${kv('Salary', wage(x) ? gold(wage(x)) + ' per Cycle' : '—')}</div></div>

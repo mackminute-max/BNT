@@ -5,7 +5,8 @@ import {consequenceDefaults} from '../../sim/consequences.js';
 import {plus} from './contracts.js';
 import {previewRU3,quoteEconomy} from '../economy/reducers.js';
 import {freeze} from '../assets.js';
-export const RECOVERY=freeze({version:1,driverFatigue:20,beastFatigue:20});
+// driverStrain: Nerve comes back with rest too (Mack 2026-12-05: Nerve drains in races and recovers like Endurance)
+export const RECOVERY=freeze({version:1,driverFatigue:20,beastFatigue:20,driverStrain:20});
 export const debtStatus=streak=>streak===0?'Current':streak===1?'Overdue':streak===2?'Delinquent':streak===3?'Critical':'Default';
 export const moraleMultiplier=status=>({Current:1,Overdue:1,Delinquent:.95,Critical:.9,Default:.85})[status];
 export function requirePreparation(s){if(s.championshipFoundation?.version>=2&&s.championshipFoundation.activeId!==null)throw Error('Stable management is read-only during an active or unsettled championship');if(s.cycles.phase!=='STABLE_PREPARATION'||s.career.status==='Failed')throw Error('Career is not in playable stable preparation');}
