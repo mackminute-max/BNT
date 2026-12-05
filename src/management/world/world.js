@@ -57,7 +57,7 @@ function nationsOverview(c) {
     <button type="button" class="wd-mapthumb" data-tw-go="vaern" aria-label="Return to the World map"><img src="${art('world-bg')}" alt=""></button>
     <div class="hq-brand">${p.emblem ? `<span class="hq-emblem">${emblemSvg(p.emblem, p.primary, p.secondary)}</span>` : ''}<b>${esc(s.career.name)}</b></div>
     ${kv('Home Region', esc(NATION_NAME[f.home] ?? '—'))}${kv('Current location', esc(NATION_NAME[f.current] ?? '—'))}
-    ${kv('Accessible nations', `${NATION_ORDER.filter(f.open).length} / 8`)}${kv('National titles', `${f.titles} / 7`)}${kv('Overall Renown', String(f.renown))}
+    ${kv('Accessible nations', `${NATION_ORDER.filter(f.open).length} / 8`)}${kv('National titles', `${f.titles} / 7`)}${kv('Renown earned', String(f.renown))}
     <div>${stamp('View Renown', 'nav', 'data-tw-hq="renown"')}${stamp('View Honors', 'nav', 'data-tw-goto="records|honors"')}</div>`;
   const rows = NATION_ORDER.map(id => `<button type="button" class="hq-item tw-item wd-reg" data-tw-tab="${id}"><span class="tw-li">${crest(id)}<span><b>${esc(NATION_NAME[id])}</b><br><small class="tw-sub">${esc(accessLine(s, id))}</small></span></span><small>${id === 'N5' ? '' : trophyMark(s, id)} ${f.total(id)} Renown</small></button>`);
   const right = `<h2 class="hq-title">National Register</h2><div class="hq-scroll hq-list">${rows.join('')}</div>
@@ -120,7 +120,7 @@ function continentalOverview(c) {
   const shelf = ORDINARY.map(id => `<button type="button" class="wd-cup ${f.won(id) ? 'wd-won' : ''}" data-tw-tab="championships" data-tw-pick="champ:${id}" title="${esc(profile(id).prestigeName ?? '')}" aria-label="${esc(SHORT[id])}: ${f.won(id) ? 'title won' : 'not won'}">${TROPHY[id]}</button>`).join('');
   const left = `<h2 class="hq-title">Continental Racing</h2><div class="wd-still" aria-hidden="true">&#127942;</div>
     <div class="wd-shelf">${shelf}</div>
-    ${kv('National titles', `${f.titles} / 7`)}${kv('Overall Renown', String(f.renown))}${kv('Home Region', esc(NATION_NAME[f.home]))}${kv('Current location', esc(NATION_NAME[f.current]))}${kv('Accessible nations', `${NATION_ORDER.filter(f.open).length} / 8`)}
+    ${kv('National titles', `${f.titles} / 7`)}${kv('Renown earned', String(f.renown))}${kv('Home Region', esc(NATION_NAME[f.home]))}${kv('Current location', esc(NATION_NAME[f.current]))}${kv('Accessible nations', `${NATION_ORDER.filter(f.open).length} / 8`)}
     ${sundaranSummary(f)}<div>${stamp('View Renown', 'nav', 'data-tw-hq="renown"')}${stamp('View Honors', 'nav', 'data-tw-goto="records|honors"')}</div>`;
   const local = !f.R || f.current === 'N5' ? null : championshipStatus(f.g, f.l, f.current);
   const posted = (s.e5?.board ?? []).filter(d => d.m6?.special).length;

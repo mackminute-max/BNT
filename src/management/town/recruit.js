@@ -12,7 +12,7 @@ export const STAFF_ROLES = Object.freeze({
   Mechanic: 'Makes chariot repair and refurbishment cheaper. Works with the Workshop.',
 });
 const TERMS = [['short', 'Short contract'], ['standard', 'Standard contract'], ['long', 'Long contract']];
-const FLAVOR = 'Behind every great racing establishment stand the people who make it work. Aspiring charioteers and seasoned professionals gather here to seek a place with a Stable. Good Beasts and a fine Chariot will only get you so far.';
+const FLAVOR = 'Behind every great racing establishment stand the people who make it work.';
 
 export function candidates(c, kind) {
   const {s, v} = c, cat = kind === 'drivers' ? 'driver' : 'specialist', regional = new Set(Object.keys(s.m6?.market?.regional?.offers ?? {}));
@@ -60,7 +60,7 @@ function profile(c, tab, x) {
     : `<h3>Qualifications</h3><p>${esc(STAFF_ROLES[x.role] ?? 'Supports the Stable’s work.')}</p><p class="hq-muted">Staff draw a salary every Cycle whether or not there is work for them, and need a staff room in the Bunk House.</p>
        <h3>Existing coverage</h3>${(cov => cov.length ? cov.map(p => kv(recruitIdentity(p, c.pres, s).name, gold(wageOf(c, p)) + '/Cycle')).join('') : '<p class="hq-muted">Your Stable does not currently employ a Staff member in this role.</p>')(employed(c, 'specialists').filter(p => p.role === x.role))}`;
   const terms = `<h3>Employment terms</h3><label class="hq-select"><span>Contract</span><select data-tw-term="${esc(x.id)}">${TERMS.map(([k, n]) => `<option value="${k}" ${k === x.term ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    ${kv('Signing fee', gold(x.fee))}${x.wage != null ? kv('Salary', gold(x.wage) + ' per Cycle') : ''}${x.cycles != null ? kv('Length', `${x.cycles} Cycles`) : ''}
+    ${kv('Signing fee', gold(x.fee))}${x.wage != null ? kv('Salary', gold(x.wage) + ' per Cycle') : ''}${x.cycles != null ? kv('Length', `${x.cycles} Cycle${x.cycles === 1 ? "" : "s"}`) : ''}
     ${x.reason ? `<p class="hq-reason">${esc(x.reason)}</p>` : ''}${stamp(tab === 'drivers' ? 'Recruit Driver' : 'Recruit Staff', x.reason ? 'off' : 'go', `data-tw-buy="${esc(x.id)}"`, !!x.reason)}${tab === 'drivers' ? stamp('Review Candidate', 'nav', 'data-tw-ov="review"') : stamp('Review Qualifications', 'nav', 'data-tw-ov="review"')}`;
   return `${head}<div class="hq-scroll">${body}${terms}</div>`;
 }

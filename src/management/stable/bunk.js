@@ -19,7 +19,7 @@ export function bunkPage(c) {
   if (t === 'staff') return staff(c);
   return overview(c);
 }
-const contractNote = x => !x.contract ? 'No contract' : x.contract.lifecycle === 'active' ? `${x.contract.cyclesRemaining} Cycles left` : x.contract.lifecycle === 'expired-pending-decision' ? 'Contract expired: decision needed' : x.contract.lifecycle;
+const contractNote = x => !x.contract ? 'No contract' : x.contract.lifecycle === 'active' ? `${x.contract.cyclesRemaining} Cycle${x.contract.cyclesRemaining === 1 ? '' : 's'} left` : x.contract.lifecycle === 'expired-pending-decision' ? 'Contract expired: decision needed' : x.contract.lifecycle;
 
 // ------------------------------------------------------------------------------------ Overview (GF-002.04.01)
 function overview(c) {

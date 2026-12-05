@@ -154,7 +154,7 @@ export function createHeadquarters({port, run, navigate, render}) {
   }
   function treeHtml(s) {
     const m = s.m6.mastery, d = ui.draft ?? m.owned, rv = review(m, d), ro = !between(s), changed = JSON.stringify(Object.entries(d).sort()) !== JSON.stringify(Object.entries(m.owned).sort());
-    const node = t => { const st = nodeState(m, d, t), have = d[t.id] ?? 0; return `<button type="button" class="mt-node mt-${st} ${have ? 'mt-has' : ''} ${ui.node === t.id ? 'mt-sel' : ''}" data-mt-node="${t.id}" aria-label="${esc(t.name)}: ${st}, rank ${have} of ${t.ranks}"><span class="mt-glyph" aria-hidden="true">${t.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2)}</span><span class="mt-rank">${have}/${t.ranks}</span><span class="mt-name">${esc(t.name)}</span></button>`; };
+    const node = t => { const st = nodeState(m, d, t), have = d[t.id] ?? 0; return `<button type="button" class="mt-node mt-b-${t.branch} mt-${st} ${have ? 'mt-has' : ''} ${ui.node === t.id ? 'mt-sel' : ''}" data-mt-node="${t.id}" aria-label="${esc(t.name)}: ${st}, rank ${have} of ${t.ranks}"><span class="mt-glyph" aria-hidden="true">${t.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2)}</span><span class="mt-rank">${have}/${t.ranks}</span><span class="mt-name">${esc(t.name)}</span></button>`; };
     const col = (b, tiers) => `<div class="mt-cell">${TALENTS.filter(t => t.branch === b && tiers.includes(t.tier)).map(node).join('')}</div>`;
     const sel = TALENT_BY_ID[ui.node] ?? null;
     let detail = '<p class="hq-muted">Select a talent to see what it does.</p>';
@@ -202,7 +202,7 @@ export function createHeadquarters({port, run, navigate, render}) {
   const access = (s, id) => { if (!isNational(id)) return 'Continental'; const r = s.m6.renown, n = id.slice(6); if (!accessible(r.regions, n)) return 'Region locked'; return championshipStatus(r.regions, r.ledger, n).ok ? 'Championship open' : 'Access open'; };
   function renownOverview(s) {
     const r = s.m6.renown, l = r.ledger, rs = renownSlots(s);
-    const left = page('Renown', `<div class="hq-pair">${kv('Overall Renown', overall(l))}${kv('Reputation to spend', wallet(l))}</div>
+    const left = page('Renown', `<div class="hq-pair">${kv('Renown earned', overall(l))}${kv('Reputation to spend', wallet(l))}</div>
       <h3>Continental Associations</h3>${NEUTRAL_IDS.map(id => `<button type="button" class="hq-item" data-hq-open="renown:Factions" data-hq-sel="faction:${id}"><span>${esc(factionName(id))}</span><small>${factionTotal(l, id)} · ${esc(standing(factionTotal(l, id)))}</small></button>`).join('')}
       <h3>Renown Goals</h3>${rs.map((g, i) => g ? `<div class="hq-row"><span><b>${esc(g.name)}</b> ${g.have}/${g.need}<br><small>${esc(g.status)}</small></span></div>` : `<div class="hq-row hq-muted">Renown Goal ${['I', 'II', 'III'][i]}: empty</div>`).join('')}${stamp('View Goals', 'nav', 'data-hq-open="renown:Goals"')}`, 'hq-scroll');
     const right = page('National Associations', FACTION_IDS.filter(isNational).map(id => `<button type="button" class="hq-item" data-hq-open="renown:Factions" data-hq-sel="faction:${id}"><span><b>${esc(factionName(id))}</b><br><small>${esc(NATION_NAME[id.slice(6)])}</small></span><small>Total ${factionTotal(l, id)} · race ${raceEarned(l, id)}<br>${esc(access(s, id))}</small></button>`).join(''), 'hq-scroll');
@@ -362,13 +362,13 @@ export function createHeadquarters({port, run, navigate, render}) {
     q('[data-mt-reset]', async () => { if (await confirmAction('Reset the build? Every talent is refunded into this draft. Nothing changes until you confirm the build.')) { ui.draft = {}; render(); } });
     q('[data-mt-discard]', () => { ui.draft = null; render(); });
     q('[data-mt-close]', async () => { if (ui.draft && JSON.stringify(ui.draft) !== JSON.stringify(m.owned) && !await confirmAction('Leave the tree? Unconfirmed changes are discarded.')) return; ui.tree = false; ui.draft = null; ui.overlay = null; render(); });
-    q('[data-mt-commit]', async () => { const owned = ui.draft, rv = review(m, owned); if (!await confirmAction(`Confirm this Mastery build?\nIt uses ${rv.cost} of your ${rv.pool} MP; ${rv.remaining} stay available.${rv.grants.length ? '\nOne-time rewards are paid now.' : ''}`)) return; ui.draft = null; e5('m6.masteryCommit', {owned}, 'Mastery build confirmed.'); });
+    q('[data-mt-commit]', async () => { const owned = ui.draft, rv = review(m, owned); ui.draft = null; e5('m6.masteryCommit', {owned}, 'Mastery build confirmed.'); });
     q('[data-mt-preset]', el => { ui.preset = el.dataset.mtPreset; render(); });
     const typed = () => (root.querySelector('#mt-preset-name')?.value ?? '').trim().slice(0, 30);
     q('[data-mt-save]', () => { const name = typed(); if (name) e5('m6.masteryPresetSave', {name, owned: structuredClone(ui.draft ?? m.owned)}, 'Preset saved.'); ui.preset = name; });
     q('[data-mt-rename]', () => { const name = typed(); if (name && name !== ui.preset) { const old = ui.preset; ui.preset = name; e5('m6.masteryPresetRename', {name: old, newName: name}, 'Preset renamed.'); } });
     q('[data-mt-delete]', async () => { if (await confirmAction(`Delete the preset “${ui.preset}”? Your active build is not changed.`)) { const name = ui.preset; ui.preset = null; e5('m6.masteryPresetDelete', {name}, 'Preset deleted.'); } });
-    q('[data-mt-load]', async () => { const p = m.presets.find(x => x.name === ui.preset), rv = review(m, p.build); if (await confirmAction(`Load “${p.name}” as your active build?\nIt uses ${rv.cost} of your ${rv.pool} MP.`)) { ui.overlay = null; ui.draft = null; e5('m6.masteryCommit', {owned: structuredClone(p.build)}, 'Preset loaded.'); } });
+    q('[data-mt-load]', async () => { const p = m.presets.find(x => x.name === ui.preset), rv = review(m, p.build); { ui.overlay = null; ui.draft = null; e5('m6.masteryCommit', {owned: structuredClone(p.build)}, 'Preset loaded.'); } });
     q('[data-mt-exchange]', async el => { const e = EXCHANGE.find(x => x.id === el.dataset.mtExchange); if (await confirmAction(`Exchange ${e.cost} spare Mastery Points for ${e.name}?\n${e.text}\nThis cannot be undone.`)) e5('m6.masteryExchange', {itemId: e.id}, 'Exchange complete.'); });
   }
   return {html, bind, open, get tab() { return ui.tab; }, get tree() { return ui.tree && ui.tab === 'mastery'; }};

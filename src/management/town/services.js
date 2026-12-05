@@ -17,7 +17,7 @@ const PROVIDER = {
   'chariot-repair': ['Repairs', 'The District Wrights', 'Restores lost integrity.'],
   'chariot-refurbishment': ['Refurbishment', 'The District Wrights', 'Removes accumulated wear.'],
 };
-const FLAVOR = 'Healers, herbalists and wrights keep their doors open to any Stable that can pay. When your own people are stretched or the damage is beyond them, the Service District can put a driver, a beast or a chariot right.';
+const FLAVOR = 'Healers, herbalists and wrights keep their doors open to any Stable that can pay.';
 const why = r => /no effect/i.test(r) ? 'Nothing to treat.' : r;
 
 const severity = a => ({Healthy: 0, Minor: 1, Major: 2, Critical: 3}[a.injury] ?? 0);
@@ -50,7 +50,7 @@ export function servicesPage(c) {
   const noun = {drivers: 'Drivers', beasts: 'Beasts', chariots: 'Chariots'}[kind];
   const left = `<h2 class="hq-title">${tab === 'repairs' ? 'Repairs' : 'Treatment'} · ${noun}</h2>${kv('Available Gold', gold(s.career.treasury))}${kv('Need attention', `${attention} of ${all.length}`)}${fl}
     ${list(lines, all.length ? 'No matching ' + noun.toLowerCase() + '.' : `No ${noun.toLowerCase()} in your Stable.`)}
-    <div>${stamp(kind === 'chariots' ? 'View Workshop' : kind === 'beasts' ? 'View Barn' : 'View Roster', 'nav', `data-tw-go="${kind === 'chariots' ? 'workshop' : kind === 'beasts' ? 'roster' : 'facilities'}"`)}${stamp('View Maintenance', 'nav', 'data-tw-hq="daytoday"')}</div>`;
+    <div class="tw-foot">${stamp(kind === 'chariots' ? 'View Workshop' : kind === 'beasts' ? 'View Barn' : 'View Roster', 'nav', `data-tw-go="${kind === 'chariots' ? 'workshop' : kind === 'beasts' ? 'roster' : 'facilities'}"`)}${stamp('View Maintenance', 'nav', 'data-tw-hq="daytoday"')}</div>`;
   const right = sel ? recipient(c, sel) : `<h2 class="hq-title">${tab === 'repairs' ? 'Repairs' : 'Treatment'}</h2>${empty(all.length ? 'Nothing selected.' : `No ${noun.toLowerCase()} to look after.`)}`;
   return {left, right, marks: SERVICE_MARKS[tab] ?? null, mark: tab === 'treatment' ? kind : null};
 }

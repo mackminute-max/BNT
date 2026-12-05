@@ -11,7 +11,7 @@ export function contextQuote(s,type,payload,id,presentation=null){
  if(['asset.sell','personnel.terminate','contract.release'].includes(type)){const t=activeTeam(s,presentation),key=payload.assetId??payload.personId;if([t.driverId,...t.beastIds,t.chariotId].includes(key))throw Error('Deactivate this asset in Roster & Barn before removing it.');}
  if(['contract.renew','emergency.request'].includes(type)){const next=structuredClone(s),preview=reduceCycle(next,type,payload);contract=next.management.registries.contracts[preview.details.contractId];}
  const lines=[q.delta>0?`Receive ${q.delta} Gold`:`Cost: ${q.cost??Math.max(0,-q.delta)} Gold`,...(q.xpCost?[`Cost: ${q.xpCost} XP`]:[])];
- if(contract){lines.push(`Employment: ${contract.wage} Gold per championship cycle; ${contract.cyclesRemaining} cycles remaining`);if(type==='market.acquire')lines.push(`Signing surcharge: ${q.details.signingSurcharge} Gold (included); early termination: ${TERMS[payload.term].termination} base wage(s)`);}
+ if(contract){lines.push(`Employment: ${contract.wage} Gold per championship cycle; ${contract.cyclesRemaining} cycle${contract.cyclesRemaining === 1 ? '' : 's'} remaining`);if(type==='market.acquire')lines.push(`Signing surcharge: ${q.details.signingSurcharge} Gold (included); early termination: ${TERMS[payload.term].termination} base wage(s)`);}
 
  const details=q.details??{};if(details.field||details.attribute)lines.push(`${details.field??details.attribute}: ${details.before} → ${details.after}`);
  if(details.discountPercent!==undefined)lines.push(`Staff/facility discount: ${details.discountPercent}%`);
