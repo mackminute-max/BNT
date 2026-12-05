@@ -85,3 +85,12 @@ export function practiceShape(terrain='dirt'){
  const ps=closeUp([S(110),L(180,34),S(110),L(180,34)]).map(({free,...p})=>({...p,terrain:terrain||'dirt'}));
  return {kind:'Practice',name:'Practice Track',closed:true,scale:1,startS:55,pieces:ps};
 }
+
+// Management picks one of the short circuits for a Series race by a stable seed (the same race always
+// gets the same road). Returns the id, name and note for the race header and the course list.
+export function pickShortTrack(seed){let h=2166136261;for(const c of String(seed))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;const t=SHORT_TRACKS[h%SHORT_TRACKS.length];return {id:t.id,name:t.name,desc:t.desc};}
+// The Series track pool is the 15 original ovals and circuits (3 ovals + 12 circuits, the event's own course)
+// plus these 15 short circuits, so each race has an even chance of either (Mack 2026-12-04).
+// Returns the short circuit, or null when the draw lands on the event's own original course.
+export const ORIGINAL_POOL=15;
+export function pickSeriesTrack(seed){let h=2166136261;for(const c of String(seed))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;const k=h%(ORIGINAL_POOL+SHORT_TRACKS.length);if(k>=SHORT_TRACKS.length)return null;const t=SHORT_TRACKS[k];return {id:t.id,name:t.name,desc:t.desc};}

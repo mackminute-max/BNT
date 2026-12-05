@@ -1,6 +1,6 @@
 // Faction Goals (handoff 04). Pure engine over the generated catalog.
 //  - Three offers per faction, refreshed once per completed Series (deterministic, no travel rerolls).
-//  - At most three Goals active, one per faction. Accept and drop only between Series; dropping is free.
+//  - At most three Goals active; several may come from one faction (owner amendment). Accept and drop only between Series; dropping is free.
 //  - National Goals progress only in their own region (counters are kept while away); neutral Goals anywhere.
 //  - Only events after acceptance count. Each event is applied once (monotonic event sequence).
 //  - A completed Goal returns its reward bundle once; the caller settles it with the ledger.
@@ -48,7 +48,8 @@ export function acceptCheck(g, id, ctx) {
   if (ctx.inChampionship) return {ok: false, reason: 'Accept Goals between Series.'};
   if (!(g.offers[d.faction] ?? []).includes(id)) return {ok: false, reason: 'This Goal is not on offer.'};
   if (g.active.length >= ACTIVE_LIMIT) return {ok: false, reason: 'You already have three active Goals.'};
-  if (g.active.some(a => a.faction === d.faction)) return {ok: false, reason: 'One Goal per faction at a time.'};
+  // Owner amendment (HQ completion spec 1.0): several active Goals may come from the same faction.
+  if (g.active.some(a => a.id === id)) return {ok: false, reason: 'This Goal is already active.'};
   const reg = regionOf(d.faction);
   if (reg && ctx.region !== reg) return {ok: false, reason: 'Accept this Goal in its own region.'};
   if (factionTotal(ctx.renown, d.faction) < TIERS[d.tier].need) return {ok: false, reason: `Needs ${TIERS[d.tier].need} Renown with this faction.`};
@@ -115,7 +116,7 @@ function complete(g, a) {
 export function validateGoals(g) {
   const keys = o => Object.keys(o).sort().join();
   if (!g || keys(g) !== 'active,done,doneIds,offerCycle,offers,version' || g.version !== 1 || !int(g.done) || !Number.isSafeInteger(g.offerCycle)) throw Error('Unsupported Goal state');
-  if (g.active.length > ACTIVE_LIMIT || new Set(g.active.map(a => a.faction)).size !== g.active.length) throw Error('Too many active Goals');
+  if (g.active.length > ACTIVE_LIMIT || new Set(g.active.map(a => a.id)).size !== g.active.length) throw Error('Too many active Goals');
   for (const a of g.active) { if (!GOALS[a.id] || !enabled(GOALS[a.id]) || GOALS[a.id].faction !== a.faction || !int(a.count)) throw Error('Invalid active Goal'); }
   for (const [f, ids] of Object.entries(g.offers)) if (ids.length > OFFERS_PER_FACTION || ids.some(id => !GOALS[id] || GOALS[id].faction !== f)) throw Error('Invalid Goal offers');
   return g;

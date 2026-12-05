@@ -111,16 +111,6 @@ export function goalAccept(s, {goalId}) {
   return {goalId};
 }
 export function goalDrop(s, {goalId}) { between(s); drop(s.m6.renown.goals, goalId); return {goalId}; }
-// TEMPORARY (Step 1 internal testing; remove in Step 2): grant Renown, Reputation or Mastery Points.
-export function devGrant(s, {kind}) {
-  const l = s.m6.renown.ledger;
-  if (kind === 'renown') for (const f of FACTION_IDS) settleGoal(l, {seq: l.through.goal + 1, faction: f, renown: 100, bonus: 0, text: 'Dev grant'});
-  else if (kind === 'rep') settleBonus(l, {seq: l.through.bonus + 1, amount: 200, text: 'Dev grant'});
-  else if (kind === 'mp') s.m6.mastery.earned += 20;
-  else throw Error('Unknown grant');
-  sync(s);
-  return {kind};
-}
 export const renownWallet = s => ledgerWallet(s.m6.renown.ledger);
 export const spendReputation = (s, amount) => { const l = s.m6.renown.ledger; if (amount > ledgerWallet(l)) throw Error(`Needs ${amount} Reputation; you have ${ledgerWallet(l)}`); l.spent += amount; };
 export {FACTION_IDS};

@@ -27,15 +27,16 @@ test('Offers: three per faction, deterministic, tier-gated, no travel reroll',()
  const many=new Set();for(let c=0;c<40;c++)for(const id of offersFor('c1',c,r,'house-N4'))many.add(GOALS[id].tier);
  assert.ok(many.has('A')&&many.has('E'));
 });
-test('Accept: one per faction, three at most, between Series, national only in its own region',()=>{
+test('Accept: several from one faction, three at most, between Series, national only in its own region',()=>{
  const r=initialRenown(),g=initialGoals();refreshOffers(g,'c1',0,r,F);
  const id4=g.offers['house-N4'][0];
  assert.match(acceptCheck(g,id4,ctx(r,{region:'N1'})).reason,/own region/);
  assert.match(acceptCheck(g,id4,ctx(r,{inChampionship:true})).reason,/between/);
  accept(g,id4,ctx(r));
+ accept(g,g.offers['house-N4'][0],ctx(r));                       // a second Goal from the same faction is allowed
+ assert.equal(g.active.filter(a=>a.faction==='house-N4').length,2);validateGoals(g);
  const n=GOALS[g.offers['authority'][0]];accept(g,n.id,ctx(r,{region:'N1'}));
- accept(g,g.offers['house-N1'][0],ctx(r,{region:'N1'}));
- assert.match(acceptCheck(g,g.offers['house-N4'][0],ctx(r)).reason,/three active|One Goal/);
+ assert.match(acceptCheck(g,g.offers['house-N1'][0],ctx(r,{region:'N1'})).reason,/three active/);
  drop(g,id4);assert.equal(g.active.length,2);validateGoals(g);
 });
 test('Win 2 Combat races: counts only after acceptance, once per event, and completes once with its bundle',()=>{

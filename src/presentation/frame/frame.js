@@ -9,10 +9,11 @@ import {icon} from './art.js';
 const GROUPS = {
   overview: [['Overview', /stable progress/i, '.m3ui-identity,.hs-stats'], ['Legacy', /legacy/i, '#m4-legacy'], ['Career Highlights', /accomplishment|highlight/i], ['Active Quests', /^active quests$/i]],
   roster: [['Turnout', /active racing unit|turnout/i], ['Owned Roster', /owned roster|roster/i], ['Drivers', /^drivers$/i], ['Draft Team', /draft team/i], ['Chariots', /^chariots/i]],
-  gambling: [['Race Book', /race book|spectator/i], ['Bones', /^bones$/i], ['Beast Pit', /beast pit/i]],
+  // gambling: the Den ledger has its own tabs (src/management/den/den.js).
   workshop: [['Facilities', /facilit/i], ['Workshop', /workshop|engineering|training/i], ['Upgrades', /builders/i]],
   // Schema 8 Market and Staff tag each section (data-bt-tab); older saves fall to the first tab.
   markets: [['Beasts', /^beasts$/i], ['Chariots', /^chariots$/i], ['Equipment', /^equipment$/i], ['Regional Market', /regional/i], ['Sell', /sell/i], ['Upgrades', /connections/i]],
+  recruitment: [['Hire Drivers', /hire drivers/i], ['Hire Specialists', /hire specialists/i]],
   facilities: [['Your Staff', /staff & contracts|contract/i], ['Hire Drivers', /hire drivers/i], ['Hire Specialists', /hire specialists/i], ['Training', /^training/i], ['Upgrades', /staff network/i]],
   services: [['Recovery & Services', /recovery|service/i], ['Work Review', /work review/i], ['Driver Care', /driver care/i], ['Beast Care', /beast care/i], ['Chariot Repair', /chariot repair/i]],
   championships: [['Active Series', /active|standings|schedule|next race|current|reward|endowment/i], ['Available Series', /your turnout|national championships|series|events|details|registration|loadout/i], ['Last Event', /last event|result/i]],
@@ -82,7 +83,8 @@ export function installFrame() {
       for (const el of content.querySelectorAll('.a1-card[data-bt-off]')) el.removeAttribute('data-bt-off');
       const market = page === 'markets' && content.querySelector('#m4-ordinary-market');
       const cards = market ? [...market.querySelectorAll('.a1-card')] : [];
-      const groups = content.hidden ? [] : market
+      // The Step 2 ledgers (Headquarters, Den, Town) carry their own tabs; never split them into section tabs.
+      const groups = content.hidden || content.querySelector(':scope > section.hq') ? [] : market
         ? CARD_KINDS.map(name => ({name, items: cards.filter(c => cardKind(c) === name)})).filter(g => g.items.length)
         : grouping(page, children);
       if (!bar) {

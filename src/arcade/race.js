@@ -1449,7 +1449,7 @@ function makeRacer(o) {
   if (pers) r.aggro = clamp(0.55 + r.pers.ag * 0.4, 0.1, 1);
   // Nerve: how much stress and damage get to the driver
   r.nerve = clamp(o.nerve ?? 50, 0, 100); r.stress = 0; r.strain = 0;
-  r.strat = null; r.stratNext = null; r.stratAt = 0; r.stratCd = 0; r.coachT = rand(4, 9); r.mods = strategyMods(null);
+  r.mast = o.mast || null; r.strat = null; r.stratNext = null; r.stratAt = 0; r.stratCd = 0; r.coachT = rand(4, 9); r.mods = withMast(r, strategyMods(null));
   r.lance = 0; r.lanceHit = false;
   r.item = ITEMS[o.item] ? o.item : null; r.itemUsed = false; r.stimT = 0; r.weapon = WEAPONS[o.weapon] ? o.weapon : 'mace'; r.javs = ammoOf(r.weapon); r.javAim = 0;
   r.st = { hits: 0, dealt: 0, taken: 0, passes: 0, top: 0, abilities: 0, by: {} };
@@ -1776,8 +1776,16 @@ function stepStrategy(r, dt) {
   // the player's highlighted setting is called after a moment without presses (and once any lock ends)
   if (r.stratHi !== undefined) { r.stratHiT -= dt; if (r.stratHiT <= 0 && r.stratCd <= 0) { if (r.stratHi !== (r.stratNext ?? r.strat)) callStrategy(r, r.stratHi); r.stratHi = undefined; } }
   if (r.stratNext !== null) { r.stratAt -= dt; if (r.stratAt <= 0) { r.strat = r.stratNext || null; r.stratNext = null; onStrategy(r); } }
-  r.mods = strategyMods(r.strat, { drafting: r.draft > 0.4 });
+  r.mods = withMast(r, strategyMods(r.strat, { drafting: r.draft > 0.4 }));
 }
+// Mastery (management's race modifiers) multiplies on top of the Strategy's modifiers
+function withMast(r, m) {
+  const k = r.mast;
+  if (!k) return m;
+  const se = 1 + (k.stratEffect || 0), late = k.lateLap && lastLapOf(r) ? 1 + k.lateLap : 1;
+  return { ...m, dealt: m.dealt * k.dealt * (m.dealt > 1 ? se : 1), taken: m.taken * k.taken * (m.taken < 1 ? 1 / se : 1), wear: m.wear * k.wear, strain: m.strain * k.strain, drain: m.drain * k.drain, top: m.top * late };
+}
+const lastLapOf = (r) => totalLaps > 1 && r.lap >= totalLaps - 1;
 // rival coaches call Strategies by situation, leaning on the driver's temperament
 function coachPick(r) {
   const p = r.pers, hp = Math.min(r.hp.chariot, r.hp.driver, beastHp(r)), st = standings().filter((o) => !o.wrecked), place = st.indexOf(r);
@@ -3294,6 +3302,8 @@ function openIntro() {
   $('intro').classList.remove('hidden');
 }
 function startRace() {
+  // A gamepad press is not a browser gesture, so the audio context can stay locked until the first click or key press anywhere on the page (the desktop app lifts this rule).
+  Sound.init(); setTimeout(() => { if (Sound.ctx?.state === 'suspended') toast('Sound is locked by the browser: click or press any key once to switch it on'); }, 700);
   $('intro').classList.add('hidden'); $('results').classList.add('hidden'); $('pause').classList.add('hidden'); $('hud').classList.remove('hidden');
   setupRace();
   state = 'countdown'; countdown = 3.999; lastBeep = 4;

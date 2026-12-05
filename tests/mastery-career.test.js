@@ -5,26 +5,21 @@ import {validateM6} from '../src/career/m6/schema.js';
 import {createM6,transactM6} from '../src/career/m6/current.js';
 import {makeE5Command} from '../src/career/championships/e5/contracts.js';
 import {initialMastery} from '../src/career/mastery/build.js';
-import {seedMastery,loadProfile,saveProfile,legacyFreeze,masteryEffects,masteryCommit,MASTERY_KEY} from '../src/career/mastery/career.js';
+import {legacyFreeze,masteryEffects,masteryCommit} from '../src/career/mastery/career.js';
 import {grantCompletion,buyLegacy} from '../src/career/m4/progression.js';
 import {renownAfterSeries} from '../src/career/renown/career.js';
 
 const f=fixture('veteran','mastery-career');
 const owner={version:1,nationality:'N1',ancestry:'A01',sex:'female',startingNation:'N1'};
 const profile=earned=>({...initialMastery(),earned});
-const initial=(p=null)=>validateM6(createM6(f.store.state,owner,p));
+const initial=(p=null)=>{const s=createM6(f.store.state,owner);if(p)s.m6.mastery.earned=p.earned;return validateM6(s);};
 let n=0;const run=(s,type,payload)=>transactM6(s,makeE5Command(s,type,{...payload,confirmed:true},'mc'+(n++))).state;
 const commit=(s,owned)=>run(s,'m6.masteryCommit',{owned});
 
-test('A new career carries the profile Mastery; a bad profile starts fresh',()=>{
+test('Mastery is per career: every new career starts with an empty build',()=>{
  assert.deepEqual(initial().m6.mastery,initialMastery());
- assert.equal(initial(profile(30)).m6.mastery.earned,30);
- assert.deepEqual(seedMastery({...profile(5),spent:9}),initialMastery());
-});
-test('The profile store round-trips and ignores junk',()=>{
- const m=new Map(),st={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};
- assert.equal(loadProfile(st),null);saveProfile(profile(12),st);assert.equal(loadProfile(st).earned,12);
- m.set(MASTERY_KEY,'{oops');assert.equal(loadProfile(st),null);
+ globalThis.localStorage={getItem:()=>JSON.stringify({...profile(30)}),setItem(){}};
+ try{assert.deepEqual(initial().m6.mastery,initialMastery(),'no profile store is read');}finally{delete globalThis.localStorage;}
 });
 test('Committing a build pays one-time grants once and keeps the save valid',()=>{
  let s=initial(profile(30));const g=s.career.treasury;
@@ -55,4 +50,14 @@ test('Renowned Patron adds a quarter of the base Series award',()=>{
  const s=initial();s.m6.mastery.owned={'renowned-patron':1};
  const m={id:'sum',sequence:1,nationId:'N1',type:'local',name:'T',placement:1,won:true,starts:5,raceWins:5,raceLosses:0,dnf:0,podiums:5,grossGold:0,netGold:0,reputation:0,withdrawal:null};
  renownAfterSeries(s,{id:'t'},m,{races:[]});assert.equal(s.m6.renown.ledger.base,20);assert.equal(s.m6.renown.ledger.bonus,5);
+});
+test('Presets save, rename and delete through career commands; the Exchange pays into this career',()=>{
+ let s=initial(profile(200));
+ s=run(s,'m6.masteryPresetSave',{name:'Patron A',owned:{'shrewd-negotiator':2}});
+ s=run(s,'m6.masteryPresetRename',{name:'Patron A',newName:'Trader'});
+ assert.deepEqual(s.m6.mastery.presets,[{name:'Trader',build:{'shrewd-negotiator':2}}]);
+ s=run(s,'m6.masteryPresetDelete',{name:'Trader'});assert.equal(s.m6.mastery.presets.length,0);
+ const busy=structuredClone(s);busy.championshipFoundation.activeId='x';
+ assert.throws(()=>run(busy,'m6.masteryPresetSave',{name:'X',owned:{}}));
+ validateM6(s);
 });

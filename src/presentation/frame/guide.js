@@ -177,11 +177,11 @@ export function guideHtml(key, tab) {
 <p>${esc(g.intro)}</p>
 ${g.steps?.length ? `<h3>How to use this page</h3><ol>${g.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
 ${order.length ? `<h3>Tabs on this page</h3><dl>${order.map(([n, t]) => `<div class="${n === tab ? 'bt-guide-here' : ''}"><dt>${esc(n)}${n === tab ? ' <span class="bt-guide-key">(you are here)</span>' : ''}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>` : ''}
-<h3>Small ? tips</h3><p>Hover over, tap or tab to any small <b>?</b> to see what a control does or what a term means.</p></div>`;
+<h3>Controller</h3><p>D-pad or left stick moves, A selects, B goes back, LB/RB switch tabs, LT/RT switch bookmarks, the right stick scrolls, Menu opens Options and View opens this guide.</p></div>`;
 }
 
 // context(): {page, tab, roots: [elements to decorate]} for what is on screen now.
-export function installGuide(doc = globalThis.document, context, {headings = false, extraTerms = [], corner = 'bottom'} = {}) {
+export function installGuide(doc = globalThis.document, context, {headings = false, extraTerms = [], corner = 'bottom', tips = true} = {}) {
   const terms = [...extraTerms, ...TERMS], skip = SKIP_BASE + (headings ? '' : ',h1,h2');
   if (!doc || doc.__btGuide) return;
   doc.__btGuide = true;
@@ -220,6 +220,7 @@ export function installGuide(doc = globalThis.document, context, {headings = fal
     if (has) { btn.dataset.label = PAGES[c.page].title + ' guide'; btn.setAttribute('aria-label', `Page guide: ${PAGES[c.page].title}`); }
     for (const root of c?.roots ?? []) {
       if (!root || !visibleEl(root)) continue;
+      if (!tips) continue;
       const seen = seenKeys(root);
       decorateControls(doc, root, seen);
       decorateTerms(doc, root, seen, terms, skip);

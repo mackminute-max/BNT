@@ -252,7 +252,7 @@ img.m3ui-portrait-img{width:96px;height:96px;object-fit:cover;border:2px solid v
 /* Phase 4c (Mack 2026-11-27): title and menu buttons share the management nav's
    chamfered crimson-and-gold button; layout unchanged. Hover lights them gold like
    the active nav button. */
-#m1-title-actions button,#bt-splash #bt-start{clip-path:polygon(0 10px,10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px))!important;border:3px solid var(--bt-gold)!important;background:linear-gradient(180deg,#9a1a28 0%,var(--bt-crimson) 55%,#5a0f19 100%)!important;color:var(--bt-white)!important;letter-spacing:.04em;box-shadow:inset 0 0 0 2px rgba(0,0,0,.35)}
+#m1-title-actions button,#bt-splash #bt-start{clip-path:none!important;border-radius:8px!important;border:3px solid #ffbc19!important;background:linear-gradient(180deg,#7a1622,#4a0b13)!important;color:#f4d39b!important;letter-spacing:.06em;box-shadow:0 4px 0 #2a0608,0 6px 14px #000a!important}
 #m1-title-actions button:focus-visible{outline:3px solid var(--bt-gold);outline-offset:3px}
 #m1-title-actions button:hover:enabled,#bt-splash #bt-start:hover{background:linear-gradient(180deg,#ffe08a 0%,var(--bt-gold) 60%,#b8862e 100%)!important;color:var(--bt-ink)!important;text-shadow:none}
 /* Clarity pass (Mack 2026-11-27): small "?" help tips. */
@@ -264,3 +264,69 @@ img.m3ui-portrait-img{width:96px;height:96px;object-fit:cover;border:2px solid v
 #m1-options[data-page=menu] nav[aria-label=Options]{display:flex;flex-direction:column;gap:10px;max-width:420px;margin:0 auto 12px}
 #m1-options[data-page=menu] nav [data-options=menu]{display:none}
 #m1-options[data-page=menu] #m1-options-body{text-align:center}
+
+/* New Career as an open ledger (Bible GF-007.03, Mack 2026-12-04): universal ledger, stamp buttons, no separate styling. */
+#m2-creation{background:radial-gradient(ellipse at 50% 40%,#3b2414,#150c07 75%);padding:6px 18px;gap:4px}
+#m2-creation>header{flex-direction:row;justify-content:center;align-items:baseline;gap:16px;padding:2px 0;border:0;background:none}
+#m2-creation>header h1{font-size:34px}
+#m2-creation>header .bt-sub{font-size:15px}
+#m2-creation .bt-steps button{min-width:120px;font-size:16px!important;padding:4px 10px;min-height:32px}
+#m2-body{flex:1 1 0;min-height:0;aspect-ratio:1536/1024;height:auto;max-height:100%;max-width:100%;width:auto;margin:0 auto;align-self:center;box-sizing:border-box;background:var(--bt-art-ledger) center/100% 100% no-repeat;padding:0;column-gap:0;gap:0;grid-template-columns:7.2% 33.6% 8% 33.6% 1fr;grid-template-rows:11% minmax(0,1fr) 14%;overflow:hidden;container-type:size}
+#m2-body>.bt-panel:nth-child(1){grid-column:2;grid-row:2}
+#m2-body>.bt-panel:nth-child(2){grid-column:4;grid-row:2}
+#m2-body>.bt-wide{grid-column:2/5;grid-row:2}
+#m2-creation #m2-body .bt-panel,#m2-creation #m2-body .bt-panel.bt-dark{background:none;border:0;outline:0;padding:0 .6cqw 0 0;color:#2b1a10;overflow:auto;scrollbar-width:thin;scrollbar-color:#a61924 transparent}
+#m2-creation #m2-body .bt-panel *{color:#2b1a10}
+#m2-creation #m2-body .bt-panel h2{font:2.6cqw/1.05 Bangers,Impact,sans-serif;letter-spacing:.1cqw;text-align:center;color:#7d0f1a;margin:.2em 0 .4em}
+#m2-creation #m2-body .bt-panel h3{font:1.9cqw/1.1 Bangers,Impact,sans-serif;color:#7d0f1a}
+#m2-creation #m2-body .bt-panel h2,#m2-creation #m2-body .bt-panel h3,#m2-creation #m2-body .bt-panel .bt-tile strong{color:#7d0f1a}
+#m2-creation #m2-body{font-size:1.15cqw}
+#m2-creation #m2-body .bt-panel p,#m2-creation #m2-body .bt-panel dt,#m2-creation #m2-body .bt-panel dd,#m2-creation #m2-body .bt-panel li,#m2-creation #m2-body .bt-panel label{font-size:1.15cqw;line-height:1.3}
+#m2-creation #m2-body .bt-tile{background:#fff3cc66!important;border:.15cqw solid #8a6a4a!important;box-shadow:none!important;border-radius:.4cqw;padding:.6cqw!important}
+#m2-creation #m2-body .bt-tile span,#m2-creation #m2-body .bt-tile strong{font-size:1.2cqw;color:#2b1a10}
+#m2-creation #m2-body .bt-tile[aria-pressed=true]{background:#e8c76a!important;border:.25cqw solid #7d0f1a!important}
+#m2-creation #m2-body .bt-panel input{background:#fff3cc;border:.1cqw solid #8a6a4a}
+#m2-creation #m2-body .bt-panel button:not(.bt-tile):not(.bt-swatch){font:1.3cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#244B83;background:#ffffff22;border:.2cqw solid currentColor;border-radius:.4cqw;box-shadow:none;text-shadow:none;min-height:0;padding:.3cqw .9cqw}
+#m2-creation #m2-body .bt-panel button:not(.bt-tile):not(.bt-swatch):hover{background:#244B83;color:#f6dc9c}
+#m2-creation #m2-body .m2-detail,#m2-creation #m2-body .m2-detail dl div,#m2-creation #m2-body .bt-panel.bt-dark .m2-detail,#m2-creation #m2-body .bt-panel.bt-dark .m2-detail dl div{background:#00000010;border-color:#8a6a4a}
+
+/* Race Day (Bible GF-006, Mack 2026-12-04): sporting programme on Racing Umber with crimson and gold banners and
+   parchment information panels, in place of the old dark panels. Same content and actions as before. */
+#hs-content.bt-raceday{background:radial-gradient(ellipse at 50% 0%,#3b2414,#1b0f08 70%);padding:64px 4vw 90px;color:#2b1a10;font:17px/1.45 Georgia,'Times New Roman',serif}
+#hs-content.bt-raceday .bt-shellbar,#hs-content.bt-raceday>h1{font:48px/1 Bangers,Impact,sans-serif;letter-spacing:.06em;color:#ffbc19;text-shadow:0 3px 0 #000}
+#hs-content.bt-raceday .hs-panel{background:linear-gradient(180deg,#f6e3b4,#e8cf98);border:4px solid #7a1622;outline:2px solid #ffbc19;outline-offset:-9px;border-radius:6px;padding:22px 28px;margin:0 0 18px;color:#2b1a10;box-shadow:0 6px 0 #0006}
+#hs-content.bt-raceday .hs-panel>h2{margin:-22px -28px 14px;padding:10px 28px 6px;background:linear-gradient(180deg,#a61924,#6e0e17);border-bottom:3px solid #ffbc19;border-radius:2px 2px 0 0;font:34px/1.1 Bangers,Impact,sans-serif;letter-spacing:.08em;color:#ffbc19;text-shadow:2px 2px 0 #3a060c}
+#hs-content.bt-raceday .hs-panel h3{font:26px/1.1 Bangers,Impact,sans-serif;letter-spacing:.06em;color:#7d0f1a;margin:.6em 0 .3em}
+#hs-content.bt-raceday .hs-panel p,#hs-content.bt-raceday .hs-panel li,#hs-content.bt-raceday .hs-panel td,#hs-content.bt-raceday .hs-panel th,#hs-content.bt-raceday .hs-panel span,#hs-content.bt-raceday .hs-panel label,#hs-content.bt-raceday .hs-panel dd,#hs-content.bt-raceday .hs-panel dt{color:#2b1a10}
+#hs-content.bt-raceday .hs-panel strong,#hs-content.bt-raceday .hs-panel b{color:#3a1208}
+#hs-content.bt-raceday .hs-panel th{font:20px Bangers,Impact,sans-serif;letter-spacing:.05em;color:#7d0f1a;text-align:left;border-bottom:2px solid #7a1622}
+#hs-content.bt-raceday .hs-panel td{border-bottom:1px dotted #8a6a4a}
+#hs-content.bt-raceday .hs-table{background:none}
+#hs-content.bt-raceday .hs-panel :is(.m3ui-event,.m3ui-card,article,.bt-card,.m4-reward,[data-reward-scope]>*){background:#fff3cc88;border:2px solid #8a6a4a;border-radius:5px;color:#2b1a10}
+#hs-content.bt-raceday .hs-panel :is(.m3ui-event,article,.m4-reward) *{color:#2b1a10}
+#hs-content.bt-raceday .hs-panel :is(h1,h2,h3,h4) a,#hs-content.bt-raceday .hs-panel h4{color:#7d0f1a}
+#hs-content.bt-raceday .hs-panel button{font:24px/1 Bangers,Impact,sans-serif;letter-spacing:.08em;color:#f4d39b;background:linear-gradient(180deg,#9a1a28,#5a0f19);border:3px solid #ffbc19;border-radius:6px;padding:8px 18px;box-shadow:0 3px 0 #2a0608;text-shadow:1px 1px 0 #000}
+#hs-content.bt-raceday .hs-panel button:hover:enabled{filter:brightness(1.15)}
+#hs-content.bt-raceday .hs-panel button:disabled{background:#6d5a48;color:#b8a78f;border-color:#8a7a68;box-shadow:none;cursor:not-allowed;text-shadow:none}
+#hs-content.bt-raceday #hs-career-continue,#hs-content.bt-raceday #hs-go-race,#hs-content.bt-raceday .hs-panel button.bt-primary{background:linear-gradient(180deg,#4f8a5d,#2d5a3a);color:#f6e8c4;border-color:#ffbc19;font-size:30px}
+#hs-content.bt-raceday .hs-panel button[id$="withdraw"]{background:linear-gradient(180deg,#a61924,#6e0e17)}
+#hs-content.bt-raceday .hs-panel select,#hs-content.bt-raceday .hs-panel input{background:#fff3cc;color:#2b1a10;border:2px solid #8a6a4a;border-radius:3px;padding:6px 8px;font:inherit}
+#hs-content.bt-raceday .hs-panel .p3-warning,#hs-content.bt-raceday .hs-panel .p3-grim{border-color:#a61924!important}
+#hs-content.bt-raceday .hs-panel [style*="border-left"]{border-left-color:#7a1622!important;background:#fff3cc66}
+#hs-content.bt-raceday .hs-panel summary{color:#7d0f1a!important;font:22px Bangers,Impact,sans-serif;letter-spacing:.05em;cursor:pointer}
+#hs-content.bt-raceday .hs-panel :is(small,td small,td span,td div,.muted,.hs-muted){color:#5b4030!important;opacity:1}
+#hs-content.bt-raceday .hs-panel td strong{color:#3a1208!important}
+/* Endowment and Treatment cards carry their own inline styles; win them over (higher specificity). */
+#hs-content.bt-raceday.bt-raceday .hs-panel>h2{background:linear-gradient(180deg,#a61924,#6e0e17);color:#ffbc19;border-bottom:3px solid #ffbc19;font:34px/1.1 Bangers,Impact,sans-serif;text-shadow:2px 2px 0 #3a060c}
+#hs-content.bt-raceday.bt-raceday .p3-turnout{background:#fff3cc88;border:2px solid #8a6a4a;color:#2b1a10}
+#hs-content.bt-raceday.bt-raceday .p3-art{border-color:#8a6a4a;color:#8a6a4a}
+#hs-content.bt-raceday.bt-raceday .p3-part{background:#f6e3b4;border:2px solid #8a6a4a;color:#2b1a10}
+#hs-content.bt-raceday.bt-raceday .p3-part *,#hs-content.bt-raceday.bt-raceday .p3-stat span,#hs-content.bt-raceday.bt-raceday .p3-stat b{color:#2b1a10}
+#hs-content.bt-raceday.bt-raceday .p3-part h4{color:#7d0f1a;font:20px Bangers,Impact,sans-serif;letter-spacing:.06em}
+#hs-content.bt-raceday.bt-raceday .p3-bar{background:#c9b48a}
+#hs-content.bt-raceday.bt-raceday .p3-hurt{color:#a61924!important}#hs-content.bt-raceday.bt-raceday .p3-ok{color:#2f5d3a!important}
+#hs-content.bt-raceday.bt-raceday .a1-card{background:#fff3cc99;border:2px solid #8a6a4a;color:#2b1a10}
+#hs-content.bt-raceday.bt-raceday .a1-card :is(p,li,span,b,small){color:#2b1a10}
+#hs-content.bt-raceday.bt-raceday .a1-card h3{color:#7d0f1a}
+#hs-content.bt-raceday.bt-raceday .bt-tags button,#hs-content.bt-raceday.bt-raceday .bt-tags span{background:#e8cf98;color:#3a1208;border:1px solid #8a6a4a;font:14px system-ui,sans-serif;text-shadow:none;box-shadow:none;padding:2px 8px;border-radius:10px}
+#hs-content.bt-raceday.bt-raceday p:first-of-type:not(.bt-next-event){border-color:transparent}

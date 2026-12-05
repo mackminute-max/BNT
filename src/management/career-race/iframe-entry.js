@@ -26,4 +26,8 @@ installTips(document);{const st=document.createElement('style');st.textContent='
 // Help pass (Mack 2026-11-28): race tips and the page guide. The radio log and
 // Developer Tools are left alone.
 for(const id of ['radio','developerView'])document.getElementById(id)?.setAttribute('data-noguide','');
-installGuide(document,()=>({page:'race',roots:[document.getElementById('playerView')??document.querySelector('main')]}),{headings:true,extraTerms:RACE_TERMS,corner:'top'});
+installGuide(document,()=>({page:'race',roots:[document.getElementById('playerView')??document.querySelector('main')]}),{headings:true,extraTerms:RACE_TERMS,corner:'top',tips:false}); // small ? tips off everywhere (Mack 2026-12-03)
+
+// Gambling Den spectator race (Mack 2026-12-04): the same full sim race display, in spectator mode. There is no
+// player turnout: race orders, Strategies and the driver panel are hidden and the only control is playback.
+if(globalThis.__BNT_SPECTATOR__===true){document.body.classList.add('bt-spectator');document.querySelector('header small').textContent='Spectator race · Gambling Den';document.querySelector('header .badge').textContent='Spectator · your only control is playback speed';navigation.textContent='Spectator race · bets ride on the official result';const st=document.createElement('style');st.textContent='body.bt-spectator .p21-sign-bar,body.bt-spectator #step,body.bt-spectator #p21Effects{display:none!important}';document.head.append(st);const after=globalThis.P22.afterRender;globalThis.P22.afterRender=()=>{after();const p=$('progress');if(p&&p.textContent.includes('Player lap'))p.textContent=p.textContent.replace('Player lap','Followed turnout lap');};}

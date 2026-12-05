@@ -1,0 +1,82 @@
+/* Gambling Den ledger (Game Flow Bible v1.0 GF-004.06, Simple SMC) and the spectator race betting rail. The ledger
+   reuses the Headquarters ledger classes; only Den-specific pieces live here. */
+#homeStable .den-book .hq-left{left:8.4%;width:30.6%;top:10.5%;height:74%}
+#homeStable .den-book .hq-right{left:50.2%;width:30.8%;top:10.5%;height:74%}
+#homeStable .den-book :is(td,th,b,small,em,label,select,option,input,ol,li){color:inherit}
+#homeStable .den-book td,#homeStable .den-book .den-odds td b{color:var(--ink)!important}
+#homeStable .den-book select,#homeStable .den-book input{color:var(--ink)!important;background:#fff3cc!important}
+#homeStable .den-tavern{display:block;max-width:58%;max-height:11cqw;margin:.2cqw auto .4cqw}
+#homeStable .den-help{font-size:.95cqw;color:var(--ink-soft);margin:.3cqw 0!important}
+#homeStable .den-num{display:inline-flex;width:1.6cqw;height:1.6cqw;border-radius:50%;align-items:center;justify-content:center;font-weight:700;color:#111!important;margin-right:.4cqw;font-size:.9cqw;vertical-align:middle;border:.08cqw solid #2b1a10}
+#homeStable .den-odds{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:.2cqw 0 .5cqw}
+#homeStable .den-odds thead th{position:static;padding:.3cqw .4cqw;background:#3b2414;color:#f6dc9c!important;font:1.05cqw/1 Bangers,Impact,sans-serif;letter-spacing:.08cqw;text-align:left}
+#homeStable .den-odds td{padding:.3cqw .4cqw;border-bottom:.08cqw solid #8a6a4a66;vertical-align:middle}
+#homeStable .den-odds td small{display:block;font-size:.82cqw;color:#5b4030}
+#homeStable .den-odds tr[data-den-pick]{cursor:pointer}
+#homeStable .den-odds tr[data-den-pick]:hover,#homeStable .den-odds tr[data-den-pick]:focus-visible{background:#e8c76a55;outline:none}
+#homeStable .den-odds tr.den-picked{background:#e8c76acc}
+#homeStable .den-px{text-align:right!important;font-weight:700;white-space:nowrap}
+#homeStable .den-px small{font-weight:400}
+#homeStable .den-ord{font:1cqw Bangers,Impact,sans-serif;color:#7d0f1a}
+#homeStable .den-quick{display:flex;flex-wrap:wrap;gap:.3cqw;margin:.2cqw 0}
+#homeStable .den-quick button{all:unset;cursor:pointer;padding:.1cqw .7cqw;border:.1cqw solid #8a6a4a;border-radius:.25cqw;font:1cqw Bangers,Impact,sans-serif;letter-spacing:.06cqw;color:var(--ink)}
+#homeStable .den-quick button:hover,#homeStable .den-quick button:focus-visible{background:#e8c76a}
+#homeStable .den-slip{font-size:14px}
+#homeStable .den-slip .den-quick button{font-size:15px;padding:2px 10px}
+#homeStable .den-slip .den-help{font-size:13px}
+#homeStable .den-slip .hq-reason{font-size:14px}
+#homeStable .den-ticket-sheet{position:relative;padding:.6cqw .8cqw;margin:.3cqw 0;background:#fff3cc99;border:.15cqw dashed #7d0f1a;border-radius:.3cqw}
+#homeStable .den-stub{margin:0!important;font:1cqw Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#7d0f1a}
+#homeStable .den-dice{display:flex;gap:.6cqw;font-size:4cqw;line-height:1;font-family:'Segoe UI Symbol','DejaVu Sans',serif}
+#homeStable .den-dice span{font-size:4cqw}
+#homeStable .den-dice button{all:unset;cursor:pointer;font-size:4cqw;line-height:1;padding:.1cqw .3cqw;border:.15cqw solid transparent;border-radius:.3cqw;color:var(--ink)}
+#homeStable .den-dice button[aria-pressed=true]{border-color:#7d0f1a;background:#e8c76a99}
+#homeStable .den-dice button:focus-visible{outline:.2cqw solid #244B83}
+#homeStable .den-cards{display:flex;flex-wrap:wrap;gap:.4cqw}
+#homeStable .den-card{width:5.2cqw;height:7.2cqw;padding:.3cqw;display:flex;flex-direction:column;justify-content:space-between;border:.15cqw solid #7d0f1a;border-radius:.4cqw;background:#fff3cc;font-size:.8cqw;box-shadow:.1cqw .15cqw 0 #3b241466}
+#homeStable .den-card b{font:2cqw/1 Bangers,Impact,sans-serif;color:#7d0f1a}
+#homeStable .den-card.den-own{border-color:#386047;background:#e6f0d4}
+#homeStable .den-card.den-thunder{border-color:#244B83;background:#dde6f4}
+#homeStable .den-card.den-back{background:repeating-linear-gradient(45deg,#7d0f1a,#7d0f1a .4cqw,#a61924 .4cqw,#a61924 .8cqw)}
+
+/* Spectator race: the full sim race display with the betting rail beside it */
+#careerRace.den-race{background:#140c08}
+#careerRace.den-race .den-toolbar{background:linear-gradient(180deg,#4a0b13,#2a0608);border-bottom:3px solid #ffbc19;color:#f6dc9c}
+#careerRace.den-race .den-toolbar strong{font:22px/1 Bangers,Impact,sans-serif;letter-spacing:1px;color:#ffbc19}
+#careerRace.den-race .den-toolbar button{font:16px/1 Bangers,Impact,sans-serif;letter-spacing:1px;padding:6px 14px;color:#f6dc9c;background:#7a1622;border:2px solid #ffbc19;border-radius:6px;cursor:pointer}
+.den-race-body{flex:1;display:flex;min-height:0}
+.den-race-body iframe{flex:1;min-width:0;border:0;background:#09151d}
+.den-rail{width:340px;flex:none;overflow-y:auto;padding:10px 14px 18px;background:#f6dc9c;color:#2b1a10;border-left:6px solid #7d0f1a;font:14px/1.35 Georgia,serif}
+.den-rail h2{margin:12px 0 6px;font:22px/1 Bangers,Impact,sans-serif;letter-spacing:1px;color:#7d0f1a}
+.den-rail p{margin:4px 0;color:#2b1a10}
+.den-rail .den-muted{color:#6d5643;font-style:italic}
+.den-ticket{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:5px 0;border-bottom:1px dashed #8a6a4a}
+.den-ticket small{display:block;color:#5b4030;font-size:12px}
+.den-chip{flex:none;padding:2px 7px;font:13px/1.2 Bangers,Impact,sans-serif;letter-spacing:1px;border:2px solid currentColor;border-radius:3px;transform:rotate(-3deg)}
+.den-chip-win{color:#386047}.den-chip-lose{color:#A61924}.den-chip-void{color:#81776A}
+.den-board{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+.den-board th{background:#3b2414;color:#f6dc9c;font:14px/1 Bangers,Impact,sans-serif;letter-spacing:1px;padding:4px;text-align:left;position:static}
+.den-board td{padding:4px;border-bottom:1px solid #8a6a4a66}
+.den-board tr.den-picked{background:#e8c76acc}
+.den-rail .den-px{text-align:right;font-weight:700;white-space:nowrap}
+.den-rail .den-num{display:inline-flex;width:18px;height:18px;border-radius:50%;align-items:center;justify-content:center;font-weight:700;color:#111;margin-right:5px;font-size:11px;border:1px solid #2b1a10;vertical-align:middle}
+.den-in{color:#386047}.den-out{color:#A61924}
+.den-progress{position:relative;height:10px;margin:6px 0;background:#3b2414;border-radius:5px}
+.den-progress i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#ffd45e,#d99a0b);border-radius:5px}
+.den-progress b{position:absolute;top:-3px;bottom:-3px;width:3px;background:#A61924}
+.den-field{display:flex;flex-direction:column;gap:2px;margin:5px 0;font-size:13px;color:#5b4030}
+.den-field select,.den-field input{font:14px Georgia,serif;padding:4px;background:#fff3cc;color:#2b1a10;border:1px solid #8a6a4a;border-radius:3px}
+.den-rail .den-quick{display:flex;gap:4px;flex-wrap:wrap}
+.den-rail .den-quick button{cursor:pointer;padding:2px 10px;font:15px Bangers,Impact,sans-serif;letter-spacing:1px;background:transparent;color:#2b1a10;border:1px solid #8a6a4a;border-radius:3px}
+.den-rail .den-bet{display:block;width:100%;margin:8px 0;padding:8px;cursor:pointer;font:20px/1 Bangers,Impact,sans-serif;letter-spacing:1.5px;color:#386047;background:transparent;border:3px solid currentColor;border-radius:4px}
+.den-rail .den-bet:hover:enabled,.den-rail .den-bet:focus-visible{background:#386047;color:#f6dc9c}
+.den-rail .den-bet:disabled{color:#81776A;cursor:not-allowed}
+.den-gold{margin-top:12px!important;padding-top:8px;border-top:2px solid #7d0f1a}
+.den-result{margin:4px 0 8px;padding-left:22px}.den-result li{margin:2px 0}
+.den-net{font:20px/1.1 Bangers,Impact,sans-serif;letter-spacing:1px}
+@media (max-width:900px){.den-race-body{flex-direction:column}.den-rail{width:auto;max-height:45vh;border-left:0;border-top:6px solid #7d0f1a}}
+#homeStable .den-book .hq-scroll{flex:1 1 auto;min-height:0}
+#careerRace.den-race .den-speed{display:flex;align-items:center;gap:4px;margin-left:auto;font:16px/1 Bangers,Impact,sans-serif;letter-spacing:1px;color:#ffbc19}
+#careerRace.den-race .den-speed span{margin-right:4px}
+#careerRace.den-race .den-speed button{padding:5px 10px;background:#2a0608;border-color:#b88742}
+#careerRace.den-race .den-speed button[aria-pressed=true]{background:#ffbc19;color:#3a1a08;border-color:#ffbc19}

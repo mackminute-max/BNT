@@ -1,0 +1,40 @@
+/* World (Step 2 phase 5): the World map's live territories and markers, and the Nations, Continental Racing and
+   Rival Stables ledgers. Built on the Headquarters and Town ledger classes. */
+#homeStable .bt-worldmap{position:absolute;inset:0;width:100%;height:100%;z-index:2}
+#homeStable .bt-worldmap polygon{fill:transparent;stroke:transparent;stroke-width:.35;cursor:pointer;transition:fill .15s,stroke .15s;vector-effect:non-scaling-stroke}
+#homeStable .bt-worldmap a:hover polygon,#homeStable .bt-worldmap a:focus-visible polygon{fill:rgba(255,200,60,.22);stroke:#ffbc19;stroke-width:3}
+#homeStable .bt-worldmap a:focus{outline:none}
+#homeStable .bt-marker{position:absolute;z-index:3;transform:translate(-50%,-50%);pointer-events:none;display:grid;place-items:center;min-width:2.6cqw;height:2.6cqw;padding:0 .4cqw;border-radius:1.3cqw;font:1.9cqw/1 Georgia,serif;border:.22cqw solid #2a120c;box-shadow:0 .3cqw .6cqw #000a}
+#homeStable .bt-marker-home{background:#ffbc19;color:#4a0b13}
+#homeStable .bt-marker-here{background:#2f6fd0;color:#fff}
+#homeStable .bt-marker-both{background:linear-gradient(90deg,#ffbc19 50%,#2f6fd0 50%);color:#2a120c;letter-spacing:.2cqw}
+#homeStable .bt-dest span{margin-right:.3em}
+#homeStable .wd-env{display:block;width:100%;max-height:13cqw;object-fit:cover;border:.2cqw solid #7d0f1a;border-radius:.3cqw;margin:.2cqw 0 .4cqw;flex:none}
+#homeStable .wd-mapthumb{all:unset;cursor:pointer;display:block;margin:.2cqw auto .4cqw;line-height:0;flex:none}
+#homeStable .wd-mapthumb img{width:20cqw;border:.2cqw solid #7d0f1a;border-radius:.3cqw}
+#homeStable .wd-mapthumb:hover img,#homeStable .wd-mapthumb:focus-visible img{box-shadow:0 0 0 .2cqw #ffbc19}
+#homeStable .wd-crest{display:grid;place-items:center;color:#ffe9a8;font-size:1.8cqw;line-height:1;border-color:#2a120c}
+#homeStable .wd-rcrest{display:block;border:none;line-height:0}
+#homeStable .wd-rcrest svg{width:100%;height:100%;display:block;border-radius:.25cqw}
+#homeStable .wd-trophy{font-size:1.2cqw;filter:grayscale(1);opacity:.45}
+#homeStable .wd-trophy.wd-won{filter:none;opacity:1;color:#b07a10}
+#homeStable .wd-still{text-align:center;font-size:5cqw;line-height:1.1;color:#9a6a1a;flex:none}
+#homeStable .wd-shelf{display:flex;justify-content:center;gap:.4cqw;margin:.2cqw 0 .5cqw;flex:none}
+#homeStable button.wd-cup{all:unset;cursor:pointer;display:grid;place-items:center;width:3cqw;height:3cqw;font-size:1.8cqw;line-height:1;background:#fff3cc;border:.15cqw solid #8a6a4a;border-radius:.3cqw;filter:grayscale(1);opacity:.5}
+#homeStable button.wd-cup.wd-won{filter:none;opacity:1;border-color:#b07a10;background:#ffe39a}
+#homeStable button.wd-cup:hover,#homeStable button.wd-cup:focus-visible{outline:.15cqw solid #2f5d9a}
+#homeStable .wd-panel{display:flex;gap:.8cqw;align-items:center;text-align:left;margin:.3cqw 0;padding:.6cqw}
+#homeStable .wd-panel-ico{font-size:2.6cqw;line-height:1;color:#7d0f1a;flex:none;width:3.4cqw;text-align:center}
+#homeStable .wd-chev{letter-spacing:-.1em;font-size:1.1cqw}
+#homeStable .wd-chev-big{font-size:2.4cqw;margin:.2cqw 0}
+#homeStable .wd-gold{color:#b07a10}#homeStable .wd-silver{color:#7b7f86}#homeStable .wd-bronze{color:#8a4d1c}
+#homeStable .wd-vs{display:flex;align-items:center;justify-content:space-around;gap:.8cqw;margin:.3cqw 0 .5cqw;flex:none}
+#homeStable .wd-vs-side{display:flex;flex-direction:column;align-items:center;gap:.2cqw;max-width:40%;text-align:center}
+#homeStable .wd-vs-side svg,#homeStable .wd-vs-crest{width:5cqw;height:5cqw}
+#homeStable .wd-vs-text{font:3cqw/1 Bangers,Impact,sans-serif;color:#a61924;letter-spacing:.2cqw}
+#homeStable .wd-article h4{margin:.6em 0 .2em}
+#homeStable .tw-ov .wd-article{max-height:60vh;overflow:auto}
+#homeStable .wd-turnout{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#homeStable .wd-pos{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+#homeStable .tw-ov .wd-pos .tw-art{width:120px;height:120px}
+#homeStable .tw-ov .tw-art.wd-env{width:150px}

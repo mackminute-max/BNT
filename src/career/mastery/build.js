@@ -95,7 +95,14 @@ export function savePreset(m, name, owned) {
   const entry = {name, build: structuredClone(owned)};
   if (i >= 0) m.presets[i] = entry; else m.presets.push(entry);
 }
-export function deletePreset(m, name) { m.presets = m.presets.filter(p => p.name !== name); }
+export function deletePreset(m, name) { if (!m.presets.some(p => p.name === name)) throw Error('No such preset.'); m.presets = m.presets.filter(p => p.name !== name); }
+export function renamePreset(m, name, newName) {
+  const p = m.presets.find(x => x.name === name);
+  if (!p) throw Error('No such preset.');
+  if (typeof newName !== 'string' || !newName.trim() || newName.length > 30) throw Error('Give the preset a short name.');
+  if (newName !== name && m.presets.some(x => x.name === newName)) throw Error('A preset already has that name.');
+  p.name = newName;
+}
 // Recalling a preset only produces a draft; it changes nothing until confirmed. Obsolete talents are dropped.
 export function recallPreset(m, name) {
   const p = m.presets.find(x => x.name === name);
@@ -106,9 +113,9 @@ export function recallPreset(m, name) {
 
 // ---- Mastery Exchange ---------------------------------------------------------------------------
 export const EXCHANGE = Object.freeze([
-  {id: 'supply-cache', name: 'Supply Cache', text: '300 Gold waiting in your next new career.', cost: 6, repeatable: true},
-  {id: 'recruit-voucher', name: 'Recruiting Voucher', text: 'One extra recruit candidate in your next new career.', cost: 10, repeatable: true},
-  {id: 'founders-mark', name: 'Founder’s Mark', text: 'A permanent mark of mastery on your profile.', cost: 25, repeatable: false},
+  {id: 'supply-cache', name: 'Supply Cache', text: '300 Gold paid into the Stable treasury at once.', cost: 6, repeatable: true, gold: 300},
+  {id: 'reputation-writ', name: 'Reputation Writ', text: '25 Reputation to spend, paid at once.', cost: 10, repeatable: true, reputation: 25},
+  {id: 'founders-mark', name: 'Founder’s Mark', text: 'A permanent mark of mastery on this Stable, shown in Headquarters.', cost: 25, repeatable: false},
 ]);
 export function buyExchange(m, id, ctx = {}) {
   if (ctx.inChampionship) throw Error('The Exchange is closed during a championship.');

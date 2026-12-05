@@ -1,0 +1,41 @@
+/* Town ledgers (Step 2 phase 3): Town Square, Marketplace, Recruitment Hall, Service District, Racing Grounds.
+   Built on the Headquarters ledger classes in hq.css; these rules add catalogs, profiles and course maps. */
+#homeStable .tw-scene{display:block;max-width:62%;max-height:10cqw;margin:.2cqw auto .3cqw;object-fit:contain}
+#homeStable .tw-filters{display:flex;flex-wrap:wrap;align-items:center;gap:.2cqw .6cqw;flex:none}
+#homeStable .tw-filters .tw-f{margin:.1cqw 0;font-size:.95cqw}
+#homeStable .tw-filters .tw-f select{flex:none;max-width:12cqw;font-size:.95cqw}
+#homeStable .tw-filters .bt-stamp{font-size:.95cqw;margin:0}
+#homeStable .tw-list{flex:1 1 auto;min-height:6cqw}
+#homeStable .tw-li{display:flex;align-items:center;gap:.6cqw;min-width:0}
+#homeStable .tw-li>span{min-width:0}
+#homeStable .tw-sub{text-align:left!important}
+#homeStable .hq-item.tw-off b{color:#6d5643}
+#homeStable .tw-glyph{display:grid;place-items:center;background:#fff3cc;color:#7d0f1a;font-size:1.8cqw;line-height:1}
+#homeStable .tw-initials{display:grid;place-items:center;background:#7d0f1a;color:#f6dc9c;font:1.3cqw/1 Bangers,Impact,sans-serif}
+#homeStable .tw-prof{display:flex;gap:1cqw;align-items:flex-start;flex:none}
+#homeStable .tw-prof>div{flex:1;min-width:0}
+#homeStable .tw-art{width:10cqw;height:10cqw;object-fit:cover;border:.25cqw solid #7d0f1a;border-radius:.3cqw;flex:none}
+#homeStable .tw-glyph-big{font-size:5cqw}
+#homeStable .tw-stats{display:flex;flex-direction:column;gap:.1cqw}
+#homeStable .tw-stat{display:grid;grid-template-columns:9cqw 1fr 4.5cqw;align-items:center;gap:.5cqw;font-size:.98cqw}
+#homeStable .tw-stat .bt-bar{width:100%}
+#homeStable .tw-stat b{text-align:right}
+#homeStable .bt-bar.tw-unknown{background:repeating-linear-gradient(90deg,#8a6a4a 0 .4cqw,transparent .4cqw .8cqw);border-style:dashed}
+#homeStable .tw-map{width:11cqw;height:11cqw;flex:none;background:#fff3cc88;border:.15cqw solid #8a6a4a;border-radius:.3cqw}
+#homeStable .tw-map-big{display:block;width:16cqw;height:16cqw;margin:0 auto .4cqw}
+#homeStable .tw-map-s{width:4cqw;height:4cqw;flex:none}
+#homeStable .tw-map-t{padding:.1cqw;background:#fff3cc}
+#homeStable .tw-me{background:#e8c76a88}
+#homeStable .tw-mast{display:flex;align-items:center;justify-content:center;gap:.6cqw;font:1.1cqw/1 Bangers,Impact,sans-serif;letter-spacing:.08cqw;color:#7d0f1a}
+#homeStable .tw-mast img{height:3cqw}
+#homeStable .tw-proclaim .hq-bigicon{margin:.4cqw 0}
+#homeStable .tw-ov .tw-confirm{display:flex;gap:18px;align-items:flex-start}
+#homeStable .tw-ov .tw-confirm>div{flex:1}
+#homeStable .tw-ov .tw-art{width:150px;height:150px}
+#homeStable .tw-ov .tw-glyph-big{font-size:80px}
+#homeStable .tw-ov .tw-cmp .tw-art{width:120px;height:120px}
+#homeStable .tw-ov .hq-kv{font-size:15px}
+#homeStable .tw-ov .tw-map-s{width:48px;height:48px}
+#homeStable .tw-ov .hq-slot{margin:6px 0}
+#homeStable .tw-book .hq-page-inner{padding-right:.9cqw;box-sizing:border-box}
+#homeStable .tw-filters .tw-f select{padding:0 .2cqw;height:auto}
