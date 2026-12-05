@@ -20,6 +20,7 @@ fs.mkdirSync(out, {recursive: true});
     window.__padSet = (i, on) => { pad.buttons[i] = {pressed: on, touched: on, value: on ? 1 : 0}; pad.timestamp++; };
   });
   await p.addInitScript(() => localStorage.setItem('bnt.wbnt.off', '1')); await p.goto('file://' + file); await p.waitForTimeout(1500);
+  const maybeClick = async (sel, wait = 350) => { if (await p.locator(sel).first().isVisible().catch(() => false)) await p.locator(sel).first().click(); await p.waitForTimeout(wait); };
   const click = async (sel, wait = 600) => { await p.locator(sel).first().click(); await p.waitForTimeout(wait); };
   const pressA = async () => { await p.evaluate(() => window.__padSet(0, true)); await p.waitForTimeout(120); await p.evaluate(() => window.__padSet(0, false)); await p.waitForTimeout(300); };
   const shot = name => p.screenshot({path: `${out}/${name}.png`});
@@ -36,7 +37,7 @@ fs.mkdirSync(out, {recursive: true});
     await p.waitForSelector('#homeStable .bt-landing-stable', {timeout: 60000}); await p.waitForTimeout(800);
     summary.before = await info();
     await click('.bt-travel-right', 800); await click('.bt-bld-racing'); await click('[data-tw-tab="competitions"]');
-    await click('[data-tw-buy]'); await click('[data-tw-confirm]', 3000);
+    await click('[data-tw-buy]'); await maybeClick('[data-tw-confirm]', 3000);
     summary.series = (await p.locator('.hq-left .hq-title').first().textContent()).trim();
     await click('[data-tw-raceday]', 1500);
     for (let race = 1; race <= 9; race++) {

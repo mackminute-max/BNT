@@ -1,6 +1,7 @@
 // Shared pieces for the Town ledgers (Game Flow Bible v1.0 GF-004): the open ledger with right-edge tabs and
 // ribbon bookmarks, scrollable catalogs with a muted-gold selection, filters, known-value bars and the shared
 // parchment overlay. Everything here is presentation: nothing changes the career.
+import {tabInner} from '../hq/tabglyph.js';
 import {esc, stamp} from '../hq/text.js';
 import {art} from '../hq/shell.js';
 import {statLabel} from '../help-tips.js';
@@ -13,7 +14,7 @@ export const empty = text => `<p class="hq-empty">${esc(text)}</p>`;
 
 // The ledger: left page, right page, right-edge tabs, optional bottom bookmarks and an overlay.
 export function ledger({label, artKey = 'ledger', tabs, tab, left, right, marks = null, mark = null, overlay = ''}) {
-  const t = tabs.map(([k, n]) => `<button type="button" class="hq-tab ${k === tab ? 'hq-tab-on' : ''}" data-tw-tab="${k}" aria-pressed="${k === tab}">${esc(n)}</button>`).join('');
+  const t = tabs.map(([k, n], i) => `<button type="button" class="hq-tab ${k === tab ? 'hq-tab-on' : ''}" data-tw-tab="${k}" aria-pressed="${k === tab}">${tabInner(esc(n), i)}</button>`).join('');
   const m = marks ? `<nav class="hq-marks" aria-label="${esc(label)} bookmarks">${marks.map(([k, n]) => `<button type="button" class="hq-mark-btn ${k === mark ? 'hq-mark-on' : ''}" data-tw-mark="${k}" aria-pressed="${k === mark}">${esc(n)}</button>`).join('')}</nav>` : '';
   return `<section class="hq tw" aria-label="${esc(label)}"><h1 class="bt-sr">${esc(label)}</h1><div class="hq-book tw-book" style="background-image:url(${art(artKey) || art('ledger')})">
     <div class="hq-page hq-left"><div class="hq-page-inner">${left}</div></div><div class="hq-page hq-right"><div class="hq-page-inner">${right}</div></div><nav class="hq-tabs" aria-label="${esc(label)} sections">${t}</nav>${m}</div>${overlay}</section>`;

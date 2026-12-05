@@ -10,6 +10,7 @@ import {portraitImg, ownerFacts, personFacts} from '../../presentation/media/por
 import {emblemSvg} from '../../presentation/frame/emblems.js';
 import {AMBITIONS, AMBITION_BY_ID, availability, progressOf as ambitionProgress, REWARDS} from '../../career/stable/ambitions.js';
 import {currentCycle, advanceCycleCheck, cycleSalaries} from '../../career/stable/career.js';
+import {tabInner} from './tabglyph.js';
 import {FACTION_IDS, NEUTRAL_IDS, factionTotal, raceEarned, wallet, overall, standing} from '../../career/renown/ledger.js';
 import {UPGRADES, upgradesOf, purchaseCheck, superseded, isRepeatable} from '../../career/renown/upgrades.js';
 import {GOALS, TIERS, progressOf as renownProgress, acceptCheck, suspended, ACTIVE_LIMIT} from '../../career/renown/goals.js';
@@ -330,7 +331,7 @@ export function createHeadquarters({port, run, navigate, render}) {
       : t === 'goals' ? (b === 'Long Term' ? catalog(s, 'long') : b === 'Short Term' ? catalog(s, 'short') : activeGoals(s))
       : t === 'mastery' ? masteryLanding(s) : t === 'renown' ? (b === 'Factions' ? renownFactions(s) : b === 'Upgrades' ? renownUpgrades(s) : b === 'Goals' ? renownGoals(s) : renownOverview(s))
       : t === 'treasury' ? (b === 'Expenses' ? treasuryExpenses(s) : b === 'Ledger' ? treasuryLedger(s) : treasuryOverview(s)) : facilities(s);
-    const tabs = HQ_TABS.map(([k, n]) => `<button type="button" class="hq-tab ${k === t ? 'hq-tab-on' : ''}" data-hq-tab="${k}" aria-pressed="${k === t}">${esc(n)}</button>`).join('');
+    const tabs = HQ_TABS.map(([k, n], i) => `<button type="button" class="hq-tab ${k === t ? 'hq-tab-on' : ''}" data-hq-tab="${k}" aria-pressed="${k === t}">${tabInner(esc(n), i)}</button>`).join('');
     const marks = BOOKMARKS[t] ? `<nav class="hq-marks" aria-label="${esc(HQ_TABS.find(x => x[0] === t)[1])} pages">${BOOKMARKS[t].map(n => `<button type="button" class="hq-mark-btn ${n === b ? 'hq-mark-on' : ''}" data-hq-sub="${esc(n)}" aria-pressed="${n === b}">${esc(n)}</button>`).join('')}</nav>` : '';
     return `<section class="hq" aria-label="Headquarters"><h1 class="bt-sr">Headquarters</h1><div class="hq-book" style="background-image:url(${art('ledger')})">
       <div class="hq-page hq-left">${pages[0]}</div><div class="hq-page hq-right">${pages[1]}</div><nav class="hq-tabs" aria-label="Headquarters sections">${tabs}</nav>${marks}</div>
@@ -353,8 +354,8 @@ export function createHeadquarters({port, run, navigate, render}) {
     q('[data-hq-amb-drop]', async el => { if (await confirmAction('Drop this Goal? Its progress is lost.')) e5('m6.ambitionDrop', {goalId: el.dataset.hqAmbDrop}, 'Goal dropped.'); });
     q('[data-hq-raccept]', el => e5('m6.goalAccept', {goalId: el.dataset.hqRaccept}, 'Renown Goal accepted.'));
     q('[data-hq-rdrop]', async el => { if (await confirmAction('Drop this Renown Goal? There is no Renown penalty.')) e5('m6.goalDrop', {goalId: el.dataset.hqRdrop}, 'Renown Goal dropped.'); });
-    q('[data-hq-buy]', async el => { const u = UPGRADES[el.dataset.hqBuy], w = wallet(port.store.state.m6.renown.ledger); if (await confirmAction(`Purchase ${u.name}?\nReputation: ${w} now, cost ${u.rep}, ${w - u.rep} after.\nThere are no refunds.`)) e5('m6.renownBuy', {upgradeId: u.id}, 'Upgrade purchased.'); });
-    q('[data-hq-build]', async el => { const id = el.dataset.hqBuild, st = port.store.state, now = levelOf(facilityLevels(st), id), price = buildPrice(st, id, now); if (await confirmAction(`Improve ${FACILITIES[id].name} to level ${now + 1} for ${price} Gold?\n${FACILITIES[id].levels[now].effect}\nGold after: ${st.career.treasury - price}.`)) e5('m6.buildFacility', {facilityId: id}, 'Facility improved.'); });
+    q('[data-hq-buy]', el => { const u = UPGRADES[el.dataset.hqBuy]; e5('m6.renownBuy', {upgradeId: u.id}, 'Upgrade purchased.'); });
+    q('[data-hq-build]', el => e5('m6.buildFacility', {facilityId: el.dataset.hqBuild}, 'Facility improved.'));
     // Mastery tree
     const m = s.m6.mastery, draft = () => (ui.draft ??= structuredClone(m.owned));
     q('[data-mt-node]', el => { ui.node = el.dataset.mtNode; render(); });
@@ -370,7 +371,7 @@ export function createHeadquarters({port, run, navigate, render}) {
     q('[data-mt-rename]', () => { const name = typed(); if (name && name !== ui.preset) { const old = ui.preset; ui.preset = name; e5('m6.masteryPresetRename', {name: old, newName: name}, 'Preset renamed.'); } });
     q('[data-mt-delete]', async () => { if (await confirmAction(`Delete the preset “${ui.preset}”? Your active build is not changed.`)) { const name = ui.preset; ui.preset = null; e5('m6.masteryPresetDelete', {name}, 'Preset deleted.'); } });
     q('[data-mt-load]', async () => { const p = m.presets.find(x => x.name === ui.preset), rv = review(m, p.build); { ui.overlay = null; ui.draft = null; e5('m6.masteryCommit', {owned: structuredClone(p.build)}, 'Preset loaded.'); } });
-    q('[data-mt-exchange]', async el => { const e = EXCHANGE.find(x => x.id === el.dataset.mtExchange); if (await confirmAction(`Exchange ${e.cost} spare Mastery Points for ${e.name}?\n${e.text}\nThis cannot be undone.`)) e5('m6.masteryExchange', {itemId: e.id}, 'Exchange complete.'); });
+    q('[data-mt-exchange]', el => e5('m6.masteryExchange', {itemId: el.dataset.mtExchange}, 'Exchange complete.'));
   }
   return {html, bind, open, get tab() { return ui.tab; }, get tree() { return ui.tree && ui.tab === 'mastery'; }};
 }

@@ -6,7 +6,7 @@
 #homeStable :is(.hq-book,.hq-ov-sheet,.mt-detail) :where(p,span,li,small,b,strong,label,h3,h4,div,em,i){color:inherit}
 #homeStable :is(.hq-book,.hq-ov-sheet,.mt-detail){color:var(--ink)}
 /* Page guide sits beside the Options wheel, clear of the return arrow and travel buttons. */
-html body #bt-guide-btn{top:12px!important;bottom:auto!important;right:70px!important}
+html body #bt-guide-btn{top:62px!important;bottom:auto!important;right:auto!important;left:12px!important}
 html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important}
 /* Shell chrome: header and the old nav bar are replaced by the location screens. */
 #homeStable .hs-header,#homeStable #hs-nav{display:none!important}
@@ -20,11 +20,12 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable #hs-restriction:empty{display:none}
 #homeStable .a1-footer{display:none}
 /* Persistent information, upper left */
-#homeStable .bt-info{position:fixed;z-index:50;top:10px;left:10px;display:flex;align-items:center;gap:10px;padding:6px 14px 6px 8px;max-width:min(58vw,760px);background:linear-gradient(180deg,#2a1a12ee,#140c08ee);border:2px solid #b88742;border-radius:8px;box-shadow:0 3px 10px #0008;color:#f4d39b;font:14px/1.25 Georgia,serif}
+#homeStable .bt-info{position:fixed;z-index:50;top:10px;right:14px;left:auto;display:flex;align-items:center;gap:10px;padding:6px 20px 6px 8px;max-width:min(34vw,520px);background:linear-gradient(180deg,#7a1622,#4a0b13);border:3px solid #ffbc19;border-radius:14px;box-shadow:0 4px 0 #2a0608,0 6px 14px #000a;color:#f4d39b;font:17px/1.2 Bangers,Impact,sans-serif;letter-spacing:.06em;text-shadow:1px 1px 0 #3a060c}
 #homeStable .bt-info-emblem svg{width:38px;height:38px;display:block}
 #homeStable .bt-info-text{display:flex;flex-direction:column;min-width:0}
+#homeStable .bt-info-text strong i{font:inherit;color:#f4d39b;letter-spacing:.5px}
 #homeStable .bt-info-text strong{font:22px/1 Bangers,Impact,sans-serif;letter-spacing:1px;color:#ffbc19;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#homeStable .bt-info b{color:#fff}
+#homeStable .bt-info b{color:#ffbc19;font-weight:400}
 #homeStable .bt-page-title{position:fixed;z-index:40;top:14px;left:50%;transform:translateX(-50%);margin:0;font:34px/1 Bangers,Impact,sans-serif;letter-spacing:2px;color:#ffbc19;text-shadow:2px 2px 0 #540f19}
 /* Landings */
 #homeStable .bt-landing{position:absolute;inset:0;display:grid;place-items:center;background:#120b07}
@@ -140,10 +141,12 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .bt-stamp-urgent:hover:enabled,#homeStable .bt-stamp-urgent:focus-visible:enabled{background:var(--st-red)!important;color:#fff3cc!important}
 #homeStable .bt-stamp:focus-visible{outline:.2cqw solid #244B83;outline-offset:.15cqw}
 /* Physical tabs and ribbon bookmarks */
-#homeStable .hq-tabs{position:absolute;left:96.2%;top:9%;width:12.4%;display:flex;flex-direction:column;gap:.5cqw}
-#homeStable button.hq-tab{all:unset;cursor:pointer;box-sizing:border-box;padding:.65cqw .8cqw .65cqw 1.2cqw;font:1.45cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#f6dc9c;background:linear-gradient(180deg,#a61924,#6e0e17);border:.15cqw solid #3a060c;border-left:none;border-radius:0 .6cqw .6cqw 0;box-shadow:.2cqw .25cqw 0 #0006;text-shadow:.1cqw .1cqw 0 #3a060c}
-#homeStable button.hq-tab:hover,#homeStable button.hq-tab:focus-visible{filter:brightness(1.2)}
-#homeStable button.hq-tab.hq-tab-on{background:linear-gradient(180deg,#ffd45e,#e0a514);color:#3a1a08;text-shadow:none;transform:translateX(.6cqw)}
+#homeStable .hq-tabs{position:absolute;left:97%;top:11%;width:15.5cqw;display:flex;flex-direction:column;gap:.8cqw}
+#homeStable button.hq-tab{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:.7cqw;padding:.35cqw 1.4cqw .35cqw .4cqw;font:1.55cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#f4d39b;background:linear-gradient(180deg,#7a1622,#4a0b13);border:.2cqw solid #ffbc19;border-radius:999px;box-shadow:0 .25cqw 0 #2a0608,0 .4cqw .9cqw #000a;text-shadow:.1cqw .1cqw 0 #3a060c}
+#homeStable .hq-tab-ico{display:grid;place-items:center;flex:none;width:2.3cqw;height:2.3cqw;border-radius:50%;background:#ffbc19;color:#4a0b13;font:1.3cqw/1 Georgia,'Segoe UI Symbol',serif;text-shadow:none}
+#homeStable button.hq-tab:hover,#homeStable button.hq-tab:focus-visible{filter:brightness(1.2);transform:translateY(-.1cqw)}
+#homeStable button.hq-tab.hq-tab-on{background:linear-gradient(180deg,#ffd45e,#e0a514);color:#3a1a08;text-shadow:none;border-color:#7a1622}
+#homeStable button.hq-tab.hq-tab-on .hq-tab-ico{background:#4a0b13;color:#ffbc19}
 #homeStable .hq-marks{position:absolute;left:8%;right:8%;bottom:3.4%;display:flex;justify-content:center;gap:1cqw}
 #homeStable button.hq-mark-btn{all:unset;cursor:pointer;padding:.35cqw 1.4cqw .9cqw;font:1.25cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#f6dc9c;background:#7d0f1a;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
 #homeStable button.hq-mark-btn.hq-mark-on{background:#e0a514;color:#3a1a08}
@@ -169,6 +172,7 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .mt-shared{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:.4cqw;padding:.25cqw;background:#1a0f08cc;border:.15cqw solid #ffbc19;border-radius:.6cqw}
 #homeStable .mt-band-label{font:1.05cqw/1.05 Bangers,Impact,sans-serif;color:#ffbc19;letter-spacing:.06cqw;margin-right:.6cqw;text-align:center}
 #homeStable button.mt-node{all:unset;box-sizing:border-box;cursor:pointer;width:4.6cqw;height:4.75cqw;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.05cqw;padding:.15cqw .1cqw;border-radius:.6cqw;border:.15cqw solid var(--nb,#6b5a49);background:var(--nc,#1e140e);color:#f3e6c8;text-align:center}
+#homeStable .mt-b-shared{--nc:#4a3a5e;--nb:#c09aff}
 #homeStable .mt-b-patron{--nc:#5c3a10;--nb:#e0902a}
 #homeStable .mt-b-beastmaster{--nc:#1b4a24;--nb:#5fc46b}
 #homeStable .mt-b-engineer{--nc:#5c1c0e;--nb:#ff7a3c}
@@ -178,13 +182,13 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .mt-glyph{display:grid;place-items:center;width:1.9cqw;height:1.9cqw;border-radius:50%;background:#4a3524;font:.95cqw/1 Bangers,Impact,sans-serif;letter-spacing:.05cqw}
 #homeStable .mt-rank{font:.7cqw/1 sans-serif;opacity:.9}
 #homeStable .mt-name{font:.66cqw/1.08 Georgia,serif;max-height:2.2em;overflow:hidden}
-#homeStable button.mt-node.mt-has{border-color:#ffbc19;box-shadow:0 0 0 .12cqw #ffbc19;color:#fff}
+#homeStable button.mt-node.mt-has{border-color:#ffe34d;box-shadow:0 0 0 .14cqw #ffe34d,0 0 .6cqw .1cqw #ffe34d99;color:#fff;filter:none}
 #homeStable .mt-has .mt-glyph{background:#ffbc19;color:#3a1a08}
-#homeStable button.mt-node.mt-available{border-color:#6fd08f}
+#homeStable button.mt-node.mt-available{box-shadow:0 0 .5cqw .1cqw #ffffff66}
 #homeStable .mt-available .mt-glyph{background:#386047;color:#fff}
-#homeStable button.mt-node.mt-insufficient{border-color:#c8963a}
-#homeStable button.mt-node.mt-locked{opacity:.7}
-#homeStable button.mt-node.mt-exclusive{opacity:.55;border-style:dashed;border-color:#ff5a64}
+#homeStable button.mt-node.mt-insufficient{filter:saturate(.85)}
+#homeStable button.mt-node.mt-locked{filter:brightness(.72) saturate(.8)}
+#homeStable button.mt-node.mt-exclusive{filter:brightness(.6) saturate(.6);border-style:dashed}
 #homeStable button.mt-node.mt-sel{outline:.2cqw solid #fff;outline-offset:.05cqw}
 #homeStable button.mt-node:hover,#homeStable button.mt-node:focus-visible{filter:brightness(1.25)}
 #homeStable .mt-strip{position:absolute;right:.35%;width:3.6%;top:8%;display:flex;flex-direction:column;align-items:center;gap:1cqw}
@@ -202,3 +206,7 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .mt-detail .bt-stamp{margin:.15cqw .2cqw}
 #homeStable .bt-bld-recruit .bt-bld-name{left:76%}
 #homeStable .bt-bld:hover,#homeStable .bt-bld:focus-visible{z-index:6}
+
+/* Item 29: bold arrow glyphs */
+#homeStable .bt-travel-ico svg{width:1.05em;height:1.05em;display:block}
+#homeStable .bt-return svg{width:38px;height:38px;display:block}

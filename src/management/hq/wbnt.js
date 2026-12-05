@@ -53,7 +53,7 @@ export function installWbnt(doc = document) {
   const view = () => {
     const creation = doc.getElementById('m2-creation');
     if (shown(creation)) return {creation: true};
-    if ([...doc.querySelectorAll('#careerRaceFrame')].some(shown)) return {racing: true};
+    if ([...doc.querySelectorAll('#careerRaceFrame')].some(f => shown(f) && !f.closest('.den-race'))) return {racing: true};
     if ([...doc.querySelectorAll('#hs-practice-frame iframe')].some(shown) || shown(doc.getElementById('m1-title')) || shown(doc.getElementById('bt-splash'))) return null;
     const content = doc.getElementById('hs-content');
     if (!shown(content)) return null;
