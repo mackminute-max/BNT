@@ -2,7 +2,7 @@
 // Stable and Town, on full-page artwork with clickable buildings and travel arrows. Persistent information sits
 // upper left; Options is the chariot wheel upper right. Navigation never changes the career or advances time.
 // Facilities not yet rebuilt open their existing pages inside the shell with a return arrow to their location.
-import {wallet} from '../../career/renown/ledger.js';
+import {wallet, overall} from '../../career/renown/ledger.js';
 import {emblemSvg} from '../../presentation/frame/emblems.js';
 import {currentCycle} from '../../career/stable/career.js';
 import {NATION_NAME} from './text.js';
@@ -38,9 +38,9 @@ const TOWN = [
   ['racing', 'Racing Grounds', 'championships', null, 36, 9, 50, 28],
   ['recruit', 'Recruitment Hall', 'recruitment', 'ov-recruit', 5, 18, 36],
   ['service', 'Service District', 'services', 'ov-service', 64, 26, 36],
-  ['square', 'Town Square', 'square', 'ov-square', 38, 47, 27],
-  ['market', 'Marketplace', 'markets', 'ov-market', 0, 50, 36.5],
-  ['den', 'Gambling Den', 'gambling', 'ov-den', 61, 54, 38],
+  ['square', 'Town Square', 'square', 'ov-square', 38, 43, 27],
+  ['market', 'Marketplace', 'markets', 'ov-market', 3, 46, 36.5],
+  ['den', 'Gambling Den', 'gambling', 'ov-den', 61, 50, 38],
 ];
 // Training Grounds (GF-002.05): Training Yard left, Practice Track right, Stable button bottom centre.
 const TRAINING = [
@@ -61,11 +61,11 @@ function worldMap(s) {
 export function infoBar(s, presentation) {
   if (!s?.m6) return '';
   const p = presentation ?? {}, region = s.m6.world?.currentNation ?? s.m6.owner.startingNation;
-  const rep = s.m6.renown ? wallet(s.m6.renown.ledger) : 0;
+  const rep = s.m6.renown ? wallet(s.m6.renown.ledger) : 0, earned = s.m6.renown ? overall(s.m6.renown.ledger) : 0;
   return `<div class="bt-info" role="group" aria-label="Stable information">
    <span class="bt-info-emblem">${p.emblem ? emblemSvg(p.emblem, p.primary, p.secondary) : ''}</span>
    <span class="bt-info-text"><strong>${esc(s.career.name)}</strong>
-   <span><b>${s.career.treasury}</b> Gold · <b>${rep}</b> Renown · Cycle <b>${currentCycle(s)}</b> · ${esc(NATION_NAME[region] ?? region)}</span></span></div>`;
+   <span><b>${s.career.treasury}</b> Gold · <b>${earned}</b> Renown · <b>${rep}</b> Reputation · Cycle <b>${currentCycle(s)}</b> · ${esc(NATION_NAME[region] ?? region)}</span></span></div>`;
 }
 const arrow = (dir, to) => `<button type="button" class="bt-travel bt-travel-${dir}" data-go="${to}"><span class="bt-travel-ico" aria-hidden="true">${dir === 'left' ? '&#8592;' : dir === 'right' ? '&#8594;' : '&#8595;'}</span><span>${esc(LOCATIONS[to] ?? to)}</span></button>`;
 const building = ([key, label, page, ov, x, y, w, h]) => ov

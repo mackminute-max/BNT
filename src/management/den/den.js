@@ -226,7 +226,6 @@ export function createDen(port, {run, navigate, render, openHq = () => navigate(
     q('[data-den-remove]', el => { ui.slip.splice(Number(el.dataset.denRemove), 1); render(); });
     q('[data-den-place]', async () => { await run(async () => {
       const g = s.m6.gambling, e = g.den.events[g.den.cursor], total = ui.slip.reduce((n, b) => n + b.stake, 0), ret = ui.slip.reduce((n, b) => n + payoutOf(b.stake, b.odds), 0);
-      if (!await confirmAction(`Place ${ui.slip.length} bet${ui.slip.length > 1 ? 's' : ''} on ${e.name}?\n${ui.slip.map(b => `${betLabel(b, e.names)}: ${b.stake} Gold at ${b.odds.toFixed(2)}`).join('\n')}\nTotal stake ${total} Gold leaves the Treasury now (${s.career.treasury} → ${s.career.treasury - total} Gold). If every ticket lands you get back up to ${ret} Gold; losing tickets return nothing. Fixed odds.`)) return false;
       const r = await port.e5('m6.denSlip', {eventId: e.id, slip: ui.slip.map(b => ({...b})), quoteFingerprint: g.quote.fingerprint, confirmed: true});
       ui.slip = []; ui.overlay = null; return r;
     }, 'Bets placed. Enjoy the race.'); watch(); });

@@ -199,6 +199,46 @@ export const ACTIONS = [
 
 // Page guides. tabs: notes per sub-tab, shown with the current tab first.
 export const PAGES = {
+  stable: {title: 'Your Stable', intro: 'Your home ground. Every building is a page of your ledger.', steps: [
+    'Click or select a building to open it: Headquarters, Barn, Workshop, Bunk House or the Rock of Legend.',
+    'The arrows at the bottom travel to the Town, the World and the Training Grounds.',
+    'The wheel at the top right opens options and saves. Your Gold, Renown and Cycle show at the top left.',
+  ]},
+  town: {title: 'The Town', intro: 'Everything outside your gates: trade, hire, repair, race and gamble.', steps: [
+    'Marketplace: buy and sell beasts, chariots, weapons and supplies. Recruitment Hall: hire drivers and staff.',
+    'Service District: treatment and repairs. Racing Grounds: enter Series and run race day. Gambling Den: bet on races.',
+    'Town Square has notices and news. Use the arrows to return to the Stable or travel to the World.',
+  ]},
+  vaern: {title: 'The World', intro: 'The nations of Vaern and the rivals and series beyond your home region.', steps: [
+    'Pick a nation on the map to read its profile. The gold house is your home; the blue target is where you are now.',
+    'Continental Racing shows the larger events. Rival Stables lists the rivals you have met.',
+    'Travel is reviewed on a parchment before it happens.',
+  ]},
+  training: {title: 'Training Grounds', intro: 'Where your turnout gets better and gets a free run.', steps: [
+    'Training Yard: drills for your driver and beasts. Practice Track: a free practice race with nothing at stake.',
+    'The arrow at the bottom returns to the Stable.',
+  ]},
+  recruitment: {title: 'Recruitment Hall', intro: 'Hire drivers and Staff for your Stable.', steps: [
+    'Browse shows who is seeking work. Open a name to read their details and the contract terms.',
+    'Signing costs a fee and then a salary each Cycle. Positions show how many places you have free.',
+    'People you pass on may sign with a rival team, and new candidates arrive after every Series you race.',
+  ]},
+  square: {title: 'Town Square', intro: 'News, notices and the faces of the town.', steps: [
+    'The Noticeboard lists real opportunities: special events, Invitationals and regional stock.',
+    'News reports your own Series, rival results and recent signings.',
+  ]},
+  continental: {title: 'Continental Racing', intro: 'The large events that span the nations.', steps: [
+    'Prestige Events lists the Invitationals and the signature specials, with what each needs.',
+    'Qualify through Renown earned in each region.',
+  ]},
+  rivals: {title: 'Rival Stables', intro: 'The stables you have met on the track.', steps: [
+    'Only rivals you have raced against are listed, with your head-to-head record.',
+    'A grudge shows what stands between you and that stable.',
+  ]},
+  yard: {title: 'Training Yard', intro: 'Train a driver or beast.', steps: [
+    'Pick a driver or beast, then choose an attribute to raise by one point.',
+    'Training costs Gold or Reputation, shown before you confirm.',
+  ]},
   overview: {title: 'Home Stable', intro: 'Your stable at a glance: money, Reputation, your record and what to do next.', steps: [
     'Gold is your money. Reputation to spend pays for upgrades, training and faction unlocks.',
     'The status line under your stable says whether your turnout is ready to race, or what is missing.',

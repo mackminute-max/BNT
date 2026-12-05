@@ -5,7 +5,6 @@
 // Everything the rail shows is computed from the frame the viewer is presenting, never from frames buffered ahead.
 import {teamIdentity} from '../../presentation/identity.js';
 import {spectatorOrder, spectatorProgress} from '../../presentation/spectator.js';
-import {confirmAction} from '../startup/dialogs.js';
 import {LIVE_CLOSE, betOutcome, betLabel, payoutOf, liveOdds, liveOpen, raceProgress} from '../../career/m6/parlor.js';
 import {formatLabel} from '../format-label.js';
 
@@ -164,7 +163,7 @@ export class DenRaceHost {
     this.betting = true; const pause = this.iframe.contentWindow?.document.getElementById('pause'), wasPlaying = this.playing();
     try {
       if (wasPlaying) pause?.click();
-      const ok = await confirmAction(`Bet ${stake} Gold on ${a.event.names[id].organization} to win at ${odds.toFixed(2)}? A win returns ${payoutOf(stake, odds)} Gold including your stake (${payoutOf(stake, odds) - stake} profit). Fixed odds: the price is locked when you confirm.`);
+      const ok = true; // no extra confirmation: the stake box and the quoted odds on screen are the commitment
       if (ok) await this.run(() => this.port.e5('m6.denLive', {eventId: a.eventId, entrantId: id, stake, tick, odds, confirmed: true}), `In-race bet placed at ${odds.toFixed(2)}.`);
     } catch (e) { this.status('Bet not placed: ' + e.message); }
     finally { this.betting = false; if (wasPlaying) this.iframe?.contentWindow?.document.getElementById('start')?.click(); this.paintRail(this.presented()); }

@@ -1,6 +1,6 @@
 /* Town ledgers (Step 2 phase 3): Town Square, Marketplace, Recruitment Hall, Service District, Racing Grounds.
    Built on the Headquarters ledger classes in hq.css; these rules add catalogs, profiles and course maps. */
-#homeStable .tw-scene{display:block;max-width:62%;max-height:10cqw;margin:.2cqw auto .3cqw;object-fit:contain}
+#homeStable .tw-scene{display:block;max-width:62%;max-height:8cqw;margin:.1cqw auto .2cqw;object-fit:contain}
 #homeStable .tw-filters{display:flex;flex-wrap:wrap;align-items:center;gap:.2cqw .6cqw;flex:none}
 #homeStable .tw-filters .tw-f{margin:.1cqw 0;font-size:.95cqw}
 #homeStable .tw-filters .tw-f select{flex:none;max-width:12cqw;font-size:.95cqw}
@@ -39,3 +39,4 @@
 #homeStable .tw-ov .hq-slot{margin:6px 0}
 #homeStable .tw-book .hq-page-inner{padding-right:.9cqw;box-sizing:border-box}
 #homeStable .tw-filters .tw-f select{padding:0 .2cqw;height:auto}
+#homeStable .tw-foot{flex:none;text-align:center;padding:.4cqw 0 1.2cqw}
