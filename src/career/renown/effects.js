@@ -96,6 +96,8 @@ export function trainingDiscount(s, kind, attribute) {
 }
 export const entryDiscount = s => combineDiscounts([factionValues(s, 'entry')]);
 // Frozen into each championship at registration: what between-race services and prizes are worth.
+export const ABILITY_SLOTS_FREE = 1;
+export const abilitySlotsFor = m => Math.min(3, ABILITY_SLOTS_FREE + Math.max(0, m['career.ability.slots'] ?? 0));
 export function championshipTerms(s) {
   const m = masteryEffects(s?.m6?.mastery);
   return {
@@ -104,6 +106,8 @@ export function championshipTerms(s) {
     repair: combineDiscounts([factionValues(s, 'repair'), [pct(m['career.repair.pct'] ?? 0)]]),
     care: combineDiscounts([factionValues(s, 'care'), factionValues(s, 'treatBeast')]),
     treatDriver: combineDiscounts([factionValues(s, 'treatDriver'), [pct(m['career.treatment.pct'] ?? 0)]]),
+    // Active Ability slots for this Series: one free, plus the Tactician unlocks (item 52)
+    abilitySlots: abilitySlotsFor(m),
     // Mastery race modifiers, frozen for the arcade race packet (Step 2 reads x.m4.terms.race).
     race: Object.fromEntries(Object.entries(m).filter(([k]) => k.startsWith('race.')).sort(([a], [b]) => a.localeCompare(b))),
   };

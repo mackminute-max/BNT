@@ -19,11 +19,15 @@ test('Endurance, Nerve and Wear read full at 100 and drain as the internal field
   assert.ok(nerveLoss(10, 80) < nerveLoss(10, 30));
 });
 
-test('whipping and beast-straining abilities cost noticeably more Endurance than before', () => {
-  assert.ok(METER_RULES.endWhip >= 0.6 * 1.5, 'whip cost at least 50% above the old 0.6 a second');
-  assert.ok(METER_RULES.endBase <= 0.08, 'a race without the whip costs no more than before');
+test('Endurance costs (item 48): lower than Step 1, and the whip, rival hits and abilities are the big ones', () => {
+  assert.ok(METER_RULES.endWhip < 0.9 && METER_RULES.endBase < 0.04, 'below the Step 1 costs');
+  assert.ok(METER_RULES.endWhip >= METER_RULES.endBase * 10, 'the whip stays the biggest running cost');
+  assert.ok(METER_RULES.endAbility.thunder < 6 && METER_RULES.endAbility.savage < 4 && METER_RULES.endBeastAttack < 1.5);
   assert.ok(METER_RULES.endAbility.thunder > 0 && METER_RULES.endAbility.savage > 0);
   assert.ok(!METER_RULES.endAbility.breath && !METER_RULES.endAbility.secondwind);
+  assert.ok(METER_RULES.endHit > 0, 'being rammed or hit by a rival costs Endurance');
+  for (const src of ['ram', 'bump', 'weapon', 'beast']) assert.ok(METER_RULES.endHitFrom.includes(src));
+  for (const src of ['wall', 'debris', 'wreck']) assert.ok(!METER_RULES.endHitFrom.includes(src), src + ' costs health only');
 });
 
 test('beasts bite rivals level alongside and kick rivals pressing from behind, only in Combat', () => {

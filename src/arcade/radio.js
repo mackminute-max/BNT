@@ -1,3 +1,4 @@
+import {RADIO} from './race-rules.js';
 // Live radio for the arcade race: Rook Calloway calls the play, Mags Varga adds the
 // colour, using the same line bank as the Classic race radio (src/reporting).
 // Lines show as a caption at the bottom of the screen; V (or L3) turns it off.
@@ -6,7 +7,7 @@ import {JOUST_LINES} from '../reporting/radio-joust-lines.js';
 
 const ALL = {...LINES, ...JOUST_LINES};
 const COLOR = new Set(['carnage', 'lore', 'sponsor', 'quiet', 'rivalry', 'player_lead_color', 'player_back_color', 'style_brutal', 'style_precise', 'style_rich', 'style_dirty', 'weather_rain', 'weather_mud', 'weather_dust', 'weather_wind', 'weather_heat']);
-const HOLD = 4.2;
+const HOLD = RADIO.hold;
 function fill(t, tokens) {
   let ok = true;
   const out = t.replace(/\{(\w+)\}/g, (_, k) => { const v = tokens[k]; if (v === undefined || v === null || v === '') ok = false; return v ?? ''; });

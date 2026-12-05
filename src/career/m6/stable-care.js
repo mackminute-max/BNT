@@ -1,3 +1,4 @@
+import {tuneValue} from '../../config/tuning.js';
 // Mack 2026-11-27 playtest notes:
 // - Training lives on the Staff page and is paid in Reputation or Gold (the
 //   player picks). The old XP route had no way to earn XP, so it is gone from
@@ -9,7 +10,7 @@ import {priced} from '../renown/upgrades.js';
 import {add, decimal} from '../economy/arithmetic.js';
 
 export const TRAINING_RULES = 'm6-training-v1';
-export const GOLD_PER_REP = 3;
+export const GOLD_PER_REP = tuneValue('economy', 'exchange', 'Exchange rates', 'goldPerRep', 3, 'Training: Gold per 1 Reputation', 1, 20, 1);
 export const MAX_POINTS = 5;
 export const NAME_MAX = 40;
 

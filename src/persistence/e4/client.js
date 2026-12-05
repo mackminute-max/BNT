@@ -7,7 +7,7 @@ import {IndexedRecords,E4_DISCOVERY} from './indexeddb.js';
 const embedded=typeof BNT_E4_WORKER_SOURCE==='undefined'?'':BNT_E4_WORKER_SOURCE;
 export class InlineWorkerClient {
  constructor({source=embedded,timeoutMs=300000}={}){this.source=source;this.timeoutMs=timeoutMs;this.pending=new Map();this.sequence=0;this.start();}
- start(){this.sendRecords=recordTransport();this.receiveRecords=recordTransport();if(!this.source)throw Error('Embedded worker unavailable');const url=URL.createObjectURL(new Blob([this.source],{type:'text/javascript'}));try{this.worker=new Worker(url);}finally{URL.revokeObjectURL(url);}
+ start(){this.sendRecords=recordTransport();this.receiveRecords=recordTransport();if(!this.source)throw Error('Embedded worker unavailable');const tune='globalThis.__BNT_TUNE__='+JSON.stringify(globalThis.__BNT_TUNE__??null)+';\n';/* Dev Tools tune (item 46): the worker has no storage, so it gets the page's copy */const url=URL.createObjectURL(new Blob([tune+this.source],{type:'text/javascript'}));try{this.worker=new Worker(url);}finally{URL.revokeObjectURL(url);}
   this.worker.onmessage=({data})=>{const p=this.pending.get(data.requestId);if(!p)return;clearTimeout(p.timer);this.pending.delete(data.requestId);if(data.error)p.reject(Error(data.error.message));else {try{p.resolve(data.transport?this.receiveRecords.decode(data.result):data.result);}catch(e){p.reject(e);this.fail('Worker reference transport failed; reload durable authority');}}};
   this.worker.onerror=()=>this.fail('Worker failed; no durable acknowledgement; reload durable authority');this.worker.onmessageerror=()=>this.fail('Worker transport failed; reload durable authority');
  }
