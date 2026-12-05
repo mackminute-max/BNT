@@ -42,7 +42,7 @@ fs.mkdirSync(out, {recursive: true});
   await frame.locator('#start').click({timeout: 20000}).catch(() => {});
   await p.waitForTimeout(6000); await shot('08-race-running');
   await p.waitForSelector('#denLiveBet:enabled', {timeout: 30000});
-  await click('#denLiveBet', 300); await p.waitForTimeout(1500); await shot('09-live-bet');
+  await click('#denLiveBet', 300); await p.waitForFunction(() => /In-race bet placed/.test(document.querySelector('#denRail')?.innerText ?? ''), null, {timeout: 20000}).catch(() => {}); await shot('09-live-bet');
   summary.liveBet = await p.locator('#denRail').innerText().then(t => /In-race bet placed/.test(t));
   // Top speed from the toolbar (the spectator's one control), then check the viewer took it.
   await click('#denSpeed [data-den-speed] >> nth=-1', 300);
