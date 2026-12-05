@@ -40,3 +40,10 @@
 #homeStable .tw-book .hq-page-inner{padding-right:.9cqw;box-sizing:border-box}
 #homeStable .tw-filters .tw-f select{padding:0 .2cqw;height:auto}
 #homeStable .tw-foot{flex:none;text-align:center;padding:.4cqw 0 1.2cqw}
+/* Race Day post-race ledgers (item 44/49): compact Endowment and reward choices, condition blocks */
+#homeStable .rd-choice{border-top:.1cqw solid #8a6a4a66;padding:.4cqw 0 .5cqw;font-size:1cqw}
+#homeStable .rd-choice p{margin:.15cqw 0}
+#homeStable .rd-choice .bt-stamp{margin-top:.3cqw}
+#homeStable .rd-choice small{color:#6d5643}
+#homeStable .rd-pact b{color:#8a1520}
+#homeStable .rd-cond{margin:.2cqw 0 .6cqw}
