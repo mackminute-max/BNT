@@ -131,6 +131,8 @@ export function buildPath(shape,width=26){
  const closed=!!shape.closed;
  const lay=lens=>{const segs=[];let x=0,z=0,h=0,s=0;
   shape.pieces.forEach((p,i)=>{const len=lens[i],k=p.turn?p.turn/len:0,seg={s0:s,len,k,x,z,h,terrain:p.terrain,rise:p.rise||0,bank:p.bank||0,bridge:!!p.bridge,foot:!!p.foot};segs.push(seg);const e=at(seg,len);x=e.x;z=e.z;h=e.h;s+=len;});
+ // corner size (Mack 2026-12-05, item 47): the total turn of each run of same-way pieces, so a U-turn split in two still counts as one
+ for(let i=0;i<segs.length;){if(!segs[i].k){i++;continue;}let j=i,t=0;while(j<segs.length&&segs[j].k&&Math.sign(segs[j].k)===Math.sign(segs[i].k)){t+=Math.abs(segs[j].k*segs[j].len);j++;}for(let m=i;m<j;m++)segs[m].corner=t;i=j;}
   return {segs,x,z,LEN:s};};
  // tight (short arcade) layouts also ease the widest sweepers in a little
  const base=shape.pieces.map(p=>{const l=p.len*S;if(!shape.tight||!p.turn)return l;const R=l/Math.abs(p.turn);return R>90?(90+(R-90)*0.55)*Math.abs(p.turn):l;});
@@ -189,7 +191,7 @@ export function buildPath(shape,width=26){
   else if(s>LEN){g=segs.at(-1);u=s-g.s0;if(g.k){const e=at(g,g.len);g={x:e.x,z:e.z,h:e.h,k:0,s0:LEN,terrain:g.terrain};u=s-LEN;}}
   else{g=find(s);u=s-g.s0;}
   const p=at(g,u),tx=Math.cos(p.h),tz=Math.sin(p.h),e=ht(s);
-  return {x:p.x,z:p.z,tx,tz,nx:tz,nz:-tx,k:(u<0||u>g.len)?0:g.k,terrain:g.terrain,y:e.y,b:e.b,gy:e.gy,cy:e.cy};
+  return {x:p.x,z:p.z,tx,tz,nx:tz,nz:-tx,k:(u<0||u>g.len)?0:g.k,ta:(u<0||u>g.len)?0:g.corner||0,terrain:g.terrain,y:e.y,b:e.b,gy:e.gy,cy:e.cy};
  }
  // height along the track (Mack 2026-11-30): y(s) for hills and ramps, b(s) the road's
  // sideways tilt on banked bends (dy per unit across, + = left side higher). The road

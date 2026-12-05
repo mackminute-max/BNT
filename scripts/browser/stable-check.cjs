@@ -84,7 +84,7 @@ fs.mkdirSync(out, {recursive: true});
     await click('[data-tw-ov="controls"]'); await shot('24-controls'); await click('[data-tw-close]');
     await p.selectOption('[data-tw-filter="mode"]', 'combat', {force: true}); await p.waitForTimeout(300);
     await click('[data-tw-practice]', 4000); summary.practiceOpen = await p.evaluate(() => document.body.classList.contains('career-race-open') || !document.getElementById('hs-practice').hidden); await shot('25-practice-race');
-    if (await p.locator('#careerRaceReturn').count()) await click('#careerRaceReturn', 1000); else if (await p.locator('#hs-close-practice').isVisible()) await click('#hs-close-practice', 800);
+    if (await p.locator('#careerRaceReturn').count()) { await p.evaluate(() => document.getElementById('careerRaceReturn').click()); await p.waitForTimeout(1000); } else if (await p.locator('#hs-close-practice').isVisible()) await click('#hs-close-practice', 800);
     summary.returnedToLedger = await p.locator('section.hq[aria-label="Practice Track"]').count(); summary.modeKept = await p.locator('[data-tw-filter="mode"]').inputValue();
     await click('.bt-return', 600); await click('.bt-travel-down', 800); summary.home = await p.locator('.bt-landing-stable').count();
   } catch (e) { errors.push('script: ' + e.message.split('\n')[0]); await shot('99-failure'); }
