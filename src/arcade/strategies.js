@@ -1,3 +1,4 @@
+import {tuneGroup} from '../config/tuning.js';
 // Strategies in the live race. The arcade keeps them simple (Mack 2026-11-29): three
 // settings, Offensive, Neutral and Defensive, whose meaning depends on the race type.
 // Picked with the d-pad (up/down) during a race; rival coaches use the same three.
@@ -23,13 +24,27 @@ export const ARCADE_STRATEGIES = Object.freeze({
 });
 // the scroll order from Defensive (down) to Offensive (up), Neutral in the middle
 export const strategyLadder = (combat) => combat ? ['Race Defensively', null, 'Engage Rivals'] : ['Hold Position', null, 'Push the Pace'];
+// the numbers behind each Strategy (Dev Tools, item 46: Racing page); the gain/cost text above is the default
+export const STRAT_FX = tuneGroup('racing', 'strategies', 'Strategy effects', {
+  pushDraft: 2, pushDraftDrain: 0.75, pushTop: 1.09, pushAccel: 1.12, pushDrain: 1.6,
+  holdDrain: 0.4, holdRegen: 1.5, holdTop: 0.91, holdAccel: 0.88,
+  engageDealt: 1.3, engageTaken: 1.2, engageDrain: 1.3,
+  defendTaken: 0.7, defendTop: 0.95, defendDealt: 0.5,
+}, [
+  ['pushDraft', 'Push the Pace: slipstream (x) while drafting', 1, 4, 0.05], ['pushDraftDrain', 'Push the Pace: stamina drain (x) while drafting', 0.2, 2, 0.05],
+  ['pushTop', 'Push the Pace: top speed (x) in clean air', 0.9, 1.3, 0.005], ['pushAccel', 'Push the Pace: acceleration (x) in clean air', 0.9, 1.5, 0.01], ['pushDrain', 'Push the Pace: stamina drain (x) in clean air', 0.5, 3, 0.05],
+  ['holdDrain', 'Hold Position: stamina drain (x)', 0, 2, 0.05], ['holdRegen', 'Hold Position: stamina recovery (x)', 0.5, 3, 0.05], ['holdTop', 'Hold Position: top speed (x)', 0.7, 1.1, 0.005], ['holdAccel', 'Hold Position: acceleration (x)', 0.6, 1.1, 0.01],
+  ['engageDealt', 'Engage Rivals: damage dealt (x)', 0.5, 2.5, 0.05], ['engageTaken', 'Engage Rivals: damage taken (x)', 0.5, 2.5, 0.05], ['engageDrain', 'Engage Rivals: stamina drain (x)', 0.5, 2.5, 0.05],
+  ['defendTaken', 'Race Defensively: damage taken (x)', 0, 1.5, 0.05], ['defendTop', 'Race Defensively: top speed (x)', 0.7, 1.1, 0.005], ['defendDealt', 'Race Defensively: damage dealt (x)', 0, 1.5, 0.05],
+]);
+const F = STRAT_FX;
 // one place that turns the active setting into arcade multipliers
 export function strategyMods(name, {drafting = false} = {}) {
   switch (name) {
-    case 'Push the Pace': return drafting ? { ...NONE, draft: 2, drain: 0.75 } : { ...NONE, top: 1.09, accel: 1.12, drain: 1.6 };
-    case 'Hold Position': return { ...NONE, blockDraft: true, drain: 0.4, regen: 1.5, top: 0.91, accel: 0.88 };
-    case 'Engage Rivals': return { ...NONE, dealt: 1.3, taken: 1.2, drain: 1.3 };
-    case 'Race Defensively': return { ...NONE, taken: 0.7, top: 0.95, dealt: 0.5 };
+    case 'Push the Pace': return drafting ? { ...NONE, draft: F.pushDraft, drain: F.pushDraftDrain } : { ...NONE, top: F.pushTop, accel: F.pushAccel, drain: F.pushDrain };
+    case 'Hold Position': return { ...NONE, blockDraft: true, drain: F.holdDrain, regen: F.holdRegen, top: F.holdTop, accel: F.holdAccel };
+    case 'Engage Rivals': return { ...NONE, dealt: F.engageDealt, taken: F.engageTaken, drain: F.engageDrain };
+    case 'Race Defensively': return { ...NONE, taken: F.defendTaken, top: F.defendTop, dealt: F.defendDealt };
     default: return NONE;
   }
 }

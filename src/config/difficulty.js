@@ -14,6 +14,7 @@
 // The preference is saved in browser storage by src/presentation/difficulty-pref.js, shared by
 // the management shell, the race viewer and the arcade test page. A Series locks the setting
 // it was entered on: rival stables are frozen with it and every race of the Series uses it.
+import {tuneGroup, tuneBase, activeTune} from './tuning.js';
 export const DIFFICULTY_IDS = Object.freeze(['easy', 'hard', 'champion']);
 export const DIFFICULTY = Object.freeze({
   easy: Object.freeze({
@@ -30,4 +31,21 @@ export const DIFFICULTY = Object.freeze({
   }),
 });
 export const difficultyId = (v) => (DIFFICULTY_IDS.includes(v) ? v : 'easy');
-export const difficultyRules = (v) => DIFFICULTY[difficultyId(v)];
+
+// Dev Tools (item 46): the Racing page's "Rival difficulty" sliders start at the current level's
+// values. A changed slider replaces that knob for every level (and the difficulty reads Custom).
+const KNOB_SPECS = [
+  ['top', 'Rival top speed (x)', 0.8, 1.25, 0.005], ['accel', 'Rival acceleration (x)', 0.8, 1.3, 0.01], ['grip', 'Rival grip (x)', 0.8, 1.3, 0.01],
+  ['pace', 'Rival pace push (+)', -0.1, 0.15, 0.005], ['margin', 'Rival corner margin (+ is more careful)', -0.15, 0.1, 0.005],
+  ['care', 'Rival corner care', 0, 2, 0.05], ['whip', 'Rival whip threshold shift (stamina)', -30, 30, 1],
+  ['attack', 'Rival attack urge (x)', 0, 3, 0.05], ['hunt', 'Rival hunting the player', 0, 1, 0.01], ['ability', 'Rival ability use (x)', 0, 4, 0.1],
+  ['bandUp', 'Rival catch-up boost when behind', 0, 0.1, 0.005], ['ease', 'Rival easing off when ahead (1 = full)', 0, 1, 0.05],
+  ['stats', 'Rival stable ratings bonus (career)', 0, 10, 1], ['introStats', 'Rival ratings bonus in the intro Cup', 0, 10, 1],
+];
+const knobs = {...DIFFICULTY.easy};
+tuneGroup('racing', 'rivals', 'Rival difficulty (starts at your current difficulty)', knobs, KNOB_SPECS);
+tuneBase('racing.rivals.', (e, ctx) => DIFFICULTY[difficultyId(ctx.difficulty)][e.path]);
+const tuned = activeTune();
+const RIVAL_TUNE = Object.freeze(Object.fromEntries(KNOB_SPECS.map(([k]) => k).filter((k) => Object.hasOwn(tuned, 'racing.rivals.' + k) && Number.isFinite(Number(tuned['racing.rivals.' + k]))).map((k) => [k, knobs[k]])));
+const CUSTOM = Object.freeze(Object.fromEntries(DIFFICULTY_IDS.map((id) => [id, Object.freeze({...DIFFICULTY[id], ...RIVAL_TUNE, custom: Object.keys(RIVAL_TUNE).length > 0})])));
+export const difficultyRules = (v) => CUSTOM[difficultyId(v)];

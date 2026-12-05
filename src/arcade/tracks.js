@@ -1,3 +1,4 @@
+import {tuneGroup} from '../config/tuning.js';
 // Arcade tracks are made of three independent parts, so one layout can serve many
 // venues: the SHAPE (the sim's own course geometry, scaled up for arcade speeds),
 // the SURFACE of each stretch (dirt, stone, gravel, sand, mud), and the VENUE
@@ -14,6 +15,7 @@ export const TERRAIN={
  sand:{label:'Sand',grip:0.8,top:0.9,rough:0.4,road:['#d9bd84','#cdae74'],dust:'#e0c792'},
  mud:{label:'Mud',grip:0.72,top:0.86,rough:0.5,road:['#5e4430','#523a28'],dust:'#6b4e36'},
 };
+tuneGroup('racing','terrain','Track surfaces',TERRAIN,['dirt','stone','gravel','sand','mud'].flatMap(t=>[[t+'.grip',TERRAIN[t].label+': grip',0.3,1.5,0.01],[t+'.top',TERRAIN[t].label+': top speed',0.5,1.3,0.01],[t+'.rough',TERRAIN[t].label+': roughness (extra Wear)',0,1.5,0.01]]));
 export const TERRAIN_IDS=Object.keys(TERRAIN);
 
 // A surface patch from the sim (grip, rolling resistance...) maps to its nearest terrain.
