@@ -1913,9 +1913,9 @@ function landBeastStrike(att, def, kind, dir) {
   spendEnd(att, METER_RULES.endBeastAttack); att.stamina = Math.max(0, att.stamina - BEAST_FIGHT.stamina);
   def.stamina = Math.max(0, def.stamina - BEAST_FIGHT.spook);
   att.st.hits++; att.st.dealt += dmg; att.st.beast = (att.st.beast || 0) + 1;
-  // the near beast lunges (bite) or lashes out behind (kick); proper animations come later
-  const near = dir > 0 ? 0 : 1, m = att.model.beasts[near] || att.model.beasts[0];
-  if (m) beastEvent(m.anim, kind === 'bite' ? 'surge' : 'buck', { side: dir, k: 0.8 });
+  // the near beast bites; for a kick both beasts lash out behind (species animations in beast-anim.js)
+  const near = dir > 0 ? 0 : 1;
+  att.model.beasts.forEach((b, i) => { if (kind === 'kick' || i === near) beastEvent(b.anim, kind, { side: dir, k: i === near ? 1 : 0.7 }); });
   onHit(att, def, 'beast', dmg);
   hurt(def, 'beasts', dmg, dir, 'beast');
   if (kind === 'kick') def.a += dir * 0.03;
