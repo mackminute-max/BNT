@@ -140,7 +140,7 @@ export function createTown(port, {run, navigate, render, openHq = () => navigate
     on('[data-tw-sell]', el => open('sell', el.dataset.twSell));
     on('[data-tw-act]', el => { const [k, ...rest] = el.dataset.twAct.split(':'); open(k, rest.join(':')); });
     on('[data-tw-confirm]', () => { const c = ui.confirm; if (!c) return; ui.confirm = null; run(() => execute(page, c.spec), c.spec.title.replace(/^Confirm /, '') + ' complete.'); });
-    on('[data-tw-results-seen]', () => { const x = v.active; if (x) ui.seen[x.id] = x.raceResults.length; render(); });
+    on('[data-tw-results-seen]', () => { const x = v.active; if (x) ui.seen[x.id] = x.raceResults.length; f.tab = 'settlement'; render(); });
     on('[data-tw-raceday]', () => { ui.raceday = true; navigate('championships'); render(); });
     on('[data-tw-specials]', () => run(() => port.e5('e5.refresh', {}), 'Special events posted.'));
   }
