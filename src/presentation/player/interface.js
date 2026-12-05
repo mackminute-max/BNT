@@ -64,7 +64,7 @@ const physical = node('p', 'p21-profile-status'); physical.id = 'p21DriverStatus
 const profileHelp = node('p', 'hint', 'Condition and strain are separate native values. Team endurance below reflects beast fatigue, not driver fatigue.');
 const endurancePanel = identity.querySelector('.endurance-panel');
 profile.append(name, team, conditionLabel, strainLabel, physical, profileHelp, endurancePanel);
-const buffs = node('div', 'p21-buffs'); buffs.id = 'p21Effects'; buffs.append(node('span', 'hint', 'Run effects · reserved for future data'));
+const buffs = node('div', 'p21-buffs'); buffs.id = 'p21Effects'; buffs.append(node('span', 'hint', 'Series effects · reserved for future data'));
 for (let i = 0; i < 3; i++) { const slot = node('span', 'p21-empty-slot', '—'); slot.setAttribute('aria-label', 'Empty reserved effect slot'); buffs.append(slot); }
 profile.append(buffs);
 

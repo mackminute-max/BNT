@@ -15,9 +15,12 @@ const pct=v=>Number.isFinite(v)&&v>=0&&v<=100;
 
 function validateCondition(r,c){
  if(c===undefined)return;
- if(!c||keys(c)!=='beasts,chariot,driver'||!Array.isArray(c.beasts)||c.beasts.length!==r.ru.beasts.length)throw Error('Invalid arcade condition');
+ // strain and wear (the Nerve and Wear meters, Mack 2026-12-05) are optional so older results still validate
+ const k=c&&keys(c);
+ if(!c||(k!=='beasts,chariot,driver'&&k!=='beasts,chariot,driver,strain,wear')||!Array.isArray(c.beasts)||c.beasts.length!==r.ru.beasts.length)throw Error('Invalid arcade condition');
  // Live racing can only wear a turnout down, never heal it.
  if(!pct(c.driver)||c.driver>r.ru.driver.condition||!pct(c.chariot)||c.chariot>r.ru.chariot.condition)throw Error('Invalid arcade driver or chariot condition');
+ if('strain' in c&&(!pct(c.strain)||c.strain<(r.ru.driver.strain??0)||!pct(c.wear)||c.wear<(r.ru.chariot.wear??0)))throw Error('Invalid arcade nerve or wear');
  c.beasts.forEach((b,i)=>{if(!b||keys(b)!=='condition,fatigue'||!pct(b.condition)||b.condition>r.ru.beasts[i].condition||!pct(b.fatigue)||b.fatigue<r.ru.beasts[i].fatigue)throw Error('Invalid arcade beast condition');});
 }
 
@@ -46,6 +49,7 @@ export function validateArcadeOutcome(s,o){
 function applyCondition(r,c){
  if(!c)return;
  r.ru.driver.condition=c.driver;r.ru.chariot.condition=c.chariot;
+ if('strain' in c){r.ru.driver.strain=c.strain;r.ru.chariot.wear=c.wear;}
  c.beasts.forEach((b,i)=>{r.ru.beasts[i].condition=b.condition;r.ru.beasts[i].fatigue=b.fatigue;});
 }
 

@@ -10,6 +10,7 @@ import {scoutNotes} from '../../career/m6/scout-notes.js';
 import {selectionPreview} from '../model.js';
 import {ovalPresets, circuitCatalog} from '../../track/catalog.js';
 import {SHORT_TRACKS, shortTrackShape} from '../../arcade/short-tracks.js';
+import {shapeFromSetup, buildPath} from '../../arcade/tracks.js';
 import {raceEarned, factionTotal, REGION_UNLOCK, INVITATIONAL_UNLOCK} from '../../career/renown/ledger.js';
 import {championshipStatus, invitationalStatus} from '../../career/renown/regions.js';
 import {FACTIONS} from '../hq/factions-content.js';
@@ -31,11 +32,26 @@ export function trackCatalog() {
   return [...Object.entries(ovalPresets).map(([id, p]) => oval(id, p)), ...Object.entries(circuitCatalog).map(([id, c]) => circ(id, c)), ...SHORT_TRACKS.map(short)]
     .map(t => ({...t, length: Math.round(t.pieces.reduce((n, p) => n + p.len, 0))}));
 }
+// Item 18 (Mack 2026-12-05): the diagram is drawn from the arcade race's own road, so it matches the circuit
+// the player will drive. Falls back to the old sim outline only if the arcade path cannot be built.
+const MAP_CACHE = new Map();
+function arcadeOutline(t) {
+  if (MAP_CACHE.has(t.id)) return MAP_CACHE.get(t.id);
+  let pts = null;
+  try {
+    const path = buildPath(shapeFromSetup({course: t.id, surfaces: {}}));
+    const sm = path.samples, step = Math.max(1, Math.round(sm.length / 2 / 140));
+    pts = []; for (let i = 0; i < sm.length; i += 2 * step) pts.push([sm[i], sm[i + 1]]);
+    pts.closed = !!path.closed;
+  } catch { pts = null; }
+  MAP_CACHE.set(t.id, pts); return pts;
+}
 export function trackMap(t, cls = 'tw-map') {
-  const pts = polyline(t.pieces), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), minX = Math.min(...xs), minY = Math.min(...ys), w = Math.max(...xs) - minX || 1, h = Math.max(...ys) - minY || 1, sc = 90 / Math.max(w, h);
+  const real = arcadeOutline(t), pts = real ?? polyline(t.pieces), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), minX = Math.min(...xs), minY = Math.min(...ys), w = Math.max(...xs) - minX || 1, h = Math.max(...ys) - minY || 1, sc = 90 / Math.max(w, h);
   const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${((x - minX) * sc + 5 + (90 - w * sc) / 2).toFixed(1)},${((y - minY) * sc + 5 + (90 - h * sc) / 2).toFixed(1)}`).join('');
+  const close = real ? (pts.closed ? 'Z' : '') : 'Z';
   const [sx, sy] = d.slice(1).split('L')[0].split(',');
-  return `<svg class="${cls}" viewBox="0 0 100 100" role="img" aria-label="Course map of ${esc(t.name)}"><path d="${d}Z" fill="none" stroke="#5b4030" stroke-width="5" stroke-linejoin="round"/><path d="${d}Z" fill="none" stroke="#e8c76a" stroke-width="2.2" stroke-linejoin="round"/><circle cx="${sx}" cy="${sy}" r="3" fill="#a61924"/></svg>`;
+  return `<svg class="${cls}" viewBox="0 0 100 100" role="img" aria-label="Course map of ${esc(t.name)}"><path d="${d}${close}" fill="none" stroke="#5b4030" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}${close}" fill="none" stroke="#e8c76a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${sx}" cy="${sy}" r="3" fill="#a61924"/></svg>`;
 }
 const courseOf = e => typeof e?.course === 'string' ? e.course : e?.course?.id ?? null;
 
@@ -74,7 +90,7 @@ function registrationReasons(c, comp) {
   else if (v.blocked && v.restriction) reasons.push(v.restriction);
   return {a, reasons};
 }
-const turnoutLine = (c, a) => { const r = c.s.management.registries, n = (k, id) => c.name(r[k]?.[id]); return a ? `${n('personnel', a.driverId)} · ${a.beastIds.map(id => n('beasts', id)).join(' & ')} · ${n('chariots', a.chariotId)}` : 'No Turnout assembled'; };
+export const turnoutLine = (c, a) => { const r = c.s.management.registries, n = (k, id) => c.name(r[k]?.[id]); return a ? `${n('personnel', a.driverId)} · ${a.beastIds.map(id => n('beasts', id)).join(' & ')} · ${n('chariots', a.chariotId)}` : 'No Turnout assembled'; };
 
 export function groundsPage(c) {
   const t = c.ui.tab;
@@ -127,7 +143,7 @@ function currentPage(c) {
       right: `<h2 class="hq-title">Last Series</h2>${last ? `<h3>${esc(last.name)}</h3>${kv('Final place', last.withdrawal ? 'Withdrew' : String(last.placement ?? '—'))}${kv('Race wins', String(last.raceWins))}${kv('Podiums', String(last.podiums))}${kv('Gold', (last.netGold >= 0 ? '+' : '') + last.netGold)}${stamp('View Honors', 'nav', 'data-tw-goto="records|honors"')}` : empty('Your racing story in this region is yet to be written.')}`};
   }
   const val = x.offer.value, n = val.schedule.length, done = x.raceResults.length, names = x.m6?.names ?? {}, who = id => id === x.playerId ? s.career.name : names[id]?.organization ?? id;
-  const sched = val.schedule.map((e, i) => `<div class="hq-row"><span class="${i === x.raceIndex && !x.withdrawal ? 'hq-here' : ''}"><b>${i + 1}. ${esc(x.m6?.competition?.events?.[i]?.venueName ?? trackLabel(e))}</b> <small>${esc(formatLabel(e.format))} · ${esc(distanceLabel(e))}</small></span><small>${x.raceResults[i] ? (r => { const row = r.rows.find(w => w.id === x.playerId); return row?.place ? `You placed ${row.place}` : esc(row?.status ?? 'Run'); })(x.raceResults[i]) : i === x.raceIndex ? 'Next' : 'Upcoming'}</small></div>`).join('');
+  const sched = val.schedule.map((e, i) => `<div class="hq-row"><span class="${i === x.raceIndex && !x.withdrawal ? 'hq-here' : ''}"><b>${i + 1}. ${esc(x.m6?.competition?.events?.[i]?.venueName ?? trackLabel(e))}</b> <small>${esc(formatLabel(e.format))} · ${esc(distanceLabel(e))}</small></span><small>${x.raceResults[i] ? (r => { const row = r.rows.find(w => w.id === x.playerId); return row?.place ? `You placed ${row.place}` : esc(row?.status ?? 'Upcoming'); })(x.raceResults[i]) : i === x.raceIndex ? 'Next' : 'Upcoming'}</small></div>`).join('');
   const unraced = !done && x.standings.every(e => !e.points);
   const stand = unraced ? '<p class="hq-muted">Standings not yet established.</p>' : x.standings.slice(0, 6).map((e, i) => `<div class="hq-kv ${e.id === x.playerId ? 'tw-me' : ''}"><span>${i + 1}. ${esc(who(e.id))}</span><b>${e.points} pts</b></div>`).join('');
   const left = `<h2 class="hq-title">${esc(val.name)}</h2><p style="text-align:center">${x.withdrawal ? '<span class="hq-neg">Withdrawn</span>' : `Race ${Math.min(x.raceIndex + 1, n)} of ${n} · ${done} completed`}</p>

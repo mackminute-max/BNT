@@ -13,6 +13,7 @@ import {insideOdds} from '../../career/m6/factions.js';
 import {confirmAction} from '../startup/dialogs.js';
 import {BET_TYPES, SLIP_LIMIT, LIVE_CLOSE, betOdds, betLabel, payoutOf, parlorState, gameCap, bonesName, pitView} from '../../career/m6/parlor.js';
 import {DenRaceHost} from './race-host.js';
+import {ownRaceBetting} from '../m6-betting.js';
 
 export const DEN_TABS = Object.freeze([['overview', 'Overview'], ['book', 'Race Book'], ['wagers', 'My Wagers'], ['parlor', 'Parlor']]);
 const DIE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
@@ -72,17 +73,25 @@ export function createDen(port, {run, navigate, render, openHq = () => navigate(
       ${stamp('Open Race Book', 'go', 'data-den-tab="book"')}
       <h3>Outstanding wagers</h3>${L.outstanding.length ? L.outstanding.slice(0, 3).map(w => `<div class="hq-kv"><span>${esc(w.label)} <small>(${esc(w.event)})</small></span><b>${w.stake} Gold · ${esc(w.status)}</b></div>`).join('') + stamp('View All Wagers', 'nav', 'data-den-tab="wagers"') : '<p class="hq-muted">No outstanding wagers.</p>'}
       <h3>Recent settlement</h3>${L.last ? `<div class="hq-kv"><span>${esc(L.last.name)}</span><b>${L.last.stake ? `${L.last.payout} Gold returned · net ${L.last.netGold >= 0 ? '+' : ''}${L.last.netGold}` : 'Watched without a bet'}</b></div>${stamp('Review Settlement', 'nav', 'data-den-settled')}` : '<p class="hq-muted">Nothing settled yet.</p>'}
-      ${L.series ? `<h3>Your Series</h3><p>${esc(L.series.m6?.competition?.name ?? 'Your Series')} is under way. Spectator races reopen when it ends; your own-turnout wager is placed at the Racing Grounds.</p>` : ''}</div>`;
+      ${L.series ? `<h3>Your Series</h3><p>${esc(L.series.m6?.competition?.name ?? 'Your Series')} is under way. Spectator races reopen when it ends; meanwhile the Race Book takes bets on your own race.</p>` : ''}</div>`;
     return [left, right];
+  }
+
+  function raceBookLeft(s, L, choice, own) {
+    return `<h2 class="hq-title">Race Book</h2>${money(L, s)}<h3>Events</h3><div class="hq-list">${own ? `<button type="button" class="hq-item ${ui.event === 'own' ? 'hq-sel' : ''}" data-den-event="own"><span><b>Your race: ${esc(own.m6?.competition?.name ?? 'Your Series')}</b><br><small>Race ${Math.min(own.raceIndex + 1, own.offer.value.schedule.length)} of your Series</small></span><small class="hq-ok">Bets only</small></button>` : ''}${L.events.map(e => `<button type="button" class="hq-item ${e.i === ui.event ? 'hq-sel' : ''}" data-den-event="${e.i}"><span><b>${esc(e.name)}</b><br><small>${esc(eventKind(e.event))}</small></span><small class="${e.status === 'open' ? 'hq-ok' : e.status === 'running' ? 'hq-here' : ''}">${esc(statusName[e.status])}</small></button>`).join('')}</div>
+      ${choice?.event ? `<h3>${esc(choice.event.venue.venueName)}</h3><div class="hq-kv"><span>Format</span><b>${esc(formatLabel(choice.event.setup.format))}</b></div><div class="hq-kv"><span>Distance</span><b>${esc(distanceLabel({course: choice.event.setup.course, laps: choice.event.setup.overrides?.laps ?? choice.event.setup.config?.laps}))}</b></div><div class="hq-kv"><span>Weather</span><b>${esc(choice.event.setup.weather)}</b></div><div class="hq-kv"><span>Field</span><b>${choice.event.setup.entrants.length} turnouts</b></div><div class="hq-kv"><span>Region</span><b>${esc(NATION_NAME[choice.event.nationId] ?? choice.event.nationId)}</b></div>` : ''}
+      <div>${stamp('My Wagers', 'nav', 'data-den-tab="wagers"')}${stamp('Understanding Odds', 'nav', 'data-den-overlay="odds"')}</div>`;
   }
 
   // ---------------------------------------------------------------- Race Book (GF-004.06.02)
   function raceBook(s, L) {
-    const den = s.m6.gambling.den, choice = L.events.find(e => e.i === ui.event) ?? L.events.find(e => e.status === 'open' || e.status === 'running') ?? L.events[0];
+    // your own next race shows on the card while your Series runs: open to bet on, not to watch (Mack 2026-12-05, item 21)
+    const den = s.m6.gambling.den, own = L.series && !L.series.withdrawal ? L.series : null;
+    if (ui.event === 'own' && own) return [raceBookLeft(s, L, null, own), `<h2 class="hq-title">Your Race</h2><div class="hq-scroll"><p>${esc(own.m6?.competition?.name ?? own.offer?.value?.name ?? 'Your Series')} · race ${Math.min(own.raceIndex + 1, own.offer.value.schedule.length)}. Bets only: your own race is run at the Racing Grounds, not watched from here.</p>${ownRaceBetting(s)}</div>`];
+    const choice = L.events.find(e => e.i === ui.event) ?? (own ? null : L.events.find(e => e.status === 'open' || e.status === 'running')) ?? (own ? null : L.events[0]);
+    if (!choice && own) { ui.event = 'own'; return raceBook(s, L); }
     ui.event = choice?.i ?? null;
-    const left = `<h2 class="hq-title">Race Book</h2>${money(L, s)}<h3>Events</h3><div class="hq-list">${L.events.map(e => `<button type="button" class="hq-item ${e.i === ui.event ? 'hq-sel' : ''}" data-den-event="${e.i}"><span><b>${esc(e.name)}</b><br><small>${esc(eventKind(e.event))}</small></span><small class="${e.status === 'open' ? 'hq-ok' : e.status === 'running' ? 'hq-here' : ''}">${esc(statusName[e.status])}</small></button>`).join('')}</div>
-      ${choice?.event ? `<h3>${esc(choice.event.venue.venueName)}</h3><div class="hq-kv"><span>Format</span><b>${esc(formatLabel(choice.event.setup.format))}</b></div><div class="hq-kv"><span>Distance</span><b>${esc(distanceLabel({course: choice.event.setup.course, laps: choice.event.setup.overrides?.laps ?? choice.event.setup.config?.laps}))}</b></div><div class="hq-kv"><span>Weather</span><b>${esc(choice.event.setup.weather)}</b></div><div class="hq-kv"><span>Field</span><b>${choice.event.setup.entrants.length} turnouts</b></div><div class="hq-kv"><span>Region</span><b>${esc(NATION_NAME[choice.event.nationId] ?? choice.event.nationId)}</b></div>` : ''}
-      <div>${stamp('My Wagers', 'nav', 'data-den-tab="wagers"')}${stamp('Understanding Odds', 'nav', 'data-den-overlay="odds"')}</div>`;
+    const left = raceBookLeft(s, L, choice, own);
     let right;
     if (!choice) right = '<h2 class="hq-title">Odds Board</h2><p class="hq-empty">No events on the card.</p>';
     else if (choice.status === 'running') right = `<h2 class="hq-title">Race Under Way</h2><p>${esc(choice.name)} is running. Your tickets ride on it; the in-race bet is placed from the race view.</p>${stamp('Return to the race', 'go', 'data-den-race')}`;
@@ -185,7 +194,7 @@ export function createDen(port, {run, navigate, render, openHq = () => navigate(
     const tabs = DEN_TABS.map(([k, n]) => `<button type="button" class="hq-tab ${k === t ? 'hq-tab-on' : ''}" data-den-tab="${k}" aria-pressed="${k === t}">${esc(n)}</button>`).join('');
     const marks = out[2] ? `<nav class="hq-marks" aria-label="Wager records">${out[2].map(n => `<button type="button" class="hq-mark-btn ${n === out[3] ? 'hq-mark-on' : ''}" data-den-sub="${esc(n)}" aria-pressed="${n === out[3]}">${esc(n)}</button>`).join('')}</nav>` : '';
     const overlay = ui.overlay === 'slip' ? slipOverlay(s) : ui.overlay === 'odds' ? oddsOverlay() : '';
-    return `<section class="hq den" aria-label="Gambling Den"><h1 class="bt-sr">Gambling Den</h1><div class="hq-book den-book" style="background-image:url(${art('ledger-den') || art('ledger')})">
+    return `<section class="hq den" aria-label="Gambling Den"><h1 class="bt-sr">Gambling Den</h1><div class="hq-book den-book" style="background-image:url(${art('ledger') || art('ledger')})">
       <div class="hq-page hq-left"><div class="hq-page-inner">${out[0]}</div></div><div class="hq-page hq-right"><div class="hq-page-inner">${out[1]}</div></div><nav class="hq-tabs" aria-label="Gambling Den sections">${tabs}</nav>${marks}</div>${overlay}</section>`;
   }
 
@@ -193,7 +202,7 @@ export function createDen(port, {run, navigate, render, openHq = () => navigate(
     const q = (sel, fn) => { for (const el of root.querySelectorAll(sel)) el.onclick = ev => { ev.preventDefault(); fn(el); }; };
     q('[data-den-tab]', el => { ui.tab = el.dataset.denTab; ui.overlay = null; render(); });
     q('[data-den-sub]', el => { ui.sub.wagers = el.dataset.denSub; ui.sel.wager = null; render(); });
-    q('[data-den-event]', el => { ui.event = Number(el.dataset.denEvent); render(); });
+    q('[data-den-event]', el => { ui.event = el.dataset.denEvent === 'own' ? 'own' : Number(el.dataset.denEvent); render(); });
     q('[data-den-review]', el => { ui.tab = 'book'; ui.event = Number(el.dataset.denReview); render(); });
     q('[data-den-wager]', el => { ui.sel.wager = el.dataset.denWager; render(); });
     q('[data-den-overlay]', el => { ui.overlay = el.dataset.denOverlay; render(); });
@@ -226,7 +235,6 @@ export function createDen(port, {run, navigate, render, openHq = () => navigate(
     q('[data-den-remove]', el => { ui.slip.splice(Number(el.dataset.denRemove), 1); render(); });
     q('[data-den-place]', async () => { await run(async () => {
       const g = s.m6.gambling, e = g.den.events[g.den.cursor], total = ui.slip.reduce((n, b) => n + b.stake, 0), ret = ui.slip.reduce((n, b) => n + payoutOf(b.stake, b.odds), 0);
-      if (!await confirmAction(`Place ${ui.slip.length} bet${ui.slip.length > 1 ? 's' : ''} on ${e.name}?\n${ui.slip.map(b => `${betLabel(b, e.names)}: ${b.stake} Gold at ${b.odds.toFixed(2)}`).join('\n')}\nTotal stake ${total} Gold leaves the Treasury now (${s.career.treasury} → ${s.career.treasury - total} Gold). If every ticket lands you get back up to ${ret} Gold; losing tickets return nothing. Fixed odds.`)) return false;
       const r = await port.e5('m6.denSlip', {eventId: e.id, slip: ui.slip.map(b => ({...b})), quoteFingerprint: g.quote.fingerprint, confirmed: true});
       ui.slip = []; ui.overlay = null; return r;
     }, 'Bets placed. Enjoy the race.'); watch(); });

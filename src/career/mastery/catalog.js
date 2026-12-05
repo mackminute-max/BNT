@@ -41,7 +41,7 @@ export const TALENTS = Object.freeze([
   T('marathon-conditioning', 'beastmaster', 2, 'Marathon Conditioning', 'Beasts hold their pace deep into long races.', [['race.beast.stamina.pct', 0.08]], {group: 'beast-conditioning'}),
   T('hardened-stock', 'beastmaster', 2, 'Hardened Stock', 'Beasts take less damage from hits and wrecks.', [['race.beast.damageTaken.pct', -0.06]], {ranks: 2}),
   T('matched-pair', 'beastmaster', 2, 'Matched Pair', 'Compatible pairs pull together: better steering.', [['race.beast.pairing.pct', 0.05]], {}),
-  T('beastmasters-legacy', 'beastmaster', 3, 'Exceptional Stock', '+5 Discipline and +5 Endurance for both registered beasts.', [['career.stat.beasts.discipline', 5], ['career.stat.beasts.endurance', 5]], {}),
+  T('beastmasters-legacy', 'beastmaster', 3, 'Exceptional Stock', '+5 Discipline and +5 Stamina for both registered beasts.', [['career.stat.beasts.discipline', 5], ['career.stat.beasts.endurance', 5]], {}),
   T('tireless-team', 'beastmaster', 3, 'Tireless Team', 'Beasts keep full speed longer before tiring.', [['race.beast.fatigueOnset.pct', 0.1]], {}),
   T('lord-of-beasts', 'beastmaster', 'capstone', 'Lord of Beasts', 'Exceptional beasts: +6% beast top speed and +10% beast stamina.', [['race.beast.topSpeed.pct', 0.06], ['race.beast.stamina.pct', 0.1]], {}),
   // ---- Engineer: chariots and equipment ----
@@ -59,14 +59,14 @@ export const TALENTS = Object.freeze([
   // ---- Trainer: drivers and staff ----
   T('talent-scout', 'trainer', 1, 'Talent Scout', 'See a recruit’s hidden quality before you hire.', [['career.scout.driver', 1]], {}),
   T('accelerated-training', 'trainer', 1, 'Accelerated Training', 'Training costs less.', [['career.training.pct', -0.05]], {ranks: 3, group: 'trainer-method'}),
-  T('mental-conditioning', 'trainer', 1, 'Mental Conditioning', 'Drivers resist strain: slower nerve loss.', [['race.driver.strain.pct', -0.05]], {ranks: 3}),
+  T('mental-conditioning', 'trainer', 1, 'Mental Conditioning', 'Drivers hold their Nerve: it drains more slowly.', [['race.driver.strain.pct', -0.05]], {ranks: 3}),
   T('competitive-discipline', 'trainer', 1, 'Competitive Discipline', 'More consistent driving.', [['race.driver.consistency.pct', 0.03]], {ranks: 3}),
   T('sustainable-training', 'trainer', 2, 'Sustainable Training', 'Drivers recover faster between races.', [['career.recovery.driver.pct', 0.1]], {group: 'trainer-method'}),
   T('veteran-recruiters', 'trainer', 2, 'Veteran Recruiters', 'One extra driver of your highest market grade at each qualifying market renewal.', [['career.market.extraDriver', 1]], {group: 'trainer-hiring'}),
   T('promising-prospects', 'trainer', 2, 'Promising Prospects', 'Cheaper recruits with room to grow.', [['career.discount.recruit', 0.1]], {group: 'trainer-hiring'}),
   T('medical-connections', 'trainer', 2, 'Medical Connections', 'Treatment costs less.', [['career.treatment.pct', -0.15]], {}),
   T('team-cohesion', 'trainer', 2, 'Team Cohesion', 'Driver and beasts work as one.', [['race.team.cohesion.pct', 0.04]], {}),
-  T('elite-coaching', 'trainer', 3, 'Elite Coaching', '+5 Awareness and +5 Nerve for every registered driver.', [['career.stat.driver.awareness', 5], ['career.stat.driver.nerve', 5]], {}),
+  T('elite-coaching', 'trainer', 3, 'Elite Coaching', '+5 Awareness and +5 Grit for every registered driver.', [['career.stat.driver.awareness', 5], ['career.stat.driver.nerve', 5]], {}),
   T('professional-organization', 'trainer', 3, 'Professional Organization', 'Staff wages cost less.', [['career.wages.pct', -0.1]], {}),
   T('maker-of-champions', 'trainer', 'capstone', 'Maker of Champions', 'Exceptional personnel: +5% driver consistency and +10% faster training progress.', [['race.driver.consistency.pct', 0.05], ['career.training.progress.pct', 0.1]], {}),
   // ---- Strategist: preparation and Endowments ----

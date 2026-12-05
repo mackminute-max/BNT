@@ -19,7 +19,7 @@ const rngOf = (rnd) => ({ r: rnd, u: (a, b) => a + (b - a) * rnd(), p: (arr) => 
 
 // a lumpy sphere: an icosphere pushed in and out by a hash so the silhouette is leafy, not round
 const hash = (x, y, z, s) => { const n = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + s) * 43758.5453; return n - Math.floor(n); };
-const lump = (rad, seed, amt = 0.28, detail = 1) => {
+export const lump = (rad, seed, amt = 0.28, detail = 1) => {
   const g = new T.IcosahedronGeometry(rad, detail), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (hash(Math.round(x * 3), Math.round(y * 3), Math.round(z * 3), seed) - 0.5) * amt; p.setXYZ(i, x * k, y * k, z * k); }
   g.computeVertexNormals(); return g;
@@ -88,8 +88,8 @@ export function makeTreeHD(kind, leafHex, rnd = Math.random) {
 }
 
 // ground clutter: rocks in several shapes with strata, tufts, heather, drifts, stumps
-const rockGeo = (rad, seed, flat = 0.7) => { const g = lump(rad, seed, 0.5, 1); g.scale(1.15, flat, 1); return g; };
-const rockPaint = (base) => (c, x, y, z, t) => { const s = Math.floor(y * 2.6) % 2; if (s) c.multiplyScalar(0.93); c.lerp(new T.Color(mixHex(base, '#8a9a50', 0.5)), Math.max(0, t - 0.72) * 0.5); };
+export const rockGeo = (rad, seed, flat = 0.7) => { const g = lump(rad, seed, 0.5, 1); g.scale(1.15, flat, 1); return g; };
+export const rockPaint = (base) => (c, x, y, z, t) => { const s = Math.floor(y * 2.6) % 2; if (s) c.multiplyScalar(0.93); c.lerp(new T.Color(mixHex(base, '#8a9a50', 0.5)), Math.max(0, t - 0.72) * 0.5); };
 export const NATURE_PROPS = {
   rock(K, r, V) { const n = 1 + Math.floor(r() * 3), base = V?.stone || '#8a8478'; for (let i = 0; i < n; i++) K.add(rockGeo(0.55 + r() * 0.9, i, 0.65), mixHex(base, '#6a6660', 0.3 + r() * 0.3), { tex: 'stone', tile: 1.6, at: [(r() - 0.5) * 2.4, 0.25, (r() - 0.5) * 2.4], rot: [r() * 0.4, r() * 6, r() * 0.4], paint: rockPaint(base) }); },
   boulder(K, r, V) { const base = V?.stone || '#7a766c'; K.add(rockGeo(2.2 + r() * 1.4, 3, 0.7), mixHex(base, '#605c54', 0.3), { tex: 'stone', tile: 2.4, at: [0, 0.9, 0], rot: [r() * 0.3, r() * 6, r() * 0.3], paint: rockPaint(base) }); for (let i = 0; i < 3; i++) K.add(rockGeo(0.6 + r() * 0.5, i + 6, 0.7), mixHex(base, '#605c54', 0.5), { tex: 'stone', tile: 1.6, at: [(r() - 0.5) * 6, 0.2, (r() - 0.5) * 6], rot: [0, r() * 6, 0] }); },
@@ -107,8 +107,8 @@ export const NATURE_PROPS = {
     K.add(pipe([[0, 0.3, 0], [0, 3.6, 0], [0, 6.0, 0]], 0.13, 0.07, 4, 6), '#4a2c18', { tex: 'wood' });
     K.add(new T.SphereGeometry(0.17, 8, 6), b[1], { at: [0, 6.1, 0], noAo: true });
     const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(1.7, 0.15); sh.lineTo(1.45, 0.6); sh.lineTo(1.7, 1.05); sh.lineTo(0, 1.2); sh.closePath();
-    for (const ry of [0, PI]) K.add(new T.ShapeGeometry(sh), b[0], { tex: 'cloth', at: [0, 4.6, 0], rot: [0, ry + 0.2, 0], noAo: true, grad: 0 });
-    K.add(new T.PlaneGeometry(1.5, 0.16), b[1], { at: [0.85, 4.74, 0.02], rot: [0, 0.2, 0], noAo: true }); K.add(new T.PlaneGeometry(1.5, 0.16), b[1], { at: [0.85, 4.74, -0.02], rot: [0, PI + 0.2, 0], noAo: true });
+    K.add(new T.ShapeGeometry(sh), b[0], { tex: 'cloth', at: [0, 4.6, 0], rot: [0, 0.2, 0], noAo: true, grad: 0 });
+    K.add(new T.PlaneGeometry(1.5, 0.16), b[1], { at: [0.85, 4.74, 0.02], rot: [0, 0.2, 0], noAo: true });
   },
 };
 

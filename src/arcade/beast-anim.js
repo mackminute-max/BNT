@@ -36,7 +36,22 @@ export const STYLE = {
   B08: { amp: 0.86, bob: 0.55, rock: 1.1, f: 1.05, sway: 0.09 },
   B09: { amp: 1.06, bob: 0.9, rock: 1, f: 0.95, sway: 0 },
 };
-export const BEAST_TIME = { hit: 0.55, buck: 0.6, stumble: 0.55, stagger: 1.1, flinch: 0.4, shy: 0.8, crack: 0.35, shake: 0.9, surge: 0.9 };
+export const BEAST_TIME = { hit: 0.55, buck: 0.6, stumble: 0.55, stagger: 1.1, flinch: 0.4, shy: 0.8, crack: 0.35, shake: 0.9, surge: 0.9, bite: 0.7, kick: 0.8 };
+// Beast-to-beast strikes (Mack 2026-12-05, item 9). bite: reach (neck swing toward the rival, rad), drop (head dips),
+// snaps (jaw-snap head flicks), toss (upward gore/toss at the end); kick: power (hind-leg swing), rump (turn away), pair
+// (kick once or twice). Nine species: boars gore with the head low, the wolf snaps, the drake lunges on a long neck,
+// ram and bison hit hard, the long-legged species kick high and long.
+export const STRIKE = {
+  B01: { bite: { reach: 0.5, drop: 0.2, snaps: 1, toss: 0.1 }, kick: { power: 1.25, rump: 0.12, pair: 1 } },
+  B02: { bite: { reach: 0.45, drop: 0.15, snaps: 1, toss: 0.25 }, kick: { power: 1.3, rump: 0.14, pair: 1 } },
+  B03: { bite: { reach: 0.4, drop: 0.5, snaps: 0, toss: 0.55 }, kick: { power: 0.9, rump: 0.1, pair: 1 } },
+  B04: { bite: { reach: 0.5, drop: 0.2, snaps: 1, toss: 0.1 }, kick: { power: 1.3, rump: 0.12, pair: 2 } },
+  B05: { bite: { reach: 0.35, drop: 0.45, snaps: 0, toss: 0.4 }, kick: { power: 1.15, rump: 0.1, pair: 1 } },
+  B06: { bite: { reach: 0.3, drop: 0.4, snaps: 0, toss: 0.3 }, kick: { power: 1.2, rump: 0.08, pair: 1 } },
+  B07: { bite: { reach: 0.55, drop: 0.25, snaps: 3, toss: 0.2 }, kick: { power: 0.8, rump: 0.1, pair: 1 } },
+  B08: { bite: { reach: 0.7, drop: 0.3, snaps: 2, toss: 0.3 }, kick: { power: 0.85, rump: 0.12, pair: 1 } },
+  B09: { bite: { reach: 0.5, drop: 0.15, snaps: 1, toss: 0.1 }, kick: { power: 1.3, rump: 0.14, pair: 2 } },
+};
 
 export function makeBeastAnim(i) {
   return { cyc: Math.random(), t: Math.random() * 10, ev: [], limp: Math.floor(Math.random() * 4), tmr: { stamp: 1 + Math.random() * 2, flick: Math.random() * 2, swish: 0, snort: 2 + Math.random() * 3, paw: 3 + Math.random() * 3, toss: 3 + Math.random() * 4, shakeMane: 6 + Math.random() * 6 }, stamp: null, paw: 0, earF: [0, 0], i, breath: 0 };
@@ -156,6 +171,26 @@ export function poseBeast(rig, A, sig, dt) {
   if ((r = evK(A, 'crack'))) { const b = bump(r.s); headX -= 0.4 * b; neckX += 0.1 * b; pin += 1.2 * b; dip += 0.04 * b; }
   if ((r = evK(A, 'shake'))) { const fade = 1 - r.s, w = Math.sin(r.e.t * 28); roll += w * 0.18 * fade; neckY += Math.sin(r.e.t * 28 + 0.8) * 0.35 * fade; headZ += w * 0.3 * fade; }
   if ((r = evK(A, 'surge'))) { const s = r.s; pitch += s < 0.3 ? -0.18 * ease(s / 0.3) : -0.18 * (1 - ease((s - 0.3) / 0.7)); legPose[2][0] += 0.35 * bump(s); legPose[3][0] += 0.35 * bump(s); neckX += 0.3 * bump(s); pin += 1; }
+
+  // a bite: the neck coils back, then the head lunges at the rival beside it (side > 0: toward -x), snaps, and recovers
+  if ((r = evK(A, 'bite'))) {
+    const q = (STRIKE[rig.species] || STRIKE.B01).bite, s = r.s, sd = r.e.side || 1, k = r.e.k;
+    const coil = s < 0.25 ? ease(s / 0.25) : 0, lunge = s < 0.25 ? 0 : s < 0.5 ? ease((s - 0.25) / 0.25) : 1 - ease((s - 0.5) / 0.5);
+    const snap = q.snaps && s > 0.4 && s < 0.7 ? Math.max(0, Math.sin(((s - 0.4) / 0.3) * Math.PI * q.snaps)) : 0;
+    neckX += (-0.25 * coil + q.reach * 0.55 * lunge) * k; neckY += -sd * (0.15 * -coil + q.reach * 1.1 * lunge) * k; headX += (-0.2 * coil + q.drop * lunge - 0.45 * snap) * k;
+    headZ += -sd * 0.25 * lunge * k - q.toss * Math.sin(s * Math.PI * 2) * 0.25 * sd * k; yaw += -sd * 0.1 * lunge * k; pitch += 0.12 * lunge * k; pin += 1.4 * lunge;
+    if (q.toss && s > 0.55) headX -= q.toss * Math.sin(((s - 0.55) / 0.45) * Math.PI) * 0.6 * k;
+    for (let li = 0; li < 2; li++) legPose[li][0] -= 0.18 * lunge; // the forefeet plant
+  }
+  // a kick: the rump drops and the hind legs tuck, then drive back (and up) at the rival behind; some species kick twice
+  if ((r = evK(A, 'kick'))) {
+    const q = (STRIKE[rig.species] || STRIKE.B01).kick, s = r.s, sd = r.e.side || 1, k = r.e.k;
+    const pulse = (u) => (u <= 0 || u >= 1 ? 0 : Math.sin(u * Math.PI));
+    const wind = s < 0.3 ? ease(s / 0.3) : 0, hit = q.pair === 2 ? Math.max(pulse((s - 0.3) / 0.28), pulse((s - 0.55) / 0.28)) : pulse((s - 0.3) / 0.4);
+    pitch += (-0.12 * wind + 0.34 * hit * q.power) * k; dip += (-0.06 * wind + 0.05 * hit) * k; yaw += sd * q.rump * (wind + hit) * k; roll += sd * 0.05 * hit * k;
+    for (let li = 2; li < 4; li++) { const near = (li === 2) === (sd > 0) ? 1 : 0.75; legPose[li][0] += (-0.3 * wind + 1.5 * hit * q.power * near) * k; legPose[li][1] += (0.8 * wind - 0.55 * hit) * k; }
+    neckX += (0.1 * wind + 0.3 * hit) * k; headX += 0.15 * hit * k; pin += 1.3 * Math.max(wind, hit);
+  }
 
   // ---- the finish: the winners rear and prance, the beaten blow hard and hang their heads
   if (done) {

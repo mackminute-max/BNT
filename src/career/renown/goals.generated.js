@@ -102,7 +102,7 @@ export const GOAL_CATALOG = [
 "faction": "house-N1",
 "tier": "S",
 "name": "School of the Stable",
-"text": "Purchase 5 actual Endurance attribute increases on one owned beast after acceptance",
+"text": "Purchase 5 actual Stamina attribute increases on one owned beast after acceptance",
 "tags": "X; training",
 "spec": null,
 "conditional": "training"
@@ -742,7 +742,7 @@ export const GOAL_CATALOG = [
 "faction": "house-N8",
 "tier": "S",
 "name": "School of the Stable",
-"text": "Purchase 5 actual Endurance attribute increases on one owned beast after acceptance",
+"text": "Purchase 5 actual Stamina attribute increases on one owned beast after acceptance",
 "tags": "X; training",
 "spec": null,
 "conditional": "training"

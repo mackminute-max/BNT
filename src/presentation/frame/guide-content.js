@@ -78,8 +78,8 @@ export const TERMS = [
   // Race types and courses
   ['oval', /\b(Short|Standard|Grand) Oval\b|\bOvals?\b/, 'Ovals are loops of two straights and two turns. Short Ovals turn often, Grand Ovals have long straights where top speed matters.'],
   ['circuit', /\bCircuits?\b/, 'Circuits are irregular closed courses with many corners and mixed surfaces. Handling, agility and cornering matter more.'],
-  ['rally', /\bRall(y|ies)\b|\bPoint to Point\b/, 'Rallies run point to point over long mixed terrain instead of laps. Endurance and stamina matter most.'],
-  ['laps', /\blaps?\b/, 'Laps around a closed course. Longer races test endurance and beast fatigue.'],
+  ['rally', /\bRall(y|ies)\b|\bPoint to Point\b/, 'Rallies run point to point over long mixed terrain instead of laps. Stamina and Endurance matter most.'],
+  ['laps', /\blaps?\b/, 'Laps around a closed course. Longer races test Stamina and drain Endurance faster.'],
   ['buyin', /\bBig Buy-Ins?\b/, special('buyin')],
   ['drag', /\bDrag Races?\b/, special('drag')],
   ['takedown', /\bTurnout Takedowns?\b/, special('pinks')],
@@ -143,7 +143,7 @@ export const ACTIONS = [
   ['b-care', /^Beast care$/, 'Removes 25 fatigue from this beast for 30 Gold. A Beast Handler makes it cheaper.'],
   ['repair', /^Repair chariot$/, 'Restores the integrity you entered. A chariot at 0 integrity is destroyed. A Workshop or Mechanic makes repairs cheaper.'],
   ['integrity', /^Integrity to restore/i, 'How many integrity points to restore, up to 100 in total.'],
-  ['refurb', /^Refurbish wear$/, 'Removes 25 wear for 100 Gold. Wear slowly saps the chariot\'s ratings.'],
+  ['refurb', /^Refurbish wear$/, 'Restores 25 Wear for 100 Gold. Low Wear slowly saps the chariot\'s ratings.'],
   ['open-bet', /^Open the betting$/, 'Shows the next spectator race and the bookmaker\'s odds so you can build a bet slip.'],
   ['watch', /^Watch without betting$/, 'Watches the spectator race for free.'],
   ['add-slip', /^Add to slip$/, 'Adds this bet to your slip (up to 3 bets per race).'],
@@ -199,6 +199,46 @@ export const ACTIONS = [
 
 // Page guides. tabs: notes per sub-tab, shown with the current tab first.
 export const PAGES = {
+  stable: {title: 'Your Stable', intro: 'Your home ground. Every building is a page of your ledger.', steps: [
+    'Click or select a building to open it: Headquarters, Barn, Workshop, Bunk House or the Rock of Legend.',
+    'The arrows at the bottom travel to the Town, the World and the Training Grounds.',
+    'The wheel at the top right opens options and saves. Your Gold, Renown and Cycle show at the top left.',
+  ]},
+  town: {title: 'The Town', intro: 'Everything outside your gates: trade, hire, repair, race and gamble.', steps: [
+    'Marketplace: buy and sell beasts, chariots, weapons and supplies. Recruitment Hall: hire drivers and staff.',
+    'Service District: treatment and repairs. Racing Grounds: enter Series and run race day. Gambling Den: bet on races.',
+    'Town Square has notices and news. Use the arrows to return to the Stable or travel to the World.',
+  ]},
+  vaern: {title: 'The World', intro: 'The nations of Vaern and the rivals and series beyond your home region.', steps: [
+    'Pick a nation on the map to read its profile. The gold house is your home; the blue target is where you are now.',
+    'Continental Racing shows the larger events. Rival Stables lists the rivals you have met.',
+    'Travel is reviewed on a parchment before it happens.',
+  ]},
+  training: {title: 'Training Grounds', intro: 'Where your turnout gets better and gets a free practice outing.', steps: [
+    'Training Yard: drills for your driver and beasts. Practice Track: a free practice race with nothing at stake.',
+    'The arrow at the bottom returns to the Stable.',
+  ]},
+  recruitment: {title: 'Recruitment Hall', intro: 'Hire drivers and Staff for your Stable.', steps: [
+    'Browse shows who is seeking work. Open a name to read their details and the contract terms.',
+    'Signing costs a fee and then a salary each Cycle. Positions show how many places you have free.',
+    'People you pass on may sign with a rival team, and new candidates arrive after every Series you race.',
+  ]},
+  square: {title: 'Town Square', intro: 'News, notices and the faces of the town.', steps: [
+    'The Noticeboard lists real opportunities: special events, Invitationals and regional stock.',
+    'News reports your own Series, rival results and recent signings.',
+  ]},
+  continental: {title: 'Continental Racing', intro: 'The large events that span the nations.', steps: [
+    'Prestige Events lists the Invitationals and the signature specials, with what each needs.',
+    'Qualify through Renown earned in each region.',
+  ]},
+  rivals: {title: 'Rival Stables', intro: 'The stables you have met on the track.', steps: [
+    'Only rivals you have raced against are listed, with your head-to-head record.',
+    'A grudge shows what stands between you and that stable.',
+  ]},
+  yard: {title: 'Training Yard', intro: 'Train a driver or beast.', steps: [
+    'Pick a driver or beast, then choose an attribute to raise by one point.',
+    'Training costs Gold or Reputation, shown before you confirm.',
+  ]},
   overview: {title: 'Home Stable', intro: 'Your stable at a glance: money, Reputation, your record and what to do next.', steps: [
     'Gold is your money. Reputation to spend pays for upgrades, training and faction unlocks.',
     'The status line under your stable says whether your turnout is ready to race, or what is missing.',
@@ -219,7 +259,7 @@ export const PAGES = {
   ], tabs: {
     'Turnout': 'Who races now, and whether the turnout is ready.',
     'Owned Roster': 'Everything you own in one list.',
-    'Drivers': 'Your drivers. Driving, Beast Handling, Combat, Awareness and Nerve decide how they race. Strain and injuries weaken them.',
+    'Drivers': 'Your drivers. Driving, Beast Handling, Combat, Awareness and Grit decide how they race. Nerve drains with hits and injuries weaken them.',
     'Draft Team': 'Your beasts. The pair runs at the pace of the slower beast, so match them. Both must be the same species.',
     'Chariots': 'Your chariots and the equipment fitted to them. Integrity is how intact a chariot is; at 0 it is destroyed.',
   }},
@@ -254,7 +294,7 @@ export const PAGES = {
     'Work Review': 'Work in progress. Services finish as soon as you confirm them.',
     'Driver Care': 'Treat injury lowers an injury one step for 100 Gold. Driver recovery removes 25 fatigue for 40 Gold. Training is on the Staff page.',
     'Beast Care': 'Treat injury lowers an injury one step for 80 Gold. Beast care removes 25 fatigue for 30 Gold.',
-    'Chariot Repair': 'Repair chariot restores the integrity you enter. Refurbish wear removes 25 wear for 100 Gold.',
+    'Chariot Repair': 'Repair chariot restores the integrity you enter. Refurbish wear restores 25 Wear for 100 Gold.',
   }},
   gambling: {title: 'Gambling Den', intro: 'Bet Gold on races and play two games of chance. Winnings go straight to your treasury.', steps: [
     'Race Book: open the betting, add up to 3 bets to your slip, then place them and watch the race.',
@@ -338,7 +378,7 @@ export const RACE_TERMS = [
   ['r-radio', /^Race Radio$/, 'Race commentary. Tune WBNT for colour and highlights, or Play-by-play for every move.'],
   ['r-controls', /^Race Controls$/, 'Start or pause the race, and set how closely the camera follows your turnout.'],
   ['r-zoom', /^Follow zoom$/, 'How close the camera follows your turnout.'],
-  ['r-profile', /^Driver & Team Profile$/, 'Your driver\'s condition and strain, your beasts\' endurance, and the Endowments you carry in this Series.'],
-  ['r-endurance', /\bTEAM ENDURANCE\b|\b[Tt]eam endurance\b/, 'How fresh your beasts are. It drops as they tire; Conserve Strength and Ride the Slipstream save it.'],
+  ['r-profile', /^Driver & Team Profile$/, 'Your driver\'s condition and Nerve, your beasts\' Endurance, and the Endowments you carry in this Series.'],
+  ['r-endurance', /\bTEAM ENDURANCE\b|\b[Tt]eam endurance\b/, 'How much Endurance your beasts have left. It drains as they tire; Conserve Strength and Ride the Slipstream save it.'],
   ['r-ability', /^ACTIVE ABILITY$|^Active Ability$/, 'Your one-use powers for this race. Earn them as Endowments between races.'],
 ];

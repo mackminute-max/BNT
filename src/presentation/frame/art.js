@@ -48,6 +48,8 @@ export const footerChariot = () => `<svg class="bt-footer-art" viewBox="0 0 600 
 
 /** Placeholder homeland landscape coloured from a nation palette. */
 export function nationArt(nation) {
+  const real = globalThis.__BNT_SHELL_ART__?.['nation-' + nation];
+  if (real) return `<img class="bt-nation-art" src="${real}" alt="" aria-hidden="true" style="object-fit:cover">`;
   const [sky, hill, accent] = NATION_COLORS[nation] ?? ['#466', '#354', '#a61924'];
   return `<svg class="bt-nation-art" viewBox="0 0 600 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="600" height="180" fill="${sky}"/><path d="M0 120 Q120 60 240 110 T480 90 T600 110 V180 H0Z" fill="${hill}"/><path d="M0 150 Q200 120 400 145 T600 140 V180 H0Z" fill="#00000040"/><g fill="${accent}"><rect x="420" y="50" width="6" height="70"/><path d="M426 52h40l-10 13 10 13h-40z"/></g><text x="590" y="172" text-anchor="end" fill="#ffffff99" font-family="Helvetica,Arial" font-size="10" letter-spacing="2">PLACEHOLDER ART</text></svg>`;
 }

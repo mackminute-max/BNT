@@ -10,6 +10,7 @@ fs.mkdirSync(out, {recursive: true});
   p.on('pageerror', e => errors.push(e.message));
   await p.addInitScript(() => { localStorage.setItem('bnt.wbnt.off', '1'); });
   await p.goto('file://' + file); await p.waitForTimeout(1500);
+  const maybeClick = async (sel, wait = 350) => { if (await p.locator(sel).first().isVisible().catch(() => false)) await p.locator(sel).first().click(); await p.waitForTimeout(wait); };
   const click = async (sel, w = 600) => { await p.locator(sel).first().click(); await p.waitForTimeout(w); };
   if (await p.locator('#bt-start').isVisible()) await click('#bt-start');
   await click('#m1-new', 1000); if (await p.locator('#wbnt .wbnt-close').count()) await click('#wbnt .wbnt-close');
@@ -19,11 +20,18 @@ fs.mkdirSync(out, {recursive: true});
   for (let i = 0; i < 3 && await p.locator('#wbnt .wbnt-close').count(); i++) await click('#wbnt .wbnt-close', 300);
   await click('.bt-travel-right', 800); if (await p.locator('#wbnt .wbnt-close').count()) await click('#wbnt .wbnt-close');
   await click('.bt-bld-racing', 900); if (await p.locator('#wbnt .wbnt-close').count()) await click('#wbnt .wbnt-close');
-  await click('[data-tw-tab="competitions"]'); await click('[data-tw-buy]'); await click('[data-tw-confirm]', 3000);
+  await click('[data-tw-tab="competitions"]'); await click('[data-tw-buy]'); await maybeClick('[data-tw-confirm]', 3000);
   await click('[data-tw-raceday]', 1500);
   await p.screenshot({path: out + '/01-raceday.png'});
   await p.evaluate(() => document.getElementById('hs-content').scrollTo(0, 900)); await p.waitForTimeout(300);
   await p.screenshot({path: out + '/02-raceday-lower.png'});
+  // own-race betting on Race Preparation (Step 1 item 21): get the odds, back the Turnout, then read the receipt
+  if (await p.locator('#m6-request-odds').count()) {
+    await click('#m6-request-odds', 6000); await p.screenshot({path: out + '/03-odds.png'});
+    if (await p.locator('#m6-place-wager').count()) { await p.fill('#m6-wager-stake', '20'); await click('#m6-place-wager', 3000); }
+    await p.screenshot({path: out + '/04-bet-placed.png'});
+    console.log('bet block', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('.hq-kv')].map(e => e.textContent).filter(t => /Turnout/.test(t)))));
+  }
   console.log('errors', JSON.stringify(errors));
   await b.close();
 })();

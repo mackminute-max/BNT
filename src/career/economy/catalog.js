@@ -11,7 +11,7 @@ export const UPGRADES=freeze({
  workshop:{name:'Workshop',cost:500},'treatment-ward':{name:'Treatment Ward',cost:450},'training-grounds':{name:'Training Grounds',cost:600},
 });
 export const SERVICES=freeze({
- 'driver-recovery':{registry:'personnel',field:'fatigue',cost:40},
+ 'driver-recovery':{registry:'personnel',field:'strain',cost:40},
  'driver-treatment':{registry:'personnel',field:'injury',cost:100,role:'Physician',ward:true},
  'beast-care':{registry:'beasts',field:'fatigue',cost:30,role:'Beast Handler'},
  'beast-treatment':{registry:'beasts',field:'injury',cost:80,role:'Beast Handler',ward:true},

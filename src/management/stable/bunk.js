@@ -19,7 +19,7 @@ export function bunkPage(c) {
   if (t === 'staff') return staff(c);
   return overview(c);
 }
-const contractNote = x => !x.contract ? 'No contract' : x.contract.lifecycle === 'active' ? `${x.contract.cyclesRemaining} Cycles left` : x.contract.lifecycle === 'expired-pending-decision' ? 'Contract expired: decision needed' : x.contract.lifecycle;
+const contractNote = x => !x.contract ? 'No contract' : x.contract.lifecycle === 'active' ? `${x.contract.cyclesRemaining} Cycle${x.contract.cyclesRemaining === 1 ? '' : 's'} left` : x.contract.lifecycle === 'expired-pending-decision' ? 'Contract expired: decision needed' : x.contract.lifecycle;
 
 // ------------------------------------------------------------------------------------ Overview (GF-002.04.01)
 function overview(c) {
@@ -71,7 +71,7 @@ function drivers(c) {
   return {left, right, overlay: ov};
 }
 function driverProfile(c, x) {
-  const id = x.ident, needsCare = x.injured || (x.a.fatigue ?? 0) > 0;
+  const id = x.ident, needsCare = x.injured || (x.a.strain ?? 0) > 0 || (x.a.fatigue ?? 0) > 0;
   return `<h2 class="hq-title">${esc(x.name)}</h2><div class="tw-prof">${picture(c.s, x.id, 'driver', 'tw-art', x.name)}<div>
     <p><b>${esc(x.sub)}</b>${id.nationalOrigin ? ` · <span class="hq-muted">${esc(id.nationalOrigin)}</span>` : ''}</p>
     ${kv('Turnout', x.assigned ? esc(turnout(c).name) : 'Unassigned')}${kv('Employment', esc(contractNote(x)))}${kv('Salary', wage(x) ? gold(wage(x)) + ' per Cycle' : '—')}</div></div>

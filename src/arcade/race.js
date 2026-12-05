@@ -19,11 +19,19 @@ import {makeBeastAnim,beastEvent,poseBeast} from './beast-anim.js';
 import {makeBeast as buildBeast} from './beasts.js';
 import {makeChariot} from './chariots.js';
 import {makeChariotHD,hasChariotHD} from './chariots-hd.js';
+import {makeSceneKit} from './scenery-hd.js';
+import {addStandDetail,addGantryDetail} from './stands-hd.js';
 import {setSceneryLM} from './venues-hd.js';
 import {settingFor,buildArch,buildProp,PROPS,FOOT} from './venues.js';
 import {setNatureLM,makeTreeHD} from './nature-hd.js';
+import {METER_RULES,staminaDrain,nerveLoss,shaken,enduranceTop,enduranceRegen,whipBurst,wearTop,wearTaken,meterColour} from './meters.js';
+import {beastFightAllowed,beastReach,strikeChance,strikeDamage,BEAST_FIGHT} from './beast-fight.js';
+import {DIFFICULTY,difficultyRules} from '../config/difficulty.js';
+import {readDifficulty} from '../presentation/difficulty-pref.js';
 import {ARCADE_STRATEGIES as STRATEGIES,strategyLadder,STRATEGY_ICONS,strategyMods,randomPersonality} from './strategies.js';
 export function startArcade(opts) {
+// rival difficulty (Easy / Hard / Champion): the career's Series setting, else the saved preference
+let DK = difficultyRules(opts.difficulty ?? readDifficulty());
 document.head.insertAdjacentHTML('beforeend', '<style>' + ARCADE_CSS + '</style>');
 document.body.insertAdjacentHTML('beforeend', ARCADE_HTML);
 const $ = (id) => document.getElementById(id);
@@ -38,11 +46,15 @@ const PICS = [
   { name: 'Retro 360', h: 360 },
   { name: 'Retro 240', h: 240 },
 ];
-const settings = { pic: 0, look: 'saturday' };
+const settings = { pic: 0, look: 'saturday', detail: 'high' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('bnt-arcade-view3') || '{}')); } catch (e) {}
 if (!PICS[settings.pic]) settings.pic = 0;
 if (opts.look && LOOKS[opts.look]) settings.look = opts.look;
 if (!LOOKS[settings.look]) settings.look = 'saturday';
+// Detail setting (Mack 2026-12-05, detail leftovers): Medium thins the crowd and verge clutter and halves the shadow map,
+// for slower machines. Chosen from the pause menu; it applies from the next race.
+if (opts.detail === 'high' || opts.detail === 'medium') settings.detail = opts.detail;
+const MEDIUM = settings.detail === 'medium';
 const saveSettings = () => { try { localStorage.setItem('bnt-arcade-view3', JSON.stringify(settings)); } catch (e) {} };
 // every lit material is a toon material sharing one band texture, so the look can change live
 const RAMP = makeRamp();
@@ -150,7 +162,7 @@ const WX = { ...(WEATHER[WEATHER_PICK] || WEATHER.Clear) };
 const SNOW = !!WX.rain && BIOME_ID === 'frost';
 if (SNOW) Object.assign(WX, { sky: ['#8a96a4', '#b8c2cc', '#dce2e8'], tint: '#dfe6ea', hiss: 0.02, wet: 0.92 });
 const WX_GRIP = 1 - (1 - WX.grip) * 0.8, WX_DRAG = 1 + (WX.rolling - 1) * 0.6;
-const WX_DRAIN = 1 + (WX.fatigue - 1) * 0.6, WX_REGEN = 1 - (1 - WX.recovery) * 0.6;
+const WX_DRAIN = 1 + (WX.fatigue - 1) * 0.6, WX_REGEN = 1 - (1 - WX.recovery) * 0.6, WX_END = 1 + (WX.fatigue - 1) * 0.5;
 let GUST = 0; // sideways push from the wind, m/s (Dust/Wind)
 const POOLS = []; // standing water or mud on wet days: {s, d, r, mud}
 // Jousting: two turnouts half a lap apart on the lists, striking across the partition
@@ -220,7 +232,7 @@ function box(w, h, d, mat) { return new T.Mesh(new T.BoxGeometry(w, h, d), mat);
 const hemi = new T.HemisphereLight('#cfe0ff', '#6b5032', 1.6); scene.add(hemi);
 const sun = new T.DirectionalLight(WX.heat ? '#fff6dc' : '#fff1d6', 2.6 * (WX.sun || 1));
 sun.position.set(-300, 500, 200);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+sun.castShadow = true; sun.shadow.mapSize.set(MEDIUM ? 1024 : 2048, MEDIUM ? 1024 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 600 });
 scene.add(sun, sun.target);
 // rim light from behind the scene, used by the darker look
@@ -407,6 +419,12 @@ function buildWorld() {
     const id = tp(a).terrain || 'dirt'; let b = a; while (b < LEN && (tp(b).terrain || 'dirt') === id) b += 2;
     b = Math.min(LEN, b);
     ribbon({ s0: a, s1: b, dA: -HALF, dB: HALF, yA: 0.02, uv: 12, mat: roadMat(id), color: (i, sa) => roadColor(terrainAt(sa).road[Math.floor(i / 5) % 2]) });
+    // a level crossing: the second road over it is laid again a hair higher, with a depth bias, so the two
+    // layers of the same painted surface never fight (Crosstown Dirt flicker, Mack 2026-12-03)
+    if (!JOUST && !ARENA && PATH.closed) {
+      const top = roadMat(id).clone(); top.polygonOffset = true; top.polygonOffsetFactor = -3; top.polygonOffsetUnits = -3;
+      ribbon({ s0: a, s1: b, dA: -HALF, dB: HALF, yA: 0.04, uv: 12, mat: top, skip: (sa) => sa < LEN / 2 || !levelCross(sa), color: (i, sa) => roadColor(terrainAt(sa).road[Math.floor(i / 5) % 2]) });
+    }
     a = b;
   }
   // kerbs in the host's colours
@@ -465,9 +483,9 @@ function buildPracticeVenue() {
   const props = ['tack', 'trough', 'hay', 'hay', 'trough', 'tack', 'hay'];
   props.forEach((k, i) => { const s = mid - 40 + i * 14, d = out * (HALF + 8 + (i % 2) * 3), g = buildProp(k, VENUE, VC); if (!g) return; placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = rand(-0.3, 0.3) + (k === 'hay' ? rand(0, 6) : 0); statics.push(g); });
   // the infield: grazing grass with a paddock, hay and a trough
-  const cS = S0.s0 + S0.len * 0.5, inD = -out * (HALF + 30);
+  const cS = S0.s0 + S0.len * 0.5, inD = -out * 46; // the middle of the infield (the bends are 46 radius)
   put('paddock', cS, inD, 1.2, -out);
-  for (let i = 0; i < 5; i++) { const g = buildProp(i % 2 ? 'trough' : 'hay', VENUE, VC); if (!g) continue; placeAt(g, cS + rand(-40, 40), -out * (HALF + rand(12, 22)), 0); ground(g, 1); g.rotation.y = rand(0, 6); statics.push(g); }
+  for (let i = 0; i < 5; i++) { const g = buildProp(i % 2 ? 'trough' : 'hay', VENUE, VC); if (!g) continue; placeAt(g, cS + rand(-40, 40), -out * (46 + (i % 2 ? 1 : -1) * rand(HALF + 8, HALF + 16)), 0); ground(g, 1); g.rotation.y = rand(0, 6); statics.push(g); }
 }
 // a stretch of road carried on a bridge (an overpass): no verge or bank under it
 const BRIDGES = PATH.segs ? PATH.segs.filter((g) => g.bridge) : [];
@@ -599,10 +617,7 @@ function textTexture(text, w, h, bg, fg, L = null) {
 
 function buildGantry(at, label) {
   const stone = M(VENUE.stone);
-  for (const side of [-1, 1]) {
-    const p = box(1.6, 11, 1.6, stone); placeAt(p, at, side * (HALF + 1.8), 5.5);
-    const cap = box(2.2, 0.6, 2.2, M(VENUE.banners[0])); placeAt(cap, at, side * (HALF + 1.8), 11.2);
-  }
+  { const K = makeSceneKit(); addGantryDetail(K, { tp, PY, at, HALF, banners: VENUE.banners, stone: VENUE.stone }); const g = K.build(LM); scene.add(g); statics.push(g); }
   const beam = box(TRACK.W + 5.4, 2.6, 1.2, M('#3b2416'));
   placeAt(beam, at, 0, 9.6, true);
   beam.rotation.y += Math.PI / 2;
@@ -627,13 +642,11 @@ function buildStands(s0, s1, awningA, awningB, o = -1) {
   const back = o * (base + tiers * tw);
   ribbon({ s0, s1, step: 4, dA: back, dB: back, yA: 0, yB: tiers * th + 6.4, color: () => '#7a6a4c' });
   ribbon({ s0, s1, step: 3, dA: o * (base - 0.5), dB: back + o * 0.6, yA: tiers * th + 4.6, yB: tiers * th + 6.6, color: (i) => (i % 2 ? awningA : awningB) });
-  for (let s = s0; s <= s1; s += 18) {
-    const post = box(0.4, tiers * th + 4.6, 0.4, M('#5b4630')); placeAt(post, s, o * (base - 0.5), (tiers * th + 4.6) / 2);
-  }
+  { const K = makeSceneKit(); addStandDetail(K, { tp, PY, s0, s1, o, base, tiers, th, banners: VENUE.banners }); const g = K.build(LM); scene.add(g); statics.push(g); }
   // spectators
   const bodyG = new T.BoxGeometry(0.62, 0.9, 0.5), headG = new T.BoxGeometry(0.36, 0.36, 0.36);
   const spots = [];
-  const gapS = Math.max(0.8, (s1 - s0) * tiers / 1600); // keep big stands affordable
+  const gapS = Math.max(0.8, (s1 - s0) * tiers / (MEDIUM ? 900 : 1600)) * (MEDIUM ? 1.3 : 1); // keep big stands affordable
   for (let t = 0; t < tiers; t++) for (let s = s0 + 1; s < s1 - 1; s += gapS) {
     if (Math.random() < 0.18) continue;
     spots.push({ s: s + rand(-0.15, 0.15), d: o * (base + t * tw + 1.1 + rand(-0.2, 0.2)), y: (t + 1) * th + 0.45, ph: Math.random() * 6.28 });
@@ -645,14 +658,18 @@ function buildStands(s0, s1, awningA, awningB, o = -1) {
   spots.forEach((sp, i) => {
     const p = tp(sp.s);
     sp.x = p.x + p.nx * sp.d; sp.z = p.z + p.nz * sp.d; sp.ry = Math.atan2(p.tx, p.tz);
+    sp.y += PY(sp.s, sp.d); // the tiers follow the road's height, so the crowd must too (Camber Ridge clipping)
     bodies.setColorAt(i, tmpC.set(pick(cloth)));
     heads.setColorAt(i, tmpC.set(pick(skin)));
   });
-  scene.add(bodies, heads);
-  crowd.push({ spots, bodies, heads });
+  // hats on about half of them, and two arms each that hang by their sides and go up when the crowd is roused
+  const hats = new T.InstancedMesh(new T.ConeGeometry(0.27, 0.3, 6), LM({ flatShading: true }), spots.length), arms = new T.InstancedMesh(new T.BoxGeometry(0.14, 0.5, 0.14).translate(0, -0.25, 0), LM({ flatShading: true }), spots.length * 2);
+  spots.forEach((sp, i) => { sp.hat = Math.random() < 0.5; hats.setColorAt(i, tmpC.set(pick(cloth))); for (let k = 0; k < 2; k++) arms.setColorAt(i * 2 + k, tmpC.set(pick(skin))); sp.arm = Math.random() * 0.5; });
+  scene.add(bodies, heads, hats, arms);
+  crowd.push({ spots, bodies, heads, hats, arms });
   updateCrowd(0, 0);
 }
-const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _v = new T.Vector3(), _sc = new T.Vector3(1, 1, 1), _rv = new T.Vector3();
+const _zero = new T.Vector3(0, 0, 0), _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _v = new T.Vector3(), _sc = new T.Vector3(1, 1, 1), _rv = new T.Vector3();
 function updateCrowd(time, excite) {
   for (const c of crowd) {
     c.spots.forEach((sp, i) => {
@@ -660,8 +677,18 @@ function updateCrowd(time, excite) {
       _q.setFromEuler(_e.set(0, sp.ry, 0));
       _m.compose(_v.set(sp.x, sp.y + jump, sp.z), _q, _sc); c.bodies.setMatrixAt(i, _m);
       _m.compose(_v.set(sp.x, sp.y + 0.64 + jump, sp.z), _q, _sc); c.heads.setMatrixAt(i, _m);
+      if (c.hats) {
+        _m.compose(_v.set(sp.x, sp.y + 0.98 + jump, sp.z), _q, sp.hat ? _sc : _zero); c.hats.setMatrixAt(i, _m);
+        const raise = clamp(excite * (0.5 + sp.arm) * (0.5 + 0.5 * Math.sin(time * 5 + sp.ph)) * 1.4, 0, 1), cr = Math.cos(sp.ry), sr = Math.sin(sp.ry);
+        for (let k = 0; k < 2; k++) {
+          const sd = k ? 1 : -1; _q.setFromEuler(_e.set(0, sp.ry, sd * (0.12 + raise * 2.9), 'YXZ'));
+          _m.compose(_v.set(sp.x + sd * 0.36 * cr, sp.y + 0.35 + jump, sp.z - sd * 0.36 * sr), _q, _sc); c.arms.setMatrixAt(i * 2 + k, _m);
+        }
+        _q.setFromEuler(_e.set(0, sp.ry, 0));
+      }
     });
     c.bodies.instanceMatrix.needsUpdate = true; c.heads.instanceMatrix.needsUpdate = true;
+    if (c.hats) { c.hats.instanceMatrix.needsUpdate = true; c.arms.instanceMatrix.needsUpdate = true; }
   }
 }
 
@@ -695,6 +722,16 @@ function brazier(x, y, z) {
   glow(x, y + 1.6, z, 7, '#ff9a3a');
   const bowl = new T.Mesh(new T.CylinderGeometry(1.1, 0.5, 0.9, 6), M('#4a3a2a'));
   bowl.position.set(x, y, z); scene.add(bowl);
+  // a stand under the bowl, down to the ground (cavern torches floated, Mack 2026-12-03); the ones carried
+  // on a gantry or a pillar (high up) have their own support
+  if (y < 8) {
+    const gy = Math.min(y - 0.5, Math.max(-5, heightAt(x, z))), h = y - 0.45 - gy;
+    if (h > 0.05) {
+      const post = new T.Mesh(new T.CylinderGeometry(0.2, 0.3, h, 6), M('#3a2c20')); post.position.set(x, gy + h / 2, z); scene.add(post);
+      const foot = new T.Mesh(new T.CylinderGeometry(0.75, 0.9, 0.35, 6), M('#4a4440')); foot.position.set(x, gy + 0.17, z); scene.add(foot);
+      const rim = new T.Mesh(new T.TorusGeometry(0.62, 0.1, 5, 8), M('#2e2824')); rim.rotation.x = Math.PI / 2; rim.position.set(x, y - 0.4, z); scene.add(rim);
+    }
+  }
   const fl = new T.Mesh(new T.ConeGeometry(0.8, 2.2, 5), new T.MeshBasicMaterial({ color: '#ff8a20' }));
   fl.position.set(x, y + 1.4, z); scene.add(fl); flames.push(fl);
   const core = new T.Mesh(new T.ConeGeometry(0.45, 1.4, 5), new T.MeshBasicMaterial({ color: '#ffe070' }));
@@ -820,7 +857,7 @@ function detailPiece(kind, D) {
   return g;
 }
 function buildDetail() {
-  const D = DETAIL[BIOME_ID] || DETAIL.plains, n = Math.min(1500, Math.round(LEN / 2.4));
+  const D = DETAIL[BIOME_ID] || DETAIL.plains, n = Math.min(1500, Math.round(LEN / (MEDIUM ? 4 : 2.4)));
   for (let i = 0, tries = 0; i < n && tries < n * 3; tries++) {
     const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + 3 + Math.pow(Math.random(), 1.4) * 30);
     if (!clear(s, d, HALF + 2.5)) continue;
@@ -916,6 +953,7 @@ function farmPiece(kind, s, d, side, extra) {
 function buildFarms() {
   const F = SET.farm || (PRACTICE ? PRACTICE_FARM : null); if (!F || ARENA || JOUST) return;
   for (const side of [-1, 1]) {
+    if (PRACTICE && side !== (PATH.outside || -1)) continue; // the practice infield holds the paddock and props only
     let s = rand(0, 40), n = 0;
     while (s < LEN) {
       const stead = n % 3 === 1, foot = stead ? 26 : 24, d = side * (HALF + (stead ? 46 : 28) + rand(0, 14));
@@ -958,7 +996,7 @@ function buildSpecial() {
       ribbon({ s0: g.s0 + 20, s1: g.s0 + g.len - 20, step: 6, dA: d + 4, dB: d + 5.2, yA: 0.1, yB: 0.8, color: () => '#2a2220' });
     }
     // braziers along the walls so the hall reads in the dark
-    if (!ARENA) for (let s = 10; s < LEN; s += 60) for (const side of [-1, 1]) { const p = tp(s), d = side * (HALF + 4); if (clear(s, d, HALF + 2)) brazier(p.x + p.nx * d, 2.6, p.z + p.nz * d); }
+    if (!ARENA) for (let s = 10; s < LEN; s += 60) for (const side of [-1, 1]) { const p = tp(s), d = side * (HALF + 4); if (clear(s, d, HALF + 2)) { const bx = p.x + p.nx * d, bz = p.z + p.nz * d; brazier(bx, 2.6 + Math.max(0, heightAt(bx, bz)), bz); } }
   }
 }
 
@@ -1424,7 +1462,7 @@ let shake = 0, lastPos = 4, msgTimer = 0;
 function makeRacer(o) {
   const r = Object.assign({
     s: 0, d: 0, a: 0, v: 0, draft: 0, slide: 0, phase: Math.random() * 6, lap: 0, lapStart: 0, best: Infinity,
-    finished: false, finishTime: 0, lastHoof: 0, wallHit: 0, lane: rand(-6, 6), aggro: rand(0.2, 1),
+    finished: false, finishTime: 0, lastHoof: 0, wallHit: 0, lane: rand(-6, 6), aggro: rand(0.2, 1), dk: DIFFICULTY.easy,
   }, o, o.handling);
   // live condition starts from the career's condition; fatigue costs some starting stamina
   const st = o.start || { driver: 100, chariot: 100, beasts: [{ condition: 100, fatigue: 0 }, { condition: 100, fatigue: 0 }] };
@@ -1433,7 +1471,16 @@ function makeRacer(o) {
   if (o.sparring) { r.pace = 0.32; r.sparring = true; }
   const fat = st.beasts.reduce((t, b) => t + b.fatigue, 0) / st.beasts.length;
   r.stamina = clamp(100 - fat * 0.5, 30, 100);
-  r.regen = 7 * (0.7 + (o.endurance ?? 50) / 166);
+  // tired beasts also get their wind back more slowly (up to -30% at full fatigue)
+  r.regen = 7 * (0.7 + (o.endurance ?? 50) / 166) * clamp(1 - fat * 0.003, 0.7, 1);
+  // Endurance, Nerve and Wear (Mack 2026-12-05): each starts where the career left it and drains in the race
+  r.endStart = 100 - fat; r.endUsed = 0;
+  r.strainRaw = clamp(Number(o.strain) || 0, 0, 100); r.nerveStart = 100 - r.strainRaw; r.nerveUsed = 0;
+  r.wearRaw = clamp(Number(o.wear) || 0, 0, 100); r.wearStart = 100 - r.wearRaw; r.wearUsed = 0;
+  r.power = o.power ?? 50; r.discipline = o.discipline ?? 50; r.beastCd = rand(1, 3);
+  // a tired or shaken driver handles less sharply: up to -10% grip and -5% steering when fully spent
+  r.dfat = clamp(Math.max(Number(o.dfat) || 0, 100 - r.nerveStart), 0, 100);
+  if (r.dfat) { r.grip *= 1 - r.dfat * 0.001; if (r.steer) r.steer *= 1 - r.dfat * 0.0005; }
   r.combat = o.combat ?? 50; r.protection = o.protection ?? 50; r.toughness = o.toughness ?? 50;
   r.whipTime = 0; r.ramT = 0; r.ramCd = 0; r.ramDir = 0; r.wpnT = 0; r.wpnCd = 0; r.wpnDir = 0; r.wpnHit = true; r.hurtFlash = 0; r.wrecked = false; r.wallCd = 0;
   // Active Abilities: up to three from the career (each once a race unless it says more)
@@ -1471,6 +1518,8 @@ function setupRace() {
     const row = Math.floor(i / 2), side = i % 2 ? 4.5 : -4.5;
     const r = ARENA ? makeRacer({ ...e, ai: !e.player, s: SP[i].u, d: SP[i].v, a: SP[i].a }) : JOUST ? makeRacer({ ...e, ai: !e.player, s: i ? LAP / 2 : 0, d: HALF - 2.5 }) : makeRacer({ ...e, ai: !e.player, s: -8 - row * 11, d: side });
     if (e.player) { r.lane = 0; r.aggro = 0.5; player = r; }
+    r.dk = e.player || e.sparring ? DIFFICULTY.easy : DK; // difficulty sharpens rivals only, never the player's turnout
+    if (r.dk.top !== 1) { r.top *= r.dk.top; r.accel *= r.dk.accel; r.grip *= r.dk.grip; } // and gives their turnouts a little more go
     racers.push(r);
   });
   for (const r of racers) r.lapStart = 0;
@@ -1490,7 +1539,7 @@ function aiInput(r) {
     if (!k) continue;
     const grip = HILLY ? Math.max(1, grip0 * hillGrip(q, r.v) + bankGrip(q, k)) : grip0;
     if (Math.abs(k) > Math.abs(kS) && ahead < 30 + r.v * 0.8) kS = k;
-    const vk = AI.cornerK * Math.sqrt(grip / (Math.abs(k) * (r.expert ? 1 : AI.margin))) * (r.expert ? 1 : 0.98 - r.pers.ca * 0.03); // cautious drivers leave a margin
+    const vk = AI.cornerK * Math.sqrt(grip / (Math.abs(k) * (r.expert ? 1 : AI.margin + r.dk.margin))) * (r.expert ? 1 : 0.98 + 0.02 * r.dk.care - r.pers.ca * 0.03 * (1 - 0.5 * r.dk.care)); // cautious drivers leave a margin (less of one on harder settings)
     safe = Math.min(safe, Math.sqrt(vk * vk + 2 * 9 * Math.max(0, ahead - 10)));
   }
   const kA = Math.abs(kS);
@@ -1521,13 +1570,13 @@ function aiInput(r) {
   // a light pack effect: rivals far behind find a little more, far ahead ease a touch
   let band = 1;
   if (JOUST) target = HALF - 2.5; // ride along the partition
-  if (player && !player.finished && !JOUST) { const g = r.s - player.s; band = r === player ? 1 : clamp(1 - g * AI.band, 1 - BAND_MAX, 1 + AI.bandUp); }
+  if (player && !player.finished && !JOUST) { const g = r.s - player.s; band = r === player ? 1 : clamp(1 - g * AI.band, 1 - BAND_MAX * r.dk.ease, 1 + AI.bandUp + r.dk.bandUp); }
   // whip on the straights when there is stamina to spare, harder on the last lap.
   // Patient drivers save it for late; good stamina managers whip in measured bursts.
   const lastLap = r.lap >= totalLaps - 1;
-  const stopAt = 2 + Math.max(0, P.sm) * 25, startAt = r.expert ? (lastLap ? 8 : 22) : lastLap ? 15 + Math.max(0, P.sm) * 10 : AI.whip - r.aggro * 15 + P.pa * 15 + Math.max(0, P.sm) * 10;
+  const stopAt = 2 + Math.max(0, P.sm) * 25, startAt = r.expert ? (lastLap ? 8 : 22) : lastLap ? 15 + Math.max(0, P.sm) * 10 : AI.whip + r.dk.whip - r.aggro * 15 + P.pa * 15 + Math.max(0, P.sm) * 10;
   const whip = !r.finished && !r.wrecked && kA === 0 && r.stamina > (r.whip ? stopAt : startAt) && r.lance <= 0;
-  const want = Math.min(r.top * ter.top / WX_DRAG * (r.expert ? 1.02 : r.pace + AI.paceAdd) * (1 + bb(r, 'speed')) * band * (1 + r.draft * 0.08 * r.mods.draft) * (whip ? 1.12 : 1) * r.mods.top * (1 - 0.06 * r.strain), safe);
+  const want = Math.min(r.top * ter.top / WX_DRAG * (r.expert ? 1.02 : r.pace + AI.paceAdd + r.dk.pace) * (1 + bb(r, 'speed')) * band * (1 + r.draft * 0.08 * r.mods.draft) * (whip ? 1.12 : 1) * r.mods.top * (1 - 0.06 * r.strain), safe);
   const throttle = whip ? 1 : r.v < want ? 1 : r.v < want + 1 ? 0.3 : 0;
   const brake = r.v > want + 3 ? 0.5 : 0;
   const tpk = tp(r.s + START_S).k;
@@ -1548,7 +1597,7 @@ function aiTail(r, steer, throttle, brake, whip, kA, lastLap) {
     for (const o of racers) {
       if (o === r || o.wrecked || o.finished) continue;
       const { f: ds, l: dd } = rel(r, o);
-      if (Math.abs(ds) < 3.5 && Math.abs(dd) > 1.4 && Math.abs(dd) < 4.4 && Math.random() < (0.1 + r.aggro * 0.4) * (1 + (r.combat - 50) / 100) * prey(r, o) * (COMBAT() ? AI.attack : 0.5) * STEP) { if (dd > 0) ramLeft = true; else ramRight = true; break; }
+      if (Math.abs(ds) < 3.5 && Math.abs(dd) > 1.4 && Math.abs(dd) < 4.4 && Math.random() < (0.1 + r.aggro * 0.4) * (1 + (r.combat - 50) / 100) * prey(r, o) * (COMBAT() ? AI.attack : 0.5) * r.dk.attack * STEP) { if (dd > 0) ramLeft = true; else ramRight = true; break; }
     }
   }
   // and swing the weapon at anyone in reach, more often with a good fighter aboard
@@ -1572,11 +1621,11 @@ function aiTail(r, steer, throttle, brake, whip, kA, lastLap) {
       const ex = o.wx - r.wx, ez = o.wz - r.wz, f = ex * r.dx + ez * r.dz, l = ex * r.dz - ez * r.dx;
       if (f > -2 && f < 9 && Math.abs(l) > 1.4 && Math.abs(l) < 6.5) { side = Math.sign(l); break; }
     }
-    if (side && side !== r.clWant) { r.clWant = side; r.clGo = Math.random() < clamp(0.35 + (r.combat - 50) / 100 + P.ag * 0.2, 0.15, 0.9) * prey(r, racers.find((o) => o !== r) || r) * AI.attack; }
+    if (side && side !== r.clWant) { r.clWant = side; r.clGo = Math.random() < clamp(0.35 + (r.combat - 50) / 100 + P.ag * 0.2, 0.15, 0.9) * prey(r, racers.find((o) => o !== r) || r) * AI.attack * r.dk.attack; }
     if (!side) r.clWant = 0;
     holdL = !!(side > 0 && r.clGo); holdR = !!(side < 0 && r.clGo);
   } else if (COMBAT() && !r.finished && r.ai && raceTime > 4 && r.wpnCd <= 0 && r.stamina > 25) {
-    const chance = (0.2 + r.aggro * 0.5) * (1 + (r.combat - 50) / 100) * AI.attack * (ARENA ? 2.2 : 1) * STEP, L = strikeTarget(r, 1), R = strikeTarget(r, -1);
+    const chance = (0.2 + r.aggro * 0.5) * (1 + (r.combat - 50) / 100) * AI.attack * r.dk.attack * (ARENA ? 2.2 : 1) * STEP, L = strikeTarget(r, 1), R = strikeTarget(r, -1);
     if (L && Math.random() < chance * prey(r, L)) wpnLeft = true;
     else if (R && Math.random() < chance * prey(r, R)) wpnRight = true;
   }
@@ -1589,7 +1638,7 @@ function aiTail(r, steer, throttle, brake, whip, kA, lastLap) {
   if (ready.length && P.td < -0.3 && Math.random() < -P.td * 0.02 * STEP) ability = ready[0];
   else if (ready.length) {
     // the later in the race, the less a rival holds back what is left
-    const late = JOUST || r.s > totalLaps * LAP * 0.5, urge = 1 + (late ? 0.5 : 0) + (r.s > totalLaps * LAP * 0.85 ? 2 : 0), roll = (rate) => Math.random() < rate * urge * STEP;
+    const late = JOUST || r.s > totalLaps * LAP * 0.5, urge = 1 + (late ? 0.5 : 0) + (r.s > totalLaps * LAP * 0.85 ? 2 : 0), roll = (rate) => Math.random() < rate * urge * r.dk.ability * STEP;
     const alongside = racers.some((o) => o !== r && !o.wrecked && Math.abs(gap(r.s, o.s)) < 7 && Math.abs(o.d - r.d) < 5);
     const chasing = racers.some((o) => o !== r && !o.wrecked && gap(r.s, o.s) > 2 && gap(r.s, o.s) < 30);
     for (const a of ready) {
@@ -1621,7 +1670,7 @@ function rel(r, o) {
 function prey(r, o) {
   const weak = Math.min(o.hp.chariot, o.hp.driver, beastHp(o)) < 50 || o.slide > 1 || o.strain > 0.5;
   // and everyone has a go at the leader and at the player's turnout
-  return 1 + (weak ? Math.max(0, r.pers.op) * 1.2 : 0) + r.pers.ag * 0.3 + (o === player || o.leading ? AI.hunt : 0);
+  return 1 + (weak ? Math.max(0, r.pers.op) * 1.2 : 0) + r.pers.ag * 0.3 + (o === player || o.leading ? AI.hunt + r.dk.hunt : 0);
 }
 const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
 // pack effect strength: per unit of track behind or ahead of the player, and its cap
@@ -1641,8 +1690,10 @@ function hurt(r, part, amount, side, src) {
   if (r.wrecked || amount <= 0 || (r.finished && r !== player) || r.spawnT > 0) return;
   // Brace for Impact softens every collision (weapon blows are not collisions)
   if (src !== 'weapon' && abOn(r, 'brace')) amount *= 0.7;
-  amount *= r.mods.taken * (part === 'chariot' ? r.mods.wear : 1) * (1 - bb(r, 'shield')) * (COMBAT() && !JOUST ? AI.dmg : 1);
+  amount *= r.mods.taken * (part === 'chariot' ? r.mods.wear * wearTaken(liveWear(r)) : 1) * (1 - bb(r, 'shield')) * (COMBAT() && !JOUST ? AI.dmg : 1);
   if (amount <= 0) return;
+  // every blow shakes the driver's Nerve; blows to the chariot also wear it
+  if (!PRACTICE) { r.nerveUsed += nerveLoss(amount, r.nerve, r.mods.strain); if (part === 'chariot') r.wearUsed += amount * METER_RULES.wearHit; }
   r.boon.damagedLap = true; if (amount > 0.5) boonQ(r, 'hurt');
   r.st.by[src || 'other'] = (r.st.by[src || 'other'] || 0) + amount;
   r.stress = Math.min(100, r.stress + amount * 2.2 * r.mods.strain);
@@ -1809,6 +1860,8 @@ function useAbility(r, a) {
   if (!abReady(r, a)) return;
   const A = ABILITIES[a.id], v = abilityValue(a.id, a.tier);
   a.uses--; a.used++;
+  // abilities that drive the beasts harder cost Endurance (Mack 2026-12-05)
+  spendEnd(r, METER_RULES.endAbility[a.id] || 0);
   if (A.amount) { r.stamina = Math.min(100, r.stamina + v); a.t = a.max = 1.2; } // instant, with a short glow
   else a.t = a.max = v;
   r.abAct = a;
@@ -1878,6 +1931,36 @@ function alertMsg(text, color, sub) {
   el.innerHTML = esc(String(text).toUpperCase()) + (sub ? '<span>' + esc(sub) + '</span>' : '');
   box.appendChild(el); while (box.children.length > 4) box.firstChild.remove();
   setTimeout(() => el.remove(), 2700);
+}
+// Beast-to-beast fighting (Mack 2026-12-05, item 9; rules in beast-fight.js): in Combat races the
+// beasts bite a rival level alongside and kick one pressing from just behind, on their own.
+function stepBeastFight(r, dt) {
+  r.beastCd = Math.max(0, r.beastCd - dt);
+  if (r.beastCd > 0 || r.wrecked || r.spawnT > 0 || r.v < BEAST_FIGHT.minSpeed || !beastFightAllowed({ combat: COMBAT(), joust: JOUST })) return;
+  for (const o of racers) {
+    if (o === r || o.wrecked || o.finished || o.spawnT > 0 || o.v < BEAST_FIGHT.minSpeed) continue;
+    const q = rel(r, o), kind = beastReach(q);
+    if (!kind || Math.random() >= strikeChance(r.discipline, dt)) continue;
+    landBeastStrike(r, o, kind, Math.sign(q.l) || 1);
+    return;
+  }
+}
+function landBeastStrike(att, def, kind, dir) {
+  const dmg = strikeDamage(att, def, kind) * (abOn(att, 'savage') ? 1.2 : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
+  att.beastCd = rand(BEAST_FIGHT.cooldown[0], BEAST_FIGHT.cooldown[1]);
+  spendEnd(att, METER_RULES.endBeastAttack); att.stamina = Math.max(0, att.stamina - BEAST_FIGHT.stamina);
+  def.stamina = Math.max(0, def.stamina - BEAST_FIGHT.spook);
+  att.st.hits++; att.st.dealt += dmg; att.st.beast = (att.st.beast || 0) + 1;
+  // the near beast bites; for a kick both beasts lash out behind (species animations in beast-anim.js)
+  const near = dir > 0 ? 0 : 1;
+  att.model.beasts.forEach((b, i) => { if (kind === 'kick' || i === near) beastEvent(b.anim, kind, { side: dir, k: i === near ? 1 : 0.7 }); });
+  onHit(att, def, 'beast', dmg);
+  hurt(def, 'beasts', dmg, dir, 'beast');
+  if (kind === 'kick') def.a += dir * 0.03;
+  if (att === player || def === player) {
+    Sound.hit('gore', 0.7); rumble(0.4, 0.3, 120);
+    alertMsg(att === player ? (kind === 'bite' ? 'YOUR BEASTS BITE!' : 'YOUR BEASTS KICK!') : (kind === 'bite' ? 'BITTEN!' : 'KICKED!'), att === player ? '#ffd040' : '#ff6a4a');
+  }
 }
 function startRam(r, dir) {
   if (JOUST || r.wrecked || r.finished || r.ramCd > 0 || r.v < 8) return;
@@ -2155,13 +2238,20 @@ function stepRacer(r, inp, dt) {
   // stress fades; damage keeps some of it. Low Nerve lets it bite harder.
   r.stress = Math.max(0, r.stress - 6 * dt);
   const dmg = 100 - Math.min(r.hp.chariot, r.hp.driver, beastHp(r));
-  r.strain = clamp((r.stress + dmg * 0.45) / 100, 0, 1) * clamp(1.3 - r.nerve / 100, 0.3, 1.3);
+  const shake = shaken(liveNerve(r));
+  r.strain = clamp(Math.max(clamp((r.stress + dmg * 0.45) / 100, 0, 1) * clamp(1.3 - r.nerve / 100, 0.3, 1.3) * (1 + shake * 0.5), shake * 0.35), 0, 1);
   if (r.v > r.st.top) r.st.top = r.v;
   if (inp.ability && state === 'race') useAbility(r, inp.ability === true ? r.abs[r.abSel] : inp.ability);
   // whip: extra speed that tires the beasts; tired beasts lose pace
   r.whip = !!inp.whip && r.stamina > 0 && inp.throttle > 0.3;
   if (r.whip) { r.stamina = Math.max(0, r.stamina - 22 * WX_DRAIN * (abOn(r, 'secondwind') ? 0.5 : 1) * r.mods.drain * dt); r.whipTime += dt; }
-  else if (r.lance <= 0 && !(r.clance > 0)) r.stamina = Math.min(100, r.stamina + r.regen * WX_REGEN * r.mods.regen * dt);
+  else if (r.lance <= 0 && !(r.clance > 0)) r.stamina = Math.min(100, r.stamina + r.regen * enduranceRegen(r.endUsed) * WX_REGEN * r.mods.regen * dt);
+  // Endurance: racing costs a little, whipping a good deal more (Second Wind halves both)
+  if (state === 'race' && !r.finished) {
+    spendEnd(r, (METER_RULES.endBase + (r.whip ? METER_RULES.endWhip * r.mods.drain : 0)) * WX_END * staminaDrain(r.endurance) * (abOn(r, 'secondwind') ? 0.5 : 1) * dt);
+    if (!PRACTICE) r.wearUsed += METER_RULES.wearTime * clamp(r.v / 30, 0, 1.3) * (1 + ((TERRAIN[p.terrain] || TERRAIN.dirt).rough || 0)) * dt;
+    stepBeastFight(r, dt);
+  }
   if (JOUST) stepLance(r, inp, dt);
   else if (r.weapon === 'lance' && COMBAT()) stepCombatLance(r, inp, dt);
   if (inp.ramLeft) startRam(r, 1);
@@ -2182,7 +2272,7 @@ function stepRacer(r, inp, dt) {
   if (inp.item) useItem(r);
   if (r.stimT > 0) r.stimT -= dt;
   const burst = abOn(r, 'thunder');
-  const top = r.top * ter.top / WX_DRAG * (1 + r.draft * 0.08 * r.mods.draft + (r.whip ? 0.12 : 0)) * tired * worn * (burst ? 1.1 : 1) * (r.stimT > 0 ? 1.2 : 1) * r.mods.top * (1 - 0.06 * r.strain) * (1 + bb(r, 'speed'));
+  const top = r.top * ter.top / WX_DRAG * (1 + r.draft * 0.08 * r.mods.draft + (r.whip ? 0.12 * whipBurst(liveEnd(r)) : 0)) * tired * worn * enduranceTop(r.endUsed) * wearTop(liveWear(r)) * (burst ? 1.1 : 1) * (r.stimT > 0 ? 1.2 : 1) * r.mods.top * (1 - 0.06 * r.strain) * (1 + bb(r, 'speed'));
   const accel = r.accel * (r.whip ? 1.35 : 1) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50)) * (burst ? 1.15 : 1) * r.mods.accel * (1 + bb(r, 'accel'));
   r.v += inp.throttle * accel * Math.max(0, 1 - r.v / top) * dt;
   if (r.v > top) r.v -= (r.v - top) * 1.2 * dt;
@@ -2806,7 +2896,7 @@ function arenaDrive(r) {
   const look = 7 + r.v * 0.7, probe = (a) => -ARENA.free(r.s + Math.cos(a) * look, r.d + Math.sin(a) * look), ahead = probe(r.a);
   if (ahead < 5) { const L = probe(r.a + 0.8), R = probe(r.a - 0.8); err = (L > R ? 1 : -1) * Math.max(Math.abs(err), 1.1); }
   const steer = clamp(err * 2.4, -1, 1);
-  let want = r.top * (1 - clamp(Math.abs(err) / 2.6, 0, 0.45)) * (0.92 + r.aggro * 0.1);
+  let want = r.top * (1 - clamp(Math.abs(err) / 2.6, 0, 0.45)) * (0.92 + r.aggro * 0.1) * (1 + r.dk.pace);
   if (ahead < 2) want *= 0.5;
   // alongside, keep rolling and strike in passing rather than parking next to them
   if (alongside && !r.charge && o && !(r.breakT > 0)) want = Math.max(14, Math.min(want, o.v + 4 + (rel(o, r).f < 0 ? 2 : -1)));
@@ -3248,11 +3338,15 @@ function updateHUD() {
   $('stamBar').style.width = player.stamina + '%';
   $('stamBar').style.background = player.stamina < 20 ? '#c0241e' : player.whip ? '#ffe070' : '#7fc6e8';
   const hpBar = (id, v) => { const el = $(id); el.style.width = clamp(v, 0, 100) + '%'; el.style.background = v > 60 ? '#6fbf5a' : v > 30 ? '#e0a526' : '#c0241e'; };
-  hpBar('hpChariot', player.hp.chariot); hpBar('hpBeasts', beastHp(player)); hpBar('hpDriver', player.hp.driver);
+  // Condition (red) and, beside it, Wear / Endurance / Nerve: full to empty, green, then yellow below
+  // two thirds and orange below one third (Mack 2026-12-05)
+  const cnd = (id, v) => { const el = $(id); if (el) el.style.width = clamp(v, 0, 100) + '%'; };
+  const mtr = (id, v) => { const el = $(id); if (!el) return; el.style.width = clamp(v, 0, 100) + '%'; el.style.background = meterColour(v); };
+  cnd('hpChariot', player.hp.chariot); cnd('hpBeasts', beastHp(player)); cnd('hpDriver', player.hp.driver);
+  mtr('wearChariot', liveWear(player)); mtr('endBeasts', liveEnd(player)); mtr('nerveDriver', liveNerve(player));
   $('dmg').classList.toggle('flash', player.hurtFlash > 0);
   updateAim();
   updatePips(); updateAbilityHud(); updateStrategyHud();
-  hpBar('hpNerve', 100 - player.strain * 77);
   const lead = st[0];
   $('board').innerHTML = st.map((r, i) => {
     let gap = '';
@@ -3296,7 +3390,7 @@ function openIntro() {
   state = 'intro';
   setupRace();
   $('introTitle').textContent = PRACTICE ? (PRACTICE === 'combat' ? 'COMBAT PRACTICE' : 'HONORS PRACTICE') : opts.title || 'Race day';
-  if (PRACTICE) $('introSub').textContent = 'Practice Track · a solo run to test your build. Damage and fatigue are not kept. Laps run on until you end the practice from the pause menu.' + (PRACTICE === 'combat' ? ' Two sparring turnouts drift round slowly to try your weapons and rams on; they do not fight back.' : ' Clean racing rules: no weapons.');
+  if (PRACTICE) $('introSub').textContent = 'Practice Track · a solo practice to test your build. Damage and spent Endurance, Nerve and Wear are not kept. Laps run on until you end the practice from the pause menu.' + (PRACTICE === 'combat' ? ' Two sparring turnouts drift round slowly to try your weapons and rams on; they do not fight back.' : ' Clean racing rules: no weapons.');
   else $('introSub').textContent = [opts.trackName, ARENA ? (RESPAWN ? 'Death Match with respawns: most kills in ' + ARENA_TIME / 60 + ' minutes' : 'Death Match: the last turnout standing wins') : JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), TOD !== 'day' && TOD !== 'cavern' ? TD.name : null, WEATHER_PICK && WEATHER_PICK !== 'Clear' ? (SNOW ? (WX.mud ? 'Blizzard' : 'Snow') : WEATHER_PICK) : null].filter(Boolean).join(' · ') + (ARENA ? '. No laps and no line: hunt them down. Ram with your beasts or your sides, strike as you pass, and break away when you are hurt.' : '') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
   $('introField').innerHTML = racers.map((r, i) => `<tr class="${r.player ? 'me' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${r.colors.p}"></span><span class="sw" style="background:${r.colors.s}"></span></td><td>${esc(r.house)}</td><td>${esc(r.name)}</td><td>${esc((SPECIES[r.species] || SPECIES.B01).label)}</td><td><span class="cond">${esc(kitLine(r))}</span></td></tr>`).join('');
   $('intro').classList.remove('hidden');
@@ -3311,9 +3405,10 @@ function startRace() {
 }
 let lastBeep = 4;
 let pauseFocus = 0;
-function pauseOpts() { return [$('pauseResume'), $('pauseShot'), ...(opts.tuner ? [$('pauseTune')] : []), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
-function drawPause() { pauseOpts().forEach((el, i) => el.classList.toggle('focus', i === pauseFocus)); }
-function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseTune') && opts.tuner) opts.tuner.open(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
+function pauseOpts() { return [$('pauseResume'), $('pauseShot'), $('pauseDetail'), ...(opts.tuner ? [$('pauseTune')] : []), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
+function drawPause() { $('pauseDetail').textContent = 'Detail: ' + (settings.detail === 'medium' ? 'Medium' : 'High') + (settings.detail === (MEDIUM ? 'medium' : 'high') ? '' : ' (from the next race)');
+  pauseOpts().forEach((el, i) => el.classList.toggle('focus', i === pauseFocus)); }
+function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseDetail')) { settings.detail = settings.detail === 'medium' ? 'high' : 'medium'; saveSettings(); drawPause(); } else if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseTune') && opts.tuner) opts.tuner.open(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
 function setPause(on) {
   if (on && (state === 'race' || state === 'countdown')) { state = 'paused:' + state; pauseFocus = 0; drawPause(); $('pause').classList.remove('hidden'); Sound.set(Sound.rumble, 0); Sound.hush(); }
   else if (!on && state.startsWith('paused:')) { state = state.slice(7); $('pause').classList.add('hidden'); }
@@ -3358,13 +3453,22 @@ function practiceOutcome() {
   const laps = practiceLaps.slice(), best = laps.length ? Math.min(...laps) : null;
   return { version: 1, practice: { mode: PRACTICE, track: 'practice', laps, best, lapCount: laps.length, time: +raceTime.toFixed(2), kept: false } };
 }
+// the three meters right now: where the career left them, less what this race has cost so far
+function liveEnd(r) { return clamp(r.endStart - r.endUsed, 0, 100); }
+function liveNerve(r) { return clamp(r.nerveStart - r.nerveUsed, 0, 100); }
+function liveWear(r) { return clamp(r.wearStart - r.wearUsed, 0, 100); }
+function spendEnd(r, n) { if (!PRACTICE && n > 0) r.endUsed += n; }
 // What the career records: finishers in order, then wrecks, each with the
 // condition and fatigue the turnout ends on (never better than it started).
+// Fatigue, strain and wear go back as the career's internal fields (0 = fresh). Rounded so a meter
+// never reads better than it started (condition rounds down, the spent fields round up).
+const dn2 = (v) => Math.floor(v * 100 + 1e-9) / 100, up2 = (v) => Math.ceil(v * 100 - 1e-9) / 100;
 function finalCondition(r) {
-  const st = r.startCond, used = (r.whipTime * 0.6 + (r.wrecked ? r.wreckTime : r.finished ? r.finishTime : raceTime) * 0.08) * (1 + (WX.fatigue - 1) * 0.5);
+  const st = r.startCond, used = Math.max(0, r.endUsed), spent = (raw, n) => Math.min(100, Math.max(raw, up2(raw + Math.max(0, n))));
   return {
-    driver: +Math.min(st.driver, r.hp.driver).toFixed(2), chariot: +Math.min(st.chariot, r.hp.chariot).toFixed(2),
-    beasts: st.beasts.map((b, i) => ({ condition: +Math.min(b.condition, r.hp.beasts[i]).toFixed(2), fatigue: +Math.min(100, Math.max(b.fatigue, b.fatigue + used)).toFixed(2) })),
+    driver: Math.min(st.driver, dn2(r.hp.driver)), chariot: Math.min(st.chariot, dn2(r.hp.chariot)),
+    beasts: st.beasts.map((b, i) => ({ condition: Math.min(b.condition, dn2(r.hp.beasts[i])), fatigue: spent(b.fatigue, used) })),
+    strain: spent(r.strainRaw, r.nerveUsed), wear: spent(r.wearRaw, r.wearUsed),
   };
 }
 function outcome() {
@@ -3443,6 +3547,7 @@ $('introGo').addEventListener('click', () => { Sound.init(); startRace(); });
 $('pauseResume').addEventListener('click', () => setPause(false));
 $('pauseSetup').addEventListener('click', () => opts.onConfigure?.());
 $('pauseShot').addEventListener('click', () => startPhoto());
+$('pauseDetail').addEventListener('click', () => { settings.detail = settings.detail === 'medium' ? 'high' : 'medium'; saveSettings(); drawPause(); });
 if (opts.tuner) { $('pauseTune').classList.remove('hidden'); $('pauseTune').addEventListener('click', () => opts.tuner.open()); }
 $('pauseEnd').addEventListener('click', () => endPractice());
 if (PRACTICE) $('pauseEnd').classList.remove('hidden');
@@ -3591,9 +3696,10 @@ updateCamera(0, true);
 requestAnimationFrame(tick);
 // Balance testing: run a race to the end without drawing it. The player's turnout is
 // driven by the AI (pace and skill as given), and the race is sampled as it goes.
-function simulate({ playerPace = 1, maxTime = 900, sample = 0.1, expert = false, ai = null, trace = 0 } = {}) {
+function simulate({ playerPace = 1, maxTime = 900, sample = 0.1, expert = false, ai = null, trace = 0, difficulty = null } = {}) {
   const tr = [];
   if (ai) Object.assign(AI, ai);
+  if (difficulty) DK = typeof difficulty === 'object' ? { ...DIFFICULTY.easy, ...difficulty } : difficultyRules(difficulty); // an object tries out custom tuning
   $('intro').classList.add('hidden'); setupRace(); state = 'race';
   player.ai = true; player.pace = playerPace; player.expert = expert; if (!player.personality) player.pers = { ag: 0.2, ca: 0, pa: 0.2, op: 0.2, sm: 0.5, td: 0.8 };
   const samples = [], total = JOUST ? 1 : totalLaps * LAP;
@@ -3617,5 +3723,5 @@ function simulate({ playerPace = 1, maxTime = 900, sample = 0.1, expert = false,
   return { time: +raceTime.toFixed(1), leadChanges, samples, trace: tr,
     field: order.map((x) => ({ house: x.house, player: x === player, time: x.finished ? +x.finishTime.toFixed(2) : null, wrecked: x.wrecked, hp: [Math.round(x.hp.chariot), Math.round(beastHp(x)), Math.round(x.hp.driver)], hits: x.st.hits, dealt: Math.round(x.st.dealt), kills: x.st.wrecks || 0, deaths: x.st.deaths || 0, passes: x.st.passes, strat: x.strat, ab: x.abs.map((a) => a.id + ':' + a.used).join(' '), boons: x.boon.fired, wrecks: x.st.wrecks || 0, by: Object.fromEntries(Object.entries(x.st.by).map(([k, v]) => [k, Math.round(v)])), strain: +x.strain.toFixed(2) })) };
 }
-return { simulate, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, drawnTris: (() => { const fr = new T.Frustum(), pm = new T.Matrix4(); camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); let n = 0; scene.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const sp = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (o.isInstancedMesh || fr.intersectsSphere(sp)) n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return Math.round(n); })(), sceneryTris: (() => { let n = 0, d = 0; const fr = new T.Frustum(), pm = new T.Matrix4(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); scene.traverse((o) => { if (!o.userData.scenery) return; const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3; n += t; if (fr.intersectsSphere(g.boundingSphere.clone().applyMatrix4(o.matrixWorld))) d += t; }); return [Math.round(n), Math.round(d)]; })(), sceneTris: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh && o.visible) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return Math.round(n); })(), ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog, snapCam: () => updateCamera(0, true), set camHook(f) { camHook = f; }, animEvent: (r, k, o) => animEvent(r.anim, k, o), sound: Sound, useItem: (r) => useItem(r), pow: (n, c) => powAlert(n, c), alert: (t, c, s) => alertMsg(t, c, s) };
+return { simulate, get difficulty() { return DK.id; }, get state() { return state; }, get racers() { return racers; }, get debris() { return debris; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, drawnTris: (() => { const fr = new T.Frustum(), pm = new T.Matrix4(); camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); let n = 0; scene.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const sp = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (o.isInstancedMesh || fr.intersectsSphere(sp)) n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return Math.round(n); })(), sceneryTris: (() => { let n = 0, d = 0; const fr = new T.Frustum(), pm = new T.Matrix4(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); scene.traverse((o) => { if (!o.userData.scenery) return; const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3; n += t; if (fr.intersectsSphere(g.boundingSphere.clone().applyMatrix4(o.matrixWorld))) d += t; }); return [Math.round(n), Math.round(d)]; })(), sceneTris: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh && o.visible) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return Math.round(n); })(), ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog, snapCam: () => updateCamera(0, true), set camHook(f) { camHook = f; }, animEvent: (r, k, o) => animEvent(r.anim, k, o), sound: Sound, useItem: (r) => useItem(r), pow: (n, c) => powAlert(n, c), alert: (t, c, s) => alertMsg(t, c, s) };
 }

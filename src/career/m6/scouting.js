@@ -3,8 +3,8 @@
 // quirk. Everything here is read from the real ratings and temperament, so the
 // report never promises a hidden bonus.
 const LABEL = {
-  driving: 'Driving', beastHandling: 'Beast handling', combat: 'Combat', awareness: 'Awareness', nerve: 'Nerve',
-  speed: 'Speed', power: 'Power', agility: 'Agility', endurance: 'Endurance', discipline: 'Discipline', toughness: 'Toughness',
+  driving: 'Driving', beastHandling: 'Beast handling', combat: 'Combat', awareness: 'Awareness', nerve: 'Grit',
+  speed: 'Speed', power: 'Power', agility: 'Agility', endurance: 'Stamina', discipline: 'Discipline', toughness: 'Toughness',
   stability: 'Stability', durability: 'Durability', protection: 'Protection', rollingEfficiency: 'Rolling efficiency', maneuverability: 'Maneuverability',
 };
 const STYLES = {

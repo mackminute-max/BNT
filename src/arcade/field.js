@@ -23,7 +23,9 @@ export const careerBoons=e=>(e?.boons??[]).map(b=>({id:b.id,level:b.level,rarity
 export function fight(ru){
  const beasts=ru.beasts??[];
  return {start:{driver:num(ru.driver?.condition,100),chariot:num(ru.chariot?.condition,100),beasts:beasts.map(b=>({condition:num(b.condition,100),fatigue:num(b.fatigue,0)}))},
-  endurance:mean(beasts,'endurance'),toughness:mean(beasts,'toughness'),combat:num(ru.driver?.combat)+num(ru.equipment?.combat,0)*0.2,protection:num(ru.chariot?.protection),
+  endurance:mean(beasts,'endurance'),toughness:mean(beasts,'toughness'),power:mean(beasts,'power'),discipline:mean(beasts,'discipline'),
+  // the driver's strain and the chariot's wear (Nerve and Wear meters, Mack 2026-12-05) start where the career left them
+  strain:Math.max(0,Math.min(100,num(ru.driver?.strain,0))),wear:Math.max(0,Math.min(100,num(ru.chariot?.wear,0))),combat:num(ru.driver?.combat)+num(ru.equipment?.combat,0)*0.2,protection:num(ru.chariot?.protection),
   // the driver's temperament and nerve shape how the AI races and how stress tells
   nerve:num(ru.driver?.nerve),personality:ru.driver?.personality??null};
 }
@@ -44,7 +46,7 @@ export function arcadeField(packet){
    // handedness: from management when it sends one (Mack 2026-11-30), else right-handed for
    // the player and about one rival in eight left-handed
    hand:HANDS.includes(x.hand)?x.hand:HANDS.includes(e.ru.driver?.hand)?e.ru.driver.hand:isPlayer?'right':hash('h:'+id)%8===0?'left':'right',
-   weapon:x.weapon??'mace',item:x.item??null,abilities:careerAbilities(e.progressionContext),boons:careerBoons(e.endowments)};
+   weapon:x.weapon??'mace',item:x.item??null,dfat:Number.isFinite(Number(x.driverFatigue))?Math.max(0,Math.min(100,Number(x.driverFatigue))):0,abilities:careerAbilities(e.progressionContext),boons:careerBoons(e.endowments)};
  });
 }
 

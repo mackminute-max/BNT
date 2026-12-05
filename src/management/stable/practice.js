@@ -29,7 +29,7 @@ export function practicePage(c) {
     ${kv('Weapon', esc(gl.weapon))}${kv('Race supply', esc(gl.item))}${kv('Chariot fittings', esc(gl.fittings.join(', ') || 'None'))}
     <div>${stamp('View Turnout Profile', 'nav', 'data-tw-goto="roster|turnouts||roster"')}${stamp('Review Performance', 'nav', 'data-tw-ov="perf"')}</div>
     <h3>Session</h3>${kv('Track', 'Practice Track (home oval)')}${filters([['mode', 'Practice', Object.entries(PRACTICE_MODES).map(([k, m]) => [k, m.label]), mode]])}<p class="hq-muted">${esc(PRACTICE_MODES[mode].text)}</p>
-    <p class="hq-muted">Nothing is kept: no damage, fatigue, Gold or Renown carries over from practice.</p>
+    <p class="hq-muted">Nothing is kept: no damage, spent Endurance, Nerve or Wear, Gold or Renown carries over from practice.</p>
     ${reason ? `<p class="hq-reason">${esc(reason)}</p>` : t.ready.eligible ? '' : `<p class="hq-reason">${esc(plainReasons(t.ready.reasons))}</p>`}
     <div>${stamp('Racing Controls', 'nav', 'data-tw-ov="controls"')}${stamp('Begin Practice', reason ? 'off' : 'go', `data-tw-practice="${esc(mode)}"`, !!reason)}${reason ? stamp('Review Restriction', 'nav', 'data-tw-goto="roster|turnouts||assembly"') : ''}</div></div>`;
   let ov = '';

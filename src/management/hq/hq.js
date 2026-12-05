@@ -1,3 +1,4 @@
+import {meterText} from '../meters.js';
 // Headquarters (Game Flow Bible v1.0 GF-002.01 and BNT_HQ_Completion_Specifications_v1.0): an open ledger on the
 // owner's desk with seven physical tabs on the right (Overview, Day to Day, Goals, Mastery, Renown, Treasury,
 // Facilities), ribbon bookmarks along the bottom for sections with subpages, ink stamps for actions and a circular
@@ -9,6 +10,7 @@ import {portraitImg, ownerFacts, personFacts} from '../../presentation/media/por
 import {emblemSvg} from '../../presentation/frame/emblems.js';
 import {AMBITIONS, AMBITION_BY_ID, availability, progressOf as ambitionProgress, REWARDS} from '../../career/stable/ambitions.js';
 import {currentCycle, advanceCycleCheck, cycleSalaries} from '../../career/stable/career.js';
+import {tabInner} from './tabglyph.js';
 import {FACTION_IDS, NEUTRAL_IDS, factionTotal, raceEarned, wallet, overall, standing} from '../../career/renown/ledger.js';
 import {UPGRADES, upgradesOf, purchaseCheck, superseded, isRepeatable} from '../../career/renown/upgrades.js';
 import {GOALS, TIERS, progressOf as renownProgress, acceptCheck, suspended, ACTIVE_LIMIT} from '../../career/renown/goals.js';
@@ -21,7 +23,7 @@ import {confirmAction} from '../startup/dialogs.js';
 export const HQ_TABS = Object.freeze([['overview', 'Overview'], ['daytoday', 'Day to Day'], ['goals', 'Goals'], ['mastery', 'Mastery'], ['renown', 'Renown'], ['treasury', 'Treasury'], ['facilities', 'Facilities']]);
 export const BOOKMARKS = Object.freeze({daytoday: ['Agenda', 'Maintenance', 'Events'], goals: ['Active Goals', 'Long Term', 'Short Term'], renown: ['Overview', 'Factions', 'Upgrades', 'Goals'], treasury: ['Overview', 'Expenses', 'Ledger']});
 const STAFF_FACILITIES = Object.freeze([
-  {id: 'hq', name: 'Headquarters', job: 'Run the Stable: goals, Mastery, Renown, accounts and improvements.', page: null},
+  {id: 'hq', name: 'Headquarters', job: 'Manage the Stable: goals, Mastery, Renown, accounts and improvements.', page: null},
   {id: 'barn', name: 'Barn', job: 'Beasts and Turnouts.', page: 'roster', build: 'barn'},
   {id: 'workshop', name: 'Workshop', job: 'Chariots, gear and weapons.', page: 'workshop', build: 'workshop'},
   {id: 'bunkhouse', name: 'Bunk House', job: 'Drivers and staff.', page: 'facilities', build: 'bunkhouse'},
@@ -99,8 +101,8 @@ export function createHeadquarters({port, run, navigate, render}) {
   }
   function maintenance(s) {
     const thumb = (id, role) => portraitImg(personFacts(s, id, role), 'hq-thumb');
-    const rows = hurt(s).map(({a, role}) => `<div class="hq-row">${thumb(a.id, role)}<span><b>${esc(a.name)}</b><br>${esc(a.injury)} injury · condition ${Math.round(a.condition)} · fatigue ${Math.round(a.fatigue)}<br><small>Injuries ease one step each Cycle.</small></span>${stamp('Review', 'nav', 'data-go="services"')}</div>`)
-      .concat(damaged(s).map(c => `<div class="hq-row"><span><b>${esc(c.name)}</b><br>${esc(c.status)} · integrity ${Math.round(c.integrity)} · wear ${Math.round(c.wear)}</span>${stamp('Review', 'nav', 'data-go="services"')}</div>`)).join('');
+    const rows = hurt(s).map(({a, role}) => `<div class="hq-row">${thumb(a.id, role)}<span><b>${esc(a.name)}</b><br>${esc(a.injury)} injury · condition ${Math.round(a.condition)} · ${role === 'driver' ? 'Nerve ' + meterText(a.strain) : 'Endurance ' + meterText(a.fatigue)}<br><small>Injuries ease one step each Cycle.</small></span>${stamp('Review', 'nav', 'data-go="services"')}</div>`)
+      .concat(damaged(s).map(c => `<div class="hq-row"><span><b>${esc(c.name)}</b><br>${esc(c.status)} · integrity ${Math.round(c.integrity)} · Wear ${meterText(c.wear)}</span>${stamp('Review', 'nav', 'data-go="services"')}</div>`)).join('');
     return [page('Recovery and Repairs', rows || empty('No recovery or repairs required.'), 'hq-scroll'), page('Training and Upgrades', empty('No training or upgrades in progress.') + '<p class="hq-muted">Training and facility work complete as soon as you confirm them.</p>', 'hq-scroll')];
   }
   function events(s) {
@@ -154,7 +156,7 @@ export function createHeadquarters({port, run, navigate, render}) {
   }
   function treeHtml(s) {
     const m = s.m6.mastery, d = ui.draft ?? m.owned, rv = review(m, d), ro = !between(s), changed = JSON.stringify(Object.entries(d).sort()) !== JSON.stringify(Object.entries(m.owned).sort());
-    const node = t => { const st = nodeState(m, d, t), have = d[t.id] ?? 0; return `<button type="button" class="mt-node mt-${st} ${have ? 'mt-has' : ''} ${ui.node === t.id ? 'mt-sel' : ''}" data-mt-node="${t.id}" aria-label="${esc(t.name)}: ${st}, rank ${have} of ${t.ranks}"><span class="mt-glyph" aria-hidden="true">${t.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2)}</span><span class="mt-rank">${have}/${t.ranks}</span><span class="mt-name">${esc(t.name)}</span></button>`; };
+    const node = t => { const st = nodeState(m, d, t), have = d[t.id] ?? 0; return `<button type="button" class="mt-node mt-b-${t.branch} mt-${st} ${have ? 'mt-has' : ''} ${ui.node === t.id ? 'mt-sel' : ''}" data-mt-node="${t.id}" aria-label="${esc(t.name)}: ${st}, rank ${have} of ${t.ranks}"><span class="mt-glyph" aria-hidden="true">${t.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2)}</span><span class="mt-rank">${have}/${t.ranks}</span><span class="mt-name">${esc(t.name)}</span></button>`; };
     const col = (b, tiers) => `<div class="mt-cell">${TALENTS.filter(t => t.branch === b && tiers.includes(t.tier)).map(node).join('')}</div>`;
     const sel = TALENT_BY_ID[ui.node] ?? null;
     let detail = '<p class="hq-muted">Select a talent to see what it does.</p>';
@@ -202,7 +204,7 @@ export function createHeadquarters({port, run, navigate, render}) {
   const access = (s, id) => { if (!isNational(id)) return 'Continental'; const r = s.m6.renown, n = id.slice(6); if (!accessible(r.regions, n)) return 'Region locked'; return championshipStatus(r.regions, r.ledger, n).ok ? 'Championship open' : 'Access open'; };
   function renownOverview(s) {
     const r = s.m6.renown, l = r.ledger, rs = renownSlots(s);
-    const left = page('Renown', `<div class="hq-pair">${kv('Overall Renown', overall(l))}${kv('Reputation to spend', wallet(l))}</div>
+    const left = page('Renown', `<div class="hq-pair">${kv('Renown earned', overall(l))}${kv('Reputation to spend', wallet(l))}</div>
       <h3>Continental Associations</h3>${NEUTRAL_IDS.map(id => `<button type="button" class="hq-item" data-hq-open="renown:Factions" data-hq-sel="faction:${id}"><span>${esc(factionName(id))}</span><small>${factionTotal(l, id)} · ${esc(standing(factionTotal(l, id)))}</small></button>`).join('')}
       <h3>Renown Goals</h3>${rs.map((g, i) => g ? `<div class="hq-row"><span><b>${esc(g.name)}</b> ${g.have}/${g.need}<br><small>${esc(g.status)}</small></span></div>` : `<div class="hq-row hq-muted">Renown Goal ${['I', 'II', 'III'][i]}: empty</div>`).join('')}${stamp('View Goals', 'nav', 'data-hq-open="renown:Goals"')}`, 'hq-scroll');
     const right = page('National Associations', FACTION_IDS.filter(isNational).map(id => `<button type="button" class="hq-item" data-hq-open="renown:Factions" data-hq-sel="faction:${id}"><span><b>${esc(factionName(id))}</b><br><small>${esc(NATION_NAME[id.slice(6)])}</small></span><small>Total ${factionTotal(l, id)} · race ${raceEarned(l, id)}<br>${esc(access(s, id))}</small></button>`).join(''), 'hq-scroll');
@@ -329,7 +331,7 @@ export function createHeadquarters({port, run, navigate, render}) {
       : t === 'goals' ? (b === 'Long Term' ? catalog(s, 'long') : b === 'Short Term' ? catalog(s, 'short') : activeGoals(s))
       : t === 'mastery' ? masteryLanding(s) : t === 'renown' ? (b === 'Factions' ? renownFactions(s) : b === 'Upgrades' ? renownUpgrades(s) : b === 'Goals' ? renownGoals(s) : renownOverview(s))
       : t === 'treasury' ? (b === 'Expenses' ? treasuryExpenses(s) : b === 'Ledger' ? treasuryLedger(s) : treasuryOverview(s)) : facilities(s);
-    const tabs = HQ_TABS.map(([k, n]) => `<button type="button" class="hq-tab ${k === t ? 'hq-tab-on' : ''}" data-hq-tab="${k}" aria-pressed="${k === t}">${esc(n)}</button>`).join('');
+    const tabs = HQ_TABS.map(([k, n], i) => `<button type="button" class="hq-tab ${k === t ? 'hq-tab-on' : ''}" data-hq-tab="${k}" aria-pressed="${k === t}">${tabInner(esc(n), i)}</button>`).join('');
     const marks = BOOKMARKS[t] ? `<nav class="hq-marks" aria-label="${esc(HQ_TABS.find(x => x[0] === t)[1])} pages">${BOOKMARKS[t].map(n => `<button type="button" class="hq-mark-btn ${n === b ? 'hq-mark-on' : ''}" data-hq-sub="${esc(n)}" aria-pressed="${n === b}">${esc(n)}</button>`).join('')}</nav>` : '';
     return `<section class="hq" aria-label="Headquarters"><h1 class="bt-sr">Headquarters</h1><div class="hq-book" style="background-image:url(${art('ledger')})">
       <div class="hq-page hq-left">${pages[0]}</div><div class="hq-page hq-right">${pages[1]}</div><nav class="hq-tabs" aria-label="Headquarters sections">${tabs}</nav>${marks}</div>
@@ -352,8 +354,8 @@ export function createHeadquarters({port, run, navigate, render}) {
     q('[data-hq-amb-drop]', async el => { if (await confirmAction('Drop this Goal? Its progress is lost.')) e5('m6.ambitionDrop', {goalId: el.dataset.hqAmbDrop}, 'Goal dropped.'); });
     q('[data-hq-raccept]', el => e5('m6.goalAccept', {goalId: el.dataset.hqRaccept}, 'Renown Goal accepted.'));
     q('[data-hq-rdrop]', async el => { if (await confirmAction('Drop this Renown Goal? There is no Renown penalty.')) e5('m6.goalDrop', {goalId: el.dataset.hqRdrop}, 'Renown Goal dropped.'); });
-    q('[data-hq-buy]', async el => { const u = UPGRADES[el.dataset.hqBuy], w = wallet(port.store.state.m6.renown.ledger); if (await confirmAction(`Purchase ${u.name}?\nReputation: ${w} now, cost ${u.rep}, ${w - u.rep} after.\nThere are no refunds.`)) e5('m6.renownBuy', {upgradeId: u.id}, 'Upgrade purchased.'); });
-    q('[data-hq-build]', async el => { const id = el.dataset.hqBuild, st = port.store.state, now = levelOf(facilityLevels(st), id), price = buildPrice(st, id, now); if (await confirmAction(`Improve ${FACILITIES[id].name} to level ${now + 1} for ${price} Gold?\n${FACILITIES[id].levels[now].effect}\nGold after: ${st.career.treasury - price}.`)) e5('m6.buildFacility', {facilityId: id}, 'Facility improved.'); });
+    q('[data-hq-buy]', el => { const u = UPGRADES[el.dataset.hqBuy]; e5('m6.renownBuy', {upgradeId: u.id}, 'Upgrade purchased.'); });
+    q('[data-hq-build]', el => e5('m6.buildFacility', {facilityId: el.dataset.hqBuild}, 'Facility improved.'));
     // Mastery tree
     const m = s.m6.mastery, draft = () => (ui.draft ??= structuredClone(m.owned));
     q('[data-mt-node]', el => { ui.node = el.dataset.mtNode; render(); });
@@ -362,14 +364,14 @@ export function createHeadquarters({port, run, navigate, render}) {
     q('[data-mt-reset]', async () => { if (await confirmAction('Reset the build? Every talent is refunded into this draft. Nothing changes until you confirm the build.')) { ui.draft = {}; render(); } });
     q('[data-mt-discard]', () => { ui.draft = null; render(); });
     q('[data-mt-close]', async () => { if (ui.draft && JSON.stringify(ui.draft) !== JSON.stringify(m.owned) && !await confirmAction('Leave the tree? Unconfirmed changes are discarded.')) return; ui.tree = false; ui.draft = null; ui.overlay = null; render(); });
-    q('[data-mt-commit]', async () => { const owned = ui.draft, rv = review(m, owned); if (!await confirmAction(`Confirm this Mastery build?\nIt uses ${rv.cost} of your ${rv.pool} MP; ${rv.remaining} stay available.${rv.grants.length ? '\nOne-time rewards are paid now.' : ''}`)) return; ui.draft = null; e5('m6.masteryCommit', {owned}, 'Mastery build confirmed.'); });
+    q('[data-mt-commit]', async () => { const owned = ui.draft, rv = review(m, owned); ui.draft = null; e5('m6.masteryCommit', {owned}, 'Mastery build confirmed.'); });
     q('[data-mt-preset]', el => { ui.preset = el.dataset.mtPreset; render(); });
     const typed = () => (root.querySelector('#mt-preset-name')?.value ?? '').trim().slice(0, 30);
     q('[data-mt-save]', () => { const name = typed(); if (name) e5('m6.masteryPresetSave', {name, owned: structuredClone(ui.draft ?? m.owned)}, 'Preset saved.'); ui.preset = name; });
     q('[data-mt-rename]', () => { const name = typed(); if (name && name !== ui.preset) { const old = ui.preset; ui.preset = name; e5('m6.masteryPresetRename', {name: old, newName: name}, 'Preset renamed.'); } });
     q('[data-mt-delete]', async () => { if (await confirmAction(`Delete the preset “${ui.preset}”? Your active build is not changed.`)) { const name = ui.preset; ui.preset = null; e5('m6.masteryPresetDelete', {name}, 'Preset deleted.'); } });
-    q('[data-mt-load]', async () => { const p = m.presets.find(x => x.name === ui.preset), rv = review(m, p.build); if (await confirmAction(`Load “${p.name}” as your active build?\nIt uses ${rv.cost} of your ${rv.pool} MP.`)) { ui.overlay = null; ui.draft = null; e5('m6.masteryCommit', {owned: structuredClone(p.build)}, 'Preset loaded.'); } });
-    q('[data-mt-exchange]', async el => { const e = EXCHANGE.find(x => x.id === el.dataset.mtExchange); if (await confirmAction(`Exchange ${e.cost} spare Mastery Points for ${e.name}?\n${e.text}\nThis cannot be undone.`)) e5('m6.masteryExchange', {itemId: e.id}, 'Exchange complete.'); });
+    q('[data-mt-load]', async () => { const p = m.presets.find(x => x.name === ui.preset), rv = review(m, p.build); { ui.overlay = null; ui.draft = null; e5('m6.masteryCommit', {owned: structuredClone(p.build)}, 'Preset loaded.'); } });
+    q('[data-mt-exchange]', el => e5('m6.masteryExchange', {itemId: el.dataset.mtExchange}, 'Exchange complete.'));
   }
   return {html, bind, open, get tab() { return ui.tab; }, get tree() { return ui.tree && ui.tab === 'mastery'; }};
 }
