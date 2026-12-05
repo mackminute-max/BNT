@@ -20,6 +20,7 @@ import {STABLE_PAGES, saveTurnout} from '../stable/stable.js';
 import {WORLD_PAGES} from '../world/world.js';
 import {racedayStage, racedayPage} from './raceday.js';
 import {activeTeam as currentTeam} from '../headquarters/active-team.js';
+import {readDifficulty} from '../../presentation/difficulty-pref.js';
 
 export const TOWN_PAGES = Object.freeze({
   square: {label: 'Town Square', tabs: SQUARE_TABS, build: squarePage},
@@ -88,7 +89,7 @@ export function createTown(port, {run, navigate, render, openHq = () => navigate
     else if (act.t === 'register') {
       const a = s.management.registries.assignments[act.assignmentId];
       if (!a) throw Error('Assemble a Turnout in the Barn first.');
-      await port.e5('e5.register', {templateId: act.templateId, instanceId: port.newId('champ'), selection: {assignmentId: a.id, driverId: a.driverId, beastIds: [...a.beastIds], chariotId: a.chariotId}});
+      await port.e5('e5.register', {templateId: act.templateId, instanceId: port.newId('champ'), selection: {assignmentId: a.id, driverId: a.driverId, beastIds: [...a.beastIds], chariotId: a.chariotId}, difficulty: readDifficulty()});
       fac('championships').tab = 'current';
     } else if (act.t === 'train') await port.e5('m6.train', {assetId: act.assetId, attribute: act.attribute, points: 1, currency: act.currency, confirmed: true});
     else if (act.t === 'assemble') {

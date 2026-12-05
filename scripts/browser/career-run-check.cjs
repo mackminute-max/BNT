@@ -1,5 +1,5 @@
 // Reusable browser career run on the arcade build (Step 2 phase 6).
-// Usage: node scripts/browser/career-run-check.cjs [dist/blood-and-thunder-arcade.html] [out-dir]
+// Usage: [BNT_DIFFICULTY=hard|champion] node scripts/browser/career-run-check.cjs [dist/blood-and-thunder-arcade.html] [out-dir]
 // New career → Racing Grounds → enter the first Series → Race Day → every race of the Series in the arcade
 // viewer (the player's turnout is handed to the arcade AI driver as a test autopilot; the gate and result
 // screens are cleared with a faked controller's A button, so the arcade frame's own pad handling is used)
@@ -12,6 +12,7 @@ fs.mkdirSync(out, {recursive: true});
   const b = await chromium.launch(), p = await b.newPage({viewport: {width: 1600, height: 900}}), errors = [], summary = {races: []};
   p.on('pageerror', e => errors.push(e.message));
   p.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  if (process.env.BNT_DIFFICULTY) await p.addInitScript(d => { try { localStorage.setItem('bnt-difficulty', d); } catch {} }, process.env.BNT_DIFFICULTY);
   await p.addInitScript(() => {
     if (window !== window.top) { navigator.getGamepads = () => window.top.__fakePads ?? []; return; }
     const pad = {id: 'Fake standard pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({length: 17}, () => ({pressed: false, touched: false, value: 0}))};

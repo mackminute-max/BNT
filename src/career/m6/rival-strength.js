@@ -4,14 +4,17 @@
 // Endowments or Strategies. Rivals in Dustroad Series after the intro Cup are
 // raised so an even fight is the starting point; the intro Cup stays gentle.
 // Higher tiers already field rivals above the starting turnout.
+import {difficultyRules} from '../../config/difficulty.js';
 export const RIVAL_STRENGTH_RULES = 'm6-rival-strength-v1';
 export const TIER_OFFSET = Object.freeze({dustroad: 4});
 const FIXED = new Set(['condition', 'strain', 'fatigue', 'wear', 'weight', 'capacity']);
 export function seriesIsIntro(x, d = null) {
   return [x?.m6?.type, x?.m6?.competition?.type, d?.m6?.type].includes('intro') || [d?.templateId, x?.offer?.value?.templateId].includes('m6-intro');
 }
-export function toughenRival(native, tier, intro = false) {
-  const offset = intro ? 0 : TIER_OFFSET[tier] ?? 0;
+// Difficulty (Hard / Champion) adds its own offset on top, a smaller one in the intro Cup.
+export function toughenRival(native, tier, intro = false, difficulty = 'easy') {
+  const rules = difficultyRules(difficulty);
+  const offset = (intro ? 0 : TIER_OFFSET[tier] ?? 0) + (intro ? rules.introStats : rules.stats);
   if (!offset || !native) return native;
   for (const part of [native.driver, ...(native.beasts ?? []), native.chariot]) {
     if (!part) continue;
