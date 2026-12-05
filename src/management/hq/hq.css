@@ -140,10 +140,12 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .bt-stamp-urgent:hover:enabled,#homeStable .bt-stamp-urgent:focus-visible:enabled{background:var(--st-red)!important;color:#fff3cc!important}
 #homeStable .bt-stamp:focus-visible{outline:.2cqw solid #244B83;outline-offset:.15cqw}
 /* Physical tabs and ribbon bookmarks */
-#homeStable .hq-tabs{position:absolute;left:96.2%;top:9%;width:12.4%;display:flex;flex-direction:column;gap:.5cqw}
-#homeStable button.hq-tab{all:unset;cursor:pointer;box-sizing:border-box;padding:.65cqw .8cqw .65cqw 1.2cqw;font:1.45cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#f6dc9c;background:linear-gradient(180deg,#a61924,#6e0e17);border:.15cqw solid #3a060c;border-left:none;border-radius:0 .6cqw .6cqw 0;box-shadow:.2cqw .25cqw 0 #0006;text-shadow:.1cqw .1cqw 0 #3a060c}
-#homeStable button.hq-tab:hover,#homeStable button.hq-tab:focus-visible{filter:brightness(1.2)}
-#homeStable button.hq-tab.hq-tab-on{background:linear-gradient(180deg,#ffd45e,#e0a514);color:#3a1a08;text-shadow:none;transform:translateX(.6cqw)}
+#homeStable .hq-tabs{position:absolute;left:97%;top:50%;transform:translateY(-50%);width:15.5cqw;display:flex;flex-direction:column;gap:.8cqw}
+#homeStable button.hq-tab{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:.7cqw;padding:.35cqw 1.4cqw .35cqw .4cqw;font:1.55cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#f4d39b;background:linear-gradient(180deg,#7a1622,#4a0b13);border:.2cqw solid #ffbc19;border-radius:999px;box-shadow:0 .25cqw 0 #2a0608,0 .4cqw .9cqw #000a;text-shadow:.1cqw .1cqw 0 #3a060c}
+#homeStable .hq-tab-ico{display:grid;place-items:center;flex:none;width:2.3cqw;height:2.3cqw;border-radius:50%;background:#ffbc19;color:#4a0b13;font:1.3cqw/1 Georgia,'Segoe UI Symbol',serif;text-shadow:none}
+#homeStable button.hq-tab:hover,#homeStable button.hq-tab:focus-visible{filter:brightness(1.2);transform:translateY(-.1cqw)}
+#homeStable button.hq-tab.hq-tab-on{background:linear-gradient(180deg,#ffd45e,#e0a514);color:#3a1a08;text-shadow:none;border-color:#7a1622}
+#homeStable button.hq-tab.hq-tab-on .hq-tab-ico{background:#4a0b13;color:#ffbc19}
 #homeStable .hq-marks{position:absolute;left:8%;right:8%;bottom:3.4%;display:flex;justify-content:center;gap:1cqw}
 #homeStable button.hq-mark-btn{all:unset;cursor:pointer;padding:.35cqw 1.4cqw .9cqw;font:1.25cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#f6dc9c;background:#7d0f1a;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
 #homeStable button.hq-mark-btn.hq-mark-on{background:#e0a514;color:#3a1a08}

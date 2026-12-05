@@ -10,6 +10,7 @@ import {portraitImg, ownerFacts, personFacts} from '../../presentation/media/por
 import {emblemSvg} from '../../presentation/frame/emblems.js';
 import {AMBITIONS, AMBITION_BY_ID, availability, progressOf as ambitionProgress, REWARDS} from '../../career/stable/ambitions.js';
 import {currentCycle, advanceCycleCheck, cycleSalaries} from '../../career/stable/career.js';
+import {tabInner} from './tabglyph.js';
 import {FACTION_IDS, NEUTRAL_IDS, factionTotal, raceEarned, wallet, overall, standing} from '../../career/renown/ledger.js';
 import {UPGRADES, upgradesOf, purchaseCheck, superseded, isRepeatable} from '../../career/renown/upgrades.js';
 import {GOALS, TIERS, progressOf as renownProgress, acceptCheck, suspended, ACTIVE_LIMIT} from '../../career/renown/goals.js';
@@ -330,7 +331,7 @@ export function createHeadquarters({port, run, navigate, render}) {
       : t === 'goals' ? (b === 'Long Term' ? catalog(s, 'long') : b === 'Short Term' ? catalog(s, 'short') : activeGoals(s))
       : t === 'mastery' ? masteryLanding(s) : t === 'renown' ? (b === 'Factions' ? renownFactions(s) : b === 'Upgrades' ? renownUpgrades(s) : b === 'Goals' ? renownGoals(s) : renownOverview(s))
       : t === 'treasury' ? (b === 'Expenses' ? treasuryExpenses(s) : b === 'Ledger' ? treasuryLedger(s) : treasuryOverview(s)) : facilities(s);
-    const tabs = HQ_TABS.map(([k, n]) => `<button type="button" class="hq-tab ${k === t ? 'hq-tab-on' : ''}" data-hq-tab="${k}" aria-pressed="${k === t}">${esc(n)}</button>`).join('');
+    const tabs = HQ_TABS.map(([k, n], i) => `<button type="button" class="hq-tab ${k === t ? 'hq-tab-on' : ''}" data-hq-tab="${k}" aria-pressed="${k === t}">${tabInner(esc(n), i)}</button>`).join('');
     const marks = BOOKMARKS[t] ? `<nav class="hq-marks" aria-label="${esc(HQ_TABS.find(x => x[0] === t)[1])} pages">${BOOKMARKS[t].map(n => `<button type="button" class="hq-mark-btn ${n === b ? 'hq-mark-on' : ''}" data-hq-sub="${esc(n)}" aria-pressed="${n === b}">${esc(n)}</button>`).join('')}</nav>` : '';
     return `<section class="hq" aria-label="Headquarters"><h1 class="bt-sr">Headquarters</h1><div class="hq-book" style="background-image:url(${art('ledger')})">
       <div class="hq-page hq-left">${pages[0]}</div><div class="hq-page hq-right">${pages[1]}</div><nav class="hq-tabs" aria-label="Headquarters sections">${tabs}</nav>${marks}</div>

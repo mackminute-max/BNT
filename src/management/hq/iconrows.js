@@ -21,8 +21,8 @@ const initials = t => { const w = String(t).replace(/[^\p{L}\p{N}\s]/gu, ' ').tr
 
 export function installIconRows(doc = document) {
   const style = doc.createElement('style'); style.textContent = CSS; doc.head.append(style);
-  const eligible = sel => !sel.closest('[data-no-icons],#m2-creation,.m1-slot,dialog') && !sel.dataset.irDone
-    && sel.options.length >= 2 && sel.options.length <= MAX_OPTIONS && (sel.closest('#hs-content,.den-rail,#careerRace') || sel.closest('.hq-select'));
+  const eligible = sel => !sel.closest('[data-no-icons],#m2-creation,.m1-slot,dialog,.den-rail,#careerRace') && !sel.dataset.irDone
+    && sel.options.length >= 2 && sel.options.length <= MAX_OPTIONS && (sel.closest('#hs-content') || sel.closest('.hq-select'));
   function convert(sel) {
     sel.dataset.irDone = '1';
     const row = doc.createElement('span'); row.className = 'ir-row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', sel.closest('label')?.querySelector('span')?.textContent?.trim() || sel.getAttribute('aria-label') || 'Options');
