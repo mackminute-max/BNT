@@ -1433,7 +1433,11 @@ function makeRacer(o) {
   if (o.sparring) { r.pace = 0.32; r.sparring = true; }
   const fat = st.beasts.reduce((t, b) => t + b.fatigue, 0) / st.beasts.length;
   r.stamina = clamp(100 - fat * 0.5, 30, 100);
-  r.regen = 7 * (0.7 + (o.endurance ?? 50) / 166);
+  // tired beasts also get their wind back more slowly (up to -30% at full fatigue)
+  r.regen = 7 * (0.7 + (o.endurance ?? 50) / 166) * clamp(1 - fat * 0.003, 0.7, 1);
+  // a tired driver handles less sharply: up to -10% grip and -5% steering at full fatigue
+  r.dfat = clamp(Number(o.dfat) || 0, 0, 100);
+  if (r.dfat) { r.grip *= 1 - r.dfat * 0.001; if (r.steer) r.steer *= 1 - r.dfat * 0.0005; }
   r.combat = o.combat ?? 50; r.protection = o.protection ?? 50; r.toughness = o.toughness ?? 50;
   r.whipTime = 0; r.ramT = 0; r.ramCd = 0; r.ramDir = 0; r.wpnT = 0; r.wpnCd = 0; r.wpnDir = 0; r.wpnHit = true; r.hurtFlash = 0; r.wrecked = false; r.wallCd = 0;
   // Active Abilities: up to three from the career (each once a race unless it says more)
@@ -3248,7 +3252,11 @@ function updateHUD() {
   $('stamBar').style.width = player.stamina + '%';
   $('stamBar').style.background = player.stamina < 20 ? '#c0241e' : player.whip ? '#ffe070' : '#7fc6e8';
   const hpBar = (id, v) => { const el = $(id); el.style.width = clamp(v, 0, 100) + '%'; el.style.background = v > 60 ? '#6fbf5a' : v > 30 ? '#e0a526' : '#c0241e'; };
-  hpBar('hpChariot', player.hp.chariot); hpBar('hpBeasts', beastHp(player)); hpBar('hpDriver', player.hp.driver);
+  // Condition (red) and Fatigue (green, then yellow past a third, orange past two thirds) per element
+  const cnd = (id, v) => { const el = $(id); if (el) el.style.width = clamp(v, 0, 100) + '%'; };
+  const fat = (id, v) => { const el = $(id); if (!el) return; el.style.width = clamp(v, 0, 100) + '%'; el.style.background = v < 100 / 3 ? '#6fbf5a' : v < 200 / 3 ? '#e8c832' : '#e8772a'; };
+  cnd('hpChariot', player.hp.chariot); cnd('hpBeasts', beastHp(player)); cnd('hpDriver', player.hp.driver);
+  fat('fatBeasts', liveFatigue(player)); fat('fatDriver', player.dfat || 0);
   $('dmg').classList.toggle('flash', player.hurtFlash > 0);
   updateAim();
   updatePips(); updateAbilityHud(); updateStrategyHud();
@@ -3357,6 +3365,13 @@ function endPractice() { setPause(false); if (state === 'race') showResults(); }
 function practiceOutcome() {
   const laps = practiceLaps.slice(), best = laps.length ? Math.min(...laps) : null;
   return { version: 1, practice: { mode: PRACTICE, track: 'practice', laps, best, lapCount: laps.length, time: +raceTime.toFixed(2), kept: false } };
+}
+// the beasts' fatigue right now: what they started with plus what this race has cost so far
+function liveFatigue(r) {
+  const st = r.startCond, t = r.wrecked ? r.wreckTime : r.finished ? r.finishTime : raceTime;
+  const used = (r.whipTime * 0.6 + (t || 0) * 0.08) * (1 + (WX.fatigue - 1) * 0.5);
+  const start = st.beasts.reduce((n, b) => n + b.fatigue, 0) / Math.max(1, st.beasts.length);
+  return Math.min(100, start + used);
 }
 // What the career records: finishers in order, then wrecks, each with the
 // condition and fatigue the turnout ends on (never better than it started).

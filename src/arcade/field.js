@@ -44,7 +44,7 @@ export function arcadeField(packet){
    // handedness: from management when it sends one (Mack 2026-11-30), else right-handed for
    // the player and about one rival in eight left-handed
    hand:HANDS.includes(x.hand)?x.hand:HANDS.includes(e.ru.driver?.hand)?e.ru.driver.hand:isPlayer?'right':hash('h:'+id)%8===0?'left':'right',
-   weapon:x.weapon??'mace',item:x.item??null,abilities:careerAbilities(e.progressionContext),boons:careerBoons(e.endowments)};
+   weapon:x.weapon??'mace',item:x.item??null,dfat:Number.isFinite(Number(x.driverFatigue))?Math.max(0,Math.min(100,Number(x.driverFatigue))):0,abilities:careerAbilities(e.progressionContext),boons:careerBoons(e.endowments)};
  });
 }
 
