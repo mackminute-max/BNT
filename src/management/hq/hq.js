@@ -1,3 +1,4 @@
+import {meterText} from '../meters.js';
 // Headquarters (Game Flow Bible v1.0 GF-002.01 and BNT_HQ_Completion_Specifications_v1.0): an open ledger on the
 // owner's desk with seven physical tabs on the right (Overview, Day to Day, Goals, Mastery, Renown, Treasury,
 // Facilities), ribbon bookmarks along the bottom for sections with subpages, ink stamps for actions and a circular
@@ -99,8 +100,8 @@ export function createHeadquarters({port, run, navigate, render}) {
   }
   function maintenance(s) {
     const thumb = (id, role) => portraitImg(personFacts(s, id, role), 'hq-thumb');
-    const rows = hurt(s).map(({a, role}) => `<div class="hq-row">${thumb(a.id, role)}<span><b>${esc(a.name)}</b><br>${esc(a.injury)} injury · condition ${Math.round(a.condition)} · fatigue ${Math.round(a.fatigue)}<br><small>Injuries ease one step each Cycle.</small></span>${stamp('Review', 'nav', 'data-go="services"')}</div>`)
-      .concat(damaged(s).map(c => `<div class="hq-row"><span><b>${esc(c.name)}</b><br>${esc(c.status)} · integrity ${Math.round(c.integrity)} · wear ${Math.round(c.wear)}</span>${stamp('Review', 'nav', 'data-go="services"')}</div>`)).join('');
+    const rows = hurt(s).map(({a, role}) => `<div class="hq-row">${thumb(a.id, role)}<span><b>${esc(a.name)}</b><br>${esc(a.injury)} injury · condition ${Math.round(a.condition)} · ${role === 'driver' ? 'Nerve ' + meterText(a.strain) : 'Endurance ' + meterText(a.fatigue)}<br><small>Injuries ease one step each Cycle.</small></span>${stamp('Review', 'nav', 'data-go="services"')}</div>`)
+      .concat(damaged(s).map(c => `<div class="hq-row"><span><b>${esc(c.name)}</b><br>${esc(c.status)} · integrity ${Math.round(c.integrity)} · Wear ${meterText(c.wear)}</span>${stamp('Review', 'nav', 'data-go="services"')}</div>`)).join('');
     return [page('Recovery and Repairs', rows || empty('No recovery or repairs required.'), 'hq-scroll'), page('Training and Upgrades', empty('No training or upgrades in progress.') + '<p class="hq-muted">Training and facility work complete as soon as you confirm them.</p>', 'hq-scroll')];
   }
   function events(s) {

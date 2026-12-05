@@ -22,6 +22,8 @@ import {makeChariotHD,hasChariotHD} from './chariots-hd.js';
 import {setSceneryLM} from './venues-hd.js';
 import {settingFor,buildArch,buildProp,PROPS,FOOT} from './venues.js';
 import {setNatureLM,makeTreeHD} from './nature-hd.js';
+import {METER_RULES,staminaDrain,nerveLoss,shaken,enduranceTop,enduranceRegen,whipBurst,wearTop,wearTaken,meterColour} from './meters.js';
+import {beastFightAllowed,beastReach,strikeChance,strikeDamage,BEAST_FIGHT} from './beast-fight.js';
 import {ARCADE_STRATEGIES as STRATEGIES,strategyLadder,STRATEGY_ICONS,strategyMods,randomPersonality} from './strategies.js';
 export function startArcade(opts) {
 document.head.insertAdjacentHTML('beforeend', '<style>' + ARCADE_CSS + '</style>');
@@ -150,7 +152,7 @@ const WX = { ...(WEATHER[WEATHER_PICK] || WEATHER.Clear) };
 const SNOW = !!WX.rain && BIOME_ID === 'frost';
 if (SNOW) Object.assign(WX, { sky: ['#8a96a4', '#b8c2cc', '#dce2e8'], tint: '#dfe6ea', hiss: 0.02, wet: 0.92 });
 const WX_GRIP = 1 - (1 - WX.grip) * 0.8, WX_DRAG = 1 + (WX.rolling - 1) * 0.6;
-const WX_DRAIN = 1 + (WX.fatigue - 1) * 0.6, WX_REGEN = 1 - (1 - WX.recovery) * 0.6;
+const WX_DRAIN = 1 + (WX.fatigue - 1) * 0.6, WX_REGEN = 1 - (1 - WX.recovery) * 0.6, WX_END = 1 + (WX.fatigue - 1) * 0.5;
 let GUST = 0; // sideways push from the wind, m/s (Dust/Wind)
 const POOLS = []; // standing water or mud on wet days: {s, d, r, mud}
 // Jousting: two turnouts half a lap apart on the lists, striking across the partition
@@ -1435,8 +1437,13 @@ function makeRacer(o) {
   r.stamina = clamp(100 - fat * 0.5, 30, 100);
   // tired beasts also get their wind back more slowly (up to -30% at full fatigue)
   r.regen = 7 * (0.7 + (o.endurance ?? 50) / 166) * clamp(1 - fat * 0.003, 0.7, 1);
-  // a tired driver handles less sharply: up to -10% grip and -5% steering at full fatigue
-  r.dfat = clamp(Number(o.dfat) || 0, 0, 100);
+  // Endurance, Nerve and Wear (Mack 2026-12-05): each starts where the career left it and drains in the race
+  r.endStart = 100 - fat; r.endUsed = 0;
+  r.strainRaw = clamp(Number(o.strain) || 0, 0, 100); r.nerveStart = 100 - r.strainRaw; r.nerveUsed = 0;
+  r.wearRaw = clamp(Number(o.wear) || 0, 0, 100); r.wearStart = 100 - r.wearRaw; r.wearUsed = 0;
+  r.power = o.power ?? 50; r.discipline = o.discipline ?? 50; r.beastCd = rand(1, 3);
+  // a tired or shaken driver handles less sharply: up to -10% grip and -5% steering when fully spent
+  r.dfat = clamp(Math.max(Number(o.dfat) || 0, 100 - r.nerveStart), 0, 100);
   if (r.dfat) { r.grip *= 1 - r.dfat * 0.001; if (r.steer) r.steer *= 1 - r.dfat * 0.0005; }
   r.combat = o.combat ?? 50; r.protection = o.protection ?? 50; r.toughness = o.toughness ?? 50;
   r.whipTime = 0; r.ramT = 0; r.ramCd = 0; r.ramDir = 0; r.wpnT = 0; r.wpnCd = 0; r.wpnDir = 0; r.wpnHit = true; r.hurtFlash = 0; r.wrecked = false; r.wallCd = 0;
@@ -1645,8 +1652,10 @@ function hurt(r, part, amount, side, src) {
   if (r.wrecked || amount <= 0 || (r.finished && r !== player) || r.spawnT > 0) return;
   // Brace for Impact softens every collision (weapon blows are not collisions)
   if (src !== 'weapon' && abOn(r, 'brace')) amount *= 0.7;
-  amount *= r.mods.taken * (part === 'chariot' ? r.mods.wear : 1) * (1 - bb(r, 'shield')) * (COMBAT() && !JOUST ? AI.dmg : 1);
+  amount *= r.mods.taken * (part === 'chariot' ? r.mods.wear * wearTaken(liveWear(r)) : 1) * (1 - bb(r, 'shield')) * (COMBAT() && !JOUST ? AI.dmg : 1);
   if (amount <= 0) return;
+  // every blow shakes the driver's Nerve; blows to the chariot also wear it
+  if (!PRACTICE) { r.nerveUsed += nerveLoss(amount, r.nerve, r.mods.strain); if (part === 'chariot') r.wearUsed += amount * METER_RULES.wearHit; }
   r.boon.damagedLap = true; if (amount > 0.5) boonQ(r, 'hurt');
   r.st.by[src || 'other'] = (r.st.by[src || 'other'] || 0) + amount;
   r.stress = Math.min(100, r.stress + amount * 2.2 * r.mods.strain);
@@ -1813,6 +1822,8 @@ function useAbility(r, a) {
   if (!abReady(r, a)) return;
   const A = ABILITIES[a.id], v = abilityValue(a.id, a.tier);
   a.uses--; a.used++;
+  // abilities that drive the beasts harder cost Endurance (Mack 2026-12-05)
+  spendEnd(r, METER_RULES.endAbility[a.id] || 0);
   if (A.amount) { r.stamina = Math.min(100, r.stamina + v); a.t = a.max = 1.2; } // instant, with a short glow
   else a.t = a.max = v;
   r.abAct = a;
@@ -1882,6 +1893,36 @@ function alertMsg(text, color, sub) {
   el.innerHTML = esc(String(text).toUpperCase()) + (sub ? '<span>' + esc(sub) + '</span>' : '');
   box.appendChild(el); while (box.children.length > 4) box.firstChild.remove();
   setTimeout(() => el.remove(), 2700);
+}
+// Beast-to-beast fighting (Mack 2026-12-05, item 9; rules in beast-fight.js): in Combat races the
+// beasts bite a rival level alongside and kick one pressing from just behind, on their own.
+function stepBeastFight(r, dt) {
+  r.beastCd = Math.max(0, r.beastCd - dt);
+  if (r.beastCd > 0 || r.wrecked || r.spawnT > 0 || r.v < BEAST_FIGHT.minSpeed || !beastFightAllowed({ combat: COMBAT(), joust: JOUST })) return;
+  for (const o of racers) {
+    if (o === r || o.wrecked || o.finished || o.spawnT > 0 || o.v < BEAST_FIGHT.minSpeed) continue;
+    const q = rel(r, o), kind = beastReach(q);
+    if (!kind || Math.random() >= strikeChance(r.discipline, dt)) continue;
+    landBeastStrike(r, o, kind, Math.sign(q.l) || 1);
+    return;
+  }
+}
+function landBeastStrike(att, def, kind, dir) {
+  const dmg = strikeDamage(att, def, kind) * (abOn(att, 'savage') ? 1.2 : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
+  att.beastCd = rand(BEAST_FIGHT.cooldown[0], BEAST_FIGHT.cooldown[1]);
+  spendEnd(att, METER_RULES.endBeastAttack); att.stamina = Math.max(0, att.stamina - BEAST_FIGHT.stamina);
+  def.stamina = Math.max(0, def.stamina - BEAST_FIGHT.spook);
+  att.st.hits++; att.st.dealt += dmg; att.st.beast = (att.st.beast || 0) + 1;
+  // the near beast lunges (bite) or lashes out behind (kick); proper animations come later
+  const near = dir > 0 ? 0 : 1, m = att.model.beasts[near] || att.model.beasts[0];
+  if (m) beastEvent(m.anim, kind === 'bite' ? 'surge' : 'buck', { side: dir, k: 0.8 });
+  onHit(att, def, 'beast', dmg);
+  hurt(def, 'beasts', dmg, dir, 'beast');
+  if (kind === 'kick') def.a += dir * 0.03;
+  if (att === player || def === player) {
+    Sound.hit('gore', 0.7); rumble(0.4, 0.3, 120);
+    alertMsg(att === player ? (kind === 'bite' ? 'YOUR BEASTS BITE!' : 'YOUR BEASTS KICK!') : (kind === 'bite' ? 'BITTEN!' : 'KICKED!'), att === player ? '#ffd040' : '#ff6a4a');
+  }
 }
 function startRam(r, dir) {
   if (JOUST || r.wrecked || r.finished || r.ramCd > 0 || r.v < 8) return;
@@ -2159,13 +2200,20 @@ function stepRacer(r, inp, dt) {
   // stress fades; damage keeps some of it. Low Nerve lets it bite harder.
   r.stress = Math.max(0, r.stress - 6 * dt);
   const dmg = 100 - Math.min(r.hp.chariot, r.hp.driver, beastHp(r));
-  r.strain = clamp((r.stress + dmg * 0.45) / 100, 0, 1) * clamp(1.3 - r.nerve / 100, 0.3, 1.3);
+  const shake = shaken(liveNerve(r));
+  r.strain = clamp(Math.max(clamp((r.stress + dmg * 0.45) / 100, 0, 1) * clamp(1.3 - r.nerve / 100, 0.3, 1.3) * (1 + shake * 0.5), shake * 0.35), 0, 1);
   if (r.v > r.st.top) r.st.top = r.v;
   if (inp.ability && state === 'race') useAbility(r, inp.ability === true ? r.abs[r.abSel] : inp.ability);
   // whip: extra speed that tires the beasts; tired beasts lose pace
   r.whip = !!inp.whip && r.stamina > 0 && inp.throttle > 0.3;
   if (r.whip) { r.stamina = Math.max(0, r.stamina - 22 * WX_DRAIN * (abOn(r, 'secondwind') ? 0.5 : 1) * r.mods.drain * dt); r.whipTime += dt; }
-  else if (r.lance <= 0 && !(r.clance > 0)) r.stamina = Math.min(100, r.stamina + r.regen * WX_REGEN * r.mods.regen * dt);
+  else if (r.lance <= 0 && !(r.clance > 0)) r.stamina = Math.min(100, r.stamina + r.regen * enduranceRegen(r.endUsed) * WX_REGEN * r.mods.regen * dt);
+  // Endurance: racing costs a little, whipping a good deal more (Second Wind halves both)
+  if (state === 'race' && !r.finished) {
+    spendEnd(r, (METER_RULES.endBase + (r.whip ? METER_RULES.endWhip * r.mods.drain : 0)) * WX_END * staminaDrain(r.endurance) * (abOn(r, 'secondwind') ? 0.5 : 1) * dt);
+    if (!PRACTICE) r.wearUsed += METER_RULES.wearTime * clamp(r.v / 30, 0, 1.3) * (1 + ((TERRAIN[p.terrain] || TERRAIN.dirt).rough || 0)) * dt;
+    stepBeastFight(r, dt);
+  }
   if (JOUST) stepLance(r, inp, dt);
   else if (r.weapon === 'lance' && COMBAT()) stepCombatLance(r, inp, dt);
   if (inp.ramLeft) startRam(r, 1);
@@ -2186,7 +2234,7 @@ function stepRacer(r, inp, dt) {
   if (inp.item) useItem(r);
   if (r.stimT > 0) r.stimT -= dt;
   const burst = abOn(r, 'thunder');
-  const top = r.top * ter.top / WX_DRAG * (1 + r.draft * 0.08 * r.mods.draft + (r.whip ? 0.12 : 0)) * tired * worn * (burst ? 1.1 : 1) * (r.stimT > 0 ? 1.2 : 1) * r.mods.top * (1 - 0.06 * r.strain) * (1 + bb(r, 'speed'));
+  const top = r.top * ter.top / WX_DRAG * (1 + r.draft * 0.08 * r.mods.draft + (r.whip ? 0.12 * whipBurst(liveEnd(r)) : 0)) * tired * worn * enduranceTop(r.endUsed) * wearTop(liveWear(r)) * (burst ? 1.1 : 1) * (r.stimT > 0 ? 1.2 : 1) * r.mods.top * (1 - 0.06 * r.strain) * (1 + bb(r, 'speed'));
   const accel = r.accel * (r.whip ? 1.35 : 1) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50)) * (burst ? 1.15 : 1) * r.mods.accel * (1 + bb(r, 'accel'));
   r.v += inp.throttle * accel * Math.max(0, 1 - r.v / top) * dt;
   if (r.v > top) r.v -= (r.v - top) * 1.2 * dt;
@@ -3252,15 +3300,15 @@ function updateHUD() {
   $('stamBar').style.width = player.stamina + '%';
   $('stamBar').style.background = player.stamina < 20 ? '#c0241e' : player.whip ? '#ffe070' : '#7fc6e8';
   const hpBar = (id, v) => { const el = $(id); el.style.width = clamp(v, 0, 100) + '%'; el.style.background = v > 60 ? '#6fbf5a' : v > 30 ? '#e0a526' : '#c0241e'; };
-  // Condition (red) and Fatigue (green, then yellow past a third, orange past two thirds) per element
+  // Condition (red) and, beside it, Wear / Endurance / Nerve: full to empty, green, then yellow below
+  // two thirds and orange below one third (Mack 2026-12-05)
   const cnd = (id, v) => { const el = $(id); if (el) el.style.width = clamp(v, 0, 100) + '%'; };
-  const fat = (id, v) => { const el = $(id); if (!el) return; el.style.width = clamp(v, 0, 100) + '%'; el.style.background = v < 100 / 3 ? '#6fbf5a' : v < 200 / 3 ? '#e8c832' : '#e8772a'; };
+  const mtr = (id, v) => { const el = $(id); if (!el) return; el.style.width = clamp(v, 0, 100) + '%'; el.style.background = meterColour(v); };
   cnd('hpChariot', player.hp.chariot); cnd('hpBeasts', beastHp(player)); cnd('hpDriver', player.hp.driver);
-  fat('fatBeasts', liveFatigue(player)); fat('fatDriver', player.dfat || 0);
+  mtr('wearChariot', liveWear(player)); mtr('endBeasts', liveEnd(player)); mtr('nerveDriver', liveNerve(player));
   $('dmg').classList.toggle('flash', player.hurtFlash > 0);
   updateAim();
   updatePips(); updateAbilityHud(); updateStrategyHud();
-  hpBar('hpNerve', 100 - player.strain * 77);
   const lead = st[0];
   $('board').innerHTML = st.map((r, i) => {
     let gap = '';
@@ -3304,7 +3352,7 @@ function openIntro() {
   state = 'intro';
   setupRace();
   $('introTitle').textContent = PRACTICE ? (PRACTICE === 'combat' ? 'COMBAT PRACTICE' : 'HONORS PRACTICE') : opts.title || 'Race day';
-  if (PRACTICE) $('introSub').textContent = 'Practice Track · a solo run to test your build. Damage and fatigue are not kept. Laps run on until you end the practice from the pause menu.' + (PRACTICE === 'combat' ? ' Two sparring turnouts drift round slowly to try your weapons and rams on; they do not fight back.' : ' Clean racing rules: no weapons.');
+  if (PRACTICE) $('introSub').textContent = 'Practice Track · a solo run to test your build. Damage and spent Endurance, Nerve and Wear are not kept. Laps run on until you end the practice from the pause menu.' + (PRACTICE === 'combat' ? ' Two sparring turnouts drift round slowly to try your weapons and rams on; they do not fight back.' : ' Clean racing rules: no weapons.');
   else $('introSub').textContent = [opts.trackName, ARENA ? (RESPAWN ? 'Death Match with respawns: most kills in ' + ARENA_TIME / 60 + ' minutes' : 'Death Match: the last turnout standing wins') : JOUST ? 'Duel to a wreck, or on points after ' + JOUST_TIME / 60 + ' minutes' : opts.laps + (opts.laps === 1 ? ' lap' : ' laps'), TOD !== 'day' && TOD !== 'cavern' ? TD.name : null, WEATHER_PICK && WEATHER_PICK !== 'Clear' ? (SNOW ? (WX.mud ? 'Blizzard' : 'Snow') : WEATHER_PICK) : null].filter(Boolean).join(' · ') + (ARENA ? '. No laps and no line: hunt them down. Ram with your beasts or your sides, strike as you pass, and break away when you are hurt.' : '') + (JOUST ? '. Hold X or B (Z or X) to lower the lance across the partition. Couch it just before you meet to take the rider; held down too long, the tip sags into the beasts. A lowered lance drains stamina.' : '');
   $('introField').innerHTML = racers.map((r, i) => `<tr class="${r.player ? 'me' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${r.colors.p}"></span><span class="sw" style="background:${r.colors.s}"></span></td><td>${esc(r.house)}</td><td>${esc(r.name)}</td><td>${esc((SPECIES[r.species] || SPECIES.B01).label)}</td><td><span class="cond">${esc(kitLine(r))}</span></td></tr>`).join('');
   $('intro').classList.remove('hidden');
@@ -3366,20 +3414,22 @@ function practiceOutcome() {
   const laps = practiceLaps.slice(), best = laps.length ? Math.min(...laps) : null;
   return { version: 1, practice: { mode: PRACTICE, track: 'practice', laps, best, lapCount: laps.length, time: +raceTime.toFixed(2), kept: false } };
 }
-// the beasts' fatigue right now: what they started with plus what this race has cost so far
-function liveFatigue(r) {
-  const st = r.startCond, t = r.wrecked ? r.wreckTime : r.finished ? r.finishTime : raceTime;
-  const used = (r.whipTime * 0.6 + (t || 0) * 0.08) * (1 + (WX.fatigue - 1) * 0.5);
-  const start = st.beasts.reduce((n, b) => n + b.fatigue, 0) / Math.max(1, st.beasts.length);
-  return Math.min(100, start + used);
-}
+// the three meters right now: where the career left them, less what this race has cost so far
+function liveEnd(r) { return clamp(r.endStart - r.endUsed, 0, 100); }
+function liveNerve(r) { return clamp(r.nerveStart - r.nerveUsed, 0, 100); }
+function liveWear(r) { return clamp(r.wearStart - r.wearUsed, 0, 100); }
+function spendEnd(r, n) { if (!PRACTICE && n > 0) r.endUsed += n; }
 // What the career records: finishers in order, then wrecks, each with the
 // condition and fatigue the turnout ends on (never better than it started).
+// Fatigue, strain and wear go back as the career's internal fields (0 = fresh). Rounded so a meter
+// never reads better than it started (condition rounds down, the spent fields round up).
+const dn2 = (v) => Math.floor(v * 100 + 1e-9) / 100, up2 = (v) => Math.ceil(v * 100 - 1e-9) / 100;
 function finalCondition(r) {
-  const st = r.startCond, used = (r.whipTime * 0.6 + (r.wrecked ? r.wreckTime : r.finished ? r.finishTime : raceTime) * 0.08) * (1 + (WX.fatigue - 1) * 0.5);
+  const st = r.startCond, used = Math.max(0, r.endUsed), spent = (raw, n) => Math.min(100, Math.max(raw, up2(raw + Math.max(0, n))));
   return {
-    driver: +Math.min(st.driver, r.hp.driver).toFixed(2), chariot: +Math.min(st.chariot, r.hp.chariot).toFixed(2),
-    beasts: st.beasts.map((b, i) => ({ condition: +Math.min(b.condition, r.hp.beasts[i]).toFixed(2), fatigue: +Math.min(100, Math.max(b.fatigue, b.fatigue + used)).toFixed(2) })),
+    driver: Math.min(st.driver, dn2(r.hp.driver)), chariot: Math.min(st.chariot, dn2(r.hp.chariot)),
+    beasts: st.beasts.map((b, i) => ({ condition: Math.min(b.condition, dn2(r.hp.beasts[i])), fatigue: spent(b.fatigue, used) })),
+    strain: spent(r.strainRaw, r.nerveUsed), wear: spent(r.wearRaw, r.wearUsed),
   };
 }
 function outcome() {

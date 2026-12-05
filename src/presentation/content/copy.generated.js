@@ -94,7 +94,7 @@ export const COPY_DATA = {
   },
   "services": {
     "driver-recovery": {
-      "text": "Arrange recovery for a fatigued driver. The existing service rules determine the resulting change.",
+      "text": "Arrange rest for a shaken driver: restores 25 of their Nerve.",
       "label": "driver-recovery"
     },
     "driver-treatment": {

@@ -9,6 +9,7 @@ import {trackLabel, distanceLabel} from '../../presentation/content/copy.js';
 import {venueText} from '../m5-d2.js';
 import {raceKind} from '../career-race/host.js';
 import {buildEntitlements} from '../../career/championships/e5/rewards.js';
+import {ownRaceBetting} from '../m6-betting.js';
 
 const courseOf = e => typeof e?.course === 'string' ? e.course : e?.course?.id ?? null;
 // One line per award kind; XP goes to each member of the Turnout, so repeats read "4 each (3)".
@@ -45,8 +46,7 @@ function prep(c, x, who) {
     <p class="hq-muted">Your Turnout is sealed for the whole Series: no substitutions, care or repairs between races.</p>
     ${blocked ? `<p class="hq-reason">${esc(pe.reason)}. Take a Treatment or withdraw. If you do neither, your Series ends when the next race begins.</p>` : '<p class="hq-ok">Your Turnout may start.</p>'}
     <p class="hq-muted">Strategies take effect immediately. Your whole race budget is available from the start, and No Strategy is free. Use your selected Active Ability once per race.</p>
-    <div>${stamp(step.label === 'Go Race' ? 'To the Starting Line' : step.label, 'go', 'id="hs-career-continue"')}${blocked ? stamp('Take a Treatment', 'nav', 'data-tw-go="services"') + stamp('Withdraw from Series', 'cond', 'id="hs-career-withdraw"') : ''}${stamp('Gambling Den', 'nav', 'data-tw-go="gambling"')}</div>
-    <p class="hq-muted">Race ${Math.min(x.raceIndex + 1, n)} of ${n}.</p></div>`;
+    <p class="hq-muted">Race ${Math.min(x.raceIndex + 1, n)} of ${n}.</p><div>${stamp(step.label === 'Go Race' ? 'To the Starting Line' : step.label, 'go', 'id="hs-career-continue"')}${blocked ? stamp('Take a Treatment', 'nav', 'data-tw-go="services"') + stamp('Withdraw from Series', 'cond', 'id="hs-career-withdraw"') : ''}</div>${blocked ? '' : ownRaceBetting(s)}</div>`;
   return {left, right};
 }
 
