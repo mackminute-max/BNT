@@ -145,7 +145,7 @@ const B = {A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9,
     ok('layerAsideInArcade', await p.evaluate(() => !document.querySelector('#bt-pad-ring.on') && !document.querySelector('#bt-pad-hints.on')));
     ok('arcadeStillOpen', await p.locator('#careerRaceFrame').count() === 1);
     await shot('11-arcade-practice');
-    await click('#careerRaceReturn', 1000);
+    await p.evaluate(() => document.getElementById('careerRaceReturn').click()); await p.waitForTimeout(1000);
     await press(B.DOWN, 300); ok('layerBackAfterRace', await p.locator('#bt-pad-ring.on').count() === 1);
     // Gambling Den spectator race (classic viewer in a frame): its controls join the focus layer.
     await click('.bt-return', 600); await click('.bt-travel-down', 800); await click('.bt-travel-right', 800); await click('.bt-bld-den', 800);
