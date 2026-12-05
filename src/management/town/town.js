@@ -18,6 +18,7 @@ import {GROUNDS_TABS, groundsPage, groundsConfirm} from './grounds.js';
 import {SQUARE_TABS, squarePage} from './square.js';
 import {STABLE_PAGES, saveTurnout} from '../stable/stable.js';
 import {WORLD_PAGES} from '../world/world.js';
+import {racedayStage, racedayPage} from './raceday.js';
 import {activeTeam as currentTeam} from '../headquarters/active-team.js';
 
 export const TOWN_PAGES = Object.freeze({
@@ -36,7 +37,7 @@ const REASONS = [[/no effect/i, 'Nothing to do: already in good order.'], [/Capa
 export const plainReason = msg => { for (const [re, out] of REASONS) { const m = String(msg).match(re); if (m) return typeof out === 'function' ? out(m) : out; } return friendly(String(msg)); };
 
 export function createTown(port, {run, navigate, render, openHq = () => navigate('overview'), practice = () => {}}) {
-  const ui = {pages: {}, raceday: false, confirm: null, receipt: null};
+  const ui = {pages: {}, seen: {}, raceday: false, confirm: null, receipt: null};
   const fac = page => ui.pages[page] ??= {tab: LEDGER_PAGES[page]?.first ?? 'overview', mark: null, sel: {}, f: {}, overlay: null, term: {}};
   const pres = () => port.durableView?.presentation ?? port.store?.presentation ?? null;
 
@@ -134,6 +135,7 @@ export function createTown(port, {run, navigate, render, openHq = () => navigate
     on('[data-tw-sell]', el => open('sell', el.dataset.twSell));
     on('[data-tw-act]', el => { const [k, ...rest] = el.dataset.twAct.split(':'); open(k, rest.join(':')); });
     on('[data-tw-confirm]', () => { const c = ui.confirm; if (!c) return; ui.confirm = null; run(() => execute(page, c.spec), c.spec.title.replace(/^Confirm /, '') + ' complete.'); });
+    on('[data-tw-results-seen]', () => { const x = v.active; if (x) ui.seen[x.id] = x.raceResults.length; render(); });
     on('[data-tw-raceday]', () => { ui.raceday = true; navigate('championships'); render(); });
     on('[data-tw-specials]', () => run(() => port.e5('e5.refresh', {}), 'Special events posted.'));
   }
@@ -143,6 +145,9 @@ export function createTown(port, {run, navigate, render, openHq = () => navigate
     has: (page, s) => Object.hasOwn(LEDGER_PAGES, page) && s?.schema === 8 && !!s.m6?.renown,
     // Race Day: the existing Series flow (race preparation, Endowments, live race, results, settlement).
     raceday: (v) => { if (ui.raceday && !v?.active) ui.raceday = false; return ui.raceday; },
+    // Race Day pages: 'prep' | 'results' | 'series' or null (older layout for Endowments, recovery, Legacy choice).
+    racedayStage: (s, v) => { let step = null; try { step = v?.active ? championshipStep(s, port.durableView ?? {}) : null; } catch {} return s?.schema === 8 && s.m6?.renown ? racedayStage(s, v?.active, step, ui.seen) : null; },
+    racedayHtml: (stage, s, v) => racedayPage(stage, context('championships', s, v)),
     setRaceday(on = true) { ui.raceday = on; },
     exitButton: () => `<button type="button" class="bt-return" data-tw-raceday-exit aria-label="Return to the Racing Grounds"><span aria-hidden="true">&#8630;</span></button>`,
     bindExit(root) { const b = root.querySelector('[data-tw-raceday-exit]'); if (b) b.onclick = () => { ui.raceday = false; fac('championships').tab = 'current'; render(); }; },

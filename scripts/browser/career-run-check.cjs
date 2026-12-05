@@ -42,9 +42,11 @@ fs.mkdirSync(out, {recursive: true});
     for (let race = 1; race <= 9; race++) {
       await p.waitForTimeout(2000);
       for (let k = 0; k < 3; k++) { const pick = p.locator('button[data-m4-reward]:enabled:visible').first(); if (await pick.count()) { summary.endowments = (summary.endowments ?? 0) + 1; await pick.click(); await p.waitForTimeout(1200); if (await p.locator('#m1-confirm-accept').waitFor({state: 'visible', timeout: 5000}).then(() => true, () => false)) await click('#m1-confirm-accept', 2500); } else break; }
+      // Race Results page (phase 3): look at it, then continue. Endowment picks can follow it.
+      if (await p.locator('[data-tw-results-seen]:visible').count()) { if (race > 1) await shot(`4${race - 1}-race-results`); await click('[data-tw-results-seen]', 1500); summary.resultsPages = (summary.resultsPages ?? 0) + 1; for (let k = 0; k < 3; k++) { const pick = p.locator('button[data-m4-reward]:enabled:visible').first(); if (await pick.count()) { summary.endowments = (summary.endowments ?? 0) + 1; await pick.click(); await p.waitForTimeout(1200); if (await p.locator('#m1-confirm-accept').waitFor({state: 'visible', timeout: 2500}).then(() => true, () => false)) await click('#m1-confirm-accept', 2500); } } }
       if (!(await p.locator('#hs-career-continue:visible').count())) { summary.stopAt = race; break; }
       const label = (await p.locator('#hs-career-continue').textContent()).trim();
-      if (!/race/i.test(label)) { summary.lastButton = label; break; }
+      if (!/race|starting line/i.test(label)) { summary.lastButton = label; break; }
       await click('#hs-career-continue', 2000);
       await p.setViewportSize({width: 480, height: 270}); await p.waitForTimeout(3000);   // software WebGL: a small window keeps the race near real time
       if (!(await p.locator('#careerRaceFrame[data-pad-owner=frame]').count())) { errors.push(`race ${race}: arcade frame missing`); break; }
@@ -65,6 +67,7 @@ fs.mkdirSync(out, {recursive: true});
       summary.races.push({race, states, seconds: Math.round((Date.now() - t0) / 1000), closed: !(await p.locator('#careerRaceFrame').count())});
       await shot(`2${race}-after-race`);
     }
+    if (await p.locator('[data-tw-results-seen]:visible').count()) { await shot('29-last-race-results'); await click('[data-tw-results-seen]', 1500); summary.resultsPages = (summary.resultsPages ?? 0) + 1; }
     await shot('30-series-end');
     // Series close: collect the reward (one settlement) and read the card.
     const collect = p.locator('button:visible', {hasText: /Collect Reward/i}).first();

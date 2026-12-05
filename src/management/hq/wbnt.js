@@ -14,8 +14,11 @@ const shown = el => !!el && el.getClientRects().length > 0;
 const bold = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
 // Pure: which script belongs to what is on screen. `view` = {creation, landing, page, hqTab, tab}.
+const RACEDAY = {prep: 'WBNT-RACEPREP-001', results: 'WBNT-RACERESULTS-001', series: 'WBNT-SERIESRESULTS-001'};
 export function scriptFor(view) {
   if (view.creation) return 'WBNT-CREATION-001';
+  if (view.racing) return 'WBNT-LIVERACING-001';
+  if (view.page === 'championships' && RACEDAY[view.tab]) return RACEDAY[view.tab];
   if (view.landing && LANDINGS[view.landing]) return LANDINGS[view.landing];
   if (view.page === 'overview') return HQ[view.hqTab ?? 'overview'] ?? 'WBNT-HQ-001';
   const page = view.page || (view.tab === 'practice' ? 'practice' : '');
@@ -50,7 +53,8 @@ export function installWbnt(doc = document) {
   const view = () => {
     const creation = doc.getElementById('m2-creation');
     if (shown(creation)) return {creation: true};
-    if ([...doc.querySelectorAll('#careerRaceFrame,#hs-practice-frame iframe')].some(shown) || shown(doc.getElementById('m1-title')) || shown(doc.getElementById('bt-splash'))) return null;
+    if ([...doc.querySelectorAll('#careerRaceFrame')].some(shown)) return {racing: true};
+    if ([...doc.querySelectorAll('#hs-practice-frame iframe')].some(shown) || shown(doc.getElementById('m1-title')) || shown(doc.getElementById('bt-splash'))) return null;
     const content = doc.getElementById('hs-content');
     if (!shown(content)) return null;
     const landing = content.querySelector('.bt-landing')?.className.match(/bt-landing-(\w+)/)?.[1] ?? null;
