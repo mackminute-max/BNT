@@ -3,17 +3,18 @@
 // Boons: the boundary reads only native events and skips its own BOON_FIRED.
 // Everything is deterministic: state lives on the entrant, inputs are events.
 import {emit} from '../events/events.js';
+import {tuneGroup} from '../config/tuning.js';
 
 export const ENDOWMENT_RULES = 'p3-endowments-v1';
 export const STYLES = Object.freeze(['Bruiser', 'Speedster', 'Stayer', 'Schemer']);
-export const RARITY = Object.freeze({Common: 1, Rare: 1.3, Epic: 1.6});
+export const RARITY = {Common: 1, Rare: 1.3, Epic: 1.6};
 // Level n strength = base * LEVEL[n-1]: +100%, then +60%, then +40% of base.
-export const LEVEL = Object.freeze([1, 2, 2.6, 3]);
-export const CAPS = Object.freeze({speed: .2, accel: .25, handling: .25, combat: .3, shield: .5});
+export const LEVEL = [1, 2, 2.6, 3];
+export const CAPS = {speed: .2, accel: .25, handling: .25, combat: .3, shield: .5};
 
-const boon = (id, name, style, trigger, effect, cooldown, text) => Object.freeze({id, name, style, trigger, effect: Object.freeze(effect), cooldown, text});
+const boon = (id, name, style, trigger, effect, cooldown, text) => ({id, name, style, trigger, effect, cooldown, text});
 // effect kinds: buff {stat, amount, seconds} · fatigue {amount} · strain {amount} · charge {} (refund one ability charge)
-export const BOONS = Object.freeze(Object.fromEntries([
+export const BOONS = (Object.fromEntries([
   // Bruiser: hits, rams, wrecks
   boon('blood-rush', 'Blood Rush', 'Bruiser', 'hit', {kind: 'buff', stat: 'combat', amount: .15, seconds: 5}, 0, 'A landed hit gives +{combat} combat for {seconds} s.'),
   boon('iron-hide', 'Iron Hide', 'Bruiser', 'hurt', {kind: 'buff', stat: 'shield', amount: .4, seconds: 3}, 20, 'Taking damage gives {shield} damage reduction for {seconds} s (every 20 s).'),
@@ -60,12 +61,29 @@ export const BOONS = Object.freeze(Object.fromEntries([
 // Capstones (Phase 3): holding 3 or more Boons of one style unlocks that style's
 // always-on bonus for the rest of the Series.
 export const CAPSTONE_AT = 3;
-export const CAPSTONES = Object.freeze({
-  Bruiser: Object.freeze({name: 'Butcher', stat: 'combat', amount: .1, text: '+10% combat at all times.'}),
-  Speedster: Object.freeze({name: 'Quicksilver', stat: 'speed', amount: .04, text: '+4% top speed at all times.'}),
-  Stayer: Object.freeze({name: 'Ironclad', stat: 'shield', amount: .15, text: '15% damage reduction at all times.'}),
-  Schemer: Object.freeze({name: 'Mastermind', stat: 'handling', amount: .05, text: '+5% handling, and your Boons recharge twice as fast.'}),
-});
+export const CAPSTONES = {
+  Bruiser: {name: 'Butcher', stat: 'combat', amount: .1, text: '+10% combat at all times.'},
+  Speedster: {name: 'Quicksilver', stat: 'speed', amount: .04, text: '+4% top speed at all times.'},
+  Stayer: {name: 'Ironclad', stat: 'shield', amount: .15, text: '15% damage reduction at all times.'},
+  Schemer: {name: 'Mastermind', stat: 'handling', amount: .05, text: '+5% handling, and your Boons recharge twice as fast.'},
+};
+// Dev Tools (item 46, Abilities and Boons page): Boon strengths, cooldowns, stat limits, level and
+// rarity steps and the style bonuses. Registered before the tables are frozen.
+tuneGroup('abilities', 'boonlimits', 'Boon limits, levels and rarity', {CAPS, LEVEL, RARITY}, [
+  ...Object.keys(CAPS).map((k) => ['CAPS.' + k, 'Highest total ' + (k === 'shield' ? 'damage reduction' : k) + ' bonus from Boons', 0, 1, 0.01]),
+  ['LEVEL.1', 'Level II strength (x base)', 1, 4, 0.05], ['LEVEL.2', 'Level III strength (x base)', 1, 5, 0.05], ['LEVEL.3', 'Level IV strength (x base)', 1, 6, 0.05],
+  ['RARITY.Rare', 'Rare strength (x)', 1, 3, 0.05], ['RARITY.Epic', 'Epic strength (x)', 1, 3, 0.05],
+]);
+tuneGroup('abilities', 'boons', 'Boons (base strength, seconds, cooldown)', BOONS, Object.values(BOONS).flatMap((b) => [
+  ...(typeof b.effect.amount === 'number' ? [[b.id + '.effect.amount', b.name + ': ' + (b.effect.kind === 'buff' ? 'bonus' : b.effect.kind === 'fatigue' ? 'fatigue removed' : 'strain removed'), 0, b.effect.kind === 'buff' ? 1 : 30, b.effect.kind === 'buff' ? 0.005 : 0.5]] : []),
+  ...(typeof b.effect.seconds === 'number' && b.effect.seconds < 600 ? [[b.id + '.effect.seconds', b.name + ': seconds', 0, 30, 0.5]] : []),
+  ...(b.cooldown > 0 && b.cooldown < 9999 ? [[b.id + '.cooldown', b.name + ': cooldown (s)', 0, 60, 1]] : []),
+]));
+tuneGroup('abilities', 'capstones', 'Style bonuses (3 Boons of one style)', CAPSTONES, Object.entries(CAPSTONES).map(([k, c]) => [k + '.amount', k + ' (' + c.name + ') bonus', 0, 0.5, 0.005]));
+for (const c of Object.values(CAPSTONES)) { c.text = c.text.replace(/\d+%/, Math.round(c.amount * 100) + '%'); Object.freeze(c); }
+for (const b of Object.values(BOONS)) { Object.freeze(b.effect); Object.freeze(b); }
+Object.freeze(BOONS); Object.freeze(CAPSTONES); Object.freeze(CAPS); Object.freeze(LEVEL); Object.freeze(RARITY);
+
 export function capstones(boons) {
   const n = {};
   for (const b of boons ?? []) { const st = BOONS[b.id]?.style; if (st) n[st] = (n[st] ?? 0) + 1; }

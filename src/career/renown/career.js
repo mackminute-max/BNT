@@ -1,3 +1,4 @@
+import {tuneGroup} from '../../config/tuning.js';
 // Renown in the career (Step 1 wiring, Mack 2026-12-03). One save section, s.m6.renown, holds the ledger, the
 // region clocks, owned faction upgrades and Goals. This file is the only place the career talks to them:
 //  - renownAfterSeries: called once per closed Series from compact(), before the board is renewed.
@@ -13,7 +14,7 @@ import {initialGoals, validateGoals, refreshOffers, accept, drop, progress} from
 
 export const RENOWN_STATE_VERSION = 1;
 export const NEMESIS_CAP = 6;
-export const COMPLETION_REPUTATION = Object.freeze([10, 6, 4]);   // 1st, 2nd, 3rd; everyone else 2
+export const COMPLETION_REPUTATION = Object.freeze(tuneGroup('economy', 'completion', 'Series completion Reputation', [10, 6, 4], [['0', 'Series champion', 0, 100, 1], ['1', 'Series 2nd', 0, 100, 1], ['2', 'Series 3rd', 0, 100, 1]]));   // 1st, 2nd, 3rd; everyone else 2
 export const STANDALONE_BONUS = Object.freeze([3, 2, 1]);
 export const GOLD_TIER_FACTOR = Object.freeze([1, 1.5, 2, 3, 4]);
 

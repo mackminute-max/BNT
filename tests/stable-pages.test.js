@@ -1,6 +1,7 @@
 // Step 2 phase 4: every Stable ledger tab, bookmark and overlay renders for a fresh career with no undefined values;
 // Assembly drafts change nothing until saved; confirmations carry the real quotes; the Workshop's weapon figures
 // match the arcade engine; the Memorial keeps a compact remembrance of the Stable's own dead.
+import {WEAPONS as ARCADE_WEAPONS} from '../src/arcade/race-rules.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {fixture} from '../scripts/e5-d/m4/fixture.mjs';
 import {createM6} from '../src/career/m6/current.js';
@@ -54,10 +55,10 @@ test('confirmations carry real quotes: repair, upgrade, training, dismissal, Sav
  assert.equal(STABLE_PAGES.roster.confirm(c('roster'),'assemble').act.t,'assemble');
 });
 test('Workshop weapon figures match the arcade engine',()=>{
- const src=readFileSync(new URL('../src/arcade/race.js',import.meta.url),'utf8');
- for(const [id,w] of Object.entries(WEAPON_STATS)){const line=src.match(new RegExp(`\\n  ${id}: \\{[^\\n]*`))?.[0];assert.ok(line,id);
-  assert.equal(Number(line.match(/dmg: ([\d.]+)/)[1]),w.dmg,id+' damage');assert.equal(Number(line.match(/cost: ([\d.]+)/)[1]),w.stamina,id+' stamina');
-  if(w.reach)assert.equal(Number(line.match(/reach: ([\d.]+)/)[1]),w.reach);if(w.range)assert.equal(Number(line.match(/range: ([\d.]+)/)[1]),w.range);if(w.ammo)assert.equal(Number(line.match(/ammo: ([\d.]+)/)[1]),w.ammo);}
+ // the weapon table moved to race-rules.js with the Dev Tools (item 46); compare against the live table
+ for(const [id,w] of Object.entries(WEAPON_STATS)){const a=ARCADE_WEAPONS[id];assert.ok(a,id);
+  assert.equal(a.dmg,w.dmg,id+' damage');assert.equal(a.cost,w.stamina,id+' stamina');
+  if(w.reach)assert.equal(a.reach,w.reach);if(w.range)assert.equal(a.range,w.range);if(w.ammo)assert.equal(a.ammo,w.ammo);}
 });
 test('Rock of Legend reads retained records; the Memorial keeps the Stable’s own dead',()=>{
  const x=structuredClone(s);assert.deepEqual(record(x),{races:0,wins:0,podiums:0,series:0,seriesWins:0,prestige:0});assert.equal(honors(x).length,0);

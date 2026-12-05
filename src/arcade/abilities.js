@@ -1,7 +1,9 @@
+import {tuneGroup} from '../config/tuning.js';
 // Active Abilities for the live race. Each turnout carries at most one; it can be
 // fired a set number of times (1 by default; the management layer can raise it).
 // Tiers I-III set the duration, or for Catch Your Breath the stamina restored.
 const svg = (body) => `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const TIER_LABEL = ['I', 'II', 'III'];
 export const ABILITIES = {
   thunder: { name: 'Thunder Burst', text: '+10% top speed, +15% acceleration', dur: [5, 7.5, 10], color: '#ffd040',
     icon: svg('<path d="M13 2 5 13h6l-1 9 8-12h-6l1-8z" fill="currentColor" stroke="none"/>') },
@@ -20,6 +22,8 @@ export const ABILITIES = {
   steady: { name: 'Steady the Team', text: '+25% control recovery', dur: [6, 9, 12], color: '#ffa860',
     icon: svg('<circle cx="12" cy="5" r="2"/><path d="M12 7v14M6 13H4a8 8 0 0 0 16 0h-2"/>') },
 };
+tuneGroup('abilities', 'tiers', 'Active Ability lengths by tier', ABILITIES, Object.entries(ABILITIES).flatMap(([id, a]) => [0, 1, 2].map((t) =>
+  [id + (a.amount ? '.amount.' : '.dur.') + t, a.name + ' ' + TIER_LABEL[t] + (a.amount ? ': stamina restored' : ': seconds'), 0, a.amount ? 100 : 40, a.amount ? 1 : 0.5])));
 export const ABILITY_IDS = Object.keys(ABILITIES);
 export const TIER_NAMES = ['I', 'II', 'III'];
 // what one use gives at a tier: seconds of effect, or stamina restored

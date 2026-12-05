@@ -1,5 +1,5 @@
 // Reusable browser career run on the arcade build (Step 2 phase 6).
-// Usage: [BNT_DIFFICULTY=hard|champion] node scripts/browser/career-run-check.cjs [dist/blood-and-thunder-arcade.html] [out-dir]
+// Usage: [BNT_DIFFICULTY=hard|champion] [BNT_TUNE=tune.json (a Dev Tools export)] node scripts/browser/career-run-check.cjs [dist/blood-and-thunder-arcade.html] [out-dir]
 // New career → Racing Grounds → enter the first Series → Race Day → every race of the Series in the arcade
 // viewer (the player's turnout is handed to the arcade AI driver as a test autopilot; the gate and result
 // screens are cleared with a faked controller's A button, so the arcade frame's own pad handling is used)
@@ -12,6 +12,11 @@ fs.mkdirSync(out, {recursive: true});
   const b = await chromium.launch(), p = await b.newPage({viewport: {width: 1600, height: 900}}), errors = [], summary = {races: []};
   p.on('pageerror', e => errors.push(e.message));
   p.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  if (process.env.BNT_TUNE) {
+    await p.addInitScript(t => { try { localStorage.setItem('bnt-tuning', t); } catch {} }, require('fs').readFileSync(process.env.BNT_TUNE, 'utf8'));
+    // record whether the career worker was started with the tune (item 46)
+    await p.addInitScript(() => { if (window !== window.top) return; const o = URL.createObjectURL; window.__workerTune = null; URL.createObjectURL = function (x) { try { if (x instanceof Blob) x.slice(0, 400).text().then(t => { if (t.startsWith('globalThis.__BNT_TUNE__=')) window.__workerTune = t.slice(24, t.indexOf(';\n')); }); } catch {} return o.apply(this, arguments); }; });
+  }
   if (process.env.BNT_DIFFICULTY) await p.addInitScript(d => { try { localStorage.setItem('bnt-difficulty', d); } catch {} }, process.env.BNT_DIFFICULTY);
   await p.addInitScript(() => {
     if (window !== window.top) { navigator.getGamepads = () => window.top.__fakePads ?? []; return; }
@@ -88,6 +93,7 @@ fs.mkdirSync(out, {recursive: true});
     if (await p.locator('[data-tw-raceday-exit]:visible').count()) await click('[data-tw-raceday-exit]', 800);
     summary.after = await info();
   } catch (e) { errors.push('script: ' + e.message.split('\n')[0]); await shot('99-failure'); }
+  if (process.env.BNT_TUNE) summary.workerTune = await p.evaluate(() => window.__workerTune).catch(() => null);
   console.log(JSON.stringify({summary, errors}, null, 1));
   await b.close();
   process.exitCode = errors.length ? 1 : 0;
