@@ -36,8 +36,8 @@ const STABLE = [
 ];
 const TOWN = [
   ['racing', 'Racing Grounds', 'championships', null, 36, 9, 50, 28],
-  ['recruit', 'Recruitment Hall', 'recruitment', 'ov-recruit', 5, 18, 36],
-  ['service', 'Service District', 'services', 'ov-service', 64, 26, 36],
+  ['recruit', 'Recruitment Hall', 'recruitment', 'ov-recruit', 8, 22, 36],
+  ['service', 'Service District', 'services', 'ov-service', 61, 30, 36],
   ['square', 'Town Square', 'square', 'ov-square', 38, 43, 27],
   ['market', 'Marketplace', 'markets', 'ov-market', 3, 46, 36.5],
   ['den', 'Gambling Den', 'gambling', 'ov-den', 61, 50, 38],

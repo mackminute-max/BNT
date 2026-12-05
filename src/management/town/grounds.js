@@ -30,24 +30,33 @@ export function trackCatalog() {
   const circ = (id, c) => ({id, name: c.name, format: 'Circuit', kind: 'Circuit', pieces: c.segments.map(g => ({len: g.length, turn: g.turn})), surfaces: [...new Set(c.segments.map(g => SURF[g.terrain] ?? g.terrain))], corners: c.segments.filter(g => g.turn).length, desc: `An irregular circuit of ${c.segments.filter(g => g.turn).length} corners on ${[...new Set(c.segments.map(g => (SURF[g.terrain] ?? g.terrain).toLowerCase()))].join(', ')}.`});
   const short = t => { const sh = shortTrackShape(t.id); return {id: t.id, name: t.name, format: 'Circuit', kind: 'Short circuit', pieces: sh.pieces, surfaces: [...new Set(sh.pieces.map(p => SURF[p.terrain] ?? p.terrain))], desc: t.desc}; };
   return [...Object.entries(ovalPresets).map(([id, p]) => oval(id, p)), ...Object.entries(circuitCatalog).map(([id, c]) => circ(id, c)), ...SHORT_TRACKS.map(short)]
-    .map(t => ({...t, length: Math.round(t.pieces.reduce((n, p) => n + p.len, 0))}));
+    .map(t => ({...t, sortName: t.name.replace(/^the\s+/i, ''), length: Math.round(t.pieces.reduce((n, p) => n + p.len, 0))}));
 }
 // Item 18 (Mack 2026-12-05): the diagram is drawn from the arcade race's own road, so it matches the circuit
 // the player will drive. Falls back to the old sim outline only if the arcade path cannot be built.
 const MAP_CACHE = new Map();
-function arcadeOutline(t) {
-  if (MAP_CACHE.has(t.id)) return MAP_CACHE.get(t.id);
+function courseOutline(course, key) {
+  if (MAP_CACHE.has(key)) return MAP_CACHE.get(key);
   let pts = null;
   try {
-    const path = buildPath(shapeFromSetup({course: t.id, surfaces: {}}));
+    const path = buildPath(shapeFromSetup({course, surfaces: {}}));
     const sm = path.samples, step = Math.max(1, Math.round(sm.length / 2 / 140));
     pts = []; for (let i = 0; i < sm.length; i += 2 * step) pts.push([sm[i], sm[i + 1]]);
     pts.closed = !!path.closed;
   } catch { pts = null; }
-  MAP_CACHE.set(t.id, pts); return pts;
+  MAP_CACHE.set(key, pts); return pts;
 }
-export function trackMap(t, cls = 'tw-map') {
-  const real = arcadeOutline(t), pts = real ?? polyline(t.pieces), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), minX = Math.min(...xs), minY = Math.min(...ys), w = Math.max(...xs) - minX || 1, h = Math.max(...ys) - minY || 1, sc = 90 / Math.max(w, h);
+const arcadeOutline = t => courseOutline(t.id, t.id);
+// Item 43: a diagram for every scheduled race, including generated venues and point-to-point routes, drawn from
+// the event's own course through the arcade road builder.
+export function eventMap(e, name, cls = 'tw-map-s') {
+  const course = e?.course, id = typeof course === 'string' ? course : course?.id ?? name;
+  const t = {id: 'ev:' + id, name, pieces: (course?.segments ?? []).map(g => ({len: g.length ?? 50, turn: g.turn ?? 0}))};
+  if (!t.pieces.length) t.pieces = [{len: 100, turn: 0}];
+  return trackMap(t, cls, courseOutline(course ?? id, t.id));
+}
+export function trackMap(t, cls = 'tw-map', outline) {
+  const real = outline ?? arcadeOutline(t), pts = real ?? polyline(t.pieces), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), minX = Math.min(...xs), minY = Math.min(...ys), w = Math.max(...xs) - minX || 1, h = Math.max(...ys) - minY || 1, sc = 90 / Math.max(w, h);
   const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${((x - minX) * sc + 5 + (90 - w * sc) / 2).toFixed(1)},${((y - minY) * sc + 5 + (90 - h * sc) / 2).toFixed(1)}`).join('');
   const close = real ? (pts.closed ? 'Z' : '') : 'Z';
   const [sx, sy] = d.slice(1).split('L')[0].split(',');
@@ -99,14 +108,14 @@ export function groundsPage(c) {
 
 function compPage(c) {
   const {s, ui} = c, f = c.filter(), all = competitions(c);
-  let rows = all.filter(x => (!f.cat || f.cat === 'all' || x.category === f.cat) && (!f.fmt || f.fmt === 'all' || x.format === f.fmt) && (!f.avail || f.avail === 'all' || (f.avail === 'open') === x.open));
+  let rows = all.filter(x => (!f.cat || f.cat === 'all' || x.category === f.cat));
   const sort = f.sort ?? 'order';
   const ORDER = ['Ordinary Series', 'Invitationals', 'Championships', 'Special Events'];
   rows = sort === 'fee' ? sortBy(rows, 'fee') : sort === 'name' ? sortBy(rows, 'name') : sort === 'races' ? sortBy(rows, 'races') : rows.map((x, i) => ({...x, o: ORDER.indexOf(x.category) * 100 + i})).sort((a, b) => a.o - b.o);
-  const fl = filters([['cat', 'Category', [['all', 'All'], ...ORDER.map(k => [k, k])], f.cat ?? 'all'], ['fmt', 'Format', [['all', 'All'], ['Oval', 'Oval'], ['Circuit', 'Circuit'], ['Rally', 'Rally'], ['Mixed', 'Mixed']], f.fmt ?? 'all'], ['avail', 'Availability', [['all', 'All'], ['open', 'Open'], ['restricted', 'Restricted']], f.avail ?? 'all'], ['sort', 'Sort', [['order', 'Category'], ['fee', 'Entry fee'], ['name', 'Name'], ['races', 'Races']], sort]], Object.values(f).some(v => v && !['all', 'order'].includes(v)));
+  const fl = filters([['cat', 'Category Filter', [['all', 'All'], ...ORDER.map(k => [k, k])], f.cat ?? 'all']], f.cat && f.cat !== 'all');
   const selId = ui.sel.comp && rows.some(x => x.id === ui.sel.comp) ? ui.sel.comp : rows[0]?.id, sel = rows.find(x => x.id === selId);
   const lines = rows.map(x => item('comp', x.id, x.id === selId, {thumb: `<span class="hq-thumb tw-glyph" aria-hidden="true">${x.category === 'Championships' ? '&#127942;' : x.category === 'Invitationals' ? '&#9993;' : x.special ? '&#9733;' : '&#9873;'}</span>`, name: x.name, sub: `${x.category} · ${x.races} race${x.races > 1 ? 's' : ''} · ${x.format}`, note: `${gold(x.fee)}<br>${esc(x.status === 'Open' ? 'Open' : x.status)}`, off: !x.open}));
-  const left = `<h2 class="hq-title">Competitions</h2>${kv('Available Gold', gold(s.career.treasury))}${fl}${list(lines, all.length ? 'No matching competitions.' : 'No competitions currently offered.')}
+  const left = `<h2 class="hq-title">Competitions</h2>${fl}${list(lines, all.length ? 'No matching competitions.' : 'No competitions currently offered.')}
     <div>${stamp('View Turnouts', 'nav', 'data-tw-goto="roster|turnouts||roster"')}${stamp('View Treasury', 'nav', 'data-tw-hq="treasury"')}${c.canPostSpecials ? stamp('Post Special Events', 'nav', 'data-tw-specials') : ''}${rows.length > 1 ? stamp('Compare', 'nav', 'data-tw-ov="ccompare"') : ''}</div>`;
   let right = `<h2 class="hq-title">Competitions</h2>${empty('Select a competition.')}`;
   if (sel) {
@@ -124,14 +133,14 @@ function compPage(c) {
   let ov = '';
   const o = ui.overlay?.kind;
   if (sel && o === 'schedule') ov = scheduleOverlay(c, sel.def);
-  if (sel && o === 'requirements') ov = overlay('Entry Requirements', `<h3>${esc(sel.name)}</h3>${kv('Qualification', esc(sel.qual))}${kv('Entry fee', gold(sel.fee))}${kv('Your Gold', gold(s.career.treasury))}${registrationReasons(c, sel).reasons.map(r => `<p class="hq-reason">${esc(r)}</p>`).join('') || '<p class="hq-ok">Your Stable meets every requirement.</p>'}<p class="hq-muted">Requirements are checked automatically when you enter. Renown is never spent by entering.</p>`);
+  if (sel && o === 'requirements') ov = overlay('Entry Requirements', `<h3>${esc(sel.name)}</h3>${kv('Qualification', esc(sel.qual))}${kv('Entry fee', gold(sel.fee))}${registrationReasons(c, sel).reasons.map(r => `<p class="hq-reason">${esc(r)}</p>`).join('') || '<p class="hq-ok">Your Stable meets every requirement.</p>'}<p class="hq-muted">Requirements are checked automatically when you enter. Renown is never spent by entering.</p>`);
   if (sel && o === 'ccompare') { const other = all.find(x => x.id === ui.overlay.other && x.id !== sel.id) ?? all.find(x => x.id !== sel.id); const col = x => `<div><h3>${esc(x.name)}</h3>${kv('Category', esc(x.category))}${kv('Entry fee', gold(x.fee))}${kv('Races', String(x.races))}${kv('Format', esc(x.format))}${kv('Requirement', esc(x.qual))}${kv('Status', esc(x.status))}</div>`; ov = overlay('Compare Competitions', `<label class="hq-select"><span>Compare with</span><select data-tw-other>${all.filter(x => x.id !== sel.id).map(x => `<option value="${esc(x.id)}" ${x.id === other?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label><div class="hq-ov-cols">${col(sel)}${other ? col(other) : ''}</div>`); }
   return {left, right, overlay: ov};
 }
 
 function scheduleOverlay(c, def) {
   const val = def.offer.value, cat = trackCatalog();
-  const rows = val.schedule.map((e, i) => { const ev = def.m6?.events?.[i], t = cat.find(t => t.id === courseOf(e)); return `<div class="hq-row">${t ? trackMap(t, 'tw-map-s') : '<span class="tw-map-s tw-glyph" aria-hidden="true">&#8594;</span>'}<span><b>Race ${i + 1}: ${esc(ev?.venueName ?? trackLabel(e))}</b><br><small>${esc(trackLabel(e))} · ${esc(formatLabel(e.format))} · ${esc(distanceLabel(e))} · ${esc(e.weather ?? '')}</small></span></div>`; });
+  const rows = val.schedule.map((e, i) => { const ev = def.m6?.events?.[i], t = cat.find(t => t.id === courseOf(e)); return `<div class="hq-row">${t ? trackMap(t, 'tw-map-s') : eventMap(e, ev?.venueName ?? trackLabel(e))}<span><b>Race ${i + 1}: ${esc(ev?.venueName ?? trackLabel(e))}</b><br><small>${esc(trackLabel(e))} · ${esc(formatLabel(e.format))} · ${esc(distanceLabel(e))} · ${esc(e.weather ?? '')}</small></span></div>`; });
   return overlay('Race Schedule', `<h3>${esc(val.name)}</h3>${rows.join('')}<p class="hq-muted">Series races on ovals and circuits may be run on one of the region's short circuits on race day.</p>`);
 }
 
@@ -166,7 +175,7 @@ function tracksPage(c) {
   const {ui} = c, f = c.filter(), all = trackCatalog(), boards = c.s.e5?.board ?? [];
   let rows = all.filter(t => !f.fmt || f.fmt === 'all' || t.kind === f.fmt);
   const sort = f.sort ?? 'name';
-  rows = sort === 'length' ? sortBy(rows, 'length') : sort === 'format' ? sortBy(rows, 'kind') : sortBy(rows, 'name');
+  rows = sort === 'length' ? sortBy(rows, 'length') : sort === 'format' ? sortBy(rows, 'kind') : sortBy(rows.map(t => ({...t, name: t.sortName, shown: t.name})), 'name').map(t => ({...t, name: t.shown}));
   const fl = filters([['fmt', 'Format', [['all', 'All'], ['Oval', 'Oval'], ['Circuit', 'Circuit'], ['Short circuit', 'Short circuit']], f.fmt ?? 'all'], ['sort', 'Sort', [['name', 'Name'], ['format', 'Format'], ['length', 'Length']], sort]], (f.fmt ?? 'all') !== 'all' || sort !== 'name');
   const selId = ui.sel.track && rows.some(t => t.id === ui.sel.track) ? ui.sel.track : rows[0]?.id, sel = rows.find(t => t.id === selId);
   const lines = rows.map(t => item('track', t.id, t.id === selId, {thumb: trackMap(t, 'hq-thumb tw-map-t'), name: t.name, sub: `${t.kind} · ${t.surfaces.join(', ')}`, note: `${t.length} m`}));
@@ -177,7 +186,7 @@ function tracksPage(c) {
     right = `<h2 class="hq-title">${esc(sel.name)}</h2><div class="hq-scroll">${trackMap(sel, 'tw-map tw-map-big')}
       ${kv('Format', esc(sel.kind))}${kv('Lap length', `${sel.length} m`)}${kv('Surfaces', esc(sel.surfaces.join(', ')))}${sel.corners ? kv('Corners', String(sel.corners)) : ''}
       <p>${esc(sel.desc)}</p><h3>Associated competitions</h3>${assoc.length ? assoc.map(d => `<div class="hq-row"><span>${esc(d.offer.value.name)}</span>${stamp('Review', 'nav', `data-tw-tab="competitions" data-tw-pick="comp:${esc(d.id)}"`)}</div>`).join('') : '<p class="hq-muted">No current competitions are associated with this venue.</p>'}
-      <p class="hq-muted">Practise on the Practice Track at the Training Grounds.</p></div>`;
+      ${sel.kind === 'Short circuit' ? '<p class="hq-muted">Short circuits are part of the pool that Series races on ovals and circuits are drawn from (never the first Series).</p>' : ''}<p class="hq-muted">Practise on the Practice Track at the Training Grounds.</p></div>`;
   }
   return {left, right};
 }
@@ -191,7 +200,7 @@ function overview(c) {
   const left = `<h2 class="hq-title">The Racing Grounds</h2><p class="hq-muted" style="text-align:center">${esc(NATION_NAME[region] ?? 'Home Region')} · ${home ? 'Home Region' : 'Visiting'}</p>
     <p class="hq-brand" style="justify-content:center">${esc(FACTIONS[fac]?.name ?? 'Racing Authority')}</p>
     ${R ? kv('Regional Renown', `${factionTotal(R.ledger, fac)} total · ${raceEarned(R.ledger, fac)} race-earned`) : ''}${stamp('View Regional Renown', 'nav', 'data-tw-hq="renown"')}
-    <h3>Stable readiness</h3>${kv('Current Gold', gold(s.career.treasury))}${kv('Assembled Turnouts', String(Object.keys(s.management?.registries?.assignments ?? {}).length))}${kv('Committed to a Series', v.active ? 'Yes' : 'No')}
+    <h3>Stable readiness</h3>${kv('Assembled Turnouts', String(Object.keys(s.management?.registries?.assignments ?? {}).length))}${kv('Committed to a Series', v.active ? 'Yes' : 'No')}
     ${(v.readiness?.reasons ?? []).slice(0, 2).map(r => `<p class="hq-cond">${esc(r)}</p>`).join('')}${stamp('View Turnouts', 'nav', 'data-tw-goto="roster|turnouts||roster"')}
     <h3>Regional record</h3>${rec}${sums.length ? stamp('View Honors', 'nav', 'data-tw-goto="records|honors"') : ''}`;
   const right = v.active

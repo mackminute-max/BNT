@@ -90,3 +90,12 @@
  .p22 .p22-support #map{max-width:640px;margin-inline:auto}
 }
 .p22 .p21-race-info[hidden],#p21RaceInfo[hidden]{display:none!important}
+
+/* Item 41: bottom edge = broadcast picture + radio console. */
+.p22 .p22-bottom{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:stretch;min-width:0}
+.p22 .p22-bottom:has(.p22-broadcast){grid-template-columns:clamp(190px,20vw,380px) minmax(0,1fr)}
+.p22 .p22-broadcast{display:flex;align-items:flex-end;justify-content:center;min-width:0}
+.p22 .p22-broadcast img{width:100%;height:auto;max-height:clamp(110px,22vh,230px);object-fit:contain;display:block;filter:drop-shadow(0 3px 6px #000a)}
+.p22 .p22-bottom .radio{height:clamp(64px,11vh,150px);min-height:0;max-height:none;overflow:auto;flex:none;font-size:15px}
+@media(max-width:599px){.p22 .p22-bottom:has(.p22-broadcast){grid-template-columns:1fr}.p22 .p22-broadcast{display:none}}
+@media(min-width:1100px){.p22 .race-layout{grid-template-rows:minmax(0,1fr) auto}.p22 #race{height:clamp(200px,32vh,520px)}}

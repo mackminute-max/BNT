@@ -285,7 +285,7 @@ export function createHeadquarters({port, run, navigate, render}) {
   function treasuryExpenses(s) {
     const r = s.management.registries, people = Object.values(r.contracts).filter(c => c.lifecycle === 'active').map(c => { const id = c.references.employee[0], p = r.personnel[id] ?? r.specialists[id]; return p ? `<div class="hq-row">${portraitImg(personFacts(s, id, p.role === 'driver' ? 'driver' : 'staff'), 'hq-thumb')}<span><b>${esc(p.name)}</b><br><small>${esc(p.role ?? 'staff')}</small></span><b>${c.wage} Gold</b></div>` : ''; }).join('');
     const wages = Math.ceil(cycleSalaries(s)), upkeep = upkeepFor(s, facilityLevels(s));
-    const left = page('Personnel', `${kv('Available Gold', s.career.treasury)}${people || empty('No salaried personnel.')}${upkeep ? `<h3>Facility upkeep</h3>${kv('Per Series close', upkeep + ' Gold')}` : ''}${kv('Salaries per Cycle', wages + ' Gold')}${stamp('View Personnel', 'nav', 'data-go="facilities"')}`, 'hq-scroll');
+    const left = page('Personnel', `${people || empty('No salaried personnel.')}${upkeep ? `<h3>Facility upkeep</h3>${kv('Per Series close', upkeep + ' Gold')}` : ''}${kv('Salaries per Cycle', wages + ' Gold')}${stamp('View Personnel', 'nav', 'data-go="facilities"')}`, 'hq-scroll');
     const owed = Object.values(s.cycles?.obligations ?? {}).filter(o => o.balance > 0), exp = Object.values(r.contracts).filter(c => c.lifecycle === 'expired-pending-decision');
     const list = owed.map(o => `<div class="hq-row"><span><b>${esc(o.creditor.name)}</b><br><small class="hq-reason">Overdue wages from Cycle ${o.cycle}</small></span><b>${o.balance} Gold</b>${stamp('Review', 'nav', 'data-go="facilities"')}</div>`).join('') + exp.map(c => `<div class="hq-row"><span><b>${esc(c.name)}</b><br><small>Contract expired: renew or release</small></span>${stamp('Review', 'nav', 'data-go="facilities"')}</div>`).join('');
     const total = wages + owed.reduce((n, o) => n + o.balance, 0);
@@ -307,7 +307,7 @@ export function createHeadquarters({port, run, navigate, render}) {
   function facilities(s) {
     const lv = facilityLevels(s), sel = STAFF_FACILITIES.find(f => f.id === ui.sel.facility) ?? STAFF_FACILITIES[0]; ui.sel.facility = sel.id;
     const status = f => f.build ? `Level ${levelOf(lv, f.build)} of 3` : 'No improvements yet';
-    const left = page('Facilities', `${kv('Available Gold', s.career.treasury)}<div class="hq-list">${STAFF_FACILITIES.map(f => `<button type="button" class="hq-item ${f === sel ? 'hq-sel' : ''}" data-hq-sel="facility:${f.id}"><span><b>${esc(f.name)}</b><br><small>${esc(f.job)}</small></span><small>${esc(status(f))}</small></button>`).join('')}</div>`, 'hq-scroll');
+    const left = page('Facilities', `<div class="hq-list">${STAFF_FACILITIES.map(f => `<button type="button" class="hq-item ${f === sel ? 'hq-sel' : ''}" data-hq-sel="facility:${f.id}"><span><b>${esc(f.name)}</b><br><small>${esc(f.job)}</small></span><small>${esc(status(f))}</small></button>`).join('')}</div>`, 'hq-scroll');
     const pic = {hq: 'ov-hq', barn: 'ov-barn', workshop: 'ov-workshop', bunkhouse: 'ov-bunk', rock: 'ov-rock', yard: null, infirmary: 'ov-service'}[sel.id];
     let body = `<p class="hq-feature">${esc(sel.job)}</p>${pic ? `<img class="hq-fac-art" src="${art(pic)}" alt="">` : ''}`;
     if (sel.build) {
