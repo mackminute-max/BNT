@@ -54,6 +54,8 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .bt-dest:hover,#homeStable .bt-dest:focus-visible{filter:brightness(1.15)}
 #homeStable .bt-return{all:unset;position:fixed;z-index:55;right:18px;bottom:16px;width:64px;height:64px;display:grid;place-items:center;cursor:pointer;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d33a45,#8a0f1b 70%);border:4px solid #ffbc19;box-shadow:0 4px 0 #3a060c,0 6px 14px #000a;color:#fff;font:34px/1 Georgia,serif}
 #homeStable .bt-return:hover,#homeStable .bt-return:focus-visible{filter:brightness(1.15)}
+/* Paper sheet under the ledger: Headquarters and the Gambling Den only (Mack 2026-12-05). */
+#homeStable[data-paper="1"] .hq{background-image:var(--bt-art-paper)}
 /* Headquarters ledger */
 #homeStable .hq{position:absolute;inset:0;display:grid;place-items:center;background:#2a1208 var(--bt-art-table) center/cover no-repeat;overflow:hidden}
 #homeStable .hq-book{position:relative;width:min(84vw,calc((100vh - 16px) * 1.5));transform:translateX(-5.5%);aspect-ratio:3/2;background:center/100% 100% no-repeat;container-type:inline-size;color:var(--ink);font:1.08cqw/1.35 Georgia,'Times New Roman',serif}
