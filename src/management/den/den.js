@@ -185,7 +185,7 @@ export function createDen(port, {run, navigate, render, openHq = () => navigate(
     const tabs = DEN_TABS.map(([k, n]) => `<button type="button" class="hq-tab ${k === t ? 'hq-tab-on' : ''}" data-den-tab="${k}" aria-pressed="${k === t}">${esc(n)}</button>`).join('');
     const marks = out[2] ? `<nav class="hq-marks" aria-label="Wager records">${out[2].map(n => `<button type="button" class="hq-mark-btn ${n === out[3] ? 'hq-mark-on' : ''}" data-den-sub="${esc(n)}" aria-pressed="${n === out[3]}">${esc(n)}</button>`).join('')}</nav>` : '';
     const overlay = ui.overlay === 'slip' ? slipOverlay(s) : ui.overlay === 'odds' ? oddsOverlay() : '';
-    return `<section class="hq den" aria-label="Gambling Den"><h1 class="bt-sr">Gambling Den</h1><div class="hq-book den-book" style="background-image:url(${art('ledger-den') || art('ledger')})">
+    return `<section class="hq den" aria-label="Gambling Den"><h1 class="bt-sr">Gambling Den</h1><div class="hq-book den-book" style="background-image:url(${art('ledger') || art('ledger')})">
       <div class="hq-page hq-left"><div class="hq-page-inner">${out[0]}</div></div><div class="hq-page hq-right"><div class="hq-page-inner">${out[1]}</div></div><nav class="hq-tabs" aria-label="Gambling Den sections">${tabs}</nav>${marks}</div>${overlay}</section>`;
   }
 

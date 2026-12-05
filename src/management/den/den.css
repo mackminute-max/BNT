@@ -1,7 +1,5 @@
 /* Gambling Den ledger (Game Flow Bible v1.0 GF-004.06, Simple SMC) and the spectator race betting rail. The ledger
    reuses the Headquarters ledger classes; only Den-specific pieces live here. */
-#homeStable .den-book .hq-left{left:8.4%;width:30.6%;top:10.5%;height:74%}
-#homeStable .den-book .hq-right{left:50.2%;width:30.8%;top:10.5%;height:74%}
 #homeStable .den-book :is(td,th,b,small,em,label,select,option,input,ol,li){color:inherit}
 #homeStable .den-book td,#homeStable .den-book .den-odds td b{color:var(--ink)!important}
 #homeStable .den-book select,#homeStable .den-book input{color:var(--ink)!important;background:#fff3cc!important}
