@@ -78,7 +78,7 @@ body:has(#m1-title:not([hidden])) #m1-wheel,body:has(#bt-splash:not([hidden])) #
 .m1-slot h4{font:24px var(--bt-heading);color:var(--bt-gold);margin:4px 0}
 #m1-options-status,#m1-title-notice{color:var(--bt-hover)}
 #m1-toast{background:var(--bt-oxblood);border:2px solid var(--bt-gold);color:var(--bt-white);font:15px var(--bt-body);left:auto;right:16px;top:auto;bottom:16px}
-#m1-wheel{left:auto;right:12px;top:8px;width:40px;height:40px;background:var(--bt-oxblood);border:2px solid var(--bt-gold);color:var(--bt-gold);z-index:600}
+#m1-wheel{left:12px;right:auto;top:10px;width:40px;height:40px;background:var(--bt-oxblood);border:2px solid var(--bt-gold);color:var(--bt-gold);z-index:600}
 #bt-closed{position:fixed;inset:0;z-index:50;display:grid;place-items:center;text-align:center;background:var(--bt-ink);font:18px var(--bt-body)}
 #bt-closed .bt-logo{font-size:80px;margin-bottom:24px}
 

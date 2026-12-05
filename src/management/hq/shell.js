@@ -60,12 +60,12 @@ function worldMap(s) {
 
 export function infoBar(s, presentation) {
   if (!s?.m6) return '';
-  const p = presentation ?? {}, region = s.m6.world?.currentNation ?? s.m6.owner.startingNation;
+  const p = presentation ?? {}, region = s.m6.world?.currentNation ?? s.m6.owner.startingNation; void region;
   const rep = s.m6.renown ? wallet(s.m6.renown.ledger) : 0, earned = s.m6.renown ? overall(s.m6.renown.ledger) : 0;
   return `<div class="bt-info" role="group" aria-label="Stable information">
    <span class="bt-info-emblem">${p.emblem ? emblemSvg(p.emblem, p.primary, p.secondary) : ''}</span>
-   <span class="bt-info-text"><strong>${esc(s.career.name)}</strong>
-   <span><b>${s.career.treasury}</b> Gold · <b>${earned}</b> Renown · <b>${rep}</b> Reputation · Cycle <b>${currentCycle(s)}</b> · ${esc(NATION_NAME[region] ?? region)}</span></span></div>`;
+   <span class="bt-info-text"><strong>${esc(s.career.name)} <i>· Cycle <b>${currentCycle(s)}</b></i></strong>
+   <span><b>${s.career.treasury}</b> Gold · <b>${earned}</b> Renown · <b>${rep}</b> Reputation</span></span></div>`;
 }
 // Heavy-stroke arrow glyphs (Mack 2026-12-05, item 29): drawn as SVG so the line weight is controlled.
 const GLYPH = {

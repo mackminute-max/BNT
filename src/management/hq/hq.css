@@ -6,7 +6,7 @@
 #homeStable :is(.hq-book,.hq-ov-sheet,.mt-detail) :where(p,span,li,small,b,strong,label,h3,h4,div,em,i){color:inherit}
 #homeStable :is(.hq-book,.hq-ov-sheet,.mt-detail){color:var(--ink)}
 /* Page guide sits beside the Options wheel, clear of the return arrow and travel buttons. */
-html body #bt-guide-btn{top:12px!important;bottom:auto!important;right:70px!important}
+html body #bt-guide-btn{top:62px!important;bottom:auto!important;right:auto!important;left:12px!important}
 html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important}
 /* Shell chrome: header and the old nav bar are replaced by the location screens. */
 #homeStable .hs-header,#homeStable #hs-nav{display:none!important}
@@ -20,9 +20,10 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable #hs-restriction:empty{display:none}
 #homeStable .a1-footer{display:none}
 /* Persistent information, upper left */
-#homeStable .bt-info{position:fixed;z-index:50;top:10px;left:10px;display:flex;align-items:center;gap:10px;padding:6px 14px 6px 8px;max-width:min(58vw,760px);background:linear-gradient(180deg,#2a1a12ee,#140c08ee);border:2px solid #b88742;border-radius:8px;box-shadow:0 3px 10px #0008;color:#f4d39b;font:14px/1.25 Georgia,serif}
+#homeStable .bt-info{position:fixed;z-index:50;top:10px;right:14px;left:auto;display:flex;align-items:center;gap:10px;padding:6px 20px 6px 8px;max-width:min(34vw,520px);background:linear-gradient(180deg,#7a1622,#4a0b13);border:3px solid #ffbc19;border-radius:999px;box-shadow:0 4px 0 #2a0608,0 6px 14px #000a;color:#f4d39b;font:14px/1.25 Georgia,serif}
 #homeStable .bt-info-emblem svg{width:38px;height:38px;display:block}
 #homeStable .bt-info-text{display:flex;flex-direction:column;min-width:0}
+#homeStable .bt-info-text strong i{font:inherit;color:#f4d39b;letter-spacing:.5px}
 #homeStable .bt-info-text strong{font:22px/1 Bangers,Impact,sans-serif;letter-spacing:1px;color:#ffbc19;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #homeStable .bt-info b{color:#fff}
 #homeStable .bt-page-title{position:fixed;z-index:40;top:14px;left:50%;transform:translateX(-50%);margin:0;font:34px/1 Bangers,Impact,sans-serif;letter-spacing:2px;color:#ffbc19;text-shadow:2px 2px 0 #540f19}
@@ -140,7 +141,7 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .bt-stamp-urgent:hover:enabled,#homeStable .bt-stamp-urgent:focus-visible:enabled{background:var(--st-red)!important;color:#fff3cc!important}
 #homeStable .bt-stamp:focus-visible{outline:.2cqw solid #244B83;outline-offset:.15cqw}
 /* Physical tabs and ribbon bookmarks */
-#homeStable .hq-tabs{position:absolute;left:97%;top:50%;transform:translateY(-50%);width:15.5cqw;display:flex;flex-direction:column;gap:.8cqw}
+#homeStable .hq-tabs{position:absolute;left:97%;top:11%;width:15.5cqw;display:flex;flex-direction:column;gap:.8cqw}
 #homeStable button.hq-tab{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:.7cqw;padding:.35cqw 1.4cqw .35cqw .4cqw;font:1.55cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#f4d39b;background:linear-gradient(180deg,#7a1622,#4a0b13);border:.2cqw solid #ffbc19;border-radius:999px;box-shadow:0 .25cqw 0 #2a0608,0 .4cqw .9cqw #000a;text-shadow:.1cqw .1cqw 0 #3a060c}
 #homeStable .hq-tab-ico{display:grid;place-items:center;flex:none;width:2.3cqw;height:2.3cqw;border-radius:50%;background:#ffbc19;color:#4a0b13;font:1.3cqw/1 Georgia,'Segoe UI Symbol',serif;text-shadow:none}
 #homeStable button.hq-tab:hover,#homeStable button.hq-tab:focus-visible{filter:brightness(1.2);transform:translateY(-.1cqw)}
