@@ -409,6 +409,12 @@ function buildWorld() {
     const id = tp(a).terrain || 'dirt'; let b = a; while (b < LEN && (tp(b).terrain || 'dirt') === id) b += 2;
     b = Math.min(LEN, b);
     ribbon({ s0: a, s1: b, dA: -HALF, dB: HALF, yA: 0.02, uv: 12, mat: roadMat(id), color: (i, sa) => roadColor(terrainAt(sa).road[Math.floor(i / 5) % 2]) });
+    // a level crossing: the second road over it is laid again a hair higher, with a depth bias, so the two
+    // layers of the same painted surface never fight (Crosstown Dirt flicker, Mack 2026-12-03)
+    if (!JOUST && !ARENA && PATH.closed) {
+      const top = roadMat(id).clone(); top.polygonOffset = true; top.polygonOffsetFactor = -3; top.polygonOffsetUnits = -3;
+      ribbon({ s0: a, s1: b, dA: -HALF, dB: HALF, yA: 0.04, uv: 12, mat: top, skip: (sa) => sa < LEN / 2 || !levelCross(sa), color: (i, sa) => roadColor(terrainAt(sa).road[Math.floor(i / 5) % 2]) });
+    }
     a = b;
   }
   // kerbs in the host's colours
@@ -467,9 +473,9 @@ function buildPracticeVenue() {
   const props = ['tack', 'trough', 'hay', 'hay', 'trough', 'tack', 'hay'];
   props.forEach((k, i) => { const s = mid - 40 + i * 14, d = out * (HALF + 8 + (i % 2) * 3), g = buildProp(k, VENUE, VC); if (!g) return; placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = rand(-0.3, 0.3) + (k === 'hay' ? rand(0, 6) : 0); statics.push(g); });
   // the infield: grazing grass with a paddock, hay and a trough
-  const cS = S0.s0 + S0.len * 0.5, inD = -out * (HALF + 30);
+  const cS = S0.s0 + S0.len * 0.5, inD = -out * 46; // the middle of the infield (the bends are 46 radius)
   put('paddock', cS, inD, 1.2, -out);
-  for (let i = 0; i < 5; i++) { const g = buildProp(i % 2 ? 'trough' : 'hay', VENUE, VC); if (!g) continue; placeAt(g, cS + rand(-40, 40), -out * (HALF + rand(12, 22)), 0); ground(g, 1); g.rotation.y = rand(0, 6); statics.push(g); }
+  for (let i = 0; i < 5; i++) { const g = buildProp(i % 2 ? 'trough' : 'hay', VENUE, VC); if (!g) continue; placeAt(g, cS + rand(-40, 40), -out * (46 + (i % 2 ? 1 : -1) * rand(HALF + 8, HALF + 16)), 0); ground(g, 1); g.rotation.y = rand(0, 6); statics.push(g); }
 }
 // a stretch of road carried on a bridge (an overpass): no verge or bank under it
 const BRIDGES = PATH.segs ? PATH.segs.filter((g) => g.bridge) : [];
@@ -647,6 +653,7 @@ function buildStands(s0, s1, awningA, awningB, o = -1) {
   spots.forEach((sp, i) => {
     const p = tp(sp.s);
     sp.x = p.x + p.nx * sp.d; sp.z = p.z + p.nz * sp.d; sp.ry = Math.atan2(p.tx, p.tz);
+    sp.y += PY(sp.s, sp.d); // the tiers follow the road's height, so the crowd must too (Camber Ridge clipping)
     bodies.setColorAt(i, tmpC.set(pick(cloth)));
     heads.setColorAt(i, tmpC.set(pick(skin)));
   });
@@ -697,6 +704,16 @@ function brazier(x, y, z) {
   glow(x, y + 1.6, z, 7, '#ff9a3a');
   const bowl = new T.Mesh(new T.CylinderGeometry(1.1, 0.5, 0.9, 6), M('#4a3a2a'));
   bowl.position.set(x, y, z); scene.add(bowl);
+  // a stand under the bowl, down to the ground (cavern torches floated, Mack 2026-12-03); the ones carried
+  // on a gantry or a pillar (high up) have their own support
+  if (y < 8) {
+    const gy = Math.min(y - 0.5, Math.max(-5, heightAt(x, z))), h = y - 0.45 - gy;
+    if (h > 0.05) {
+      const post = new T.Mesh(new T.CylinderGeometry(0.2, 0.3, h, 6), M('#3a2c20')); post.position.set(x, gy + h / 2, z); scene.add(post);
+      const foot = new T.Mesh(new T.CylinderGeometry(0.75, 0.9, 0.35, 6), M('#4a4440')); foot.position.set(x, gy + 0.17, z); scene.add(foot);
+      const rim = new T.Mesh(new T.TorusGeometry(0.62, 0.1, 5, 8), M('#2e2824')); rim.rotation.x = Math.PI / 2; rim.position.set(x, y - 0.4, z); scene.add(rim);
+    }
+  }
   const fl = new T.Mesh(new T.ConeGeometry(0.8, 2.2, 5), new T.MeshBasicMaterial({ color: '#ff8a20' }));
   fl.position.set(x, y + 1.4, z); scene.add(fl); flames.push(fl);
   const core = new T.Mesh(new T.ConeGeometry(0.45, 1.4, 5), new T.MeshBasicMaterial({ color: '#ffe070' }));
@@ -918,6 +935,7 @@ function farmPiece(kind, s, d, side, extra) {
 function buildFarms() {
   const F = SET.farm || (PRACTICE ? PRACTICE_FARM : null); if (!F || ARENA || JOUST) return;
   for (const side of [-1, 1]) {
+    if (PRACTICE && side !== (PATH.outside || -1)) continue; // the practice infield holds the paddock and props only
     let s = rand(0, 40), n = 0;
     while (s < LEN) {
       const stead = n % 3 === 1, foot = stead ? 26 : 24, d = side * (HALF + (stead ? 46 : 28) + rand(0, 14));
@@ -960,7 +978,7 @@ function buildSpecial() {
       ribbon({ s0: g.s0 + 20, s1: g.s0 + g.len - 20, step: 6, dA: d + 4, dB: d + 5.2, yA: 0.1, yB: 0.8, color: () => '#2a2220' });
     }
     // braziers along the walls so the hall reads in the dark
-    if (!ARENA) for (let s = 10; s < LEN; s += 60) for (const side of [-1, 1]) { const p = tp(s), d = side * (HALF + 4); if (clear(s, d, HALF + 2)) brazier(p.x + p.nx * d, 2.6, p.z + p.nz * d); }
+    if (!ARENA) for (let s = 10; s < LEN; s += 60) for (const side of [-1, 1]) { const p = tp(s), d = side * (HALF + 4); if (clear(s, d, HALF + 2)) { const bx = p.x + p.nx * d, bz = p.z + p.nz * d; brazier(bx, 2.6 + Math.max(0, heightAt(bx, bz)), bz); } }
   }
 }
 
