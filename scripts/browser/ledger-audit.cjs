@@ -20,7 +20,7 @@ fs.mkdirSync(out, {recursive: true});
         const t = [...el.childNodes].filter(x => x.nodeType === 3 && x.textContent.trim()).map(x => x.textContent.trim()).join(' ');
         if (!t) continue; const cs = getComputedStyle(el), r = el.getBoundingClientRect();
         if (!r.width || cs.visibility === 'hidden' || cs.opacity === '0') continue;
-        if (lum(cs.color) > 200 && !el.closest('.hq-ov,[role=dialog],.hq-tabs,.hq-marks,.hq-tab,.hq-mark-btn,.hq-slot-h')) light.push(el.className + ': ' + t.slice(0, 30));
+        if (lum(cs.color) > 200 && !el.closest('.hq-ov,.ir-btn,[role=dialog],.hq-tabs,.hq-marks,.hq-tab,.hq-mark-btn,.hq-slot-h')) light.push(el.className + ': ' + t.slice(0, 30));
       }
       for (const el of book.querySelectorAll('.bt-stamp,button')) {
         const r = el.getBoundingClientRect(); if (!r.width) continue;

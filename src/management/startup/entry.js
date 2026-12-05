@@ -4,6 +4,7 @@ if(typeof BNT_M4_BUILD!=='undefined'&&BNT_M4_BUILD)globalThis.__BNT_M4__=true;
 if(typeof BNT_M3UIP1_BUILD!=='undefined'&&BNT_M3UIP1_BUILD)globalThis.__BNT_M3_UI_P1__=true;
 if(typeof BNT_M3UI_BUILD!=='undefined'&&BNT_M3UI_BUILD)globalThis.__BNT_M3_UI__=true;
 import {installWbnt} from '../hq/wbnt.js';
+import {installIconRows} from '../hq/iconrows.js';
 import {mountPlayableStable} from '../playable.js';
 import {installTips} from '../../presentation/frame/tips.js';
 import {installMusic} from '../../presentation/media/music.js';
@@ -32,6 +33,7 @@ installGuide(document,()=>{
 },{tips:false});
 installMusic(document);
 globalThis.__BNT_WBNT__=installWbnt(document);
+globalThis.__BNT_ICON_ROWS__=installIconRows(document);
 // Controller support for every management screen (Step 2 phase 6).
 globalThis.__BNT_PAD__=installGamepad(document);
 startShell(()=>import('../../ui/app.js'));
