@@ -8,6 +8,7 @@ import {buildPath,shapeFromSetup,TERRAIN,VENUES,BIOMES} from './tracks.js';
 import {ABILITIES,abilityValue,TIER_NAMES} from './abilities.js';
 import {boonState,boonBonus,boonFire,STYLE_COLOURS} from './boons.js';
 import {makeRadio} from './radio.js';
+import {ACTIONS,ACTION,PAD_BUTTONS,sanitizeBindings,indexBindings,isDefault,defaultBindings,assign,resetBindings,describe,keyLabel,padLabel} from './bindings.js';
 import {LOOKS,LOOK_IDS,TIMES,pickTime,makeRamp,makePost} from './look.js';
 import {makeModels} from './models.js';
 import {Sound} from './sound.js';
@@ -1313,6 +1314,9 @@ function fxHurt(r, part, amount, side) {
 }
 // driving effects: wind streaks in the slipstream, dirt thrown wide in a slide, sparks off the wall,
 // and the glow of an active ability
+// Skid look and sound scale with the size of the corner (Mack 2026-12-05, item 47): a chicane none, a U-turn full.
+// Grip and sliding in the physics are unchanged; only what you see, hear and feel follows the corner.
+const skidSev = (ta) => { const x = clamp((ta - 0.5) / 1.8, 0, 1); return x * x * (3 - 2 * x); };
 function fxDriving(dt) {
   for (const r of racers) {
     if (r.wrecked || !nearCam(r, 160)) continue;
@@ -1320,8 +1324,8 @@ function fxDriving(dt) {
     if (r === player && r.draft > 0.4 && Math.random() < r.draft * 60 * dt) {
       for (let i = 0; i < 2; i++) { const side = rand(-5, 5); poolEmit(STREAK, r.wx + r.dx * rand(2, 22) + lx * side, rand(0.6, 4), r.wz + r.dz * rand(2, 22) + lz * side, -r.dx * (r.v + 30), 0, -r.dz * (r.v + 30), '#eaf6ff', 0.28, 1, 2.6); }
     }
-    if (r.slide > 1.2 && Math.random() < 50 * dt) {
-      if (r === player) { shake = Math.max(shake, Math.min(0.5, r.slide * 0.1)); if (Math.random() < 0.3) Sound.skid(Math.min(1, 0.4 + r.slide * 0.15)); }
+    if (r.skid > 1.2 && Math.random() < 50 * dt) {
+      if (r === player) { shake = Math.max(shake, Math.min(0.5, r.skid * 0.1)); if (Math.random() < 0.3) Sound.skid(Math.min(1, 0.4 + r.skid * 0.15)); }
       const out = -Math.sign(tp(r.s + START_S).k || 1), col = (TERRAIN[tp(r.s + START_S).terrain] || TERRAIN.dirt).road[0];
       for (let i = 0; i < 5; i++) emit(r.wx + r.dx * rand(3, 6) + lx * out * 1.2, 0.4, r.wz + r.dz * rand(3, 6) + lz * out * 1.2, lx * out * rand(3, 7) + r.dx * r.v * 0.4, rand(1.5, 4), lz * out * rand(3, 7) + r.dz * r.v * 0.4, col, rand(0.4, 0.7), rand(0.5, 0.9));
     }
@@ -1394,58 +1398,64 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; i
 window.addEventListener('gamepadconnected', (e) => toast('Controller connected: ' + e.gamepad.id.split('(')[0].trim()));
 window.addEventListener('gamepaddisconnected', () => toast('Controller disconnected'));
 
-let prevPad = {}, abDown = false, abHold = 0, abCycled = false;
+let prevPad = {}, capGuard = false;
 let kbSteer = 0;
 const input = { steer: 0, throttle: 0, brake: 0, events: new Set() };
+// The control layout: one table for keyboard and controller (bindings.js), saved in the settings.
+let BIND = sanitizeBindings(settings.bindings), KEYIDX = indexBindings(BIND, 'key');
+function setBindings(t) { BIND = sanitizeBindings(t); KEYIDX = indexBindings(BIND, 'key'); if (isDefault(BIND)) delete settings.bindings; else settings.bindings = BIND; saveSettings(); }
+let capture = null; // while the layout screen waits for a key or button: { id, device, t }
+const heldKey = (id) => (BIND.key[id] || []).some((c) => keys[c]);
 function pollInput(dt) {
   const ev = input.events; ev.clear();
-  const kmap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-    Enter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyC: 'cam', KeyP: 'pic', KeyM: 'mute', KeyR: 'restart', KeyQ: 'ramL', KeyE: 'ramR', KeyZ: 'wpnL', KeyX: 'wpnR', KeyG: 'abCycle', KeyH: 'item', Digit1: 'stratPrev', Digit2: 'stratNext', KeyV: 'radio', KeyT: 'look' };
-  for (const c of pressedQ) if (kmap[c]) ev.add(kmap[c]);
-  pressedQ.clear();
-  let steerK = (keys.ArrowLeft || keys.KeyA ? 1 : 0) - (keys.ArrowRight || keys.KeyD ? 1 : 0);
-  kbSteer = steerK === 0 ? kbSteer * Math.pow(0.0001, dt) : clamp(kbSteer + steerK * dt * 6, -1, 1);
-  let steer = kbSteer;
-  let throttle = keys.ArrowUp || keys.KeyW ? 1 : 0;
-  let brake = keys.ArrowDown || keys.KeyS ? 1 : 0;
-  let whip = !!(keys.ShiftLeft || keys.ShiftRight || keys.Space);
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const gp = Array.from(pads || []).find((p) => p && p.connected);
+  const pv = (id) => (gp ? Math.max(0, ...(BIND.pad[id] || []).map((i) => (gp.buttons[i] ? gp.buttons[i].value : 0))) : 0);
+  if (capture) { // rebinding: the next key or button press is taken, nothing else is heard
+    capture.t -= dt;
+    for (const c of pressedQ) { if (capture.device === 'key') capture.got = c; }
+    pressedQ.clear();
+    if (gp && capture.device === 'pad') { const now = gp.buttons.map((b, i) => (i < PAD_BUTTONS && b.pressed ? 1 : 0)); const was = capture.was || (capture.was = now.map(() => 1)); const i = now.findIndex((v, k) => v && !was[k]); capture.was = now; if (i >= 0) capture.got = i; }
+    prevPad = {}; input.pad = gp || null; input.steer = input.throttle = input.brake = 0; input.whip = false; input.ramLeft = input.ramRight = input.wpnLeft = input.wpnRight = input.ability = input.item = input.holdL = input.holdR = input.lance = false;
+    return;
+  }
+  for (const c of pressedQ) for (const a of KEYIDX[c] || []) ev.add(a);
+  pressedQ.clear(); if (!gp) capGuard = false;
+  const steerK = (heldKey('steerL') ? 1 : 0) - (heldKey('steerR') ? 1 : 0);
+  kbSteer = steerK === 0 ? kbSteer * Math.pow(0.0001, dt) : clamp(kbSteer + steerK * dt * 6, -1, 1);
+  let steer = kbSteer;
+  let throttle = heldKey('throttle') ? 1 : 0;
+  let brake = heldKey('brake') ? 1 : 0;
+  let whip = heldKey('whip');
   if (gp) {
-    const b = (i) => (gp.buttons[i] ? gp.buttons[i].value : 0);
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
     const dz = (v) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86);
     const sx = dz(ax);
     if (Math.abs(sx) > Math.abs(steer)) steer = -clamp(sx, -1, 1);
-    // RT drive, LT rein in, A whip; X and B swing the weapon left and right
-    throttle = Math.max(throttle, b(7));
-    brake = Math.max(brake, b(6));
-    whip = whip || b(0) > 0.5;
-    const now = {
-      up: b(12) > 0.5 || ay < -0.6, down: b(13) > 0.5 || ay > 0.6, dUp: b(12) > 0.5, dDown: b(13) > 0.5, item: b(15) > 0.5, radio: b(10) > 0.5, left: b(14) > 0.5 || ax < -0.6, right: b(15) > 0.5 || ax > 0.6,
-      ok: b(0) > 0.5, back: b(1) > 0.5, cam: b(8) > 0.5, pause: b(9) > 0.5, pic: b(11) > 0.5, ramL: b(4) > 0.5, ramR: b(5) > 0.5, wpnL: b(2) > 0.5, wpnR: b(1) > 0.5,
-    };
-    for (const k in now) if (now[k] && !prevPad[k]) ev.add(k);
-    prevPad = now;
+    // RT drive, LT rein in, A whip by default; every button can be moved from the pause menu
+    throttle = Math.max(throttle, pv('throttle'));
+    brake = Math.max(brake, pv('brake'));
+    whip = whip || pv('whip') > 0.5;
+    const now = {};
+    for (const a of ACTIONS) if (BIND.pad[a.id].length) now[a.id] = pv(a.id) > 0.5;
+    // the left stick also walks the menus
+    now.menuUp = !!now.menuUp || ay < -0.6; now.menuDown = !!now.menuDown || ay > 0.6; now.menuLeft = !!now.menuLeft || ax < -0.6; now.menuRight = !!now.menuRight || ax > 0.6;
+    for (const k in now) if (now[k] && !prevPad[k] && !capGuard) ev.add(k);
+    prevPad = now; capGuard = false;
     input.pad = gp;
   } else input.pad = null;
   input.steer = steer; input.throttle = throttle; input.brake = brake; input.whip = whip;
   input.ramLeft = ev.has('ramL'); input.ramRight = ev.has('ramR');
-  // Y (or F): a tap fires the highlighted ability; holding it steps to the next one (G also steps)
-  const abHeld = !!keys.KeyF || !!(gp && (gp.buttons[3]?.value || 0) > 0.5), many = player && player.abs.length > 1;
-  if (abHeld) {
-    if (!abDown) { abDown = true; abHold = 0; abCycled = false; if (!many) ev.add('ability'); }
-    else if (many) { abHold += dt; if (abHold >= 0.35) { abHold -= 0.5; abCycled = true; ev.add('abCycle'); } }
-  } else if (abDown) { abDown = false; if (many && !abCycled) ev.add('ability'); }
-  if (ev.has('abCycle') && many) { const n = player.abs.length; for (let k = 1; k <= n; k++) { const i = (player.abSel + k) % n; if (player.abs[i].uses > 0 || k === n) { player.abSel = i; break; } } Sound.ui('click'); }
+  // the next Active Power (D-pad Left / G by default); the fire button uses the highlighted one
+  if (ev.has('abCycle') && player && player.abs.length > 1) { const n = player.abs.length; for (let k = 1; k <= n; k++) { const i = (player.abSel + k) % n; if (player.abs[i].uses > 0 || k === n) { player.abSel = i; break; } } Sound.ui('click'); }
   input.wpnLeft = ev.has('wpnL'); input.wpnRight = ev.has('wpnR'); input.ability = ev.has('ability'); input.item = ev.has('item');
-  input.holdL = !!(keys.KeyZ || (gp && (gp.buttons[2]?.value || 0) > 0.5)); input.holdR = !!(keys.KeyX || (gp && (gp.buttons[1]?.value || 0) > 0.5));
-  input.lance = !!(keys.KeyZ || keys.KeyX || (gp && ((gp.buttons[2]?.value || 0) > 0.5 || (gp.buttons[1]?.value || 0) > 0.5)));
-  // d-pad up/down (or 2 and 1) scroll Offensive / Neutral / Defensive; the highlighted
+  input.holdL = heldKey('wpnL') || pv('wpnL') > 0.5; input.holdR = heldKey('wpnR') || pv('wpnR') > 0.5;
+  input.lance = input.holdL || input.holdR;
+  // strategy up / down (d-pad up / down or 2 and 1) scroll Offensive / Neutral / Defensive; the highlighted
   // setting is called once you stop pressing for a moment
-  if (state === 'race' && player && (ev.has('dUp') || ev.has('dDown') || ev.has('stratNext') || ev.has('stratPrev'))) {
+  if (state === 'race' && player && (ev.has('stratUp') || ev.has('stratDown'))) {
     const L = LADDER(), cur = L.indexOf(player.stratHi === undefined ? (player.stratNext ?? player.strat) : player.stratHi);
-    const step = ev.has('dUp') || ev.has('stratNext') ? 1 : -1;
+    const step = ev.has('stratUp') ? 1 : -1;
     player.stratHi = L[clamp(Math.max(0, cur) + step, 0, L.length - 1)]; player.stratHiT = STRAT_SETTLE;
   }
 }
@@ -1461,7 +1471,7 @@ let shake = 0, lastPos = 4, msgTimer = 0;
 
 function makeRacer(o) {
   const r = Object.assign({
-    s: 0, d: 0, a: 0, v: 0, draft: 0, slide: 0, phase: Math.random() * 6, lap: 0, lapStart: 0, best: Infinity,
+    s: 0, d: 0, a: 0, v: 0, draft: 0, slide: 0, phase: Math.random() * 6, skid: 0, lap: 0, lapStart: 0, best: Infinity,
     finished: false, finishTime: 0, lastHoof: 0, wallHit: 0, lane: rand(-6, 6), aggro: rand(0.2, 1), dk: DIFFICULTY.easy,
   }, o, o.handling);
   // live condition starts from the career's condition; fatigue costs some starting stamina
@@ -2296,6 +2306,7 @@ function stepRacer(r, inp, dt) {
   if (p.gy) r.v = Math.max(0, r.v - G_ACC * p.gy * 0.7 * dt);
   const focus = (abOn(r, 'focus') ? 0.5 : 1) * r.mods.slide; // Absolute Focus / Play It Safe: slides, jolts and driver errors cut
   r.slide = Math.max(0, Math.abs(lat) - grip) * clamp((inp.throttle - 0.05) / 0.2, 0, 1); r.lat = lat; // lifting off the drive: no skid (steering still falls off with speed)
+  r.skid = r.slide * skidSev(p.ta || 0);
   // past the grip limit the beasts skid wide and scrub speed, and it tires them: a bend
   // taken flat out costs more than lifting for it (balance pass 2026-11-30)
   if (r.slide > 0) { r.d -= Math.sign(lat) * r.slide * AI.drift * focus * dt; r.v -= r.slide * AI.scrub * focus * dt; r.stamina = Math.max(0, r.stamina - r.slide * 0.6 * dt); }
@@ -2479,7 +2490,7 @@ const COLD = SNOW || BIOME_ID === 'frost' || TOD === 'night' || TOD === 'dawn' |
 const WXK = WX.mud || WX.wet ? 'wet' : WX.dust ? 'dust' : '';
 function animBeast(r, m, b, bi, steerVis) {
   const sig = b.sig || (b.sig = {}), p = r.wrecked ? null : tp(r.s + START_S);
-  sig.v = r.wrecked ? 0 : r.v; sig.lean = clamp((r.lat || 0) / Math.max(8, r.grip || 8), -1.4, 1.4) / 1.4; sig.skid = clamp((r.slide || 0) / 3, 0, 1);
+  sig.v = r.wrecked ? 0 : r.v; sig.lean = clamp((r.lat || 0) / Math.max(8, r.grip || 8), -1.4, 1.4) / 1.4; sig.skid = clamp((r.skid || 0) / 3, 0, 1);
   sig.brake = clamp(r.inp?.brake || 0, 0, 1); sig.slope = p && HILLY ? p.gy || 0 : 0; sig.whip = !!r.whip; sig.stim = r.stimT > 0;
   sig.hp = r.hp.beasts[bi] ?? 100; sig.stamina = r.stamina; sig.steer = steerVis;
   sig.mode = r.wrecked ? 'wreck' : r.finished ? 'done' : state === 'race' ? 'race' : 'gate';
@@ -2537,7 +2548,7 @@ function animDriver(r, m, dt) {
   sig.hurt = Math.max(clamp((75 - r.hp.driver) / 60, 0, 1), 0.6 * clamp((60 - Math.min(r.hp.chariot, beastHp(r))) / 50, 0, 1));
   sig.fear = clamp((r.strain - 0.1) / 0.5, 0, 1);
   sig.lean = clamp((r.lat || 0) / Math.max(8, r.grip || 8), -1.4, 1.4) / 1.4;
-  sig.skid = clamp((r.slide || 0) / 3, 0, 1);
+  sig.skid = clamp((r.skid || 0) / 3, 0, 1);
   sig.brake = clamp(inp.brake || 0, 0, 1);
   sig.speed = r.v; sig.gait = r.phase * 2;
   sig.whip = !!r.whip;
@@ -2661,7 +2672,7 @@ function placeRacers(dt) {
     }
     // body roll toward the outside wheel of the bend, more when the beasts slide wide
     const latN = clamp((r.lat || 0) / Math.max(8, r.grip), -1.4, 1.4), bendSign = Math.sign(r.lat || 0);
-    m.lean.rotation.z = lerp(m.lean.rotation.z, latN * 0.07 + bendSign * Math.min(4, r.slide) * 0.02 + steerVis * 0.02 * Math.min(1, r.v / 20) - (r.ramT > 0 ? r.ramDir * 0.12 : 0), 0.2);
+    m.lean.rotation.z = lerp(m.lean.rotation.z, latN * 0.07 + bendSign * Math.min(4, r.skid || 0) * 0.02 + steerVis * 0.02 * Math.min(1, r.v / 20) - (r.ramT > 0 ? r.ramDir * 0.12 : 0), 0.2);
     animDriver(r, m, ANIM_DT);
     if (!m.weapon.visible) {}
     else if (JOUST) {
@@ -2705,7 +2716,7 @@ function placeRacers(dt) {
     if (r.wallHit > 0 && near) {
       for (let i = 0; i < 2; i++) emit(x - p.nx * Math.sign(r.d) * -1.3, 0.8, z - p.nz * Math.sign(r.d) * -1.3, rand(-3, 3), rand(2, 5), rand(-3, 3), pick(['#ffb030', '#ffe070', '#ff7020']), 0.35, 0.5);
     }
-    if (r.slide > 1 && near && Math.random() < 0.5) emit(x, 0.2, z, rand(-2, 2), rand(1, 2), rand(-2, 2), '#e0c898', 0.8, 1.2);
+    if (r.skid > 1 && near && Math.random() < 0.5) emit(x, 0.2, z, rand(-2, 2), rand(1, 2), rand(-2, 2), '#e0c898', 0.8, 1.2);
     // hoofbeats
     if (near && r.v > 1) {
       const beat = Math.floor((r.phase) / Math.PI);
@@ -2730,6 +2741,7 @@ function arenaMove(r, inp, dt, ter) {
   const lat = r.v * turn, grip = r.grip * ter.grip * WX_GRIP * (abOn(r, 'perfectline') ? 1.15 : 1) * r.mods.handle * (1 + bb(r, 'handling'));
   const focus = (abOn(r, 'focus') ? 0.5 : 1) * r.mods.slide;
   r.slide = Math.max(0, Math.abs(lat) - grip) * clamp((inp.throttle - 0.05) / 0.2, 0, 1); r.lat = lat; // lifting off the drive: no skid (steering still falls off with speed)
+  r.skid = r.slide; // arenas have no corners: a turn is a turn
   const ca = Math.cos(r.a), sa = Math.sin(r.a);
   let ms = r.v * ca, md = r.v * sa;
   // past the grip limit the beasts skid out of the turn and scrub speed
@@ -2940,7 +2952,7 @@ function respawn(r) {
     let d = 999; for (const o of racers) if (o !== r && !o.wrecked) d = Math.min(d, Math.hypot(o.s - p.u, o.d - p.v));
     if (d > bd) { bd = d; best = p; }
   }
-  r.wrecked = false; r.s = best.u; r.d = best.v; r.a = best.a; r.v = 0; r.slide = 0; r.spawnT = 2;
+  r.wrecked = false; r.s = best.u; r.d = best.v; r.a = best.a; r.v = 0; r.slide = 0; r.skid = 0; r.spawnT = 2;
   r.hp = { driver: 100, chariot: 100, beasts: r.hp.beasts.map(() => 100) }; r.stamina = 100; r.javs = ammoOf(r.weapon); r.clance = 0; r.clHeld = 0; r.lowchariot = r.lowdriver = false;
   r.st.deaths = (r.st.deaths || 0) + 1; r.lastHitBy = null; r.killedBy = null; r.tgt = null; r.retreatT = 0;
   const w = wrecks.indexOf(r); if (w >= 0) wrecks.splice(w, 1);
@@ -3405,10 +3417,66 @@ function startRace() {
 }
 let lastBeep = 4;
 let pauseFocus = 0;
-function pauseOpts() { return [$('pauseResume'), $('pauseShot'), $('pauseDetail'), ...(opts.tuner ? [$('pauseTune')] : []), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
-function drawPause() { $('pauseDetail').textContent = 'Detail: ' + (settings.detail === 'medium' ? 'Medium' : 'High') + (settings.detail === (MEDIUM ? 'medium' : 'high') ? '' : ' (from the next race)');
+function pauseOpts() { return [$('pauseResume'), $('pauseShot'), $('pauseControls'), $('pauseDetail'), ...(opts.tuner ? [$('pauseTune')] : []), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : []), ...(opts.onLeave ? [$('pauseLeave')] : [])]; }
+function drawPause() { const st = opts.status ? opts.status() : ''; $('pauseStatus').textContent = st || ''; $('pauseStatus').classList.toggle('hidden', !st);
+  $('pauseDetail').textContent = 'Detail: ' + (settings.detail === 'medium' ? 'Medium' : 'High') + (settings.detail === (MEDIUM ? 'medium' : 'high') ? '' : ' (from the next race)');
   pauseOpts().forEach((el, i) => el.classList.toggle('focus', i === pauseFocus)); }
-function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseDetail')) { settings.detail = settings.detail === 'medium' ? 'high' : 'medium'; saveSettings(); drawPause(); } else if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseTune') && opts.tuner) opts.tuner.open(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
+function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseDetail')) { settings.detail = settings.detail === 'medium' ? 'high' : 'medium'; saveSettings(); drawPause(); } else if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseControls')) openControls(); else if (el === $('pauseLeave')) askLeave(); else if (el === $('pauseTune') && opts.tuner) opts.tuner.open(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
+// Leave and reset asks use an in-game confirmation (no browser pop-ups).
+let ask = null; // { yes: fn, focus: 0 }
+function openAsk(title, text, yesLabel, yes) {
+  ask = { yes, focus: 1 }; $('askTitle').textContent = title; $('askText').textContent = text; $('askYes').textContent = yesLabel; drawAsk(); $('ask').classList.remove('hidden');
+}
+function drawAsk() { $('askYes').classList.toggle('focus', ask.focus === 0); $('askNo').classList.toggle('focus', ask.focus === 1); }
+function closeAsk(yes) { const f = ask && ask.yes; ask = null; $('ask').classList.add('hidden'); if (yes && f) f(); }
+function askLeave() {
+  if (PRACTICE) { setPause(false); opts.onLeave(); return; }
+  openAsk('Leave the race?', 'The race is not saved. It restarts from the gate next time, and nothing from it is kept.', 'Leave race', () => opts.onLeave());
+}
+// Control layout: every key and controller button, one table saved in the settings.
+let ctl = null; // { row, col, msg }
+const CTL_ROWS = ACTIONS.length + 1; // the actions, then "Reset all"
+function openControls() { ctl = { row: 0, col: 'key', msg: '' }; $('pause').classList.add('hidden'); $('controls').classList.remove('hidden'); drawControls(); }
+function closeControls() { ctl = null; capture = null; $('controls').classList.add('hidden'); $('pause').classList.remove('hidden'); drawPause(); }
+function drawControls() {
+  const cell = (a, dev, i) => {
+    const wait = capture && capture.id === a.id && capture.device === dev;
+    const txt = wait ? (dev === 'key' ? 'Press a key…' : 'Press a button…') : describe(BIND, dev, a.id);
+    return `<div class="cell${ctl.row === i && ctl.col === dev ? ' focus' : ''}${wait ? ' wait' : ''}${txt === 'Not set' ? ' dim' : ''}" data-row="${i}" data-dev="${dev}">${esc(txt)}</div>`;
+  };
+  let html = '<div class="row hd"><span></span><span>Keyboard</span><span>Controller</span></div>', ctx = '';
+  ACTIONS.forEach((a, i) => {
+    if (a.ctx !== ctx) { ctx = a.ctx; html += `<div class="grp">${ctx === 'race' ? 'IN THE RACE' : 'MENUS'}</div>`; }
+    html += `<div class="row"><span>${esc(a.label)}</span>${cell(a, 'key', i)}${cell(a, 'pad', i)}</div>`;
+  });
+  html += `<div class="row foot"><div class="cell${ctl.row === ACTIONS.length ? ' focus' : ''}" data-row="${ACTIONS.length}" data-dev="reset">Reset every control to default</div></div>`;
+  $('ctlRows').innerHTML = html; $('ctlMsg').textContent = ctl.msg || (isDefault(BIND) ? 'Default layout.' : 'Custom layout (saved).');
+  const f = $('ctlRows').querySelector('.focus, .wait'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'nearest' });
+}
+function controlsChoose() {
+  if (ctl.row === ACTIONS.length) { openAsk('Reset the layout?', 'Every key and button goes back to its default.', 'Reset', () => { setBindings(defaultBindings()); ctl.msg = 'Back to the default layout.'; drawControls(); }); return; }
+  const a = ACTIONS[ctl.row];
+  if (ctl.col === 'pad' && a.stick && false) return;
+  capture = { id: a.id, device: ctl.col, t: 8, got: null }; ctl.msg = ''; drawControls();
+}
+function captureStep() {
+  if (!capture) return;
+  if (capture.got != null) {
+    const { id, device, got } = capture; capture = null; capGuard = true;
+    const t = JSON.parse(JSON.stringify(BIND)), taken = assign(t, device, id, got);
+    setBindings(t);
+    ctl.msg = `${ACTION[id].label}: ${describe(BIND, device, id)}` + (taken.length ? ` (taken from ${taken.join(', ')})` : '');
+    Sound.ui('click'); drawControls();
+  } else if (capture.t <= 0) { capture = null; capGuard = true; ctl.msg = 'Cancelled.'; drawControls(); }
+}
+$('ctlRows').addEventListener('click', (e) => {
+  if (!ctl || ask) return; const c = e.target.closest && e.target.closest('.cell');
+  if (!c) { if (capture) { capture = null; ctl.msg = 'Cancelled.'; drawControls(); } return; }
+  ctl.row = +c.dataset.row; if (c.dataset.dev !== 'reset') ctl.col = c.dataset.dev; controlsChoose();
+});
+$('ctlPanel').addEventListener('pointerdown', (e) => { if (capture && !(e.target.closest && e.target.closest('.cell'))) { capture = null; ctl.msg = 'Cancelled.'; drawControls(); } });
+$('askYes').addEventListener('click', () => closeAsk(true));
+$('askNo').addEventListener('click', () => closeAsk(false));
 function setPause(on) {
   if (on && (state === 'race' || state === 'countdown')) { state = 'paused:' + state; pauseFocus = 0; drawPause(); $('pause').classList.remove('hidden'); Sound.set(Sound.rumble, 0); Sound.hush(); }
   else if (!on && state.startsWith('paused:')) { state = state.slice(7); $('pause').classList.add('hidden'); }
@@ -3551,7 +3619,10 @@ $('pauseDetail').addEventListener('click', () => { settings.detail = settings.de
 if (opts.tuner) { $('pauseTune').classList.remove('hidden'); $('pauseTune').addEventListener('click', () => opts.tuner.open()); }
 $('pauseEnd').addEventListener('click', () => endPractice());
 if (PRACTICE) $('pauseEnd').classList.remove('hidden');
-if (opts.onConfigure) { $('pauseSetup').classList.remove('hidden'); $('pauseHelp').classList.add('hidden'); }
+$('pauseControls').addEventListener('click', () => openControls());
+if (opts.onLeave) { $('pauseLeave').classList.remove('hidden'); $('pauseLeave').textContent = opts.leaveLabel || (PRACTICE ? 'Leave practice' : 'Leave race'); $('pauseLeave').addEventListener('click', () => askLeave()); }
+if (opts.onConfigure) { $('pauseSetup').classList.remove('hidden'); }
+if (!opts.onLeave && !opts.onConfigure) $('pauseHelp').textContent = 'Leave from the race screen. The race restarts from the gate next time.'; else $('pauseHelp').classList.add('hidden');
 $('resAction').addEventListener('click', resAction);
 
 function handleEvents() {
@@ -3559,14 +3630,28 @@ function handleEvents() {
   if (ev.has('mute')) toast(Sound.toggle() ? 'Sound off' : 'Sound on');
   if (ev.has('look')) { applyLook(LOOK_IDS[(LOOK_IDS.indexOf(settings.look) + 1) % LOOK_IDS.length]); saveSettings(); toast('Look: ' + LOOKS[settings.look].name); }
   if (ev.has('pic')) { settings.pic = (settings.pic + 1) % PICS.length; saveSettings(); resizeAll(); toast('Picture: ' + PICS[settings.pic].name); }
+  if (capture) { captureStep(); return; }
+  if (ask) {
+    if (ev.has('menuUp') || ev.has('menuDown') || ev.has('menuLeft') || ev.has('menuRight')) { ask.focus = 1 - ask.focus; drawAsk(); }
+    if (ev.has('ok')) closeAsk(ask.focus === 0); else if (ev.has('back') || ev.has('pause')) closeAsk(false);
+    return;
+  }
+  if (ctl) {
+    if (ev.has('menuUp')) { ctl.row = (ctl.row + CTL_ROWS - 1) % CTL_ROWS; drawControls(); }
+    if (ev.has('menuDown')) { ctl.row = (ctl.row + 1) % CTL_ROWS; drawControls(); }
+    if (ev.has('menuLeft')) { ctl.col = 'key'; drawControls(); }
+    if (ev.has('menuRight')) { ctl.col = 'pad'; drawControls(); }
+    if (ev.has('ok')) controlsChoose(); else if (ev.has('back') || ev.has('pause')) closeControls();
+    return;
+  }
   if (state === 'intro') { if (ev.has('ok') || ev.has('pause')) startRace(); }
   else if (state.startsWith('paused') && photo) {
     if (ev.has('ok') || ev.has('wpnL')) { shotReq = true; } else if (ev.has('pause') || ev.has('back')) endPhoto();
   }
   else if (state.startsWith('paused')) {
     const n = pauseOpts().length;
-    if (ev.has('up')) { pauseFocus = (pauseFocus + n - 1) % n; drawPause(); }
-    if (ev.has('down')) { pauseFocus = (pauseFocus + 1) % n; drawPause(); }
+    if (ev.has('menuUp')) { pauseFocus = (pauseFocus + n - 1) % n; drawPause(); }
+    if (ev.has('menuDown')) { pauseFocus = (pauseFocus + 1) % n; drawPause(); }
     if (ev.has('ok')) pauseChoose(); else if (ev.has('pause') || ev.has('back')) setPause(false);
   }
   else if (state === 'results') { if (ev.has('ok')) resAction(); }

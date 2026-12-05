@@ -25,6 +25,8 @@ async function main(){
   entrants,practice:practice||undefined,laps:practice||arenaId?1:arcadeLapsFor(p.setup,shape),format:practice?(practice==='combat'?'Combat':'Pure'):arenaId?'Combat':p.setup.format,difficulty:practice?undefined:d.arcade?.$difficulty??'easy',weather:p.setup.weather,path:arenaId?buildArena(arenaId,/urban$/.test(setting0)?'stone':'dirt'):buildPath(shape),venue:VENUES[nation]?nation:'classic',title:arenaId?'Arena Death Match':d.raceKind??'Race day',banner:d.arcade?.$venue?.series??null,tod:d.arcade?.$venue?.tod??'random',setting:d.arcade?.$venue?.setting??'wild',trackName:careerCourse?.name?(d.trackName?d.trackName+' · '+careerCourse.name:careerCourse.name):(d.trackName??p.base?.track?.name),
   continueLabel:'Return to the stable',
   onFinish:async outcome=>{if(practice){try{await rpc.call('practice',{outcome});}catch{}return outcome;}const r=await rpc.call('arcade',{id:globalThis.__BNT_CAREER_TOKEN__+'-arcade',view,outcome});if(!r?.completion?.clearance?.cleared)throw Error('Race not cleared');return r;},
+  onLeave:()=>{try{parent.document.getElementById('careerRaceReturn')?.click();}catch{}},
+  status:()=>{try{return parent.document.getElementById('careerRaceStatus')?.textContent??'';}catch{return '';}},
   onContinue:()=>{try{parent.document.getElementById('careerRaceContinue')?.click();}catch{}},
  });
 }
