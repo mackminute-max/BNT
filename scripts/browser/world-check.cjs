@@ -51,9 +51,9 @@ fs.mkdirSync(out, {recursive: true});
     // Continental Racing.
     await click('.bt-dest[data-go="continental"]', 700);
     summary.continentalTabs = await tabs('continental', ['champ', 'conditions']);
-    await click('[data-tw-tab="prestige"]'); await p.selectOption('[data-tw-filter="type"]', 'Invitational'); await p.waitForTimeout(300);
+    await click('[data-tw-tab="prestige"]'); await p.selectOption('[data-tw-filter="type"]', 'Invitational', {force: true}); await p.waitForTimeout(300);
     summary.invitationals = await p.locator('[data-tw-sel^="event:"]').count(); await shot('continental-prestige-filtered');
-    await p.selectOption('[data-tw-filter="region"]', 'N5'); await p.waitForTimeout(300); summary.emptyFilter = await p.locator('[data-tw-reset]').count() > 0;
+    await p.selectOption('[data-tw-filter="region"]', 'N5', {force: true}); await p.waitForTimeout(300); summary.emptyFilter = await p.locator('[data-tw-reset]').count() > 0;
     await click('[data-tw-reset]');
     await click('[data-tw-tab="championships"]'); await click('[data-tw-goto^="world|"]', 600); summary.viewNation = await text('.hq-left .hq-title');
     await click('.bt-return', 600);

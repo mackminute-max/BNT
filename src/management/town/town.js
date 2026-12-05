@@ -22,6 +22,7 @@ import {racedayStage, racedayPage} from './raceday.js';
 import {activeTeam as currentTeam} from '../headquarters/active-team.js';
 import {readDifficulty} from '../../presentation/difficulty-pref.js';
 
+const NO_CONFIRM = new Set(['Confirm Purchase', 'Confirm Training', 'Confirm Repairs', 'Confirm Upgrade', 'Recruit Driver', 'Recruit Staff', 'Arrange Repairs', 'Arrange Treatment', 'Confirm Renewal']);
 export const TOWN_PAGES = Object.freeze({
   square: {label: 'Town Square', tabs: SQUARE_TABS, build: squarePage},
   markets: {label: 'Marketplace', tabs: MARKET_TABS, build: marketPage, confirm: marketConfirm},
@@ -130,6 +131,9 @@ export function createTown(port, {run, navigate, render, openHq = () => navigate
     change('[data-tw-term]', el => { f.term[el.dataset.twTerm] = el.value; render(); });
     const open = (kind, id) => {
       const spec = LEDGER_PAGES[page].confirm?.(context(page, s, v), kind, id);
+      // Mack 2026-12-05 (items 26/27): paying Gold or buying items applies straight away; only sales, dismissals,
+      // releases, travel and the like (destructive or irreversible) keep the parchment.
+      if (spec && !spec.reason && NO_CONFIRM.has(spec.title)) { ui.confirm = null; run(() => execute(page, spec), spec.title.replace(/^Confirm /, '') + ' complete.'); return; }
       if (spec) { ui.confirm = {page, spec}; render(); }
     };
     on('[data-tw-buy]', el => open('buy', el.dataset.twBuy));

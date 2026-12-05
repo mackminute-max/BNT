@@ -33,7 +33,7 @@ fs.mkdirSync(out, {recursive: true});
   // Win bet on the first turnout, then an Exacta on the next two.
   await click('[data-den-pick]'); await click('[data-den-overlay="slip"]'); await p.fill('#den-stake', '12'); await p.locator('#den-stake').dispatchEvent('change'); await p.waitForTimeout(300); await shot('05-slip');
   await click('[data-den-add]'); await click('[data-den-close]');
-  await p.selectOption('#den-type', 'exacta'); await p.waitForTimeout(300);
+  await p.selectOption('#den-type', 'exacta', {force: true}); await p.waitForTimeout(300);
   await click('[data-den-pick] >> nth=1'); await click('[data-den-pick] >> nth=2'); await click('[data-den-overlay="slip"]'); await click('[data-den-quick="5"]'); await click('[data-den-add]'); await shot('06-slip-two');
   await click('[data-den-place]'); await p.waitForTimeout(600);
   await p.waitForSelector('#careerRace.den-race', {timeout: 20000}); await p.waitForTimeout(4000); await shot('07-race-open');

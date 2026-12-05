@@ -60,14 +60,21 @@ function worldMap(s) {
 
 export function infoBar(s, presentation) {
   if (!s?.m6) return '';
-  const p = presentation ?? {}, region = s.m6.world?.currentNation ?? s.m6.owner.startingNation;
+  const p = presentation ?? {}, region = s.m6.world?.currentNation ?? s.m6.owner.startingNation; void region;
   const rep = s.m6.renown ? wallet(s.m6.renown.ledger) : 0, earned = s.m6.renown ? overall(s.m6.renown.ledger) : 0;
   return `<div class="bt-info" role="group" aria-label="Stable information">
    <span class="bt-info-emblem">${p.emblem ? emblemSvg(p.emblem, p.primary, p.secondary) : ''}</span>
-   <span class="bt-info-text"><strong>${esc(s.career.name)}</strong>
-   <span><b>${s.career.treasury}</b> Gold · <b>${earned}</b> Renown · <b>${rep}</b> Reputation · Cycle <b>${currentCycle(s)}</b> · ${esc(NATION_NAME[region] ?? region)}</span></span></div>`;
+   <span class="bt-info-text"><strong>${esc(s.career.name)} <i>· Cycle <b>${currentCycle(s)}</b></i></strong>
+   <span><b>${s.career.treasury}</b> Gold · <b>${earned}</b> Renown · <b>${rep}</b> Reputation</span></span></div>`;
 }
-const arrow = (dir, to) => `<button type="button" class="bt-travel bt-travel-${dir}" data-go="${to}"><span class="bt-travel-ico" aria-hidden="true">${dir === 'left' ? '&#8592;' : dir === 'right' ? '&#8594;' : '&#8595;'}</span><span>${esc(LOCATIONS[to] ?? to)}</span></button>`;
+// Heavy-stroke arrow glyphs (Mack 2026-12-05, item 29): drawn as SVG so the line weight is controlled.
+const GLYPH = {
+  left: '<svg viewBox="0 0 24 24" width="1em" height="1em"><path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  right: '<svg viewBox="0 0 24 24" width="1em" height="1em"><path d="M4 12h15M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  down: '<svg viewBox="0 0 24 24" width="1em" height="1em"><path d="M12 4v15M5 13l7 7 7-7" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  back: '<svg viewBox="0 0 24 24" width="1em" height="1em"><path d="M9 6L3 12l6 6M3 12h11a6 6 0 0 1 0 12h-3" transform="translate(0 -3)" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+const arrow = (dir, to) => `<button type="button" class="bt-travel bt-travel-${dir}" data-go="${to}"><span class="bt-travel-ico" aria-hidden="true">${GLYPH[dir] ?? GLYPH.down}</span><span>${esc(LOCATIONS[to] ?? to)}</span></button>`;
 const building = ([key, label, page, ov, x, y, w, h]) => ov
   ? `<button type="button" class="bt-bld bt-bld-${key}" data-go="${page}" style="left:${x}%;top:${y}%;width:${w}%" aria-label="${esc(label)}"><img src="${art(ov)}" alt="" draggable="false"><span class="bt-bld-name">${esc(label)}</span></button>`
   : `<button type="button" class="bt-bld bt-bld-area bt-bld-${key}" data-go="${page}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%" aria-label="${esc(label)}"><span class="bt-bld-name">${esc(label)}</span></button>`;
@@ -81,15 +88,15 @@ export function landingHtml(loc, s, presentation) {
   if (loc === 'vaern') scene = worldMap(s);
   const bottom = loc === 'vaern'
     ? `<div class="bt-world-dest">${WORLD.map(([label, page, ico]) => `<button type="button" class="bt-dest" data-go="${page}"><span aria-hidden="true">${ico}</span> ${esc(label)}</button>`).join('')}</div>`
-    : loc === 'stable' ? `<div class="bt-down"><button type="button" class="bt-travel bt-travel-down" data-go="training"><span class="bt-travel-ico" aria-hidden="true">&#8595;</span><span>Training Grounds</span></button></div>`
-    : loc === 'training' ? `<div class="bt-down"><button type="button" class="bt-travel bt-travel-down" data-go="stable"><span class="bt-travel-ico" aria-hidden="true">&#8595;</span><span>Stable</span></button></div>` : '';
+    : loc === 'stable' ? `<div class="bt-down"><button type="button" class="bt-travel bt-travel-down" data-go="training"><span class="bt-travel-ico" aria-hidden="true">${GLYPH.down}</span><span>Training Grounds</span></button></div>`
+    : loc === 'training' ? `<div class="bt-down"><button type="button" class="bt-travel bt-travel-down" data-go="stable"><span class="bt-travel-ico" aria-hidden="true">${GLYPH.down}</span><span>Stable</span></button></div>` : '';
   return `<section class="bt-landing bt-landing-${loc}" aria-label="${esc(LOCATIONS[loc])}"><h2 class="bt-sr">${esc(LOCATIONS[loc])}</h2>
    <div class="bt-stage" style="background-image:url(${art(loc === 'vaern' ? 'world-bg' : loc + '-bg')})">${scene}</div>
    ${left ? arrow('left', left) : ''}${right ? arrow('right', right) : ''}${bottom}</section>`;
 }
 export function returnButton(page) {
   const to = PARENT[page] ?? 'stable';
-  return `<button type="button" class="bt-return" data-go="${to}" aria-label="Return to ${esc(LOCATIONS[to])}"><span aria-hidden="true">&#8630;</span></button>`;
+  return `<button type="button" class="bt-return" data-go="${to}" aria-label="Return to ${esc(LOCATIONS[to])}"><span aria-hidden="true">${GLYPH.back}</span></button>`;
 }
 export function shellBar(page) {
   const title = PAGE_TITLES[page];

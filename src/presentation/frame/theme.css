@@ -78,7 +78,7 @@ body:has(#m1-title:not([hidden])) #m1-wheel,body:has(#bt-splash:not([hidden])) #
 .m1-slot h4{font:24px var(--bt-heading);color:var(--bt-gold);margin:4px 0}
 #m1-options-status,#m1-title-notice{color:var(--bt-hover)}
 #m1-toast{background:var(--bt-oxblood);border:2px solid var(--bt-gold);color:var(--bt-white);font:15px var(--bt-body);left:auto;right:16px;top:auto;bottom:16px}
-#m1-wheel{left:auto;right:12px;top:8px;width:40px;height:40px;background:var(--bt-oxblood);border:2px solid var(--bt-gold);color:var(--bt-gold);z-index:600}
+#m1-wheel{left:12px;right:auto;top:10px;width:40px;height:40px;background:var(--bt-oxblood);border:2px solid var(--bt-gold);color:var(--bt-gold);z-index:600}
 #bt-closed{position:fixed;inset:0;z-index:50;display:grid;place-items:center;text-align:center;background:var(--bt-ink);font:18px var(--bt-body)}
 #bt-closed .bt-logo{font-size:80px;margin-bottom:24px}
 
@@ -307,6 +307,8 @@ img.m3ui-portrait-img{width:96px;height:96px;object-fit:cover;border:2px solid v
 #hs-content.bt-raceday .hs-panel :is(h1,h2,h3,h4) a,#hs-content.bt-raceday .hs-panel h4{color:#7d0f1a}
 #hs-content.bt-raceday .hs-panel button{font:24px/1 Bangers,Impact,sans-serif;letter-spacing:.08em;color:#f4d39b;background:linear-gradient(180deg,#9a1a28,#5a0f19);border:3px solid #ffbc19;border-radius:6px;padding:8px 18px;box-shadow:0 3px 0 #2a0608;text-shadow:1px 1px 0 #000}
 #hs-content.bt-raceday .hs-panel button:hover:enabled{filter:brightness(1.15)}
+#hs-content.bt-raceday .hs-panel :is(.m3ui-event,article,.m4-reward,[data-reward-scope]>*) button,#hs-content.bt-raceday .hs-panel :is(.m3ui-event,article,.m4-reward,[data-reward-scope]>*) button *{color:#fff3cc!important;text-shadow:1px 1px 0 #000}
+#hs-content.bt-raceday .hs-panel :is(.m3ui-event,article,.m4-reward,[data-reward-scope]>*) button:disabled,#hs-content.bt-raceday .hs-panel :is(.m3ui-event,article,.m4-reward,[data-reward-scope]>*) button:disabled *{color:#e6d6b8!important}
 #hs-content.bt-raceday .hs-panel button:disabled{background:#6d5a48;color:#b8a78f;border-color:#8a7a68;box-shadow:none;cursor:not-allowed;text-shadow:none}
 #hs-content.bt-raceday #hs-career-continue,#hs-content.bt-raceday #hs-go-race,#hs-content.bt-raceday .hs-panel button.bt-primary{background:linear-gradient(180deg,#4f8a5d,#2d5a3a);color:#f6e8c4;border-color:#ffbc19;font-size:30px}
 #hs-content.bt-raceday .hs-panel button[id$="withdraw"]{background:linear-gradient(180deg,#a61924,#6e0e17)}
