@@ -19,7 +19,7 @@ fs.mkdirSync(out, {recursive: true});
     navigator.getGamepads = () => window.__fakePads;
     window.__padSet = (i, on) => { pad.buttons[i] = {pressed: on, touched: on, value: on ? 1 : 0}; pad.timestamp++; };
   });
-  await p.goto('file://' + file); await p.waitForTimeout(1500);
+  await p.addInitScript(() => localStorage.setItem('bnt.wbnt.off', '1')); await p.goto('file://' + file); await p.waitForTimeout(1500);
   const click = async (sel, wait = 600) => { await p.locator(sel).first().click(); await p.waitForTimeout(wait); };
   const pressA = async () => { await p.evaluate(() => window.__padSet(0, true)); await p.waitForTimeout(120); await p.evaluate(() => window.__padSet(0, false)); await p.waitForTimeout(300); };
   const shot = name => p.screenshot({path: `${out}/${name}.png`});

@@ -31,8 +31,8 @@ const STABLE = [
   ['barn', 'Barn', 'roster', 'ov-barn', 2, 13, 38],
   ['hq', 'Headquarters', 'overview', 'ov-hq', 37.5, 5, 37],
   ['workshop', 'Workshop', 'workshop', 'ov-workshop', 61, 19, 38],
-  ['rock', 'Rock of Legend', 'records', 'ov-rock', 45.5, 42, 12],
-  ['bunk', 'Bunk House', 'facilities', 'ov-bunk', 2, 57, 39],
+  ['rock', 'Rock of Legend', 'records', 'ov-rock', 44, 49, 12],
+  ['bunk', 'Bunk House', 'facilities', 'ov-bunk', 5, 50, 36],
 ];
 const TOWN = [
   ['racing', 'Racing Grounds', 'championships', null, 36, 9, 50, 28],

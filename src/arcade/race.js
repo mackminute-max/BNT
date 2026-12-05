@@ -3302,6 +3302,8 @@ function openIntro() {
   $('intro').classList.remove('hidden');
 }
 function startRace() {
+  // A gamepad press is not a browser gesture, so the audio context can stay locked until the first click or key press anywhere on the page (the desktop app lifts this rule).
+  Sound.init(); setTimeout(() => { if (Sound.ctx?.state === 'suspended') toast('Sound is locked by the browser: click or press any key once to switch it on'); }, 700);
   $('intro').classList.add('hidden'); $('results').classList.add('hidden'); $('pause').classList.add('hidden'); $('hud').classList.remove('hidden');
   setupRace();
   state = 'countdown'; countdown = 3.999; lastBeep = 4;

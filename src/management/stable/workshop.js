@@ -92,7 +92,7 @@ function chariotProfile(c, x) {
   const damaged = (a.integrity ?? 100) < 100, worn = (a.wear ?? 0) > 0;
   const state = a.status !== 'Functional' ? `${a.status}.` : damaged || worn ? [damaged && `Integrity ${Math.round(a.integrity)} of 100`, worn && `wear ${Math.round(a.wear)}`].filter(Boolean).join(', ') + ': repairs required.' : 'No repairs required.';
   return `<h2 class="hq-title">${esc(x.name)}</h2><div class="tw-prof">${picture(s, x.id, 'chariot', 'tw-art', x.name)}<div>
-    <p><b>${esc(x.sub)}</b></p>${kv('Weight', String(a.weight ?? '—'))}${kv('Load capacity', String(a.capacity ?? '—'))}${kv('Crew', 'Driver and two Beasts')}
+    <p><b>${esc(x.sub)}</b></p>${s.m6?.identities?.[x.id]?.manufacturer ? kv('Manufacturer', esc(s.m6.identities[x.id].manufacturer)) : ''}${kv('Weight', String(a.weight ?? '—'))}${kv('Load capacity', String(a.capacity ?? '—'))}${kv('Crew', 'Driver and two Beasts')}
     ${kv('Turnout', x.assigned ? esc(turnout(c).name) : 'Unassigned')}</div></div>
     <div class="hq-scroll"><h3>Chariot Attributes</h3><div class="tw-stats">${stats(x.attrs)}</div>
     <h3>Equipment and Assignment</h3>${kv('Fittings', esc(fits.join(', ') || 'None'))}<p class="hq-muted">Fittings and the carried weapon are set in Barn Assembly.</p>

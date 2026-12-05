@@ -11,6 +11,8 @@ import {logo,menuScene,splashScene} from '../../presentation/frame/art.js';
 const text=(tag,value)=>{const e=document.createElement(tag);e.textContent=value;return e;};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 export async function startShell(mount){
+ // GF-007.01/.02: one of the approved Simple SMC title and Main Menu backgrounds, picked on entry and kept until reload.
+ {const a=globalThis.__BNT_SHELL_ART__??{},pick=p=>{const k=Object.keys(a).filter(k=>k.startsWith(p));return k.length?a[k[Math.floor(Math.random()*k.length)]]:null;},t=pick('title-'),m=pick('menu-'),r=document.documentElement.style;if(t)r.setProperty('--bt-art-splash','url('+t+')');if(m)r.setProperty('--bt-art-menu','url('+m+')');}
  const root=document.createElement('section');root.id='m1-title';root.innerHTML='<div class="bt-menu-curtain"><div class="bt-menu-logo">'+logo()+'</div><p class="m1-eyebrow">Blood and Thunder</p><h1>Blood and Thunder</h1><p id="m1-loading" role="status">Opening your saved careers…</p><div id="m1-title-actions" class="m1-actions" hidden><button id="m1-continue">Continue</button><button id="m1-new">New Career</button><button id="m1-load">Load Career</button><button id="bt-menu-options">Options</button><button id="bt-menu-credits">Credits</button><button id="bt-menu-close">Close Game</button></div><p id="m1-title-notice" role="status"></p></div><div class="bt-menu-scene">'+menuScene()+'</div>';document.body.append(root);
  // 01.01 Title splash: shown once per browser session, before the Main Menu.
  let splashSeen=false;try{splashSeen=sessionStorage.getItem('bnt.splash')==='seen'||!!sessionStorage.getItem('bnt.m1.route');}catch{}

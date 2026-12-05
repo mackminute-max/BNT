@@ -26,6 +26,6 @@ test('owned drivers, beasts and chariots can be renamed; market stock cannot',()
  assert.throws(()=>cmd(s,'m6.rename',{assetId:Object.keys(s.management.registries.beasts)[0],name:'x'.repeat(41)}),/at most/);
  validateM6(s);
 });
-test('new careers name chariots "Model by Manufacturer"',()=>{
- const s=initial();for(const c of Object.values(s.management.registries.chariots))assert.match(c.name,/^[^ ].* by .+$/);assert.equal(s.m6.naming,3);
+test('new careers title chariots by model only and keep the manufacturer as a detail',()=>{
+ const s=initial();for(const c of Object.values(s.management.registries.chariots)){assert.doesNotMatch(c.name,/ by /);assert.ok(s.m6.identities[c.id].manufacturer);}assert.equal(s.m6.naming,3);
 });

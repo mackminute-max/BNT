@@ -23,7 +23,7 @@ const B = {A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9,
     window.__padSet = (i, on) => { pad.buttons[i] = {pressed: on, touched: on, value: on ? 1 : 0}; pad.timestamp++; };
     addEventListener('DOMContentLoaded', () => { const e = new Event('gamepadconnected'); e.gamepad = pad; dispatchEvent(e); });
   });
-  await p.goto('file://' + file); await p.waitForTimeout(1500);
+  await p.addInitScript(() => localStorage.setItem('bnt.wbnt.off', '1')); await p.goto('file://' + file); await p.waitForTimeout(1500);
   const press = async (btn, wait = 260) => { await p.evaluate(i => window.__padSet(i, true), btn); await p.waitForTimeout(70); await p.evaluate(i => window.__padSet(i, false), btn); await p.waitForTimeout(wait); };
   const shot = name => p.screenshot({path: `${out}/${name}.png`});
   const focused = () => p.evaluate(() => { const f = globalThis.__BNT_PAD__?.focus; if (!f) return null; return {tag: f.tagName, id: f.id, text: (f.getAttribute('aria-label') || f.textContent || '').trim().slice(0, 50), cls: String(f.className?.baseVal ?? f.className ?? ''), data: [...f.attributes].filter(a => a.name.startsWith('data-')).map(a => a.name + '=' + a.value).join(' '), inFrame: f.ownerDocument !== document}; });

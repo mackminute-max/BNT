@@ -44,7 +44,7 @@ export function generateIdentity(context,{category,tier='Standard',nationId=null
   else if(['driver','specialist'].includes(category))name=pick(names,culture.given)+' '+pick(names,culture.family);
   else if(category==='beast')name=pick(names,culture.beastNames);
   else if(category==='organization')name=pick(names,culture.organizationRoots)+' '+pick(names,culture.organizationEndings);
-  else if(category==='chariot'&&NAMING.chariot>=3){const naming=lookup('chariot.'+nation.canonicalNationId.toLowerCase());name=pick(names,CHARIOT_MODELS[nation.canonicalNationId]??naming.modelNames)+' by '+pick(names,naming.manufacturers);}
+  else if(category==='chariot'&&NAMING.chariot>=3){const naming=lookup('chariot.'+nation.canonicalNationId.toLowerCase());name=pick(names,CHARIOT_MODELS[nation.canonicalNationId]??naming.modelNames);out.manufacturer=pick(names,naming.manufacturers);}
   else{const naming=lookup(category==='chariot'?'chariot.'+nation.canonicalNationId.toLowerCase():nation.equipmentPreferences[0]);name=pick(names,naming.manufacturers)+' '+pick(names,naming.modelNames);}
   if(namingVersion===2&&!authoredName&&['beast','organization','equipment'].includes(category)||namingVersion===2&&!authoredName&&category==='chariot'&&NAMING.chariot<3)name+=' of '+pick(names,culture.family);
   if(name.length<=100&&!occupied.has(name.toLowerCase())&&(authoredName||!reserved.has(name.toLowerCase()))){out.name=name;return out;}

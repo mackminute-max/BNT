@@ -34,9 +34,11 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .bt-bld:hover img,#homeStable .bt-bld:focus-visible img{filter:drop-shadow(0 0 .4cqw #ffbc19) drop-shadow(0 0 .4cqw #ffbc19) brightness(1.06);transform:translateY(-.2cqw)}
 #homeStable .bt-bld-area{border-radius:1.2cqw}
 #homeStable .bt-bld-area:hover,#homeStable .bt-bld-area:focus-visible{box-shadow:inset 0 0 0 .3cqw #ffbc19,0 0 2cqw #ffbc1977}
-#homeStable .bt-bld-name{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);padding:.35cqw 1.1cqw;font:1.9cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#ffbc19;background:#2a120ce6;border:.18cqw solid #ffbc19;border-radius:.5cqw;white-space:nowrap;opacity:0;transition:opacity .15s;pointer-events:none;line-height:1.1}
+#homeStable .bt-bld-name{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);padding:.35cqw 1.1cqw;font:1.9cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#ffbc19;background:#2a120ce6;border:.18cqw solid #ffbc19;border-radius:.5cqw;white-space:nowrap;opacity:0;transition:opacity .15s;pointer-events:none;line-height:1.1}
 #homeStable .bt-bld:hover .bt-bld-name,#homeStable .bt-bld:focus-visible .bt-bld-name{opacity:1}
 #homeStable .bt-bld:focus-visible{outline:none}
+#homeStable button.bt-bld:hover:enabled,#homeStable button.bt-bld:focus-visible{background:none;border:0;box-shadow:none}
+#homeStable button.bt-bld-area:hover:enabled,#homeStable button.bt-bld-area:focus-visible{box-shadow:inset 0 0 0 .3cqw #ffbc19,0 0 2cqw #ffbc1977}
 #homeStable .bt-sign{position:absolute;line-height:0;pointer-events:none}
 #homeStable .bt-sign img{width:100%;height:auto}
 #homeStable .bt-sign-name{position:absolute;left:16%;right:14%;top:40%;height:26%;display:grid;place-items:center;text-align:center;font:2.4cqw/1.05 Bangers,Impact,sans-serif;color:#3a1f0e;text-shadow:0 1px 0 #d9a25b;letter-spacing:.1cqw;overflow:hidden}
@@ -62,7 +64,7 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .hq-scroll{overflow-y:auto;padding-right:.5cqw;scrollbar-width:thin;scrollbar-color:#a61924 transparent}
 #homeStable .hq-page-inner>.bt-stamp,#homeStable .hq-slot>.bt-stamp{align-self:flex-start}
 #homeStable .hq-center .hq-title{text-align:center}
-#homeStable .hq-title{margin:0 0 .4cqw;text-align:center;font:2.3cqw/1.05 Bangers,Impact,sans-serif;letter-spacing:.12cqw;color:#7d0f1a;flex:none}
+#homeStable .hq-title{margin:1.1cqw 0 .4cqw;text-align:center;text-wrap:balance;font:2.3cqw/1.05 Bangers,Impact,sans-serif;letter-spacing:.12cqw;color:#7d0f1a;flex:none}
 #homeStable .hq-page h3{margin:.7cqw 0 .2cqw;font:1.45cqw/1.1 Bangers,Impact,sans-serif;letter-spacing:.08cqw;color:#7d0f1a}
 #homeStable .hq-page p{margin:.2cqw 0}
 #homeStable .hq-kv{display:flex;justify-content:space-between;gap:1cqw;padding:.12cqw 0;border-bottom:.06cqw dotted #8a6a4a66}
