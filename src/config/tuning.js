@@ -105,7 +105,7 @@ export function cleanTune(values, ctx = {}) {
 export function tuneIsCustom(values, ctx = {}) {
   return Object.entries(values || {}).some(([id, v]) => { const e = REG.get(id); return e && TUNE_PAGE[e.page].race && Math.abs(clampEntry(e, Number(v)) - defaultOf(e, ctx)) > 1e-9; });
 }
-// The export document: the changed values, plus labels and defaults so a person can read it.
+// The export file: the changed values, plus labels and defaults so a person can read it.
 export function tuneDocument(values, {version = 'dev', difficulty = 'easy', ctx = {}} = {}) {
   const v = cleanTune(values, ctx);
   return {
