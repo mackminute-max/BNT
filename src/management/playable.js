@@ -62,7 +62,7 @@ export function mountPlayableStable(port){
   if(busy)return;const s=port.store.state;
   document.getElementById('legacyWorkbench').style.display='none';$('content').hidden=true;$('practice').hidden=false;practiceOpen=true;markNav();
   const frame=$('practice-frame');
-  frame.innerHTML=`<h2>Practice Track</h2><p>A free practice run with your turnout. Nothing is at stake: damage, spent Endurance, Nerve and Wear, Gold and Reputation are never kept.</p><div class="hs-actions"><button data-practice="honors">Honors Practice</button><button data-practice="combat">Combat Practice</button></div><p><strong>Honors Practice</strong> uses clean racing rules: test your turnout’s speed and handling.</p><p><strong>Combat Practice</strong> turns on rams, weapons and abilities${arcadePracticeAvailable()?', with two sparring turnouts to hit':''}.</p><p id="hs-practice-note" role="status"></p>`;
+  frame.innerHTML=`<h2>Practice Track</h2><p>A free practice outing with your turnout. Nothing is at stake: damage, spent Endurance, Nerve and Wear, Gold and Reputation are never kept.</p><div class="hs-actions"><button data-practice="honors">Honors Practice</button><button data-practice="combat">Combat Practice</button></div><p><strong>Honors Practice</strong> uses clean racing rules: test your turnout’s speed and handling.</p><p><strong>Combat Practice</strong> turns on rams, weapons and abilities${arcadePracticeAvailable()?', with two sparring turnouts to hit':''}.</p><p id="hs-practice-note" role="status"></p>`;
   for(const b of frame.querySelectorAll('[data-practice]'))b.onclick=()=>startPractice(b.dataset.practice);
  }
  function startPractice(mode){

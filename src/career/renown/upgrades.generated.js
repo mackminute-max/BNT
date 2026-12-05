@@ -610,7 +610,7 @@ export const UPGRADE_CATALOG = Object.freeze([
 "faction": "house-N3",
 "name": "Turf School",
 "type": "Progressive I",
-"effect": "10% discount on driver training in Awareness and Nerve",
+"effect": "10% discount on driver training in Awareness and Grit",
 "renown": 25,
 "rep": 15,
 "after": []
@@ -1401,7 +1401,7 @@ export const UPGRADE_CATALOG = Object.freeze([
 "faction": "house-N8",
 "name": "Ancient Schools",
 "type": "Progressive I",
-"effect": "10% discount on beast Endurance training",
+"effect": "10% discount on beast Stamina training",
 "renown": 25,
 "rep": 15,
 "after": []
@@ -1411,7 +1411,7 @@ export const UPGRADE_CATALOG = Object.freeze([
 "faction": "house-N8",
 "name": "Masters of the Sands",
 "type": "Progressive II",
-"effect": "20% discount on beast Endurance training, replaces I",
+"effect": "20% discount on beast Stamina training, replaces I",
 "renown": 75,
 "rep": 30,
 "after": [

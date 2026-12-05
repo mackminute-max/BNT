@@ -172,31 +172,31 @@ export const COPY_DATA = {
   },
   "rewards": {
     "run-driver-notes": {
-      "text": "Driver Notes is a recorded Run reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
+      "text": "Driver Notes is a recorded Series reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
       "label": "Driver Notes"
     },
     "run-beast-notes": {
-      "text": "Beast Conditioning Notes is a recorded Run reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
+      "text": "Beast Conditioning Notes is a recorded Series reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
       "label": "Beast Conditioning Notes"
     },
     "run-chariot-notes": {
-      "text": "Chariot Workshop Notes is a recorded Run reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
+      "text": "Chariot Workshop Notes is a recorded Series reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
       "label": "Chariot Workshop Notes"
     },
     "run-equipment-notes": {
-      "text": "Equipment Notes is a recorded Run reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
+      "text": "Equipment Notes is a recorded Series reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
       "label": "Equipment Notes"
     },
     "run-racing-notes": {
-      "text": "Racing Insights is a recorded Run reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
+      "text": "Racing Insights is a recorded Series reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
       "label": "Racing Insights"
     },
     "run-support-notes": {
-      "text": "Support Plan is a recorded Run reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
+      "text": "Support Plan is a recorded Series reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
       "label": "Support Plan"
     },
     "run-opportunity-notes": {
-      "text": "Trading Opportunity Notes is a recorded Run reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
+      "text": "Trading Opportunity Notes is a recorded Series reward selection. This version grants no gameplay bonus, Gold, recovery, unlock or Legacy Points from the selection.",
       "label": "Trading Opportunity Notes"
     },
     "legacy-stable-notes": {

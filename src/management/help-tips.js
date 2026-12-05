@@ -49,7 +49,7 @@ export function statHelp(k, kind) {
 // How the systems work and connect.
 export const SYSTEM_HELP = Object.freeze({
   turnout: 'Your Turnout is what races: one driver, two beasts and a chariot. Set it up in Barn and Bunk House.',
-  series: 'A Series is a run of races. You pay an entry fee, race every event with the same Turnout, and earn Gold, Reputation and Legacy Points from your results.',
+  series: 'A Series is a string of races. You pay an entry fee, race every event with the same Turnout, and earn Gold, Reputation and Legacy Points from your results.',
   endowments: 'After each race of a Series you pick one Endowment: a boost, an Active Ability or a reward. Endowments last until the Series ends.',
   treatment: 'Treatment heals an injury or repairs the chariot during a Series. You take it instead of an Endowment and pay Gold for it.',
   strategies: 'In a race, a Strategy changes how your driver races. Each one has a gain and a cost, and No Strategy is free.',

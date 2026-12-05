@@ -39,7 +39,7 @@ export function tagHelp(tag, counts = null) {
   if (t === 'Supplies') return 'Supplies are practical help for your turnout: stat improvements, repairs, recovery and equipment. They last until the Series ends. Caps still apply.';
   if (t === 'Purse' || t === 'banked') return 'Gold Endowments go into the Series Purse at double value. You collect the Purse only if you finish the Series. Withdraw or get knocked out and it is lost.';
   if (t === 'Blood Pact') return 'A Blood Pact is a Boon one rarity stronger than usual, paid for in blood: your driver and both beasts lose condition the moment you take it. You cannot take one if your team is already badly hurt.';
-  if (t === 'Treatment') return 'Instead of an Endowment, pay Gold to heal an injury or repair your chariot. Use it to save a run when your turnout could not otherwise start the next race.';
+  if (t === 'Treatment') return 'Instead of an Endowment, pay Gold to heal an injury or repair your chariot. Use it to save a Series when your turnout could not otherwise start the next race.';
   if (t === 'Capstone') return `A capstone is an always-on bonus for holding ${CAPSTONE_AT} Boons of one style. Butcher (Bruiser), Quicksilver (Speedster), Ironclad (Stayer), Mastermind (Schemer).`;
   if (SUPPLY_HELP[t]) return SUPPLY_HELP[t];
   return null;

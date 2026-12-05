@@ -23,7 +23,7 @@ import {confirmAction} from '../startup/dialogs.js';
 export const HQ_TABS = Object.freeze([['overview', 'Overview'], ['daytoday', 'Day to Day'], ['goals', 'Goals'], ['mastery', 'Mastery'], ['renown', 'Renown'], ['treasury', 'Treasury'], ['facilities', 'Facilities']]);
 export const BOOKMARKS = Object.freeze({daytoday: ['Agenda', 'Maintenance', 'Events'], goals: ['Active Goals', 'Long Term', 'Short Term'], renown: ['Overview', 'Factions', 'Upgrades', 'Goals'], treasury: ['Overview', 'Expenses', 'Ledger']});
 const STAFF_FACILITIES = Object.freeze([
-  {id: 'hq', name: 'Headquarters', job: 'Run the Stable: goals, Mastery, Renown, accounts and improvements.', page: null},
+  {id: 'hq', name: 'Headquarters', job: 'Manage the Stable: goals, Mastery, Renown, accounts and improvements.', page: null},
   {id: 'barn', name: 'Barn', job: 'Beasts and Turnouts.', page: 'roster', build: 'barn'},
   {id: 'workshop', name: 'Workshop', job: 'Chariots, gear and weapons.', page: 'workshop', build: 'workshop'},
   {id: 'bunkhouse', name: 'Bunk House', job: 'Drivers and staff.', page: 'facilities', build: 'bunkhouse'},
