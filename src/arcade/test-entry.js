@@ -2,6 +2,8 @@
 // settings, race, then go back to the setup screen. The result is shown on the
 // results screen but never written anywhere.
 import {startArcade} from './race.js';
+import {DIFFICULTY,DIFFICULTY_IDS} from '../config/difficulty.js';
+import {readDifficulty} from '../presentation/difficulty-pref.js';
 import {ABILITIES,ABILITY_IDS,TIER_NAMES} from './abilities.js';
 import {LOOKS,LOOK_IDS,TIMES,TIME_IDS} from './look.js';
 import {ANCESTRIES,ANCESTRY_IDS,EMBLEM_IDS} from './people.js';
@@ -33,6 +35,7 @@ const OPTS=[
  {key:'venue',label:'Venue',values:Object.entries(VENUES).map(([k,v])=>[k,v.label])},
  {key:'setting',label:'Setting',values:[['wild','Wilderness'],['rural','Rural'],['urban','Urban'],['cwild','Caverns: wilderness (Ironhold)'],['crural','Caverns: rural (Ironhold)'],['curban','Caverns: urban (Ironhold)'],['pwild','Prestige: wilderness (Sundaran)'],['prural','Prestige: rural (Sundaran)'],['purban','Prestige: urban (Sundaran)']]},
  {key:'weather',label:'Weather',values:['Clear','Rain','Heavy Rain/Mud','Dust/Wind','Extreme Heat'].map(w=>[w,w])},
+ {key:'difficulty',label:'Difficulty',values:DIFFICULTY_IDS.map(k=>[k,DIFFICULTY[k].name])},
  {key:'laps',label:'Laps (loops)',values:[1,2,3,4,5].map(n=>[n,String(n)])},
  {key:'rivals',label:'Rivals',values:[1,2,3,4,5,6,7].map(n=>[n,String(n)])},
  {key:'skill',label:'Rival skill',values:SKILL.map(([n],i)=>[i,n])},
@@ -64,7 +67,7 @@ const OPTS=[
  {key:'rivalBoons',label:'Rival Boons and abilities',values:[[0,'None'],[1,'Some (1-2 Boons, 1 ability)'],[2,'Many (3-5 Boons, 2-3 abilities)']]},
 ];
 const STORE='bnt-arcade-test-setup2';
-let cfg={hand:'right',rivalHand:'mixed',practice:'honors',respawn:0,item:'',weapon:'mace',rivalWeapon:'mace',ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',ability2:'',ability3:'',abTier:1,abUses:1,nerve:50,level:0,boon1:'',boon2:'',boon3:'',boonLv:1,boonRarity:'Common',rivalBoons:1};
+let cfg={hand:'right',rivalHand:'mixed',practice:'honors',respawn:0,item:'',weapon:'mace',rivalWeapon:'mace',ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',ability2:'',ability3:'',abTier:1,abUses:1,nerve:50,level:0,boon1:'',boon2:'',boon3:'',boonLv:1,boonRarity:'Common',rivalBoons:1,difficulty:readDifficulty()};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(cfg));}catch{}};
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -111,7 +114,7 @@ function entrants(){
 
 // the setup page is grouped into tabs so every setting fits on one screen with no scrolling
 const TABS=[
- ['Race',['format','track','practice','respawn','laps','rivals','skill','rivalWeapon']],
+ ['Race',['format','track','practice','respawn','laps','rivals','skill','difficulty','rivalWeapon']],
  ['Place',['venue','setting','surface','weather','tod','look']],
  ['Turnout',['ancestry','sex','hand','rivalHand','species','coat','chariot','emblem','colour']],
  ['Ratings',['level','condition','nerve','weapon','item']],
@@ -160,7 +163,7 @@ function setup(){
   const arenaId=String(cfg.track).startsWith('arena-')?cfg.track.slice(6):null;
   const shape=arenaId?null:shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=arenaId?buildArena(arenaId,cfg.surface||(cfg.setting==='urban'?'stone':'dirt')):buildPath(shape);
   const joust=path.kind==='Joust',arena=path.kind==='Arena',practice=path.kind==='Practice';
-  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):practice?practiceField():entrants(),practice:practice?cfg.practice:undefined,laps:path.closed?cfg.laps:1,format:joust||arena?'Combat':cfg.format,respawn:arena&&!!+cfg.respawn,weather:cfg.weather,title:arena?'Arena Death Match':joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:path.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:path.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
+  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):practice?practiceField():entrants(),practice:practice?cfg.practice:undefined,laps:path.closed?cfg.laps:1,format:joust||arena?'Combat':cfg.format,difficulty:cfg.difficulty,respawn:arena&&!!+cfg.respawn,weather:cfg.weather,title:arena?'Arena Death Match':joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:path.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:path.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
    onFinish:async o=>{globalThis.__bntArcadeOutcome=o;return o;},onContinue:()=>location.reload(),onConfigure:()=>location.reload()});};
  const stops=()=>goIdx()+1;
  const key=e=>{const k=e.key;
