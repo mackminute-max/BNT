@@ -9,7 +9,7 @@ fs.mkdirSync(out, {recursive: true});
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({viewport: {width: 1600, height: 900}}), errors = [];
   p.on('pageerror', e => errors.push(e.message));
-  await p.goto('file://' + file); await p.waitForTimeout(1500);
+  await p.addInitScript(() => localStorage.setItem('bnt.wbnt.off', '1')); await p.goto('file://' + file); await p.waitForTimeout(1500);
   const click = async (sel, wait = 350) => { await p.locator(sel).first().click(); await p.waitForTimeout(wait); };
   const shot = async name => p.screenshot({path: `${out}/${name}.png`});
   if (await p.locator('#bt-start').isVisible()) await click('#bt-start');

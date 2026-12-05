@@ -1,0 +1,29 @@
+// Reusable browser check for the Race Day screens (Racing Grounds Race Day, Endowment choice, Series reward) in the
+// new sporting-programme style (pending item 17). Usage: node scripts/browser/raceday-check.cjs [html] [out-dir]
+// Creates a career, enters the first Series, opens Race Day and screenshots it. The full Series run is career-run-check.cjs.
+const {chromium} = require('playwright');
+const path = require('path'), fs = require('fs');
+const file = path.resolve(process.argv[2] ?? 'dist/blood-and-thunder-arcade.html'), out = process.argv[3] ?? '/tmp/raceday-check';
+fs.mkdirSync(out, {recursive: true});
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({viewport: {width: 1600, height: 900}}), errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  await p.addInitScript(() => { localStorage.setItem('bnt.wbnt.off', '1'); });
+  await p.goto('file://' + file); await p.waitForTimeout(1500);
+  const click = async (sel, w = 600) => { await p.locator(sel).first().click(); await p.waitForTimeout(w); };
+  if (await p.locator('#bt-start').isVisible()) await click('#bt-start');
+  await click('#m1-new', 1000); if (await p.locator('#wbnt .wbnt-close').count()) await click('#wbnt .wbnt-close');
+  for (let i = 0; i < 4; i++) { if (await p.locator('#m2-ownerName').isVisible()) await p.fill('#m2-ownerName', 'Test Owner'); if (await p.locator('#m2-careerName').isVisible()) await p.fill('#m2-careerName', 'Ironwheel Stables'); await click('#m2-next', 300); }
+  await click('#m2-confirm');
+  await p.waitForSelector('#homeStable .bt-landing-stable', {timeout: 60000}); await p.waitForTimeout(800);
+  for (let i = 0; i < 3 && await p.locator('#wbnt .wbnt-close').count(); i++) await click('#wbnt .wbnt-close', 300);
+  await click('.bt-travel-right', 800); if (await p.locator('#wbnt .wbnt-close').count()) await click('#wbnt .wbnt-close');
+  await click('.bt-bld-racing', 900); if (await p.locator('#wbnt .wbnt-close').count()) await click('#wbnt .wbnt-close');
+  await click('[data-tw-tab="competitions"]'); await click('[data-tw-buy]'); await click('[data-tw-confirm]', 3000);
+  await click('[data-tw-raceday]', 1500);
+  await p.screenshot({path: out + '/01-raceday.png'});
+  await p.evaluate(() => document.getElementById('hs-content').scrollTo(0, 900)); await p.waitForTimeout(300);
+  await p.screenshot({path: out + '/02-raceday-lower.png'});
+  console.log('errors', JSON.stringify(errors));
+  await b.close();
+})();

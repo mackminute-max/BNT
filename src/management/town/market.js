@@ -96,6 +96,7 @@ function profile(c, tab, mode, x) {
   const head = `<h2 class="hq-title">${esc(x.name)}</h2><div class="tw-prof">${bigArt(c, x)}<div>
     <p><b>${esc(x.species ?? x.category)}</b>${x.tier ? ` · ${esc(x.tier)}` : ''}${x.regional ? ' · <span class="hq-cond">Regional stock</span>' : ''}</p>
     ${id.nationalOrigin ? `<p class="hq-muted">From ${esc(id.nationalOrigin)}${id.stockStyle ? ` · ${esc(id.stockStyle)}` : ''}</p>` : ''}
+    ${id.manufacturer ? kv('Manufacturer', esc(id.manufacturer)) : ''}
     ${x.condition != null ? kv('Condition', `${Math.round(x.condition)} / 100`) : ''}${x.integrity != null ? kv('Integrity', `${Math.round(x.integrity)} / 100`) : ''}${x.injury && x.injury !== 'Healthy' ? kv('Injury', `<span class="hq-neg">${esc(x.injury)}</span>`) : x.injury ? kv('Fitness', 'Healthy') : ''}
     ${x.status ? kv('Status', esc(x.status)) : ''}${x.stock != null ? kv('In store', String(x.stock)) : ''}</div></div>`;
   const effects = x.gearId ? `<h3>${GEAR[x.gearId].kind === 'weapon' ? 'Combat characteristics' : 'Effect'}</h3><p>${esc(x.text)}</p>${GEAR[x.gearId].kind === 'weapon' ? '<p class="hq-muted">Used by your driver in live races. One weapon is carried at a time.</p>' : '<p class="hq-muted">One supply is carried into each Series race and is used up by that race.</p>'}`
