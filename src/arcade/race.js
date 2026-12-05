@@ -19,6 +19,8 @@ import {makeBeastAnim,beastEvent,poseBeast} from './beast-anim.js';
 import {makeBeast as buildBeast} from './beasts.js';
 import {makeChariot} from './chariots.js';
 import {makeChariotHD,hasChariotHD} from './chariots-hd.js';
+import {makeSceneKit} from './scenery-hd.js';
+import {addStandDetail,addGantryDetail} from './stands-hd.js';
 import {setSceneryLM} from './venues-hd.js';
 import {settingFor,buildArch,buildProp,PROPS,FOOT} from './venues.js';
 import {setNatureLM,makeTreeHD} from './nature-hd.js';
@@ -40,11 +42,15 @@ const PICS = [
   { name: 'Retro 360', h: 360 },
   { name: 'Retro 240', h: 240 },
 ];
-const settings = { pic: 0, look: 'saturday' };
+const settings = { pic: 0, look: 'saturday', detail: 'high' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('bnt-arcade-view3') || '{}')); } catch (e) {}
 if (!PICS[settings.pic]) settings.pic = 0;
 if (opts.look && LOOKS[opts.look]) settings.look = opts.look;
 if (!LOOKS[settings.look]) settings.look = 'saturday';
+// Detail setting (Mack 2026-12-05, detail leftovers): Medium thins the crowd and verge clutter and halves the shadow map,
+// for slower machines. Chosen from the pause menu; it applies from the next race.
+if (opts.detail === 'high' || opts.detail === 'medium') settings.detail = opts.detail;
+const MEDIUM = settings.detail === 'medium';
 const saveSettings = () => { try { localStorage.setItem('bnt-arcade-view3', JSON.stringify(settings)); } catch (e) {} };
 // every lit material is a toon material sharing one band texture, so the look can change live
 const RAMP = makeRamp();
@@ -222,7 +228,7 @@ function box(w, h, d, mat) { return new T.Mesh(new T.BoxGeometry(w, h, d), mat);
 const hemi = new T.HemisphereLight('#cfe0ff', '#6b5032', 1.6); scene.add(hemi);
 const sun = new T.DirectionalLight(WX.heat ? '#fff6dc' : '#fff1d6', 2.6 * (WX.sun || 1));
 sun.position.set(-300, 500, 200);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+sun.castShadow = true; sun.shadow.mapSize.set(MEDIUM ? 1024 : 2048, MEDIUM ? 1024 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 600 });
 scene.add(sun, sun.target);
 // rim light from behind the scene, used by the darker look
@@ -409,6 +415,12 @@ function buildWorld() {
     const id = tp(a).terrain || 'dirt'; let b = a; while (b < LEN && (tp(b).terrain || 'dirt') === id) b += 2;
     b = Math.min(LEN, b);
     ribbon({ s0: a, s1: b, dA: -HALF, dB: HALF, yA: 0.02, uv: 12, mat: roadMat(id), color: (i, sa) => roadColor(terrainAt(sa).road[Math.floor(i / 5) % 2]) });
+    // a level crossing: the second road over it is laid again a hair higher, with a depth bias, so the two
+    // layers of the same painted surface never fight (Crosstown Dirt flicker, Mack 2026-12-03)
+    if (!JOUST && !ARENA && PATH.closed) {
+      const top = roadMat(id).clone(); top.polygonOffset = true; top.polygonOffsetFactor = -3; top.polygonOffsetUnits = -3;
+      ribbon({ s0: a, s1: b, dA: -HALF, dB: HALF, yA: 0.04, uv: 12, mat: top, skip: (sa) => sa < LEN / 2 || !levelCross(sa), color: (i, sa) => roadColor(terrainAt(sa).road[Math.floor(i / 5) % 2]) });
+    }
     a = b;
   }
   // kerbs in the host's colours
@@ -467,9 +479,9 @@ function buildPracticeVenue() {
   const props = ['tack', 'trough', 'hay', 'hay', 'trough', 'tack', 'hay'];
   props.forEach((k, i) => { const s = mid - 40 + i * 14, d = out * (HALF + 8 + (i % 2) * 3), g = buildProp(k, VENUE, VC); if (!g) return; placeAt(g, s, d, 0); ground(g, 1); g.rotation.y = rand(-0.3, 0.3) + (k === 'hay' ? rand(0, 6) : 0); statics.push(g); });
   // the infield: grazing grass with a paddock, hay and a trough
-  const cS = S0.s0 + S0.len * 0.5, inD = -out * (HALF + 30);
+  const cS = S0.s0 + S0.len * 0.5, inD = -out * 46; // the middle of the infield (the bends are 46 radius)
   put('paddock', cS, inD, 1.2, -out);
-  for (let i = 0; i < 5; i++) { const g = buildProp(i % 2 ? 'trough' : 'hay', VENUE, VC); if (!g) continue; placeAt(g, cS + rand(-40, 40), -out * (HALF + rand(12, 22)), 0); ground(g, 1); g.rotation.y = rand(0, 6); statics.push(g); }
+  for (let i = 0; i < 5; i++) { const g = buildProp(i % 2 ? 'trough' : 'hay', VENUE, VC); if (!g) continue; placeAt(g, cS + rand(-40, 40), -out * (46 + (i % 2 ? 1 : -1) * rand(HALF + 8, HALF + 16)), 0); ground(g, 1); g.rotation.y = rand(0, 6); statics.push(g); }
 }
 // a stretch of road carried on a bridge (an overpass): no verge or bank under it
 const BRIDGES = PATH.segs ? PATH.segs.filter((g) => g.bridge) : [];
@@ -601,10 +613,7 @@ function textTexture(text, w, h, bg, fg, L = null) {
 
 function buildGantry(at, label) {
   const stone = M(VENUE.stone);
-  for (const side of [-1, 1]) {
-    const p = box(1.6, 11, 1.6, stone); placeAt(p, at, side * (HALF + 1.8), 5.5);
-    const cap = box(2.2, 0.6, 2.2, M(VENUE.banners[0])); placeAt(cap, at, side * (HALF + 1.8), 11.2);
-  }
+  { const K = makeSceneKit(); addGantryDetail(K, { tp, PY, at, HALF, banners: VENUE.banners, stone: VENUE.stone }); const g = K.build(LM); scene.add(g); statics.push(g); }
   const beam = box(TRACK.W + 5.4, 2.6, 1.2, M('#3b2416'));
   placeAt(beam, at, 0, 9.6, true);
   beam.rotation.y += Math.PI / 2;
@@ -629,13 +638,11 @@ function buildStands(s0, s1, awningA, awningB, o = -1) {
   const back = o * (base + tiers * tw);
   ribbon({ s0, s1, step: 4, dA: back, dB: back, yA: 0, yB: tiers * th + 6.4, color: () => '#7a6a4c' });
   ribbon({ s0, s1, step: 3, dA: o * (base - 0.5), dB: back + o * 0.6, yA: tiers * th + 4.6, yB: tiers * th + 6.6, color: (i) => (i % 2 ? awningA : awningB) });
-  for (let s = s0; s <= s1; s += 18) {
-    const post = box(0.4, tiers * th + 4.6, 0.4, M('#5b4630')); placeAt(post, s, o * (base - 0.5), (tiers * th + 4.6) / 2);
-  }
+  { const K = makeSceneKit(); addStandDetail(K, { tp, PY, s0, s1, o, base, tiers, th, banners: VENUE.banners }); const g = K.build(LM); scene.add(g); statics.push(g); }
   // spectators
   const bodyG = new T.BoxGeometry(0.62, 0.9, 0.5), headG = new T.BoxGeometry(0.36, 0.36, 0.36);
   const spots = [];
-  const gapS = Math.max(0.8, (s1 - s0) * tiers / 1600); // keep big stands affordable
+  const gapS = Math.max(0.8, (s1 - s0) * tiers / (MEDIUM ? 900 : 1600)) * (MEDIUM ? 1.3 : 1); // keep big stands affordable
   for (let t = 0; t < tiers; t++) for (let s = s0 + 1; s < s1 - 1; s += gapS) {
     if (Math.random() < 0.18) continue;
     spots.push({ s: s + rand(-0.15, 0.15), d: o * (base + t * tw + 1.1 + rand(-0.2, 0.2)), y: (t + 1) * th + 0.45, ph: Math.random() * 6.28 });
@@ -647,14 +654,18 @@ function buildStands(s0, s1, awningA, awningB, o = -1) {
   spots.forEach((sp, i) => {
     const p = tp(sp.s);
     sp.x = p.x + p.nx * sp.d; sp.z = p.z + p.nz * sp.d; sp.ry = Math.atan2(p.tx, p.tz);
+    sp.y += PY(sp.s, sp.d); // the tiers follow the road's height, so the crowd must too (Camber Ridge clipping)
     bodies.setColorAt(i, tmpC.set(pick(cloth)));
     heads.setColorAt(i, tmpC.set(pick(skin)));
   });
-  scene.add(bodies, heads);
-  crowd.push({ spots, bodies, heads });
+  // hats on about half of them, and two arms each that hang by their sides and go up when the crowd is roused
+  const hats = new T.InstancedMesh(new T.ConeGeometry(0.27, 0.3, 6), LM({ flatShading: true }), spots.length), arms = new T.InstancedMesh(new T.BoxGeometry(0.14, 0.5, 0.14).translate(0, -0.25, 0), LM({ flatShading: true }), spots.length * 2);
+  spots.forEach((sp, i) => { sp.hat = Math.random() < 0.5; hats.setColorAt(i, tmpC.set(pick(cloth))); for (let k = 0; k < 2; k++) arms.setColorAt(i * 2 + k, tmpC.set(pick(skin))); sp.arm = Math.random() * 0.5; });
+  scene.add(bodies, heads, hats, arms);
+  crowd.push({ spots, bodies, heads, hats, arms });
   updateCrowd(0, 0);
 }
-const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _v = new T.Vector3(), _sc = new T.Vector3(1, 1, 1), _rv = new T.Vector3();
+const _zero = new T.Vector3(0, 0, 0), _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _v = new T.Vector3(), _sc = new T.Vector3(1, 1, 1), _rv = new T.Vector3();
 function updateCrowd(time, excite) {
   for (const c of crowd) {
     c.spots.forEach((sp, i) => {
@@ -662,8 +673,18 @@ function updateCrowd(time, excite) {
       _q.setFromEuler(_e.set(0, sp.ry, 0));
       _m.compose(_v.set(sp.x, sp.y + jump, sp.z), _q, _sc); c.bodies.setMatrixAt(i, _m);
       _m.compose(_v.set(sp.x, sp.y + 0.64 + jump, sp.z), _q, _sc); c.heads.setMatrixAt(i, _m);
+      if (c.hats) {
+        _m.compose(_v.set(sp.x, sp.y + 0.98 + jump, sp.z), _q, sp.hat ? _sc : _zero); c.hats.setMatrixAt(i, _m);
+        const raise = clamp(excite * (0.5 + sp.arm) * (0.5 + 0.5 * Math.sin(time * 5 + sp.ph)) * 1.4, 0, 1), cr = Math.cos(sp.ry), sr = Math.sin(sp.ry);
+        for (let k = 0; k < 2; k++) {
+          const sd = k ? 1 : -1; _q.setFromEuler(_e.set(0, sp.ry, sd * (0.12 + raise * 2.9), 'YXZ'));
+          _m.compose(_v.set(sp.x + sd * 0.36 * cr, sp.y + 0.35 + jump, sp.z - sd * 0.36 * sr), _q, _sc); c.arms.setMatrixAt(i * 2 + k, _m);
+        }
+        _q.setFromEuler(_e.set(0, sp.ry, 0));
+      }
     });
     c.bodies.instanceMatrix.needsUpdate = true; c.heads.instanceMatrix.needsUpdate = true;
+    if (c.hats) { c.hats.instanceMatrix.needsUpdate = true; c.arms.instanceMatrix.needsUpdate = true; }
   }
 }
 
@@ -697,6 +718,16 @@ function brazier(x, y, z) {
   glow(x, y + 1.6, z, 7, '#ff9a3a');
   const bowl = new T.Mesh(new T.CylinderGeometry(1.1, 0.5, 0.9, 6), M('#4a3a2a'));
   bowl.position.set(x, y, z); scene.add(bowl);
+  // a stand under the bowl, down to the ground (cavern torches floated, Mack 2026-12-03); the ones carried
+  // on a gantry or a pillar (high up) have their own support
+  if (y < 8) {
+    const gy = Math.min(y - 0.5, Math.max(-5, heightAt(x, z))), h = y - 0.45 - gy;
+    if (h > 0.05) {
+      const post = new T.Mesh(new T.CylinderGeometry(0.2, 0.3, h, 6), M('#3a2c20')); post.position.set(x, gy + h / 2, z); scene.add(post);
+      const foot = new T.Mesh(new T.CylinderGeometry(0.75, 0.9, 0.35, 6), M('#4a4440')); foot.position.set(x, gy + 0.17, z); scene.add(foot);
+      const rim = new T.Mesh(new T.TorusGeometry(0.62, 0.1, 5, 8), M('#2e2824')); rim.rotation.x = Math.PI / 2; rim.position.set(x, y - 0.4, z); scene.add(rim);
+    }
+  }
   const fl = new T.Mesh(new T.ConeGeometry(0.8, 2.2, 5), new T.MeshBasicMaterial({ color: '#ff8a20' }));
   fl.position.set(x, y + 1.4, z); scene.add(fl); flames.push(fl);
   const core = new T.Mesh(new T.ConeGeometry(0.45, 1.4, 5), new T.MeshBasicMaterial({ color: '#ffe070' }));
@@ -822,7 +853,7 @@ function detailPiece(kind, D) {
   return g;
 }
 function buildDetail() {
-  const D = DETAIL[BIOME_ID] || DETAIL.plains, n = Math.min(1500, Math.round(LEN / 2.4));
+  const D = DETAIL[BIOME_ID] || DETAIL.plains, n = Math.min(1500, Math.round(LEN / (MEDIUM ? 4 : 2.4)));
   for (let i = 0, tries = 0; i < n && tries < n * 3; tries++) {
     const s = Math.random() * LEN, side = Math.random() < 0.5 ? -1 : 1, d = side * (HALF + 3 + Math.pow(Math.random(), 1.4) * 30);
     if (!clear(s, d, HALF + 2.5)) continue;
@@ -918,6 +949,7 @@ function farmPiece(kind, s, d, side, extra) {
 function buildFarms() {
   const F = SET.farm || (PRACTICE ? PRACTICE_FARM : null); if (!F || ARENA || JOUST) return;
   for (const side of [-1, 1]) {
+    if (PRACTICE && side !== (PATH.outside || -1)) continue; // the practice infield holds the paddock and props only
     let s = rand(0, 40), n = 0;
     while (s < LEN) {
       const stead = n % 3 === 1, foot = stead ? 26 : 24, d = side * (HALF + (stead ? 46 : 28) + rand(0, 14));
@@ -960,7 +992,7 @@ function buildSpecial() {
       ribbon({ s0: g.s0 + 20, s1: g.s0 + g.len - 20, step: 6, dA: d + 4, dB: d + 5.2, yA: 0.1, yB: 0.8, color: () => '#2a2220' });
     }
     // braziers along the walls so the hall reads in the dark
-    if (!ARENA) for (let s = 10; s < LEN; s += 60) for (const side of [-1, 1]) { const p = tp(s), d = side * (HALF + 4); if (clear(s, d, HALF + 2)) brazier(p.x + p.nx * d, 2.6, p.z + p.nz * d); }
+    if (!ARENA) for (let s = 10; s < LEN; s += 60) for (const side of [-1, 1]) { const p = tp(s), d = side * (HALF + 4); if (clear(s, d, HALF + 2)) { const bx = p.x + p.nx * d, bz = p.z + p.nz * d; brazier(bx, 2.6 + Math.max(0, heightAt(bx, bz)), bz); } }
   }
 }
 
@@ -1913,9 +1945,9 @@ function landBeastStrike(att, def, kind, dir) {
   spendEnd(att, METER_RULES.endBeastAttack); att.stamina = Math.max(0, att.stamina - BEAST_FIGHT.stamina);
   def.stamina = Math.max(0, def.stamina - BEAST_FIGHT.spook);
   att.st.hits++; att.st.dealt += dmg; att.st.beast = (att.st.beast || 0) + 1;
-  // the near beast lunges (bite) or lashes out behind (kick); proper animations come later
-  const near = dir > 0 ? 0 : 1, m = att.model.beasts[near] || att.model.beasts[0];
-  if (m) beastEvent(m.anim, kind === 'bite' ? 'surge' : 'buck', { side: dir, k: 0.8 });
+  // the near beast bites; for a kick both beasts lash out behind (species animations in beast-anim.js)
+  const near = dir > 0 ? 0 : 1;
+  att.model.beasts.forEach((b, i) => { if (kind === 'kick' || i === near) beastEvent(b.anim, kind, { side: dir, k: i === near ? 1 : 0.7 }); });
   onHit(att, def, 'beast', dmg);
   hurt(def, 'beasts', dmg, dir, 'beast');
   if (kind === 'kick') def.a += dir * 0.03;
@@ -3367,9 +3399,10 @@ function startRace() {
 }
 let lastBeep = 4;
 let pauseFocus = 0;
-function pauseOpts() { return [$('pauseResume'), $('pauseShot'), ...(opts.tuner ? [$('pauseTune')] : []), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
-function drawPause() { pauseOpts().forEach((el, i) => el.classList.toggle('focus', i === pauseFocus)); }
-function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseTune') && opts.tuner) opts.tuner.open(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
+function pauseOpts() { return [$('pauseResume'), $('pauseShot'), $('pauseDetail'), ...(opts.tuner ? [$('pauseTune')] : []), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
+function drawPause() { $('pauseDetail').textContent = 'Detail: ' + (settings.detail === 'medium' ? 'Medium' : 'High') + (settings.detail === (MEDIUM ? 'medium' : 'high') ? '' : ' (from the next race)');
+  pauseOpts().forEach((el, i) => el.classList.toggle('focus', i === pauseFocus)); }
+function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseDetail')) { settings.detail = settings.detail === 'medium' ? 'high' : 'medium'; saveSettings(); drawPause(); } else if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseTune') && opts.tuner) opts.tuner.open(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
 function setPause(on) {
   if (on && (state === 'race' || state === 'countdown')) { state = 'paused:' + state; pauseFocus = 0; drawPause(); $('pause').classList.remove('hidden'); Sound.set(Sound.rumble, 0); Sound.hush(); }
   else if (!on && state.startsWith('paused:')) { state = state.slice(7); $('pause').classList.add('hidden'); }
@@ -3508,6 +3541,7 @@ $('introGo').addEventListener('click', () => { Sound.init(); startRace(); });
 $('pauseResume').addEventListener('click', () => setPause(false));
 $('pauseSetup').addEventListener('click', () => opts.onConfigure?.());
 $('pauseShot').addEventListener('click', () => startPhoto());
+$('pauseDetail').addEventListener('click', () => { settings.detail = settings.detail === 'medium' ? 'high' : 'medium'; saveSettings(); drawPause(); });
 if (opts.tuner) { $('pauseTune').classList.remove('hidden'); $('pauseTune').addEventListener('click', () => opts.tuner.open()); }
 $('pauseEnd').addEventListener('click', () => endPractice());
 if (PRACTICE) $('pauseEnd').classList.remove('hidden');
