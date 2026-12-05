@@ -107,8 +107,8 @@ export const NATURE_PROPS = {
     K.add(pipe([[0, 0.3, 0], [0, 3.6, 0], [0, 6.0, 0]], 0.13, 0.07, 4, 6), '#4a2c18', { tex: 'wood' });
     K.add(new T.SphereGeometry(0.17, 8, 6), b[1], { at: [0, 6.1, 0], noAo: true });
     const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(1.7, 0.15); sh.lineTo(1.45, 0.6); sh.lineTo(1.7, 1.05); sh.lineTo(0, 1.2); sh.closePath();
-    for (const ry of [0, PI]) K.add(new T.ShapeGeometry(sh), b[0], { tex: 'cloth', at: [0, 4.6, 0], rot: [0, ry + 0.2, 0], noAo: true, grad: 0 });
-    K.add(new T.PlaneGeometry(1.5, 0.16), b[1], { at: [0.85, 4.74, 0.02], rot: [0, 0.2, 0], noAo: true }); K.add(new T.PlaneGeometry(1.5, 0.16), b[1], { at: [0.85, 4.74, -0.02], rot: [0, PI + 0.2, 0], noAo: true });
+    K.add(new T.ShapeGeometry(sh), b[0], { tex: 'cloth', at: [0, 4.6, 0], rot: [0, 0.2, 0], noAo: true, grad: 0 });
+    K.add(new T.PlaneGeometry(1.5, 0.16), b[1], { at: [0.85, 4.74, 0.02], rot: [0, 0.2, 0], noAo: true });
   },
 };
 

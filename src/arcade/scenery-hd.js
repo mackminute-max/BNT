@@ -157,12 +157,39 @@ function texture(name) {
   return texCache.get(name);
 }
 const matCache = new WeakMap();
-function sceneMaterial(LM, name) {
-  if (name === 'glow') return new T.MeshBasicMaterial({ vertexColors: true });
-  if (!LM) return new T.MeshToonMaterial({ vertexColors: true, map: texture(name) });
+// a group name ending in DS_TAG is double-sided: flat or open parts (banners, flags, awnings, cloth, panes, sails,
+// ribbons) that would vanish from behind (see-through audit, Mack 2026-12-03)
+export const DS_TAG = '|ds';
+function sceneMaterial(LM, key) {
+  const ds = key.endsWith(DS_TAG), name = ds ? key.slice(0, -DS_TAG.length) : key, side = ds ? T.DoubleSide : T.FrontSide;
+  if (name === 'glow') return new T.MeshBasicMaterial({ vertexColors: true, side });
+  if (!LM) return new T.MeshToonMaterial({ vertexColors: true, map: texture(name), side });
   let per = matCache.get(LM); if (!per) { per = new Map(); matCache.set(LM, per); }
-  if (!per.has(name)) per.set(name, LM({ vertexColors: true, map: texture(name), flatShading: false }));
-  return per.get(name);
+  if (!per.has(key)) per.set(key, LM({ vertexColors: true, map: texture(name), flatShading: false, side }));
+  return per.get(key);
+}
+const CLOSED = new Set(['BoxGeometry', 'RoundedBoxGeometry', 'IcosahedronGeometry', 'DodecahedronGeometry', 'OctahedronGeometry', 'TetrahedronGeometry', 'CapsuleGeometry']);
+const FLAT = new Set(['PlaneGeometry', 'CircleGeometry', 'RingGeometry', 'ShapeGeometry']);
+// true when the surface has a free edge (a plane, an open tube, a half shell): it needs both sides drawn.
+// Tiny free edges (the pinhole where a lathe meets its axis) do not count.
+export function isOpenSurface(geo) {
+  const ty = geo.type;
+  if (FLAT.has(ty)) return true;
+  if (CLOSED.has(ty)) return false;
+  if (ty === 'SphereGeometry' && geo.parameters && (geo.parameters.phiLength ?? 7) >= Math.PI * 2 - 1e-3 && (geo.parameters.thetaLength ?? 4) >= Math.PI - 1e-3 && (geo.parameters.thetaStart ?? 0) === 0) return false;
+  if ((ty === 'CylinderGeometry' || ty === 'ConeGeometry') && geo.parameters) return !!geo.parameters.openEnded || (geo.parameters.thetaLength ?? 7) < Math.PI * 2 - 1e-3;
+  const pos = geo.attributes.position, idx = geo.index, n = idx ? idx.count : pos.count, key = (i) => Math.round(pos.getX(i) * 1000) + ',' + Math.round(pos.getY(i) * 1000) + ',' + Math.round(pos.getZ(i) * 1000);
+  const edges = new Map();
+  for (let f = 0; f < n; f += 3) {
+    const v = [0, 1, 2].map((k) => idx ? idx.getX(f + k) : f + k), kk = v.map(key);
+    for (let e = 0; e < 3; e++) {
+      const a = kk[e], b = kk[(e + 1) % 3]; if (a === b) continue;
+      const id = a < b ? a + '|' + b : b + '|' + a, rec = edges.get(id);
+      if (rec) rec.n++; else edges.set(id, { n: 1, len: Math.hypot(pos.getX(v[e]) - pos.getX(v[(e + 1) % 3]), pos.getY(v[e]) - pos.getY(v[(e + 1) % 3]), pos.getZ(v[e]) - pos.getZ(v[(e + 1) % 3])) });
+    }
+  }
+  for (const r of edges.values()) if (r.n === 1 && r.len > 0.03) return true;
+  return false;
 }
 
 // ---------------------------------------------------------------- the kit
@@ -171,6 +198,7 @@ const hash3 = (x, y, z) => { const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7
 export function makeSceneKit(opt = {}) {
   const groups = {}, ao = opt.ao !== false; let sh0 = [0, 0, 0];
   function add(geo, color, o = {}) {
+    const open = o.double ?? isOpenSurface(geo);
     let g = geo.index ? geo.toNonIndexed() : geo.clone();
     if (!g.attributes.normal) g.computeVertexNormals();
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
@@ -182,7 +210,7 @@ export function makeSceneKit(opt = {}) {
     _m.compose(_p.set(at0[0] + sh0[0], at0[1] + sh0[1], at0[2] + sh0[2]), _q.setFromEuler(_e.set(...(o.rot || [0, 0, 0]))), _s.set(...sc));
     const local = g.attributes.position.array.slice();
     g.applyMatrix4(_m);
-    const p = g.attributes.position, nrm = g.attributes.normal, cnt = p.count, name = o.tex || 'plain';
+    const p = g.attributes.position, nrm = g.attributes.normal, cnt = p.count, name = o.tex || 'plain', gname = open ? name + DS_TAG : name;
     const tile = o.tile || (TEXDEF[name] || TEXDEF.plain).tile;
     const uv = new Float32Array(cnt * 2), cols = new Float32Array(cnt * 3), base = new T.Color(color), grad = o.grad ?? 0.1;
     for (let i = 0; i < cnt; i++) {
@@ -201,7 +229,7 @@ export function makeSceneKit(opt = {}) {
       cols[i * 3] = _c.r * sh; cols[i * 3 + 1] = _c.g * sh; cols[i * 3 + 2] = _c.b * sh;
     }
     g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setAttribute('color', new T.BufferAttribute(cols, 3));
-    (groups[name] ||= []).push(g);
+    (groups[gname] ||= []).push(g);
     return g;
   }
   function build(LM) {

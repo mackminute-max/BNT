@@ -194,5 +194,4 @@ export function flag(K, x, y, z, col, len = 2.2, h = 1.0) {
   K.add(pipe([[x, y - 0.5, z], [x, y + 3.2, z]], 0.07, 0.05, 2, 6), TIMBER, { tex: 'wood', tile: 0.5 });
   const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(len, h * 0.25); sh.lineTo(len * 0.8, h * 0.5); sh.lineTo(len, h * 0.75); sh.lineTo(0, h); sh.closePath();
   K.add(new T.ShapeGeometry(sh), col, { tex: 'cloth', tile: 1, at: [x, y + 2.1, z], rot: [0, 0.1, 0], noAo: true, grad: 0 });
-  K.add(new T.ShapeGeometry(sh), col, { tex: 'cloth', tile: 1, at: [x, y + 2.1, z], rot: [0, PI + 0.1, 0], noAo: true, grad: 0 });
 }
