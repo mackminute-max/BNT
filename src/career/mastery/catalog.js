@@ -92,6 +92,10 @@ export const TALENTS = Object.freeze([
   T('defensive-doctrine', 'tactician', 2, 'Defensive Doctrine', 'Take less damage from hits.', [['race.damageTaken.pct', -0.06]], {group: 'tactician-stance'}),
   T('clean-racer', 'tactician', 2, 'Clean Racer', 'Honors Racing only: better cornering and drafting.', [['race.honors.handling.pct', 0.04]], {group: 'tactician-discipline'}),
   T('combat-specialist', 'tactician', 2, 'Combat Specialist', 'Combat Racing only: weapon and ram damage.', [['race.combat.damageDealt.pct', 0.06]], {group: 'tactician-discipline'}),
+  // Item 52 (Mack 2026-12-05): the first Active Ability slot is free; Tactician opens the second near the bottom
+  // of the tree and the third after the Shared Mastery band.
+  T('second-ability', 'tactician', 2, 'Second Active Ability', 'Carry a second Active Ability in each Series: Endowments can fill ability slot 2.', [['career.ability.slots', 1]], {}),
+  T('third-ability', 'tactician', 3, 'Third Active Ability', 'Carry a third Active Ability in each Series: Endowments can fill ability slot 3.', [['career.ability.slots', 1]], {}),
   T('perfect-timing', 'tactician', 3, 'Perfect Timing', 'Ability cooldowns are shorter.', [['race.ability.cooldown.pct', -0.12]], {}),
   T('tactical-supremacy', 'tactician', 3, 'Tactical Supremacy', 'Strategy and Ability bonuses stack further.', [['race.tactics.bonus.pct', 0.08]], {}),
   T('master-of-the-arena', 'tactician', 'capstone', 'Master of the Arena', 'Exceptional execution: +8% Strategy and Ability effect, 10% shorter cooldowns.', [['race.strategy.effect.pct', 0.08], ['race.ability.effect.pct', 0.08], ['race.ability.cooldown.pct', -0.1]], {}),

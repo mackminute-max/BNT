@@ -4,18 +4,25 @@
 //   Endurance = 100 - fatigue (beasts), Nerve = 100 - strain (driver), Wear = 100 - wear (chariot).
 // Their effects keep the same direction and size as before; only the presentation flips.
 // What is new is that all three now drain during a live race and carry back to the career,
-// and whipping and the beast-straining Active Abilities cost noticeably more Endurance.
+// The biggest Endurance costs are the whip, being rammed or hit by a rival, and the beast-straining
+// Active Abilities (item 48).
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export const METER_RULES = Object.freeze({
-  // Endurance spent per second of racing, and extra per second of whipping (was 0.08 and 0.6:
-  // an easy race now costs a little less, a race spent on the whip costs a good deal more)
-  endBase: 0.04,
-  endWhip: 0.9,
-  // one-off Endurance costs: Active Abilities that make the beasts work harder, and each
-  // bite or kick at a rival's beasts (item 9)
-  endAbility: Object.freeze({thunder: 6, savage: 4}),
-  endBeastAttack: 1.5,
+  // Endurance spent per second of racing, and extra per second of whipping. Item 48 (Mack 2026-12-05:
+  // three ordinary races left the beasts on 24 Endurance) lowers every cost: base 0.04 -> 0.02 and
+  // whip 0.9 -> 0.4 (was 0.08 and 0.6 before Step 1). The whip stays the biggest drain.
+  endBase: 0.02,
+  endWhip: 0.4,
+  // one-off Endurance costs: Active Abilities that make the beasts work harder (6 and 4 before item 48),
+  // and each bite or kick at a rival's beasts (item 9; 1.5 before item 48)
+  endAbility: Object.freeze({thunder: 4, savage: 3}),
+  endBeastAttack: 1,
+  // Endurance lost per point of damage from a rival: rams, bumps, weapon blows and beast bites
+  // (item 48: being rammed and being hit in combat cost Endurance as well as health).
+  // Walls, debris and wreckage cost health only.
+  endHit: 0.06,
+  endHitFrom: Object.freeze(['ram', 'bump', 'weapon', 'beast']),
   // Nerve lost per point of damage the turnout takes (scaled by the driver's own steadiness)
   nerveHit: 0.25,
   // Wear per second of racing at full pace, and per point of damage the chariot takes

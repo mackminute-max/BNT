@@ -1694,6 +1694,8 @@ function hurt(r, part, amount, side, src) {
   if (amount <= 0) return;
   // every blow shakes the driver's Nerve; blows to the chariot also wear it
   if (!PRACTICE) { r.nerveUsed += nerveLoss(amount, r.nerve, r.mods.strain); if (part === 'chariot') r.wearUsed += amount * METER_RULES.wearHit; }
+  // a blow from a rival also takes the wind out of the beasts (item 48)
+  if (METER_RULES.endHitFrom.includes(src)) spendEnd(r, amount * METER_RULES.endHit);
   r.boon.damagedLap = true; if (amount > 0.5) boonQ(r, 'hurt');
   r.st.by[src || 'other'] = (r.st.by[src || 'other'] || 0) + amount;
   r.stress = Math.min(100, r.stress + amount * 2.2 * r.mods.strain);
