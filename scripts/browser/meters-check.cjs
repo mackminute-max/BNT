@@ -11,7 +11,7 @@ const format=process.argv[2]||'Combat',runs=Number(process.argv[3]||3);
   let fr=null;for(const f of p.frames()){if(await f.evaluate(()=>!!globalThis.__bntArcade).catch(()=>false))fr=f;}
   if(!fr){await p.keyboard.press('Enter');await p.waitForTimeout(6000);for(const f of p.frames()){if(await f.evaluate(()=>!!globalThis.__bntArcade).catch(()=>false))fr=f;}}
   if(!fr){console.log('no arcade frame');continue;}
-  const out=await fr.evaluate(()=>{const A=globalThis.__bntArcade,res=A.simulate({maxTime:400});return {time:res.time,rows:A.racers.map(r=>({house:r.house,fin:r.finished,wreck:r.wrecked,whip:+r.whipTime.toFixed(1),end:+r.endUsed.toFixed(1),nerve:+r.nerveUsed.toFixed(1),wear:+r.wearUsed.toFixed(1),beast:r.st.beast||0}))};});
+  const out=await fr.evaluate(()=>{const A=globalThis.__bntArcade,res=A.simulate({maxTime:400});return {time:res.time,rows:A.racers.map(r=>({house:r.house,fin:r.finished,wreck:r.wrecked,whip:+r.whipTime.toFixed(1),end:+r.endUsed.toFixed(1),nerve:+r.nerveUsed.toFixed(1),wear:+r.wearUsed.toFixed(1),beast:r.st.beast||0,hitDmg:+['ram','bump','weapon','beast'].reduce((t,k)=>t+(r.st.by[k]||0),0).toFixed(1)}))};});
   console.log(format,'run',k+1,'time',out.time);console.table(out.rows);await p.close();}
  // live HUD
  const p=await b.newPage({viewport:{width:1280,height:720}});p.on('pageerror',e=>errs.push(e.message));
