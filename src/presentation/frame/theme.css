@@ -316,3 +316,17 @@ img.m3ui-portrait-img{width:96px;height:96px;object-fit:cover;border:2px solid v
 #hs-content.bt-raceday .hs-panel summary{color:#7d0f1a!important;font:22px Bangers,Impact,sans-serif;letter-spacing:.05em;cursor:pointer}
 #hs-content.bt-raceday .hs-panel :is(small,td small,td span,td div,.muted,.hs-muted){color:#5b4030!important;opacity:1}
 #hs-content.bt-raceday .hs-panel td strong{color:#3a1208!important}
+/* Endowment and Treatment cards carry their own inline styles; win them over (higher specificity). */
+#hs-content.bt-raceday.bt-raceday .hs-panel>h2{background:linear-gradient(180deg,#a61924,#6e0e17);color:#ffbc19;border-bottom:3px solid #ffbc19;font:34px/1.1 Bangers,Impact,sans-serif;text-shadow:2px 2px 0 #3a060c}
+#hs-content.bt-raceday.bt-raceday .p3-turnout{background:#fff3cc88;border:2px solid #8a6a4a;color:#2b1a10}
+#hs-content.bt-raceday.bt-raceday .p3-art{border-color:#8a6a4a;color:#8a6a4a}
+#hs-content.bt-raceday.bt-raceday .p3-part{background:#f6e3b4;border:2px solid #8a6a4a;color:#2b1a10}
+#hs-content.bt-raceday.bt-raceday .p3-part *,#hs-content.bt-raceday.bt-raceday .p3-stat span,#hs-content.bt-raceday.bt-raceday .p3-stat b{color:#2b1a10}
+#hs-content.bt-raceday.bt-raceday .p3-part h4{color:#7d0f1a;font:20px Bangers,Impact,sans-serif;letter-spacing:.06em}
+#hs-content.bt-raceday.bt-raceday .p3-bar{background:#c9b48a}
+#hs-content.bt-raceday.bt-raceday .p3-hurt{color:#a61924!important}#hs-content.bt-raceday.bt-raceday .p3-ok{color:#2f5d3a!important}
+#hs-content.bt-raceday.bt-raceday .a1-card{background:#fff3cc99;border:2px solid #8a6a4a;color:#2b1a10}
+#hs-content.bt-raceday.bt-raceday .a1-card :is(p,li,span,b,small){color:#2b1a10}
+#hs-content.bt-raceday.bt-raceday .a1-card h3{color:#7d0f1a}
+#hs-content.bt-raceday.bt-raceday .bt-tags button,#hs-content.bt-raceday.bt-raceday .bt-tags span{background:#e8cf98;color:#3a1208;border:1px solid #8a6a4a;font:14px system-ui,sans-serif;text-shadow:none;box-shadow:none;padding:2px 8px;border-radius:10px}
+#hs-content.bt-raceday.bt-raceday p:first-of-type:not(.bt-next-event){border-color:transparent}
