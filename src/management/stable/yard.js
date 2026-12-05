@@ -46,7 +46,7 @@ function overview(c) {
   const right = `<h2 class="hq-title">Current Training</h2><div class="hq-scroll"><p class="hq-muted">No current training assignments. Training is finished as soon as it is confirmed.</p>
     <h3>Training Personnel</h3><p class="hq-muted">No training personnel employed. Your Drivers and Beasts train under the Yard’s own hands.</p>${stamp('View Staff', 'nav', 'data-tw-goto="facilities|staff"')}
     <h3>Training Notices</h3>${notices.length ? notices.map(([txt, l, a]) => `<div class="hq-row"><span>${esc(txt)}</span>${stamp(l, 'nav', a)}</div>`).join('') : '<p class="hq-muted">No outstanding training notices.</p>'}
-    <h3>Resources</h3>${kv('Gold', gold(s.career.treasury))}${kv('Reputation to spend', String(wallet(s)))}</div>`;
+    <h3>Resources</h3>${kv('Reputation to spend', String(wallet(s)))}</div>`;
   return {left, right};
 }
 
@@ -61,7 +61,7 @@ function roster(c, tab) {
   const lines = rows.map(x => item(tab, x.id, x.id === selId, {thumb: picture(s, x.id, pic, 'hq-thumb', x.name), name: x.name, sub: x.sub, note: trainable(c, x) ? '<span class="hq-cond">Unavailable</span>' : 'Eligible'}));
   const noun = tab === 'drivers' ? 'Drivers' : 'Beasts';
   const left = `<h2 class="hq-title">${noun}</h2>${kv(tab === 'drivers' ? 'Employed' : 'Owned', all.length)}${fl}${list(lines, all.length ? (st === 'training' ? 'Nobody is in training: training completes when confirmed.' : `No matching ${noun}.`) : `No ${noun} yet.`)}
-    ${kv('Gold', gold(s.career.treasury))}${kv('Reputation to spend', String(wallet(s)))}
+    ${kv('Reputation to spend', String(wallet(s)))}
     <div>${stamp('View Staff', 'nav', 'data-tw-goto="facilities|staff"')}${all.length ? '' : stamp(`Find ${noun}`, 'go', `data-tw-goto="${tab === 'drivers' ? 'recruitment|drivers' : 'markets|beasts'}"`)}</div>`;
   const right = sel ? profile(c, tab, sel) : `<h2 class="hq-title">${noun}</h2>${empty(all.length ? 'Nobody selected.' : `No ${noun.toLowerCase()} to train.`)}`;
   return {left, right};

@@ -37,3 +37,12 @@ test('Town Square content comes from real records',()=>{
  assert.ok(Array.isArray(notices({s,v,ui:{term:{}},pres:null,quote:()=>({p:null,reason:''})})));
  assert.equal(plainReason('Service has no effect'),'Nothing to do: already in good order.');
 });
+test('Competitions keeps one Category Filter and no Available Gold anywhere (items 42)',()=>{
+ const town=createTown(port,{run(){},navigate(){},render(){}});
+ town.open('championships','competitions');const h=town.html('championships',s,v);
+ assert.match(h,/Category Filter/);assert.ok(!/Available Gold/.test(h));assert.ok(!/data-tw-filter="(fmt|avail|sort)"/.test(h));
+ for(const [page,tab] of [['recruitment','drivers'],['services','treatment'],['markets','beasts']]){town.open(page,tab);assert.ok(!/Available Gold|Current Gold/.test(town.html(page,s,v)),page);}
+});
+test('Tracks sort ignores a leading The, so short circuits mix in alphabetically (item 43)',()=>{
+ const t=trackCatalog(),names=t.map(x=>x.sortName);assert.ok(t.some(x=>x.name==='The Boneyard'&&x.sortName==='Boneyard'));assert.ok(names.every(Boolean));
+});
