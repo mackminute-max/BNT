@@ -38,3 +38,6 @@
 #homeStable .wd-pos{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
 #homeStable .tw-ov .wd-pos .tw-art{width:120px;height:120px}
 #homeStable .tw-ov .tw-art.wd-env{width:150px}
+
+/* World pages use the new table background (Mack 2026-12-05). */
+#homeStable[data-world="1"] .hq{background-image:var(--bt-art-table-world,var(--bt-art-table))}
