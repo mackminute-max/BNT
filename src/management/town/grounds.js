@@ -74,7 +74,7 @@ function registrationReasons(c, comp) {
   else if (v.blocked && v.restriction) reasons.push(v.restriction);
   return {a, reasons};
 }
-const turnoutLine = (c, a) => { const r = c.s.management.registries, n = (k, id) => c.name(r[k]?.[id]); return a ? `${n('personnel', a.driverId)} · ${a.beastIds.map(id => n('beasts', id)).join(' & ')} · ${n('chariots', a.chariotId)}` : 'No Turnout assembled'; };
+export const turnoutLine = (c, a) => { const r = c.s.management.registries, n = (k, id) => c.name(r[k]?.[id]); return a ? `${n('personnel', a.driverId)} · ${a.beastIds.map(id => n('beasts', id)).join(' & ')} · ${n('chariots', a.chariotId)}` : 'No Turnout assembled'; };
 
 export function groundsPage(c) {
   const t = c.ui.tab;
