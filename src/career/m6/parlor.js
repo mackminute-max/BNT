@@ -6,6 +6,7 @@
 // race; its price moves with the race and a late bet pays less.
 // Also here: the two parlor games, Bones (dice) and Beast Pit (a blackjack
 // variant), each playable once per Series.
+import {tuneGroup} from '../../config/tuning.js';
 import {fingerprint} from '../cycles/contracts.js';
 import {gold} from '../cycles/contracts.js';
 import {createRace,step} from '../../sim/race.js';
@@ -13,7 +14,7 @@ import {exact} from '../legacy-state.js';
 import {factionsAfterBet} from './factions.js';
 
 export const PARLOR_RULES = 'bnt-parlor-v1';
-export const BET_TYPES = Object.freeze({
+export const BET_TYPES = Object.freeze(tuneGroup('den', 'margins', 'Bookmaker margins (house edge)', {
   win: {name: 'Win', picks: 1, minField: 2, margin: .10, help: 'Your pick finishes first.'},
   place: {name: 'Place', picks: 1, minField: 3, margin: .12, help: 'Your pick finishes first or second.'},
   show: {name: 'Show', picks: 1, minField: 5, margin: .12, help: 'Your pick finishes in the top three.'},
@@ -21,8 +22,10 @@ export const BET_TYPES = Object.freeze({
   quinella: {name: 'Quinella', picks: 2, minField: 3, margin: .15, help: 'Your two picks finish first and second, in either order.'},
   exacta: {name: 'Exacta', picks: 2, minField: 3, margin: .15, help: 'Your two picks finish first and second, in that order.'},
   trifecta: {name: 'Trifecta', picks: 3, minField: 4, margin: .20, help: 'Your three picks finish first, second and third, in that order.'},
-});
-export const SLIP_LIMIT = 3, MAX_ODDS = 500, LIVE_MARGIN = .22, LIVE_CLOSE = .75;
+}, ['win', 'place', 'show', 'h2h', 'quinella', 'exacta', 'trifecta'].map((k) => [k + '.margin', {win: 'Win', place: 'Place', show: 'Show', h2h: 'Head-to-head', quinella: 'Quinella', exacta: 'Exacta', trifecta: 'Trifecta'}[k] + ' margin', 0, 0.6, 0.01])));
+for (const t of Object.values(BET_TYPES)) Object.freeze(t);
+export const PARLOR_TUNE = tuneGroup('den', 'odds', 'Odds and live betting', {slipLimit: 3, maxOdds: 500, liveMargin: .22, liveClose: .75}, [['slipLimit', 'Bets on one slip', 1, 10, 1], ['maxOdds', 'Longest odds offered', 5, 2000, 5], ['liveMargin', 'In-race Win bet margin', 0, 0.8, 0.01], ['liveClose', 'In-race betting closes at (share of race run)', 0.1, 1, 0.01]]);
+export const SLIP_LIMIT = PARLOR_TUNE.slipLimit, MAX_ODDS = PARLOR_TUNE.maxOdds, LIVE_MARGIN = PARLOR_TUNE.liveMargin, LIVE_CLOSE = PARLOR_TUNE.liveClose;
 
 const priceOf = (prob, margin) => Math.max(1.01, Math.min(MAX_ODDS, Math.floor(100 / (Math.max(prob, 1e-6) * (1 + margin))) / 100));
 export const payoutOf = (stake, odds, share = 1) => Math.floor(stake * Math.round(odds * 100) / (100 * share));
@@ -157,7 +160,7 @@ export function slipOutcome(a, rows) {
 
 // ---- Parlor games ----------------------------------------------------------
 const rng = (...key) => { let h = parseInt(fingerprint([PARLOR_RULES, ...key]).slice(0, 8), 16) >>> 0; return () => { h = (h + 0x6d2b79f5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-export const GAME_CAPS = [50, 100, 200, 400, 800, 800];
+export const GAME_CAPS = tuneGroup('den', 'gamecaps', 'Parlor game stake caps by nation tier (Gold)', [50, 100, 200, 400, 800, 800], [0, 1, 2, 3, 4, 5].map((i) => [String(i), 'Tier ' + (i + 1), 0, 5000, 5]));
 export const parlorEpoch = s => s.m6.gambling.den?.epoch ?? 0;
 export function parlorState(s) {
   const e = parlorEpoch(s), p = s.m6.parlor;

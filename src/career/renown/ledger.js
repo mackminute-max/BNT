@@ -1,3 +1,4 @@
+import {tuneGroup} from '../../config/tuning.js';
 // Renown ledger (Mack 2026-12-03, Faction & Renown handoff v1.0). Pure functions on one
 // career-level `renown` object; nothing here touches Gold, Legacy/Mastery or the sim.
 //
@@ -9,7 +10,7 @@
 // Every award is applied once: awards carry a monotonic sequence per kind and are refused when the
 // sequence is not above the highest one already settled, so a reload or replay cannot pay twice.
 export const RENOWN_RULES = 'bnt-renown-v1';
-export const BASE_AWARD = Object.freeze([20, 10, 5]);      // 1st, 2nd, 3rd; everyone else gets 1
+export const BASE_AWARD = Object.freeze(tuneGroup('economy', 'renown', 'Reputation from Series results', [20, 10, 5], [['0', 'Series race win: Reputation', 0, 100, 1], ['1', 'Series race 2nd: Reputation', 0, 100, 1], ['2', 'Series race 3rd: Reputation', 0, 100, 1]]));      // 1st, 2nd, 3rd; everyone else gets 1
 export const REGION_UNLOCK = 100;                            // race-earned national Renown that opens a Championship
 export const INVITATIONAL_UNLOCK = 50;                       // total faction Renown for an ordinary faction Invitational
 export const NATIONAL_IDS = Object.freeze(['house-N1', 'house-N2', 'house-N3', 'house-N4', 'house-N5', 'house-N6', 'house-N7', 'house-N8']);

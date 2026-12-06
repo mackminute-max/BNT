@@ -14,10 +14,11 @@
 //   Toughness. Biters (Crown Boar, Dire Wolf, Wingless Drake) bite harder and kick softer;
 //   every other species kicks harder and bites softer. Savage Assault adds 20%.
 // What it costs: the attacker's beasts spend Endurance and a little stamina on every strike.
+import {tuneGroup} from '../config/tuning.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export const BITERS = Object.freeze(['B03', 'B07', 'B08']);
-export const BEAST_FIGHT = Object.freeze({
+export const BEAST_FIGHT = tuneGroup('combat', 'beasts', 'Beast bites and kicks', {
   lateral: [1.2, 3.6], // lane gap (m) between the two turnouts' centre lines
   bite: 2.2,           // longitudinal gap (m) for "level": |f| up to this
   kick: [-5.2, -2.2],  // the rival's turnout this far behind (m)
@@ -27,7 +28,13 @@ export const BEAST_FIGHT = Object.freeze({
   dmg: 3,
   stamina: 3,          // the attacker's wind spent per strike
   spook: 5,            // the target's wind lost per strike
-});
+}, [
+  ['dmg', 'Bite or kick damage', 0, 15, 0.1], ['urge', 'Strikes a second while in reach (Discipline 50)', 0, 3, 0.05],
+  ['cooldown.0', 'Shortest gap between strikes (s)', 0.2, 10, 0.1], ['cooldown.1', 'Longest gap between strikes (s)', 0.2, 12, 0.1],
+  ['bite', 'Bite reach (level, m)', 0, 6, 0.1], ['lateral.0', 'Closest lane gap for a strike (m)', 0, 4, 0.1], ['lateral.1', 'Widest lane gap for a strike (m)', 0.5, 8, 0.1],
+  ['minSpeed', 'Lowest speed for a strike', 0, 30, 0.5], ['stamina', 'Attacker stamina per strike', 0, 20, 0.5], ['spook', 'Target stamina lost per strike', 0, 30, 0.5],
+]);
+Object.freeze(BEAST_FIGHT);
 
 export const beastFightAllowed = ({combat, joust}) => !!combat && !joust;
 export const preferredStrike = species => BITERS.includes(species) ? 'bite' : 'kick';

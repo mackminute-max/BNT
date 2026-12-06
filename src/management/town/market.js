@@ -81,7 +81,7 @@ export function marketPage(c) {
     : (rowsAll.length ? 'No matching ' + noun + '.' : `No ${noun} to sell.`);
   const lines = rows.map(x => item(listKey, x.id, x.id === selId, {thumb: thumbOf(c, x), name: x.name, sub: [x.species ?? x.category, x.tier, x.regional ? 'Regional stock' : '', x.status, x.stock != null && mode === 'buy' ? `${x.stock} in store` : x.stock != null ? `×${x.stock}` : ''].filter(Boolean).join(' · '), note: x.price != null ? (mode === 'sell' ? 'Sells for ' + gold(x.price) : gold(x.price)) : x.owned ? 'Owned' : mode === 'sell' ? 'Not bought here' : '', off: !!x.reason}));
   const owned = tab === 'weapons' ? `${gearOf(s).weapons.length + 1} owned (standard flail-mace included)` : tab === 'gear' ? `${Object.keys(c.v.registries?.equipment ?? {}).length} equipment · ${Object.values(gearOf(s).items).reduce((n, k) => n + k, 0)} race supplies` : '';
-  const left = `<h2 class="hq-title">${esc(noun)} · ${mode === 'buy' ? 'Buy' : 'Sell'}</h2>${kv('Available Gold', gold(s.career.treasury))}
+  const left = `<h2 class="hq-title">${esc(noun)} · ${mode === 'buy' ? 'Buy' : 'Sell'}</h2>
     ${tab === 'beasts' ? capacityLine(c, 'beasts', 'Beast capacity') : tab === 'chariots' ? capacityLine(c, 'chariots', 'Chariot capacity') : owned ? kv('Owned', esc(owned)) : ''}
     ${fl}${list(lines, none)}
     <div>${tab === 'beasts' || tab === 'chariots' ? stamp('View Facilities', 'nav', 'data-tw-hq="facilities"') : ''}${stamp(tab === 'beasts' ? 'View Owned Beasts' : 'View in Workshop', 'nav', `data-tw-go="${tab === 'beasts' ? 'roster' : 'workshop'}"`)}${mode === 'buy' && (tab === 'beasts' || tab === 'chariots') && rows.length ? stamp('Compare', 'nav', 'data-tw-ov="compare"') : ''}</div>`;
@@ -137,7 +137,7 @@ function overview(c) {
   const regional = Object.keys(s.m6?.market?.regional?.offers ?? {}).filter(id => r.marketOffers?.[id]?.available).length;
   const unique = offers.filter(o => s.m6?.identities?.[o.id]?.m6Purpose === 'faction-unique').length;
   const left = `<h2 class="hq-title">The Marketplace</h2><p class="hq-muted" style="text-align:center">${esc(nation)}</p><img class="tw-scene" src="${art('ov-market')}" alt="The Marketplace"><p class="hq-feature">${esc(FLAVOR)}</p>
-    <h3>Available resources</h3>${kv('Current Gold', gold(s.career.treasury))}${kv('Salaries each Cycle', gold(wages))}${kv('Projected after salaries', gold(s.career.treasury - wages))}
+    <h3>Available resources</h3>${kv('Salaries each Cycle', gold(wages))}${kv('Projected after salaries', gold(s.career.treasury - wages))}
     ${stamp('View Treasury', 'nav', 'data-tw-hq="treasury"')}
     <h3>Stable capacity</h3>${capacityLine(c, 'beasts', 'Beasts')}${capacityLine(c, 'chariots', 'Chariots')}${stamp('View Facilities', 'nav', 'data-tw-hq="facilities"')}`;
   const right = `<h2 class="hq-title">Local Merchants</h2><div class="hq-scroll">

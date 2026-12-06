@@ -14,7 +14,7 @@ const shown = el => !!el && el.getClientRects().length > 0;
 const bold = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
 // Pure: which script belongs to what is on screen. `view` = {creation, landing, page, hqTab, tab}.
-const RACEDAY = {prep: 'WBNT-RACEPREP-001', results: 'WBNT-RACERESULTS-001', series: 'WBNT-SERIESRESULTS-001'};
+const RACEDAY = {prep: 'WBNT-RACEPREP-001', settlement: 'WBNT-RACERESULTS-001', standings: 'WBNT-RACERESULTS-001', series: 'WBNT-SERIESRESULTS-001'};
 export function scriptFor(view) {
   if (view.creation) return 'WBNT-CREATION-001';
   if (view.racing) return 'WBNT-LIVERACING-001';
@@ -29,10 +29,10 @@ const CSS = `
 #wbnt{position:fixed;inset:0;z-index:2147483200;display:grid;place-items:center;background:rgba(10,5,3,.78)}
 #wbnt[hidden]{display:none}
 #wbnt .wbnt-sheet{position:relative;container-type:size;aspect-ratio:1448/1086;height:min(96vh,calc(96vw * 1086 / 1448));background:var(--wbnt-bg) center/100% 100% no-repeat;color:#241610;font:1.3cqw/1.34 'Courier New',Courier,monospace}
-#wbnt .wbnt-title{position:absolute;left:23.5%;width:46.5%;top:11.2%;height:6.2%;display:grid;place-items:center;text-align:center;font:3cqw/1 Bangers,Impact,sans-serif;letter-spacing:.18cqw;color:#7d0f1a;white-space:nowrap;overflow:hidden}
-#wbnt .wbnt-meta{position:absolute;left:81.4%;width:14.6%;top:5.4cqw;font:1.05cqw/2.3cqw 'Courier New',Courier,monospace;font-weight:700;color:#241610}
-#wbnt .wbnt-meta div{height:2.3cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#wbnt .wbnt-text{position:absolute;left:6%;width:58%;top:23%;bottom:14%;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#a61924 transparent;padding-right:.8cqw}
+#wbnt .wbnt-title{position:absolute;left:22%;width:52%;top:7.6cqw;height:4.6cqw;display:grid;place-items:center;text-align:center;font:3cqw/1 Bangers,Impact,sans-serif;letter-spacing:.18cqw;color:#7d0f1a;white-space:nowrap;overflow:hidden}
+#wbnt .wbnt-meta{position:absolute;left:82.6%;width:12.2%;top:4.9cqw;font:1.05cqw/2.5cqw 'Courier New',Courier,monospace;font-weight:700;color:#241610}
+#wbnt .wbnt-meta div{height:2.5cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wbnt .wbnt-text{position:absolute;left:6%;width:58%;top:21%;bottom:14%;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#a61924 transparent;padding-right:.8cqw}
 #wbnt .wbnt-row{display:grid;grid-template-columns:8cqw 1fr;gap:1.2cqw;margin:0 0 1.1cqw}
 #wbnt .wbnt-who{align-self:start;margin-top:.1cqw;padding:.3cqw .4cqw;text-align:center;font:1.4cqw/1.1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#f4e6c8;background:#8a1520;border-radius:.4cqw}
 #wbnt .wbnt-who-mags{background:#3a2a22}
@@ -49,6 +49,9 @@ export function installWbnt(doc = document) {
   const careerKey = () => { try { return JSON.parse(sessionStorage.getItem('bnt.m1.route') ?? 'null')?.id ?? 'creation'; } catch { return 'creation'; } };
   const heard = id => { try { if (localStorage.getItem('bnt.wbnt.off') === '1') return true; return localStorage.getItem(`bnt.wbnt.${careerKey()}.${id}`) === '1'; } catch { return true; } };
   const markHeard = id => { try { localStorage.setItem(`bnt.wbnt.${careerKey()}.${id}`, '1'); } catch {} };
+  const skipWrap = () => { try { return localStorage.getItem('bnt.wrapup.off') === '1'; } catch { return true; } };
+  const wrapHeard = key => { try { return localStorage.getItem(`bnt.wbnt.${careerKey()}.${key}`) === '1'; } catch { return true; } };
+  const markWrap = key => { try { localStorage.setItem(`bnt.wbnt.${careerKey()}.${key}`, '1'); } catch {} };
   let box = null, open = null, art_n = 0;
   const view = () => {
     const creation = doc.getElementById('m2-creation');
@@ -59,11 +62,11 @@ export function installWbnt(doc = document) {
     if (!shown(content)) return null;
     const landing = content.querySelector('.bt-landing')?.className.match(/bt-landing-(\w+)/)?.[1] ?? null;
     const on = doc.querySelector('#hs-content .hq-tab-on');
-    return {landing, page: doc.querySelector('#hs-nav [aria-current=true]')?.dataset.page ?? '', hqTab: doc.querySelector('#hs-content [data-hq-tab].hq-tab-on')?.dataset.hqTab ?? null, tab: on?.dataset.twTab ?? on?.dataset.hqTab ?? ''};
+    return {landing, page: doc.querySelector('#hs-nav [aria-current=true]')?.dataset.page ?? '', hqTab: doc.querySelector('#hs-content [data-hq-tab].hq-tab-on')?.dataset.hqTab ?? null, tab: content.querySelector('[data-wbnt-tab]')?.dataset.wbntTab ?? on?.dataset.twTab ?? on?.dataset.hqTab ?? ''};
   };
-  function close() { if (!box) return; box.remove(); box = null; if (open) markHeard(open); open = null; }
-  function play(id) {
-    const sc = WBNT_SCRIPTS[id]; if (!sc || box) return false;
+  function close() { if (!box) return; box.remove(); box = null; if (open && !open.startsWith('wrapup:')) markHeard(open); open = null; }
+  function play(id, script = null) {
+    const sc = script ?? WBNT_SCRIPTS[id]; if (!sc || box) return false;
     const tone = String(sc.art ?? 'Presenting').toLowerCase();
     box = doc.createElement('div'); box.id = 'wbnt'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'WBNT broadcast: ' + sc.title);
     box.style.setProperty('--wbnt-bg', `url(${art('wbnt-bg')})`);
@@ -71,14 +74,21 @@ export function installWbnt(doc = document) {
     box.innerHTML = `<div class="wbnt-sheet"><div class="wbnt-title">${esc(sc.title.toUpperCase())}</div><div class="wbnt-meta"><div>${esc(sc.program)}</div><div>${esc(sc.segment)}</div><div>${esc(sc.time)}</div></div><div class="wbnt-text" tabindex="0">${rows}</div><img class="wbnt-art" src="${art('wbnt-' + tone) || art('wbnt-presenting')}" alt="" draggable="false"><button type="button" class="wbnt-close" aria-label="Close">&#10005;</button></div>`;
     box.querySelector('.wbnt-close').onclick = close;
     box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
-    doc.body.append(box); open = id; markHeard(id); box.querySelector('.wbnt-close').focus();
+    doc.body.append(box); open = id; if (!script) markHeard(id); box.querySelector('.wbnt-close').focus();
     return true;
   }
   let timer = null, lastId = null;
   const check = () => {
     timer = null;
     if (box || doc.querySelector('dialog[open]')) return;
-    const v = view(), id = v ? scriptFor(v) : null;
+    const v = view(), wrap = v && !skipWrap() ? doc.querySelector('#hs-content [data-wrapup]') : null;
+    // Race Wrap-up (items 44/50): one per race, from the result on the Settlement page; the older results tutorial waits behind it.
+    if (wrap) {
+      const key = 'wrapup:' + wrap.dataset.wrapupKey;
+      if (!wrapHeard(key)) { try { markWrap(key); play(key, JSON.parse(wrap.dataset.wrapup)); } catch {} }
+      return;
+    }
+    const id = v ? scriptFor(v) : null;
     if (id !== lastId) { lastId = id; if (id && !heard(id) && WBNT_SCRIPTS[id]) play(id); }
   };
   new MutationObserver(() => { if (!timer) timer = setTimeout(check, 400); }).observe(doc.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-current', 'class']});

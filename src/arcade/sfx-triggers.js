@@ -1,3 +1,4 @@
+import {tuneGroup} from '../config/tuning.js';
 // Every place the race plays a recorded sound, with its default clips and settings (Mack 2026-12-04).
 // The audio tuning tool edits these and exports the changes. clips: names from sfx-data.js (or a
 // candidate from the tuning tool). vol: level, rate: pitch, jit: random pitch spread, gap: shortest time
@@ -56,5 +57,14 @@ export const TRIGGERS = [
   T('menus', 'ui_click', 'Menu: click', 'Switching the highlighted ability', ['ui_click_0', 'ui_click_1', 'ui_click_2'], 0.6, { jit: 0.02 }),
   T('menus', 'ui_ok', 'Menu: confirm / chime', 'A boon alert, lap time, gaining a place', ['ui_ok'], 0.6, { jit: 0.02 }),
 ];
+export const SFX_MASTER = tuneGroup('audio', 'master', 'Sound effects', {level: 0.55}, [['level', 'Master sound-effects level', 0, 1.5, 0.01]]);
+// Dev Tools (item 46, Audio page): every sound's volume, pitch, pitch spread and gap, one group per menu group
+for (const [g, title] of GROUPS) {
+  const list = TRIGGERS.filter((t) => t.group === g);
+  if (list.length) tuneGroup('audio', g, title, Object.fromEntries(list.map((t) => [t.id, t])), list.flatMap((t) => [
+    [t.id + '.vol', t.label + ': volume', 0, 2, 0.01], [t.id + '.rate', t.label + ': pitch', 0.25, 3, 0.01],
+    [t.id + '.jit', t.label + ': pitch variation', 0, 0.6, 0.01], [t.id + '.gap', t.label + ': shortest gap (s)', 0, 1, 0.005],
+  ]));
+}
 export const BY_ID = Object.fromEntries(TRIGGERS.map((t) => [t.id, t]));
 

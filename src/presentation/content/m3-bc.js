@@ -1,3 +1,4 @@
+import {coatIndex,coatLine} from '../../career/coats.js';
 import {emergencyIdentity} from '../../career/m6/emergency.js';
 import {presentationMetadata} from '../../career/m6/presentation.js';
 import {CATALOGS} from '../../career/m5/content.generated.js';
@@ -9,7 +10,21 @@ export const M3BC_ENABLED=typeof BNT_M3BC_BUILD!=='undefined'&&BNT_M3BC_BUILD;
 function freeze(v){if(v&&typeof v==='object'){for(const x of Object.values(v))freeze(x);Object.freeze(v);}return v;}freeze(DATA);
 const identities=new Map(DATA.identities.map(x=>[x.sourceOfferId,x.presentation_identity]));
 const pools=new Map(DATA.radio.map(x=>[x.key,x]));
+// Beasts show only their name (Mack 2026-12-05, item 61): the stored name keeps its " of <place>" tail so names stay unique, and the tail is the Origin line on the Profile.
+export const BEAST_TAIL=/^(.+?) of (.+)$/;
 export function recruitIdentity(record,presentation,state=null){
+ const r=recruitIdentityFull(record,presentation,state);
+ const beast=record?.category==='beast'||state?.m6?.identities?.[record?.id]?.category==='beast'||state?.m5?.identities?.[record?.id]?.category==='beast';
+ const m=beast&&typeof r?.name==='string'?BEAST_TAIL.exec(r.name):null;
+ return m?{...r,name:m[1],origin:m[2]}:r;
+}
+function recruitIdentityFull(record,presentation,state=null){
+ const out=recruitIdentity0(record,presentation,state);
+ const g=state?.schema===8?state.m6.identities?.[record?.id]:state?.m5?.identities?.[record?.id];
+ if(g?.category==='beast'&&g.speciesId&&record?.id)out.coat=coatLine(g.speciesId,coatIndex(g,record.id));
+ return out;
+}
+function recruitIdentity0(record,presentation,state=null){
  const staff=state?.schema===8&&state.m6.identities[record?.id]?.category==='specialist'?(state.m6.presentation??presentationMetadata(state)).staff[record.id]:null;
  const generated=state?.schema===8?state.m6.identities[record?.id]??emergencyIdentity(state,record?.id):state?.schema===7?state.m5.identities[record?.id]:null,fallback={...nativeIdentity(record),...(generated?{ancestry:generated.ancestryLabel??CATALOGS.ancestryGameplay.find(a=>a.canonicalAncestryId===staff?.ancestryId)?.label??null,nationalOrigin:generated.originNationLabel??null,cosmeticSpecies:generated.speciesLabel??null,stockStyle:generated.stockLabel??null,characterization:generated.aiLabel??null,bio:generated.backgroundLabel??'',sex:state?.schema===8?state.m6.driverVisuals[record?.id]?.sex??staff?.sex??null:generated.authored?.sex??null}:{})},pin=presentation?.identityPack;
  if(state?.m5?.d2&&generated?.category==='beast'&&generated.authored&&generated.authored.species_id!==generated.speciesId)return fallback;

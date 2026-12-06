@@ -1,3 +1,4 @@
+import {tuneGroup} from '../../config/tuning.js';
 import {nextDenEvent} from './den.js';
 import {createRace,step,classification} from '../../sim/race.js';
 import {derive} from '../../model/ru.js';
@@ -5,7 +6,7 @@ import {hash} from '../../core/determinism.js';
 import {fingerprint} from '../cycles/contracts.js';
 import {prepareRace} from '../championships/controller.js';
 import {freeze} from '../assets.js';
-export const BOOKMAKER_RULES='m6-bookmaker-v1',STAKE_CAPS=[100,250,500,1000,2500,2500];
+export const BOOKMAKER_RULES='m6-bookmaker-v1',STAKE_CAPS=tuneGroup('den','stakecaps','Race bet stake caps by nation tier (Gold)',[100,250,500,1000,2500,2500],[0,1,2,3,4,5].map(i=>[String(i),'Tier '+(i+1),0,20000,10]));
 const quotes=new WeakSet(),terminals=new WeakSet();
 export function bettingEvent(s){const x=s.championshipFoundation.instances[s.championshipFoundation.activeId];if(!x||x.withdrawal||x.phase!=='INTERMISSION_READY'||s.e5.instances[x.id].runOffers.some(o=>!s.e5.instances[x.id].runSelections.some(r=>r.offerId===o.id)))throw Error('Betting is available before the next eligible race, after reward selection');const setup=prepareRace(x,x.raceIndex);if(!setup||!setup.entrants.some(e=>e.ru.id===x.playerId))throw Error('Your Racing Unit must be eligible to start');return {scope:'championship',eventId:'e2-race-'+fingerprint([x.id,x.raceIndex]).slice(0,40),instanceId:x.id,eventIndex:x.raceIndex,setup,playerId:x.playerId,tier:x.m6.competition.tier,names:x.m6.names};}
 export function estimateOdds(setup,domain,{samples=8,maxTicks=1000}={}){if(!Number.isInteger(samples)||samples<4||samples>16||!Number.isInteger(maxTicks)||maxTicks<100||maxTicks>5000)throw Error('Invalid bounded bookmaker workload');const t=performance.now(),initial=createRace(setup),ids=initial.entrants.map(r=>r.id),prior=initial.entrants.map(r=>{const d=r.derived;return Math.max(.001,(d.maxSpeed+d.acceleration*.5+d.handling*.1+d.control*.1+(initial.format==='Combat'?d.combat*.1:0))**2);}),priorSum=prior.reduce((a,b)=>a+b,0),scores=prior.map(p=>4*p/priorSum);let completed=0,censored=0;

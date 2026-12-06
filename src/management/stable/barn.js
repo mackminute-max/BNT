@@ -74,7 +74,7 @@ function beastProfile(c, x) {
   const needsCare = x.injured || (x.a.fatigue ?? 0) > 0;
   return `<h2 class="hq-title">${esc(x.name)}</h2><div class="tw-prof">${picture(s, x.id, 'beast', 'tw-art', x.name)}<div>
     <p><b>${esc(x.sub)}</b>${x.ident.nationalOrigin ? ` · <span class="hq-muted">${esc(x.ident.nationalOrigin)}</span>` : ''}</p>
-    ${kv('Turnout', x.assigned ? esc(turnout(c).name) : 'Unassigned')}${kv('Training', 'Not training')}</div></div>
+    ${x.ident.origin ? kv('Origin', esc(x.ident.origin)) : ''}${kv('Turnout', x.assigned ? esc(turnout(c).name) : 'Unassigned')}${kv('Training', 'Not training')}${x.ident.coat ? kv('Coat', esc(x.ident.coat)) : ''}</div></div>
     <div class="hq-scroll"><h3>Attributes</h3><div class="tw-stats">${stats(x.attrs)}</div>${conditionBlock(x)}${compat ? `<p class="hq-muted">${esc(compat)}</p>` : ''}
     <div>${stamp('View Training', 'nav', `data-tw-goto="yard|beasts|beasts:${esc(x.id)}"`)}${needsCare ? stamp('Find Treatment', 'cond', `data-tw-goto="services|treatment|treatment-beasts:${esc(x.id)}|beasts"`) : ''}${x.assigned ? stamp('View Turnout', 'nav', 'data-tw-goto="roster|turnouts||roster"') : ''}
     ${stamp('Sell', x.assigned ? 'off' : 'urgent', `data-tw-goto="markets|beasts|beasts-sell:${esc(x.id)}|sell"`, x.assigned)}</div>${x.assigned ? '<p class="hq-muted">Take a Beast out of the Turnout before selling it.</p>' : ''}
@@ -152,12 +152,11 @@ function assembly(c) {
   const {s, v, ui} = c, d = draftOf(c), slot = ui.slot ?? 'driver', changed = dirty(c), r = v.registries ?? {};
   let proposed = {eligible: false, reasons: []}; try { proposed = teamReadiness(s, {driverId: d.driverId, beastIds: d.beastIds, chariotId: d.chariotId}); } catch (e) { proposed = {eligible: false, reasons: [e.message]}; }
   const missing = [!d.driverId && 'a Driver', !d.chariotId && 'a Chariot', d.beastIds.filter(Boolean).length < 2 && 'two Beasts'].filter(Boolean);
-  const pos = (k, label, value) => `<button type="button" class="hq-row st-pos ${slot === k ? 'hq-sel' : ''}" data-tw-do="slot:${k}" aria-pressed="${slot === k}"><span><small>${esc(label)}</small><br><b>${esc(value)}</b></span></button>`;
+  const equipTile = (k, label, value, img, tip = '') => `<button type="button" class="st-slot ${slot === k ? 'hq-sel' : ''}" data-tw-do="slot:${k}" aria-pressed="${slot === k}" ${tip ? `title="${esc(tip)}"` : ''}>${img}<span><small>${esc(label)}</small><br><b>${esc(value)}</b></span></button>`;
   const fitNames = d.fittings.map(id => r.equipment?.[id]?.name).filter(Boolean);
   const left = `<h2 class="hq-title">Assembly · ${esc(turnout(c).name)}</h2>${changed ? '<p class="hq-cond">Unsaved changes.</p>' : '<p class="hq-muted">Choose a position, then assign from the right-hand page.</p>'}
     ${quad(c, d, {active: slot, assembly: true})}
-    <details class="st-gear" ${['weapon', 'item', 'fit'].includes(slot) ? 'open' : ''}><summary>Equipment positions</summary>
-    ${pos('weapon', 'Weapon', GEAR[d.weapon]?.name ?? 'Flail-mace')}${pos('item', 'Race supply', d.item ? GEAR[d.item].name : 'None')}${pos('fit', 'Chariot fittings', fitNames.join(', ') || 'None')}</details>
+    <div class="st-quad">${equipTile('weapon', 'Weapon', GEAR[d.weapon]?.name ?? 'Flail-mace', `<img class="st-quad-art" src="${art(WEAPON_ART[d.weapon ?? 'mace'])}" alt="">`)}${equipTile('item', 'Race supply', d.item ? GEAR[d.item].name : 'None', `<span class="st-quad-art st-empty tw-glyph" aria-hidden="true">${d.item ? SUPPLY_ICON[d.item] : '&#8709;'}</span>`)}${equipTile('fit', 'Chariot fittings', fitNames.length ? (fitNames.length === 1 ? fitNames[0] : `${fitNames.length} fitted`) : 'None', '<span class="st-quad-art st-empty tw-glyph" aria-hidden="true">&#9881;</span>', fitNames.join(', '))}</div>
     ${missing.length ? `<p class="hq-reason">Still needs ${esc(missing.join(', '))}.</p>` : proposed.eligible ? '<p class="hq-ok">This Turnout could race.</p>' : `<p class="hq-reason">${esc(plainReasons(proposed.reasons))}</p>`}
     ${v.blocked ? `<p class="hq-reason">${esc(v.active ? 'Committed to the current Series: changes wait until it is over.' : v.restriction)}</p>` : ''}
     <div>${stamp('Review Performance', 'nav', 'data-tw-ov="perf"')}${stamp('Save Turnout', changed && !v.blocked ? 'go' : 'off', 'data-tw-act="assemble:x"', !changed || !!v.blocked)}${stamp('Cancel', changed ? 'urgent' : 'off', 'data-tw-do="discard"', !changed)}</div>`;

@@ -35,12 +35,12 @@ const STABLE = [
   ['bunk', 'Bunk House', 'facilities', 'ov-bunk', 5, 50, 36],
 ];
 const TOWN = [
-  ['racing', 'Racing Grounds', 'championships', null, 36, 9, 50, 28],
-  ['recruit', 'Recruitment Hall', 'recruitment', 'ov-recruit', 5, 18, 36],
-  ['service', 'Service District', 'services', 'ov-service', 64, 26, 36],
-  ['square', 'Town Square', 'square', 'ov-square', 38, 43, 27],
-  ['market', 'Marketplace', 'markets', 'ov-market', 3, 46, 36.5],
-  ['den', 'Gambling Den', 'gambling', 'ov-den', 61, 50, 38],
+  ['racing', 'Racing Grounds', 'championships', null, 35, 2, 51, 33],
+  ['recruit', 'Recruitment Hall', 'recruitment', 'ov-recruit', 5.5, 22, 34],
+  ['service', 'Service District', 'services', 'ov-service', 65, 28.5, 36],
+  ['square', 'Town Square', 'square', 'ov-square', 40, 46, 20],
+  ['market', 'Marketplace', 'markets', 'ov-market', -1, 51, 39],
+  ['den', 'Gambling Den', 'gambling', 'ov-den', 62, 56, 39],
 ];
 // Training Grounds (GF-002.05): Training Yard left, Practice Track right, Stable button bottom centre.
 const TRAINING = [
@@ -83,7 +83,7 @@ export function landingHtml(loc, s, presentation) {
   const [left, right] = TRAVEL[loc];
   let scene = '';
   if (loc === 'stable') scene = STABLE.map(building).join('') + `<div class="bt-sign" style="left:65%;top:59%;width:34%"><img src="${art('ov-sign')}" alt="" draggable="false"><span class="bt-sign-name">${esc(s?.career.name ?? '')}</span></div>`;
-  if (loc === 'town') scene = TOWN.map(building).join('');
+  if (loc === 'town') scene = TOWN.map(building).join('') + `<img class="bt-fg" src="${art('town-fg')}" alt="" draggable="false">`;
   if (loc === 'training') scene = TRAINING.map(building).join('');
   if (loc === 'vaern') scene = worldMap(s);
   const bottom = loc === 'vaern'

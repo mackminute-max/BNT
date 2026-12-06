@@ -2,10 +2,10 @@
 // with the old synthesised sounds as the fallback until a clip is decoded. Lives in its own module
 // so the audio tuning tool can reach it from the menus (Mack 2026-12-04).
 import {SFX} from './sfx-data.js';
-import {TRIGGERS, BY_ID} from './sfx-triggers.js';
+import {TRIGGERS, BY_ID, SFX_MASTER} from './sfx-triggers.js';
 
 export const Sound = {
-  ctx: null, muted: false,
+  ctx: null, muted: false, masterLevel: SFX_MASTER.level,
   buf: {}, cand: {}, pend: {}, lastN: {}, lastT: {}, beds: {}, live: 0,
   cfg: Object.fromEntries(TRIGGERS.map((t) => [t.id, { clips: t.clips.slice(), vol: t.vol, rate: t.rate, jit: t.jit, gap: t.gap, off: t.off, on: true }])),
   solo: new Set(), onFire: null, fired: {},

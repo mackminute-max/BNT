@@ -8,6 +8,7 @@ import {buildPath,shapeFromSetup,TERRAIN,VENUES,BIOMES} from './tracks.js';
 import {ABILITIES,abilityValue,TIER_NAMES} from './abilities.js';
 import {boonState,boonBonus,boonFire,STYLE_COLOURS} from './boons.js';
 import {makeRadio} from './radio.js';
+import {ACTIONS,ACTION,PAD_BUTTONS,sanitizeBindings,indexBindings,isDefault,defaultBindings,assign,resetBindings,describe,keyLabel,padLabel} from './bindings.js';
 import {LOOKS,LOOK_IDS,TIMES,pickTime,makeRamp,makePost} from './look.js';
 import {makeModels} from './models.js';
 import {Sound} from './sound.js';
@@ -28,6 +29,7 @@ import {METER_RULES,staminaDrain,nerveLoss,shaken,enduranceTop,enduranceRegen,wh
 import {beastFightAllowed,beastReach,strikeChance,strikeDamage,BEAST_FIGHT} from './beast-fight.js';
 import {DIFFICULTY,difficultyRules} from '../config/difficulty.js';
 import {readDifficulty} from '../presentation/difficulty-pref.js';
+import {AI,DRIVE,STAMINA,WEATHER,WX_SOFT,STRAT_TIME,TURNOUT_MOD,RAM,HIT,WEAPONS,SWING,LANCE,ITEMS,AB_FX,MATCH} from './race-rules.js';
 import {ARCADE_STRATEGIES as STRATEGIES,strategyLadder,STRATEGY_ICONS,strategyMods,randomPersonality} from './strategies.js';
 export function startArcade(opts) {
 // rival difficulty (Easy / Hard / Champion): the career's Series setting, else the saved preference
@@ -148,41 +150,35 @@ const heightAt = GROUND.heightAt;
 
 // Weather uses the sim's presets: grip, visibility, how fast beasts tire and recover,
 // and rolling drag, softened a little for live racing, plus what you see and hear.
-const WEATHER = {
-  Clear: { grip: 1, vis: 1, fatigue: 1, recovery: 1, rolling: 1 },
-  Rain: { grip: 0.8, vis: 0.8, fatigue: 1.1, recovery: 0.95, rolling: 1.05, rain: 700, sky: ['#5c6876', '#8e99a6', '#a8b0b8'], tint: '#9aa3ad', sun: 0.55, wet: 0.8, hiss: 0.08 },
-  'Heavy Rain/Mud': { grip: 0.55, vis: 0.6, fatigue: 1.35, recovery: 0.8, rolling: 1.3, rain: 1600, sky: ['#3e4650', '#69727c', '#858c94'], tint: '#7a828c', sun: 0.35, wet: 0.75, mud: 0.5, hiss: 0.16 },
-  'Dust/Wind': { grip: 0.9, vis: 0.45, fatigue: 1.15, recovery: 0.9, rolling: 1.1, dust: 600, sky: ['#9a8562', '#c4aa7e', '#d4b98c'], tint: '#c2a678', sun: 0.7, wind: 0.12 },
-  'Extreme Heat': { grip: 0.95, vis: 0.9, fatigue: 1.7, recovery: 0.55, rolling: 1.05, sky: ['#6a94cc', '#dcdcc8', '#fff0c4'], tint: '#f4e2b4', sun: 1.35, heat: true },
-};
+// WEATHER (grip, drag, stamina effects and looks) lives in race-rules.js with the other tunable tables
 // the deep hall is indoors (Mack 2026-12-02): no weather there, whatever was picked
 const WEATHER_PICK = SET.cavern ? 'Clear' : opts.weather;
 const WX = { ...(WEATHER[WEATHER_PICK] || WEATHER.Clear) };
 // in the frozen north the rain comes down as snow (same effect on the race)
 const SNOW = !!WX.rain && BIOME_ID === 'frost';
 if (SNOW) Object.assign(WX, { sky: ['#8a96a4', '#b8c2cc', '#dce2e8'], tint: '#dfe6ea', hiss: 0.02, wet: 0.92 });
-const WX_GRIP = 1 - (1 - WX.grip) * 0.8, WX_DRAG = 1 + (WX.rolling - 1) * 0.6;
-const WX_DRAIN = 1 + (WX.fatigue - 1) * 0.6, WX_REGEN = 1 - (1 - WX.recovery) * 0.6, WX_END = 1 + (WX.fatigue - 1) * 0.5;
+const WX_GRIP = 1 - (1 - WX.grip) * WX_SOFT.grip, WX_DRAG = 1 + (WX.rolling - 1) * WX_SOFT.drag;
+const WX_DRAIN = 1 + (WX.fatigue - 1) * WX_SOFT.drain, WX_REGEN = 1 - (1 - WX.recovery) * WX_SOFT.regen, WX_END = 1 + (WX.fatigue - 1) * WX_SOFT.endurance;
 let GUST = 0; // sideways push from the wind, m/s (Dust/Wind)
 const POOLS = []; // standing water or mud on wet days: {s, d, r, mud}
 // Jousting: two turnouts half a lap apart on the lists, striking across the partition
 // each time they pass. It ends at a wreck, or on points when time runs out.
-const JOUST = PATH.kind === 'Joust', JOUST_TIME = 180, JOUST_REACH = 16, JOUST_BLOW = 2.4;
+const JOUST = PATH.kind === 'Joust', JOUST_TIME = MATCH.joustTime, JOUST_REACH = MATCH.joustReach, JOUST_BLOW = MATCH.joustBlow;
 // Arena Death Match (Mack 2026-11-29): freeform ground, no laps; the last turnout standing
 // wins. With respawns (test page only) it runs ARENA_TIME and the most kills wins.
 // In an arena, s and d are plain world coordinates (x and -z) and a is a free heading.
 // Practice Track (Mack 2026-11-30): a solo run to test a build, Honors or Combat rules, with no
 // audience and nothing kept. It never ends by itself: the player ends it from the pause menu.
 const PRACTICE = PATH.kind === 'Practice' ? (opts.practice === 'combat' ? 'combat' : 'honors') : null;
-const ARENA = PATH.kind === 'Arena' ? PATH.arena : null, RESPAWN = !!(ARENA && opts.respawn), ARENA_TIME = 180, ARENA_LIMIT = 300;
+const ARENA = PATH.kind === 'Arena' ? PATH.arena : null, RESPAWN = !!(ARENA && opts.respawn), ARENA_TIME = MATCH.arenaTime, ARENA_LIMIT = MATCH.arenaLimit;
 const wrapA = (a) => ((((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
 // The lance: held lowered (X or B) it reaches diagonally over the partition and drains
 // stamina like the whip. Couched just before the meeting it takes the rider; held down
 // too long the tip sags and takes the beasts instead.
 // The Combat lance (Mack 2026-11-30) works like the joust's: held lowered to either side (X or B),
 // angled forward, it drains stamina and strikes whatever its tip meets.
-const CL_ANGLE = 0.62, CL_DRAIN = 12, CL_CD = 1.1;
-const LANCE_LEN = 8, COMBAT_LANCE_LEN = 5, LANCE_ANGLE = 0.96, LANCE_DRAIN = 16, LANCE_COUCH = 0.7;
+const CL_ANGLE = LANCE.clAngle, CL_DRAIN = LANCE.clDrain, CL_CD = LANCE.clCooldown;
+const LANCE_LEN = LANCE.length, COMBAT_LANCE_LEN = LANCE.combatLength, LANCE_ANGLE = LANCE.angle, LANCE_DRAIN = LANCE.drain, LANCE_COUCH = LANCE.couch;
 const LANCE_FWD = Math.cos(LANCE_ANGLE) * (LANCE_LEN - 0.8), LANCE_SIDE = Math.sin(LANCE_ANGLE) * (LANCE_LEN - 0.8) + 2.4;
 const mixColor = (a, b, t) => new T.Color(a).lerp(new T.Color(b), t).getStyle();
 
@@ -1313,6 +1309,9 @@ function fxHurt(r, part, amount, side) {
 }
 // driving effects: wind streaks in the slipstream, dirt thrown wide in a slide, sparks off the wall,
 // and the glow of an active ability
+// Skid look and sound scale with the size of the corner (Mack 2026-12-05, item 47): a chicane none, a U-turn full.
+// Grip and sliding in the physics are unchanged; only what you see, hear and feel follows the corner.
+const skidSev = (ta) => { const x = clamp((ta - 0.5) / 1.8, 0, 1); return x * x * (3 - 2 * x); };
 function fxDriving(dt) {
   for (const r of racers) {
     if (r.wrecked || !nearCam(r, 160)) continue;
@@ -1320,8 +1319,8 @@ function fxDriving(dt) {
     if (r === player && r.draft > 0.4 && Math.random() < r.draft * 60 * dt) {
       for (let i = 0; i < 2; i++) { const side = rand(-5, 5); poolEmit(STREAK, r.wx + r.dx * rand(2, 22) + lx * side, rand(0.6, 4), r.wz + r.dz * rand(2, 22) + lz * side, -r.dx * (r.v + 30), 0, -r.dz * (r.v + 30), '#eaf6ff', 0.28, 1, 2.6); }
     }
-    if (r.slide > 1.2 && Math.random() < 50 * dt) {
-      if (r === player) { shake = Math.max(shake, Math.min(0.5, r.slide * 0.1)); if (Math.random() < 0.3) Sound.skid(Math.min(1, 0.4 + r.slide * 0.15)); }
+    if (r.skid > 1.2 && Math.random() < 50 * dt) {
+      if (r === player) { shake = Math.max(shake, Math.min(0.5, r.skid * 0.1)); if (Math.random() < 0.3) Sound.skid(Math.min(1, 0.4 + r.skid * 0.15)); }
       const out = -Math.sign(tp(r.s + START_S).k || 1), col = (TERRAIN[tp(r.s + START_S).terrain] || TERRAIN.dirt).road[0];
       for (let i = 0; i < 5; i++) emit(r.wx + r.dx * rand(3, 6) + lx * out * 1.2, 0.4, r.wz + r.dz * rand(3, 6) + lz * out * 1.2, lx * out * rand(3, 7) + r.dx * r.v * 0.4, rand(1.5, 4), lz * out * rand(3, 7) + r.dz * r.v * 0.4, col, rand(0.4, 0.7), rand(0.5, 0.9));
     }
@@ -1394,58 +1393,64 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; i
 window.addEventListener('gamepadconnected', (e) => toast('Controller connected: ' + e.gamepad.id.split('(')[0].trim()));
 window.addEventListener('gamepaddisconnected', () => toast('Controller disconnected'));
 
-let prevPad = {}, abDown = false, abHold = 0, abCycled = false;
+let prevPad = {}, capGuard = false;
 let kbSteer = 0;
 const input = { steer: 0, throttle: 0, brake: 0, events: new Set() };
+// The control layout: one table for keyboard and controller (bindings.js), saved in the settings.
+let BIND = sanitizeBindings(settings.bindings), KEYIDX = indexBindings(BIND, 'key');
+function setBindings(t) { BIND = sanitizeBindings(t); KEYIDX = indexBindings(BIND, 'key'); if (isDefault(BIND)) delete settings.bindings; else settings.bindings = BIND; saveSettings(); }
+let capture = null; // while the layout screen waits for a key or button: { id, device, t }
+const heldKey = (id) => (BIND.key[id] || []).some((c) => keys[c]);
 function pollInput(dt) {
   const ev = input.events; ev.clear();
-  const kmap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-    Enter: 'ok', Space: 'ok', Escape: 'pause', Backspace: 'back', KeyC: 'cam', KeyP: 'pic', KeyM: 'mute', KeyR: 'restart', KeyQ: 'ramL', KeyE: 'ramR', KeyZ: 'wpnL', KeyX: 'wpnR', KeyG: 'abCycle', KeyH: 'item', Digit1: 'stratPrev', Digit2: 'stratNext', KeyV: 'radio', KeyT: 'look' };
-  for (const c of pressedQ) if (kmap[c]) ev.add(kmap[c]);
-  pressedQ.clear();
-  let steerK = (keys.ArrowLeft || keys.KeyA ? 1 : 0) - (keys.ArrowRight || keys.KeyD ? 1 : 0);
-  kbSteer = steerK === 0 ? kbSteer * Math.pow(0.0001, dt) : clamp(kbSteer + steerK * dt * 6, -1, 1);
-  let steer = kbSteer;
-  let throttle = keys.ArrowUp || keys.KeyW ? 1 : 0;
-  let brake = keys.ArrowDown || keys.KeyS ? 1 : 0;
-  let whip = !!(keys.ShiftLeft || keys.ShiftRight || keys.Space);
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const gp = Array.from(pads || []).find((p) => p && p.connected);
+  const pv = (id) => (gp ? Math.max(0, ...(BIND.pad[id] || []).map((i) => (gp.buttons[i] ? gp.buttons[i].value : 0))) : 0);
+  if (capture) { // rebinding: the next key or button press is taken, nothing else is heard
+    capture.t -= dt;
+    for (const c of pressedQ) { if (capture.device === 'key') capture.got = c; }
+    pressedQ.clear();
+    if (gp && capture.device === 'pad') { const now = gp.buttons.map((b, i) => (i < PAD_BUTTONS && b.pressed ? 1 : 0)); const was = capture.was || (capture.was = now.map(() => 1)); const i = now.findIndex((v, k) => v && !was[k]); capture.was = now; if (i >= 0) capture.got = i; }
+    prevPad = {}; input.pad = gp || null; input.steer = input.throttle = input.brake = 0; input.whip = false; input.ramLeft = input.ramRight = input.wpnLeft = input.wpnRight = input.ability = input.item = input.holdL = input.holdR = input.lance = false;
+    return;
+  }
+  for (const c of pressedQ) for (const a of KEYIDX[c] || []) ev.add(a);
+  pressedQ.clear(); if (!gp) capGuard = false;
+  const steerK = (heldKey('steerL') ? 1 : 0) - (heldKey('steerR') ? 1 : 0);
+  kbSteer = steerK === 0 ? kbSteer * Math.pow(0.0001, dt) : clamp(kbSteer + steerK * dt * 6, -1, 1);
+  let steer = kbSteer;
+  let throttle = heldKey('throttle') ? 1 : 0;
+  let brake = heldKey('brake') ? 1 : 0;
+  let whip = heldKey('whip');
   if (gp) {
-    const b = (i) => (gp.buttons[i] ? gp.buttons[i].value : 0);
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
     const dz = (v) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86);
     const sx = dz(ax);
     if (Math.abs(sx) > Math.abs(steer)) steer = -clamp(sx, -1, 1);
-    // RT drive, LT rein in, A whip; X and B swing the weapon left and right
-    throttle = Math.max(throttle, b(7));
-    brake = Math.max(brake, b(6));
-    whip = whip || b(0) > 0.5;
-    const now = {
-      up: b(12) > 0.5 || ay < -0.6, down: b(13) > 0.5 || ay > 0.6, dUp: b(12) > 0.5, dDown: b(13) > 0.5, item: b(15) > 0.5, radio: b(10) > 0.5, left: b(14) > 0.5 || ax < -0.6, right: b(15) > 0.5 || ax > 0.6,
-      ok: b(0) > 0.5, back: b(1) > 0.5, cam: b(8) > 0.5, pause: b(9) > 0.5, pic: b(11) > 0.5, ramL: b(4) > 0.5, ramR: b(5) > 0.5, wpnL: b(2) > 0.5, wpnR: b(1) > 0.5,
-    };
-    for (const k in now) if (now[k] && !prevPad[k]) ev.add(k);
-    prevPad = now;
+    // RT drive, LT rein in, A whip by default; every button can be moved from the pause menu
+    throttle = Math.max(throttle, pv('throttle'));
+    brake = Math.max(brake, pv('brake'));
+    whip = whip || pv('whip') > 0.5;
+    const now = {};
+    for (const a of ACTIONS) if (BIND.pad[a.id].length) now[a.id] = pv(a.id) > 0.5;
+    // the left stick also walks the menus
+    now.menuUp = !!now.menuUp || ay < -0.6; now.menuDown = !!now.menuDown || ay > 0.6; now.menuLeft = !!now.menuLeft || ax < -0.6; now.menuRight = !!now.menuRight || ax > 0.6;
+    for (const k in now) if (now[k] && !prevPad[k] && !capGuard) ev.add(k);
+    prevPad = now; capGuard = false;
     input.pad = gp;
   } else input.pad = null;
   input.steer = steer; input.throttle = throttle; input.brake = brake; input.whip = whip;
   input.ramLeft = ev.has('ramL'); input.ramRight = ev.has('ramR');
-  // Y (or F): a tap fires the highlighted ability; holding it steps to the next one (G also steps)
-  const abHeld = !!keys.KeyF || !!(gp && (gp.buttons[3]?.value || 0) > 0.5), many = player && player.abs.length > 1;
-  if (abHeld) {
-    if (!abDown) { abDown = true; abHold = 0; abCycled = false; if (!many) ev.add('ability'); }
-    else if (many) { abHold += dt; if (abHold >= 0.35) { abHold -= 0.5; abCycled = true; ev.add('abCycle'); } }
-  } else if (abDown) { abDown = false; if (many && !abCycled) ev.add('ability'); }
-  if (ev.has('abCycle') && many) { const n = player.abs.length; for (let k = 1; k <= n; k++) { const i = (player.abSel + k) % n; if (player.abs[i].uses > 0 || k === n) { player.abSel = i; break; } } Sound.ui('click'); }
+  // the next Active Power (D-pad Left / G by default); the fire button uses the highlighted one
+  if (ev.has('abCycle') && player && player.abs.length > 1) { const n = player.abs.length; for (let k = 1; k <= n; k++) { const i = (player.abSel + k) % n; if (player.abs[i].uses > 0 || k === n) { player.abSel = i; break; } } Sound.ui('click'); }
   input.wpnLeft = ev.has('wpnL'); input.wpnRight = ev.has('wpnR'); input.ability = ev.has('ability'); input.item = ev.has('item');
-  input.holdL = !!(keys.KeyZ || (gp && (gp.buttons[2]?.value || 0) > 0.5)); input.holdR = !!(keys.KeyX || (gp && (gp.buttons[1]?.value || 0) > 0.5));
-  input.lance = !!(keys.KeyZ || keys.KeyX || (gp && ((gp.buttons[2]?.value || 0) > 0.5 || (gp.buttons[1]?.value || 0) > 0.5)));
-  // d-pad up/down (or 2 and 1) scroll Offensive / Neutral / Defensive; the highlighted
+  input.holdL = heldKey('wpnL') || pv('wpnL') > 0.5; input.holdR = heldKey('wpnR') || pv('wpnR') > 0.5;
+  input.lance = input.holdL || input.holdR;
+  // strategy up / down (d-pad up / down or 2 and 1) scroll Offensive / Neutral / Defensive; the highlighted
   // setting is called once you stop pressing for a moment
-  if (state === 'race' && player && (ev.has('dUp') || ev.has('dDown') || ev.has('stratNext') || ev.has('stratPrev'))) {
+  if (state === 'race' && player && (ev.has('stratUp') || ev.has('stratDown'))) {
     const L = LADDER(), cur = L.indexOf(player.stratHi === undefined ? (player.stratNext ?? player.strat) : player.stratHi);
-    const step = ev.has('dUp') || ev.has('stratNext') ? 1 : -1;
+    const step = ev.has('stratUp') ? 1 : -1;
     player.stratHi = L[clamp(Math.max(0, cur) + step, 0, L.length - 1)]; player.stratHiT = STRAT_SETTLE;
   }
 }
@@ -1461,7 +1466,7 @@ let shake = 0, lastPos = 4, msgTimer = 0;
 
 function makeRacer(o) {
   const r = Object.assign({
-    s: 0, d: 0, a: 0, v: 0, draft: 0, slide: 0, phase: Math.random() * 6, lap: 0, lapStart: 0, best: Infinity,
+    s: 0, d: 0, a: 0, v: 0, draft: 0, slide: 0, phase: Math.random() * 6, skid: 0, lap: 0, lapStart: 0, best: Infinity,
     finished: false, finishTime: 0, lastHoof: 0, wallHit: 0, lane: rand(-6, 6), aggro: rand(0.2, 1), dk: DIFFICULTY.easy,
   }, o, o.handling);
   // live condition starts from the career's condition; fatigue costs some starting stamina
@@ -1470,9 +1475,9 @@ function makeRacer(o) {
   r.startCond = st;
   if (o.sparring) { r.pace = 0.32; r.sparring = true; }
   const fat = st.beasts.reduce((t, b) => t + b.fatigue, 0) / st.beasts.length;
-  r.stamina = clamp(100 - fat * 0.5, 30, 100);
+  r.stamina = clamp(100 - fat * STAMINA.startPerFatigue, STAMINA.startMin, 100);
   // tired beasts also get their wind back more slowly (up to -30% at full fatigue)
-  r.regen = 7 * (0.7 + (o.endurance ?? 50) / 166) * clamp(1 - fat * 0.003, 0.7, 1);
+  r.regen = STAMINA.regen * (0.7 + (o.endurance ?? 50) / 166) * clamp(1 - fat * 0.003, 0.7, 1);
   // Endurance, Nerve and Wear (Mack 2026-12-05): each starts where the career left it and drains in the race
   r.endStart = 100 - fat; r.endUsed = 0;
   r.strainRaw = clamp(Number(o.strain) || 0, 0, 100); r.nerveStart = 100 - r.strainRaw; r.nerveUsed = 0;
@@ -1481,6 +1486,8 @@ function makeRacer(o) {
   // a tired or shaken driver handles less sharply: up to -10% grip and -5% steering when fully spent
   r.dfat = clamp(Math.max(Number(o.dfat) || 0, 100 - r.nerveStart), 0, 100);
   if (r.dfat) { r.grip *= 1 - r.dfat * 0.001; if (r.steer) r.steer *= 1 - r.dfat * 0.0005; }
+  // Dev Tools turnout modifiers (1 = as the ratings say): one set for the player, one for the rivals
+  { const tm = o.player ? TURNOUT_MOD.player : TURNOUT_MOD.rivals; if (r.top) r.top *= tm.top; if (r.accel) r.accel *= tm.accel; if (r.grip) r.grip *= tm.grip; if (r.steer) r.steer *= tm.steer; if (!o.player && r.pace && !o.sparring) r.pace *= tm.pace; }
   r.combat = o.combat ?? 50; r.protection = o.protection ?? 50; r.toughness = o.toughness ?? 50;
   r.whipTime = 0; r.ramT = 0; r.ramCd = 0; r.ramDir = 0; r.wpnT = 0; r.wpnCd = 0; r.wpnDir = 0; r.wpnHit = true; r.hurtFlash = 0; r.wrecked = false; r.wallCd = 0;
   // Active Abilities: up to three from the career (each once a race unless it says more)
@@ -1676,12 +1683,11 @@ const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
 // pack effect strength: per unit of track behind or ahead of the player, and its cap
 // AI tuning (balance pass 2026-11-30): corner margin, whip threshold, and a pack effect
 // that lets rivals behind the player close up (up to BAND_UP) and eases those far ahead
-const BAND_K = 0.00025;
-const AI = { cornerK: 1, margin: 1.04, whip: 35, paceAdd: 0.025, band: BAND_K, bandUp: 0.05, drift: 1.9, scrub: 4, dmg: 1.15, attack: 1.2, hunt: 0.3 };
-const BAND_MAX = 0.035;
+// AI and BAND (AI.bandMax) live in race-rules.js
+const BAND_MAX = AI.bandMax;
 // how sharply a turnout can turn falls off with speed above about 18 (Mack 2026-11-29): a fast entry
 // cannot simply steer through a bend, so the driver has to lift or brake
-function steerRate(v, r) { return 1.5 * (r?.steer || 1) * (0.35 + 0.65 * Math.min(1, v / 14)) * Math.max(0.3125, 1 - Math.max(0, v - 12) * 0.0275) * (r && abOn(r, 'perfectline') ? 1.15 : 1) * (r?.mods?.handle ?? 1) * (r ? 1 + bb(r, 'handling') * 0.5 : 1); }
+function steerRate(v, r) { return DRIVE.steerBase * (r?.steer || 1) * (0.35 + 0.65 * Math.min(1, v / 14)) * Math.max(DRIVE.steerFloor, 1 - Math.max(0, v - DRIVE.steerFallFrom) * DRIVE.steerFall) * (r && abOn(r, 'perfectline') ? AB_FX.perfectLine : 1) * (r?.mods?.handle ?? 1) * (r ? 1 + bb(r, 'handling') * 0.5 : 1); }
 
 // ---- stamina, damage and wrecks
 const COMBAT = () => (PRACTICE ? PRACTICE === 'combat' : opts.format === 'Combat');
@@ -1689,11 +1695,13 @@ const beastHp = (r) => r.hp.beasts.reduce((t, b) => t + b, 0) / r.hp.beasts.leng
 function hurt(r, part, amount, side, src) {
   if (r.wrecked || amount <= 0 || (r.finished && r !== player) || r.spawnT > 0) return;
   // Brace for Impact softens every collision (weapon blows are not collisions)
-  if (src !== 'weapon' && abOn(r, 'brace')) amount *= 0.7;
+  if (src !== 'weapon' && abOn(r, 'brace')) amount *= AB_FX.brace;
   amount *= r.mods.taken * (part === 'chariot' ? r.mods.wear * wearTaken(liveWear(r)) : 1) * (1 - bb(r, 'shield')) * (COMBAT() && !JOUST ? AI.dmg : 1);
   if (amount <= 0) return;
   // every blow shakes the driver's Nerve; blows to the chariot also wear it
   if (!PRACTICE) { r.nerveUsed += nerveLoss(amount, r.nerve, r.mods.strain); if (part === 'chariot') r.wearUsed += amount * METER_RULES.wearHit; }
+  // a blow from a rival also takes the wind out of the beasts (item 48)
+  if (METER_RULES.endHitFrom.includes(src)) spendEnd(r, amount * METER_RULES.endHit);
   r.boon.damagedLap = true; if (amount > 0.5) boonQ(r, 'hurt');
   r.st.by[src || 'other'] = (r.st.by[src || 'other'] || 0) + amount;
   r.stress = Math.min(100, r.stress + amount * 2.2 * r.mods.strain);
@@ -1814,7 +1822,7 @@ function watchOrder(dt) {
   if (radio.quietFor(raceTime) > 13 && raceTime > 6) radio.say(pick1(['quiet', 'lore', 'sponsor', 'quiet', crowdExcite > 0.5 ? 'carnage' : 'lore']), tok(player), raceTime, 1);
 }
 // ---- Strategies: a new call reaches the driver a moment later; calls can't be spammed
-const STRAT_DELAY = 0.8, STRAT_CD = 3, STRAT_SETTLE = 1;
+const STRAT_DELAY = STRAT_TIME.delay, STRAT_CD = STRAT_TIME.cooldown, STRAT_SETTLE = STRAT_TIME.settle;
 const LADDER = () => strategyLadder(COMBAT() || JOUST);
 const stratOk = (name) => LADDER().includes(name);
 function callStrategy(r, name) {
@@ -1946,7 +1954,7 @@ function stepBeastFight(r, dt) {
   }
 }
 function landBeastStrike(att, def, kind, dir) {
-  const dmg = strikeDamage(att, def, kind) * (abOn(att, 'savage') ? 1.2 : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
+  const dmg = strikeDamage(att, def, kind) * (abOn(att, 'savage') ? AB_FX.savage : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
   att.beastCd = rand(BEAST_FIGHT.cooldown[0], BEAST_FIGHT.cooldown[1]);
   spendEnd(att, METER_RULES.endBeastAttack); att.stamina = Math.max(0, att.stamina - BEAST_FIGHT.stamina);
   def.stamina = Math.max(0, def.stamina - BEAST_FIGHT.spook);
@@ -1964,52 +1972,39 @@ function landBeastStrike(att, def, kind, dir) {
 }
 function startRam(r, dir) {
   if (JOUST || r.wrecked || r.finished || r.ramCd > 0 || r.v < 8) return;
-  r.ramT = 0.38; r.ramDir = dir; r.ramCd = r === player ? 2.6 : rand(2.6, 4.5); r.ramHit = false;
+  r.ramT = RAM.time; r.ramDir = dir; r.ramCd = r === player ? RAM.cooldown : rand(RAM.cooldown, RAM.cooldown + 1.9); r.ramHit = false;
   // whoever is about to take it braces
   for (const o of racers) { if (o === r || o.wrecked) continue; const q = rel(r, o); if (q.l * dir > 0.5 && Math.abs(q.l) < 7 && Math.abs(q.f) < 7) animEvent(o.anim, 'brace'); }
   if (r === player) { Sound.brace(); }
 }
 // weapon strike: a short swing at whoever is alongside on that side
 // Pure races allow rams but no weapons; a ram there does 60% of a Combat ram, split evenly
-const PURE_RAM = 0.6;
+const PURE_RAM = RAM.honors;
 // Consumables (Mack 2026-11-29): one equipped, used once with D-pad Right (H on keyboard).
 // Management will hand them out later; the test page has a picker.
-const ITEMS = {
-  potion: { name: 'Healing Potion', text: 'heals the driver 50%' },
-  salve: { name: 'Animal Salve', text: 'heals the most injured beast 50%' },
-  stimulant: { name: 'Stimulant', text: '+20% speed for 4 s', dur: 4 },
-  repair: { name: 'Repair Kit', text: 'mends the chariot 50%' },
-};
+// ITEMS (race supplies) live in race-rules.js
 // how each one is used (Mack 2026-11-30): drunk by the driver, thrown at the beasts, or
 // hammered into the chariot, each with a small glow on what it mends
 const ITEM_USE = { potion: ['drink', '#e04848'], stimulant: ['drink', '#f0c040'], salve: ['throw', '#58d878'], repair: ['hammer', '#ffb040'] };
 function useItem(r) {
   if (!r.item || r.itemUsed || r.wrecked || r.finished) return false;
   r.itemUsed = true;
-  if (r.item === 'potion') r.hp.driver = Math.min(100, r.hp.driver + 50);
-  else if (r.item === 'salve') { let k = 0; r.hp.beasts.forEach((b, i) => { if (b < r.hp.beasts[k]) k = i; }); r.hp.beasts[k] = Math.min(100, r.hp.beasts[k] + 50); r.anim.itemBeast = k; }
+  if (r.item === 'potion') r.hp.driver = Math.min(100, r.hp.driver + ITEMS.potion.heal);
+  else if (r.item === 'salve') { let k = 0; r.hp.beasts.forEach((b, i) => { if (b < r.hp.beasts[k]) k = i; }); r.hp.beasts[k] = Math.min(100, r.hp.beasts[k] + ITEMS.salve.heal); r.anim.itemBeast = k; }
   else if (r.item === 'stimulant') r.stimT = ITEMS.stimulant.dur;
-  else if (r.item === 'repair') r.hp.chariot = Math.min(100, r.hp.chariot + 50);
+  else if (r.item === 'repair') r.hp.chariot = Math.min(100, r.hp.chariot + ITEMS.repair.heal);
   const [use, col] = ITEM_USE[r.item];
   animEvent(r.anim, use); r.model.flaskM.color.set(col); r.anim.itemCol = col;
   if (use === 'drink') itemGlow(r, 'driver', col, 0.6);
   if (r === player) { toast(ITEMS[r.item].name.toUpperCase() + ': ' + ITEMS[r.item].text); Sound.pickup(); }
   return true;
 }
-const WPN_SWING = 0.32, WPN_COST = 10, WPN_REACH = 1.5;
+const WPN_SWING = SWING.time;
 // Weapons (Mack 2026-11-29). The flail-mace is the default. The Combat lance hits hardest and
 // reaches furthest in a swing; the sword is short but takes the driver or the beasts with no
 // damage to the chariot; javelins are thrown (5 a race) at the closest rival on that side.
 // Damage here is before the blow's usual rating, protection and Boon scaling.
-const WEAPONS = {
-  mace: { name: 'Mace', dmg: 6.5, reach: 1.5, side: 5.5, cost: 10, sp: 0.05 },
-  lance: { name: 'Lance', dmg: 5.5, reach: 2.6, side: 3.6, cost: 12, sp: 0, held: true },
-  sword: { name: 'Sword', dmg: 7.5, reach: 0.7, side: 4.4, cost: 8, sp: 0, rear: { driver: 1, beasts: 0, chariot: 0 }, front: { driver: 0, beasts: 1, chariot: 0 } },
-  javelin: { name: 'Javelins', dmg: 13.5, cost: 5, split: { driver: 0.5, beasts: 0.5, chariot: 0 }, range: 15, ammo: 5, ammoName: 'JAVELINS', falloff: 0.01, flight: 0.28, cd: 1.0 },
-  // Mack 2026-12-02: the crossbow reaches further than the javelin but hits for less. One bolt is
-  // loaded at a time and the driver winds it back between shots (its cooldown).
-  crossbow: { name: 'Crossbow', dmg: 8.5, cost: 4, split: { driver: 0.5, beasts: 0.5, chariot: 0 }, range: 26, ammo: 10, ammoName: 'BOLTS', falloff: 0.006, flight: 0.2, cd: 1.7 },
-};
+// WEAPONS live in race-rules.js
 const JAV_SEE = 40;
 // ranged weapons (javelins and the crossbow) are aimed while held and loosed on release
 const ranged = (r) => !!WEAPONS[r.weapon]?.range;
@@ -2023,19 +2018,14 @@ const ZONE = { rear: [-1.3, 2.0], front: [2.0, 6.6] };
 // beasts hurts them more but still less than the chariot; rams never reach the driver.
 // Weapons hit whichever box the attacker's driver is beside: the rear box hurts the
 // driver, the front box the beasts, and either way the chariot takes a fifth.
-const HIT = {
-  ramChariot: { chariot: 1, beasts: 0.15, driver: 0 },
-  ramBeasts: { chariot: 0.7, beasts: 0.3, driver: 0 },
-  weaponRear: { driver: 0.8, beasts: 0, chariot: 0.2 },
-  weaponFront: { driver: 0, beasts: 0.8, chariot: 0.2 },
-};
+// HIT (damage shares) lives in race-rules.js
 // how far two stretches [a0, a1] and [b0, b1] overlap
 const overlap = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 function stepLance(r, inp, dt) {
   const want = !!inp.lance && r.stamina > 0.5 && !r.finished;
   r.lance = clamp(r.lance + (want ? 4 : -3) * dt, 0, 1);
   r.lanceHeld = r.lance >= 1 ? (r.lanceHeld || 0) + dt : 0;
-  if (want) r.stamina = Math.max(0, r.stamina - LANCE_DRAIN * WX_DRAIN * (abOn(r, 'secondwind') ? 0.5 : 1) * r.mods.drain * dt);
+  if (want) r.stamina = Math.max(0, r.stamina - LANCE_DRAIN * WX_DRAIN * (abOn(r, 'secondwind') ? AB_FX.secondWind : 1) * r.mods.drain * dt);
   const o = racers.find((x) => x !== r && !x.wrecked);
   if (!o || o.wx === undefined || r.wx === undefined) return;
   const fx = o.wx - r.wx, fz = o.wz - r.wz, f = fx * r.dx + fz * r.dz, side = Math.abs(fx * r.dz - fz * r.dx);
@@ -2060,7 +2050,7 @@ function stepCombatLance(r, inp, dt) {
   if (want && (want === r.clDir || !(r.clance > 0))) { r.clDir = want; r.clance = Math.min(1, (r.clance || 0) + 4 * dt); }
   else r.clance = Math.max(0, (r.clance || 0) - 3 * dt);
   r.clHeld = r.clance >= 1 ? (r.clHeld || 0) + dt : 0;
-  if (want && r.clance > 0) r.stamina = Math.max(0, r.stamina - CL_DRAIN * WX_DRAIN * (abOn(r, 'secondwind') ? 0.5 : 1) * r.mods.drain * dt);
+  if (want && r.clance > 0) r.stamina = Math.max(0, r.stamina - CL_DRAIN * WX_DRAIN * (abOn(r, 'secondwind') ? AB_FX.secondWind : 1) * r.mods.drain * dt);
   if (r.clance < 0.8 || r.wx === undefined) return;
   const t = lanceTip(r);
   // a wall or an obstacle knocks the tip up
@@ -2076,7 +2066,7 @@ function stepCombatLance(r, inp, dt) {
 function landCombatLance(att, def, front, t) {
   // a lance thrust in from behind or as you close up hits harder; a freshly lowered (couched) lance too
   const closing = Math.max(0, att.v - def.v * (att.dx * def.dx + att.dz * def.dz)), couched = att.clHeld < LANCE_COUCH;
-  const dmg = Math.max(2, (WEAPONS.lance.dmg + (att.combat - 50) * 0.12 + closing * 0.35 + (couched ? 2.5 : 0)) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * (abOn(att, 'savage') ? 1.2 : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
+  const dmg = Math.max(SWING.min, (WEAPONS.lance.dmg + (att.combat - 50) * SWING.perCombat + closing * SWING.speedPart + (couched ? LANCE.couchBonus : 0)) * (1 - clamp((def.protection - 50) * SWING.protection, -0.25, 0.25))) * (abOn(att, 'savage') ? AB_FX.savage : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
   const split = front ? HIT.weaponFront : HIT.weaponRear, dir = att.clDir || 1;
   att.st.hits++; att.st.dealt += dmg;
   onHit(att, def, 'weapon', dmg);
@@ -2086,7 +2076,7 @@ function landCombatLance(att, def, front, t) {
   if (att === player || def === player) { Sound.thump(0.75); Sound.clang(0.9); rumble(0.7, 0.5, 160); if (def === player) shake = Math.max(shake, 0.6); }
 }
 function landLance(att, def, zone) {
-  const dmg = Math.max(2, (6.5 + (att.combat - 50) * 0.12 + (att.v + def.v) * 0.14) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * JOUST_BLOW * (abOn(att, 'savage') ? 1.2 : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
+  const dmg = Math.max(2, (6.5 + (att.combat - 50) * 0.12 + (att.v + def.v) * 0.14) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * JOUST_BLOW * (abOn(att, 'savage') ? AB_FX.savage : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
   const split = zone === 'front' ? HIT.weaponFront : HIT.weaponRear, dir = 1;
   hurt(def, 'driver', dmg * split.driver, dir, 'weapon'); hurt(def, 'beasts', dmg * split.beasts, dir, 'weapon'); hurt(def, 'chariot', dmg * split.chariot, dir, 'weapon');
   att.st.hits++; att.st.dealt += dmg;
@@ -2098,7 +2088,7 @@ function startStrike(r, dir) {
   if (ranged(r)) { if (r.ai) throwJav(r, dir); return; } // a player's throw or shot is made on release
   if (r.weapon === 'lance' && !JOUST) return; // the Combat lance is held, not swung
   if (!COMBAT() || JOUST || r.wrecked || r.finished || r.wpnCd > 0 || r.wpnT > 0 || r.stamina < wOf(r).cost) return;
-  r.wpnT = WPN_SWING; r.wpnDir = dir; r.wpnHit = false; r.wpnCd = JOUST ? 1.2 : r === player ? 1.4 : rand(1.6, 2.8);
+  r.wpnT = WPN_SWING; r.wpnDir = dir; r.wpnHit = false; r.wpnCd = JOUST ? 1.2 : r === player ? SWING.cooldown : rand(SWING.cooldown + 0.2, SWING.cooldown + 1.4);
   r.stamina -= wOf(r).cost;
   if (r === player) Sound.swing();
 }
@@ -2193,7 +2183,7 @@ function landStrike(att) {
   landBlow(att, def, att.wpnDir, wOf(att), att.v * wOf(att).sp);
 }
 function landBlow(att, def, dir, W, speedPart) {
-  const dmg = Math.max(2, (W.dmg + (att.combat - 50) * 0.12 + speedPart) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * (abOn(att, 'savage') ? 1.2 : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
+  const dmg = Math.max(SWING.min, (W.dmg + (att.combat - 50) * SWING.perCombat + speedPart) * (1 - clamp((def.protection - 50) * SWING.protection, -0.25, 0.25))) * (abOn(att, 'savage') ? AB_FX.savage : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
   att.st.hits++; att.st.dealt += dmg;
   onHit(att, def, 'weapon', dmg);
   // the box beside the attacker's driver takes it
@@ -2209,8 +2199,8 @@ function landBlow(att, def, dir, W, speedPart) {
   }
 }
 function ramDamage(att, def) {
-  const base = (5.2 + (att.combat - 50) * 0.08 + att.v * 0.11) * (abOn(att, 'savage') ? 1.2 : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
-  return Math.max(3, base * (1 - clamp((def.protection - 50) * 0.006, -0.3, 0.3)));
+  const base = (RAM.base + (att.combat - 50) * RAM.perCombat + att.v * RAM.perSpeed) * (abOn(att, 'savage') ? AB_FX.savage : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
+  return Math.max(RAM.min, base * (1 - clamp((def.protection - 50) * RAM.protection, -0.3, 0.3)));
 }
 
 // crests make a fast turnout light (less grip), dips press it down; a banked bend
@@ -2244,11 +2234,11 @@ function stepRacer(r, inp, dt) {
   if (inp.ability && state === 'race') useAbility(r, inp.ability === true ? r.abs[r.abSel] : inp.ability);
   // whip: extra speed that tires the beasts; tired beasts lose pace
   r.whip = !!inp.whip && r.stamina > 0 && inp.throttle > 0.3;
-  if (r.whip) { r.stamina = Math.max(0, r.stamina - 22 * WX_DRAIN * (abOn(r, 'secondwind') ? 0.5 : 1) * r.mods.drain * dt); r.whipTime += dt; }
+  if (r.whip) { r.stamina = Math.max(0, r.stamina - STAMINA.whipDrain * WX_DRAIN * (abOn(r, 'secondwind') ? AB_FX.secondWind : 1) * r.mods.drain * dt); r.whipTime += dt; }
   else if (r.lance <= 0 && !(r.clance > 0)) r.stamina = Math.min(100, r.stamina + r.regen * enduranceRegen(r.endUsed) * WX_REGEN * r.mods.regen * dt);
   // Endurance: racing costs a little, whipping a good deal more (Second Wind halves both)
   if (state === 'race' && !r.finished) {
-    spendEnd(r, (METER_RULES.endBase + (r.whip ? METER_RULES.endWhip * r.mods.drain : 0)) * WX_END * staminaDrain(r.endurance) * (abOn(r, 'secondwind') ? 0.5 : 1) * dt);
+    spendEnd(r, (METER_RULES.endBase + (r.whip ? METER_RULES.endWhip * r.mods.drain : 0)) * WX_END * staminaDrain(r.endurance) * (abOn(r, 'secondwind') ? AB_FX.secondWind : 1) * dt);
     if (!PRACTICE) r.wearUsed += METER_RULES.wearTime * clamp(r.v / 30, 0, 1.3) * (1 + ((TERRAIN[p.terrain] || TERRAIN.dirt).rough || 0)) * dt;
     stepBeastFight(r, dt);
   }
@@ -2266,18 +2256,18 @@ function stepRacer(r, inp, dt) {
   if (inp.wpnLeft) startStrike(r, 1);
   if (inp.wpnRight) startStrike(r, -1);
   const ter = TERRAIN[p.terrain] || TERRAIN.dirt;
-  const tired = r.stamina < 20 ? 0.88 + 0.12 * (r.stamina / 20) : 1;
+  const tired = r.stamina < STAMINA.tiredBelow ? STAMINA.tiredFloor + (1 - STAMINA.tiredFloor) * (r.stamina / STAMINA.tiredBelow) : 1;
   // a battered chariot and hurt beasts lose some pace (strain adds more for a nervy driver)
   const worn = (0.9 + 0.1 * Math.min(1, r.hp.chariot / 60)) * (0.86 + 0.14 * Math.min(1, beastHp(r) / 50));
   if (inp.item) useItem(r);
   if (r.stimT > 0) r.stimT -= dt;
   const burst = abOn(r, 'thunder');
-  const top = r.top * ter.top / WX_DRAG * (1 + r.draft * 0.08 * r.mods.draft + (r.whip ? 0.12 * whipBurst(liveEnd(r)) : 0)) * tired * worn * enduranceTop(r.endUsed) * wearTop(liveWear(r)) * (burst ? 1.1 : 1) * (r.stimT > 0 ? 1.2 : 1) * r.mods.top * (1 - 0.06 * r.strain) * (1 + bb(r, 'speed'));
-  const accel = r.accel * (r.whip ? 1.35 : 1) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50)) * (burst ? 1.15 : 1) * r.mods.accel * (1 + bb(r, 'accel'));
+  const top = r.top * ter.top / WX_DRAG * (1 + r.draft * DRIVE.draft * r.mods.draft + (r.whip ? DRIVE.whipTop * whipBurst(liveEnd(r)) : 0)) * tired * worn * enduranceTop(r.endUsed) * wearTop(liveWear(r)) * (burst ? AB_FX.thunderTop : 1) * (r.stimT > 0 ? ITEMS.stimulant.top : 1) * r.mods.top * (1 - 0.06 * r.strain) * (1 + bb(r, 'speed'));
+  const accel = r.accel * (r.whip ? DRIVE.whipAccel : 1) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50)) * (burst ? AB_FX.thunderAccel : 1) * r.mods.accel * (1 + bb(r, 'accel'));
   r.v += inp.throttle * accel * Math.max(0, 1 - r.v / top) * dt;
   if (r.v > top) r.v -= (r.v - top) * 1.2 * dt;
-  r.v -= inp.brake * 22 * dt;
-  if (inp.throttle < 0.05) r.v -= 2.5 * dt;
+  r.v -= inp.brake * DRIVE.brake * dt;
+  if (inp.throttle < 0.05) r.v -= DRIVE.coast * dt;
   r.v = Math.max(0, r.v);
   if (ARENA) { arenaMove(r, inp, dt, ter); return; }
   // steering: positive a heads toward the infield
@@ -2285,17 +2275,18 @@ function stepRacer(r, inp, dt) {
   const dsC = (r.v * Math.cos(r.a)) / Math.max(0.3, 1 - k * r.d);
   r.a += inp.steer * steerRate(r.v, r) * dt * Math.min(1, r.v / 3);
   r.a -= k * dsC * dt;
-  r.a -= r.a * (Math.abs(inp.steer) > 0.1 ? 0.35 : 1.4) * (abOn(r, 'steady') ? 1.25 : 1) * dt; // Steady the Team: quicker to settle
+  r.a -= r.a * (Math.abs(inp.steer) > 0.1 ? DRIVE.settleSteering : DRIVE.settle) * (abOn(r, 'steady') ? AB_FX.steady : 1) * dt; // Steady the Team: quicker to settle
   r.a = clamp(r.a, -0.8, 0.8);
   r.d += r.v * Math.sin(r.a) * dt;
   // side ram: a hard lurch toward the chosen side
-  if (r.ramT > 0) { r.ramT -= dt; r.d += r.ramDir * 10 * dt; }
+  if (r.ramT > 0) { r.ramT -= dt; r.d += r.ramDir * RAM.lurch * dt; }
   // beasts slide wide when a bend is taken too fast
-  const lat = r.v * r.v * kEff, grip = r.grip * ter.grip * WX_GRIP * (abOn(r, 'perfectline') ? 1.15 : 1) * r.mods.handle * (1 + bb(r, 'handling')) * hillGrip(p, r.v) + bankGrip(p, lat);
+  const lat = r.v * r.v * kEff, grip = r.grip * ter.grip * WX_GRIP * (abOn(r, 'perfectline') ? AB_FX.perfectLine : 1) * r.mods.handle * (1 + bb(r, 'handling')) * hillGrip(p, r.v) + bankGrip(p, lat);
   // hills: uphill slows a turnout a little, downhill speeds it up
   if (p.gy) r.v = Math.max(0, r.v - G_ACC * p.gy * 0.7 * dt);
-  const focus = (abOn(r, 'focus') ? 0.5 : 1) * r.mods.slide; // Absolute Focus / Play It Safe: slides, jolts and driver errors cut
+  const focus = (abOn(r, 'focus') ? AB_FX.focus : 1) * r.mods.slide; // Absolute Focus / Play It Safe: slides, jolts and driver errors cut
   r.slide = Math.max(0, Math.abs(lat) - grip) * clamp((inp.throttle - 0.05) / 0.2, 0, 1); r.lat = lat; // lifting off the drive: no skid (steering still falls off with speed)
+  r.skid = r.slide * skidSev(p.ta || 0);
   // past the grip limit the beasts skid wide and scrub speed, and it tires them: a bend
   // taken flat out costs more than lifting for it (balance pass 2026-11-30)
   if (r.slide > 0) { r.d -= Math.sign(lat) * r.slide * AI.drift * focus * dt; r.v -= r.slide * AI.scrub * focus * dt; r.stamina = Math.max(0, r.stamina - r.slide * 0.6 * dt); }
@@ -2479,7 +2470,7 @@ const COLD = SNOW || BIOME_ID === 'frost' || TOD === 'night' || TOD === 'dawn' |
 const WXK = WX.mud || WX.wet ? 'wet' : WX.dust ? 'dust' : '';
 function animBeast(r, m, b, bi, steerVis) {
   const sig = b.sig || (b.sig = {}), p = r.wrecked ? null : tp(r.s + START_S);
-  sig.v = r.wrecked ? 0 : r.v; sig.lean = clamp((r.lat || 0) / Math.max(8, r.grip || 8), -1.4, 1.4) / 1.4; sig.skid = clamp((r.slide || 0) / 3, 0, 1);
+  sig.v = r.wrecked ? 0 : r.v; sig.lean = clamp((r.lat || 0) / Math.max(8, r.grip || 8), -1.4, 1.4) / 1.4; sig.skid = clamp((r.skid || 0) / 3, 0, 1);
   sig.brake = clamp(r.inp?.brake || 0, 0, 1); sig.slope = p && HILLY ? p.gy || 0 : 0; sig.whip = !!r.whip; sig.stim = r.stimT > 0;
   sig.hp = r.hp.beasts[bi] ?? 100; sig.stamina = r.stamina; sig.steer = steerVis;
   sig.mode = r.wrecked ? 'wreck' : r.finished ? 'done' : state === 'race' ? 'race' : 'gate';
@@ -2537,7 +2528,7 @@ function animDriver(r, m, dt) {
   sig.hurt = Math.max(clamp((75 - r.hp.driver) / 60, 0, 1), 0.6 * clamp((60 - Math.min(r.hp.chariot, beastHp(r))) / 50, 0, 1));
   sig.fear = clamp((r.strain - 0.1) / 0.5, 0, 1);
   sig.lean = clamp((r.lat || 0) / Math.max(8, r.grip || 8), -1.4, 1.4) / 1.4;
-  sig.skid = clamp((r.slide || 0) / 3, 0, 1);
+  sig.skid = clamp((r.skid || 0) / 3, 0, 1);
   sig.brake = clamp(inp.brake || 0, 0, 1);
   sig.speed = r.v; sig.gait = r.phase * 2;
   sig.whip = !!r.whip;
@@ -2661,7 +2652,7 @@ function placeRacers(dt) {
     }
     // body roll toward the outside wheel of the bend, more when the beasts slide wide
     const latN = clamp((r.lat || 0) / Math.max(8, r.grip), -1.4, 1.4), bendSign = Math.sign(r.lat || 0);
-    m.lean.rotation.z = lerp(m.lean.rotation.z, latN * 0.07 + bendSign * Math.min(4, r.slide) * 0.02 + steerVis * 0.02 * Math.min(1, r.v / 20) - (r.ramT > 0 ? r.ramDir * 0.12 : 0), 0.2);
+    m.lean.rotation.z = lerp(m.lean.rotation.z, latN * 0.07 + bendSign * Math.min(4, r.skid || 0) * 0.02 + steerVis * 0.02 * Math.min(1, r.v / 20) - (r.ramT > 0 ? r.ramDir * 0.12 : 0), 0.2);
     animDriver(r, m, ANIM_DT);
     if (!m.weapon.visible) {}
     else if (JOUST) {
@@ -2705,7 +2696,7 @@ function placeRacers(dt) {
     if (r.wallHit > 0 && near) {
       for (let i = 0; i < 2; i++) emit(x - p.nx * Math.sign(r.d) * -1.3, 0.8, z - p.nz * Math.sign(r.d) * -1.3, rand(-3, 3), rand(2, 5), rand(-3, 3), pick(['#ffb030', '#ffe070', '#ff7020']), 0.35, 0.5);
     }
-    if (r.slide > 1 && near && Math.random() < 0.5) emit(x, 0.2, z, rand(-2, 2), rand(1, 2), rand(-2, 2), '#e0c898', 0.8, 1.2);
+    if (r.skid > 1 && near && Math.random() < 0.5) emit(x, 0.2, z, rand(-2, 2), rand(1, 2), rand(-2, 2), '#e0c898', 0.8, 1.2);
     // hoofbeats
     if (near && r.v > 1) {
       const beat = Math.floor((r.phase) / Math.PI);
@@ -2727,15 +2718,16 @@ function arenaMove(r, inp, dt, ter) {
   // the beasts can wheel round slowly even from a standstill
   const turn = inp.steer * steerRate(r.v, r) * ARENA_TURN * Math.max(0.45, Math.min(1, r.v / 3));
   r.a = wrapA(r.a + turn * dt);
-  const lat = r.v * turn, grip = r.grip * ter.grip * WX_GRIP * (abOn(r, 'perfectline') ? 1.15 : 1) * r.mods.handle * (1 + bb(r, 'handling'));
-  const focus = (abOn(r, 'focus') ? 0.5 : 1) * r.mods.slide;
+  const lat = r.v * turn, grip = r.grip * ter.grip * WX_GRIP * (abOn(r, 'perfectline') ? AB_FX.perfectLine : 1) * r.mods.handle * (1 + bb(r, 'handling'));
+  const focus = (abOn(r, 'focus') ? AB_FX.focus : 1) * r.mods.slide;
   r.slide = Math.max(0, Math.abs(lat) - grip) * clamp((inp.throttle - 0.05) / 0.2, 0, 1); r.lat = lat; // lifting off the drive: no skid (steering still falls off with speed)
+  r.skid = r.slide; // arenas have no corners: a turn is a turn
   const ca = Math.cos(r.a), sa = Math.sin(r.a);
   let ms = r.v * ca, md = r.v * sa;
   // past the grip limit the beasts skid out of the turn and scrub speed
   if (r.slide > 0) { const k = Math.sign(lat) * r.slide * AI.drift * focus; ms += sa * k; md -= ca * k; r.v -= r.slide * AI.scrub * focus * dt; r.stamina = Math.max(0, r.stamina - r.slide * 0.6 * dt); }
   // side ram: a hard lurch to the chosen side
-  if (r.ramT > 0) { r.ramT -= dt; ms -= sa * r.ramDir * 10; md += ca * r.ramDir * 10; }
+  if (r.ramT > 0) { r.ramT -= dt; ms -= sa * r.ramDir * RAM.lurch; md += ca * r.ramDir * RAM.lurch; }
   if (GUST && r.v > 6) md += GUST * (0.6 + 0.4 * Math.sin(raceTime * 0.9 + r.phase)) * (r.mods.handle > 1 ? 0.8 : 1);
   if (POOLS.length && r.v > 10) for (const pl of POOLS) if (Math.hypot(r.s - pl.s, r.d - pl.d) < pl.r * 0.85) {
     r.v -= (pl.mud ? 9 : 4) * dt * (r.v / 30);
@@ -2940,7 +2932,7 @@ function respawn(r) {
     let d = 999; for (const o of racers) if (o !== r && !o.wrecked) d = Math.min(d, Math.hypot(o.s - p.u, o.d - p.v));
     if (d > bd) { bd = d; best = p; }
   }
-  r.wrecked = false; r.s = best.u; r.d = best.v; r.a = best.a; r.v = 0; r.slide = 0; r.spawnT = 2;
+  r.wrecked = false; r.s = best.u; r.d = best.v; r.a = best.a; r.v = 0; r.slide = 0; r.skid = 0; r.spawnT = 2;
   r.hp = { driver: 100, chariot: 100, beasts: r.hp.beasts.map(() => 100) }; r.stamina = 100; r.javs = ammoOf(r.weapon); r.clance = 0; r.clHeld = 0; r.lowchariot = r.lowdriver = false;
   r.st.deaths = (r.st.deaths || 0) + 1; r.lastHitBy = null; r.killedBy = null; r.tgt = null; r.retreatT = 0;
   const w = wrecks.indexOf(r); if (w >= 0) wrecks.splice(w, 1);
@@ -3405,10 +3397,66 @@ function startRace() {
 }
 let lastBeep = 4;
 let pauseFocus = 0;
-function pauseOpts() { return [$('pauseResume'), $('pauseShot'), $('pauseDetail'), ...(opts.tuner ? [$('pauseTune')] : []), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : [])]; }
-function drawPause() { $('pauseDetail').textContent = 'Detail: ' + (settings.detail === 'medium' ? 'Medium' : 'High') + (settings.detail === (MEDIUM ? 'medium' : 'high') ? '' : ' (from the next race)');
+function pauseOpts() { return [$('pauseResume'), $('pauseShot'), $('pauseControls'), $('pauseDetail'), ...(opts.tuner ? [$('pauseTune')] : []), ...(PRACTICE ? [$('pauseEnd')] : []), ...(opts.onConfigure ? [$('pauseSetup')] : []), ...(opts.onLeave ? [$('pauseLeave')] : [])]; }
+function drawPause() { const st = opts.status ? opts.status() : ''; $('pauseStatus').textContent = st || ''; $('pauseStatus').classList.toggle('hidden', !st);
+  $('pauseDetail').textContent = 'Detail: ' + (settings.detail === 'medium' ? 'Medium' : 'High') + (settings.detail === (MEDIUM ? 'medium' : 'high') ? '' : ' (from the next race)');
   pauseOpts().forEach((el, i) => el.classList.toggle('focus', i === pauseFocus)); }
-function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseDetail')) { settings.detail = settings.detail === 'medium' ? 'high' : 'medium'; saveSettings(); drawPause(); } else if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseTune') && opts.tuner) opts.tuner.open(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
+function pauseChoose() { const el = pauseOpts()[pauseFocus]; if (el === $('pauseDetail')) { settings.detail = settings.detail === 'medium' ? 'high' : 'medium'; saveSettings(); drawPause(); } else if (el === $('pauseShot')) startPhoto(); else if (el === $('pauseControls')) openControls(); else if (el === $('pauseLeave')) askLeave(); else if (el === $('pauseTune') && opts.tuner) opts.tuner.open(); else if (el === $('pauseEnd')) endPractice(); else if (el === $('pauseSetup') && opts.onConfigure) opts.onConfigure(); else setPause(false); }
+// Leave and reset asks use an in-game confirmation (no browser pop-ups).
+let ask = null; // { yes: fn, focus: 0 }
+function openAsk(title, text, yesLabel, yes) {
+  ask = { yes, focus: 1 }; $('askTitle').textContent = title; $('askText').textContent = text; $('askYes').textContent = yesLabel; drawAsk(); $('ask').classList.remove('hidden');
+}
+function drawAsk() { $('askYes').classList.toggle('focus', ask.focus === 0); $('askNo').classList.toggle('focus', ask.focus === 1); }
+function closeAsk(yes) { const f = ask && ask.yes; ask = null; $('ask').classList.add('hidden'); if (yes && f) f(); }
+function askLeave() {
+  if (PRACTICE) { setPause(false); opts.onLeave(); return; }
+  openAsk('Leave the race?', 'The race is not saved. It restarts from the gate next time, and nothing from it is kept.', 'Leave race', () => opts.onLeave());
+}
+// Control layout: every key and controller button, one table saved in the settings.
+let ctl = null; // { row, col, msg }
+const CTL_ROWS = ACTIONS.length + 1; // the actions, then "Reset all"
+function openControls() { ctl = { row: 0, col: 'key', msg: '' }; $('pause').classList.add('hidden'); $('controls').classList.remove('hidden'); drawControls(); }
+function closeControls() { ctl = null; capture = null; $('controls').classList.add('hidden'); $('pause').classList.remove('hidden'); drawPause(); }
+function drawControls() {
+  const cell = (a, dev, i) => {
+    const wait = capture && capture.id === a.id && capture.device === dev;
+    const txt = wait ? (dev === 'key' ? 'Press a key…' : 'Press a button…') : describe(BIND, dev, a.id);
+    return `<div class="cell${ctl.row === i && ctl.col === dev ? ' focus' : ''}${wait ? ' wait' : ''}${txt === 'Not set' ? ' dim' : ''}" data-row="${i}" data-dev="${dev}">${esc(txt)}</div>`;
+  };
+  let html = '<div class="row hd"><span></span><span>Keyboard</span><span>Controller</span></div>', ctx = '';
+  ACTIONS.forEach((a, i) => {
+    if (a.ctx !== ctx) { ctx = a.ctx; html += `<div class="grp">${ctx === 'race' ? 'IN THE RACE' : 'MENUS'}</div>`; }
+    html += `<div class="row"><span>${esc(a.label)}</span>${cell(a, 'key', i)}${cell(a, 'pad', i)}</div>`;
+  });
+  html += `<div class="row foot"><div class="cell${ctl.row === ACTIONS.length ? ' focus' : ''}" data-row="${ACTIONS.length}" data-dev="reset">Reset every control to default</div></div>`;
+  $('ctlRows').innerHTML = html; $('ctlMsg').textContent = ctl.msg || (isDefault(BIND) ? 'Default layout.' : 'Custom layout (saved).');
+  const f = $('ctlRows').querySelector('.focus, .wait'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'nearest' });
+}
+function controlsChoose() {
+  if (ctl.row === ACTIONS.length) { openAsk('Reset the layout?', 'Every key and button goes back to its default.', 'Reset', () => { setBindings(defaultBindings()); ctl.msg = 'Back to the default layout.'; drawControls(); }); return; }
+  const a = ACTIONS[ctl.row];
+  if (ctl.col === 'pad' && a.stick && false) return;
+  capture = { id: a.id, device: ctl.col, t: 8, got: null }; ctl.msg = ''; drawControls();
+}
+function captureStep() {
+  if (!capture) return;
+  if (capture.got != null) {
+    const { id, device, got } = capture; capture = null; capGuard = true;
+    const t = JSON.parse(JSON.stringify(BIND)), taken = assign(t, device, id, got);
+    setBindings(t);
+    ctl.msg = `${ACTION[id].label}: ${describe(BIND, device, id)}` + (taken.length ? ` (taken from ${taken.join(', ')})` : '');
+    Sound.ui('click'); drawControls();
+  } else if (capture.t <= 0) { capture = null; capGuard = true; ctl.msg = 'Cancelled.'; drawControls(); }
+}
+$('ctlRows').addEventListener('click', (e) => {
+  if (!ctl || ask) return; const c = e.target.closest && e.target.closest('.cell');
+  if (!c) { if (capture) { capture = null; ctl.msg = 'Cancelled.'; drawControls(); } return; }
+  ctl.row = +c.dataset.row; if (c.dataset.dev !== 'reset') ctl.col = c.dataset.dev; controlsChoose();
+});
+$('ctlPanel').addEventListener('pointerdown', (e) => { if (capture && !(e.target.closest && e.target.closest('.cell'))) { capture = null; ctl.msg = 'Cancelled.'; drawControls(); } });
+$('askYes').addEventListener('click', () => closeAsk(true));
+$('askNo').addEventListener('click', () => closeAsk(false));
 function setPause(on) {
   if (on && (state === 'race' || state === 'countdown')) { state = 'paused:' + state; pauseFocus = 0; drawPause(); $('pause').classList.remove('hidden'); Sound.set(Sound.rumble, 0); Sound.hush(); }
   else if (!on && state.startsWith('paused:')) { state = state.slice(7); $('pause').classList.add('hidden'); }
@@ -3551,7 +3599,10 @@ $('pauseDetail').addEventListener('click', () => { settings.detail = settings.de
 if (opts.tuner) { $('pauseTune').classList.remove('hidden'); $('pauseTune').addEventListener('click', () => opts.tuner.open()); }
 $('pauseEnd').addEventListener('click', () => endPractice());
 if (PRACTICE) $('pauseEnd').classList.remove('hidden');
-if (opts.onConfigure) { $('pauseSetup').classList.remove('hidden'); $('pauseHelp').classList.add('hidden'); }
+$('pauseControls').addEventListener('click', () => openControls());
+if (opts.onLeave) { $('pauseLeave').classList.remove('hidden'); $('pauseLeave').textContent = opts.leaveLabel || (PRACTICE ? 'Leave practice' : 'Leave race'); $('pauseLeave').addEventListener('click', () => askLeave()); }
+if (opts.onConfigure) { $('pauseSetup').classList.remove('hidden'); }
+if (!opts.onLeave && !opts.onConfigure) $('pauseHelp').textContent = 'Leave from the race screen. The race restarts from the gate next time.'; else $('pauseHelp').classList.add('hidden');
 $('resAction').addEventListener('click', resAction);
 
 function handleEvents() {
@@ -3559,14 +3610,28 @@ function handleEvents() {
   if (ev.has('mute')) toast(Sound.toggle() ? 'Sound off' : 'Sound on');
   if (ev.has('look')) { applyLook(LOOK_IDS[(LOOK_IDS.indexOf(settings.look) + 1) % LOOK_IDS.length]); saveSettings(); toast('Look: ' + LOOKS[settings.look].name); }
   if (ev.has('pic')) { settings.pic = (settings.pic + 1) % PICS.length; saveSettings(); resizeAll(); toast('Picture: ' + PICS[settings.pic].name); }
+  if (capture) { captureStep(); return; }
+  if (ask) {
+    if (ev.has('menuUp') || ev.has('menuDown') || ev.has('menuLeft') || ev.has('menuRight')) { ask.focus = 1 - ask.focus; drawAsk(); }
+    if (ev.has('ok')) closeAsk(ask.focus === 0); else if (ev.has('back') || ev.has('pause')) closeAsk(false);
+    return;
+  }
+  if (ctl) {
+    if (ev.has('menuUp')) { ctl.row = (ctl.row + CTL_ROWS - 1) % CTL_ROWS; drawControls(); }
+    if (ev.has('menuDown')) { ctl.row = (ctl.row + 1) % CTL_ROWS; drawControls(); }
+    if (ev.has('menuLeft')) { ctl.col = 'key'; drawControls(); }
+    if (ev.has('menuRight')) { ctl.col = 'pad'; drawControls(); }
+    if (ev.has('ok')) controlsChoose(); else if (ev.has('back') || ev.has('pause')) closeControls();
+    return;
+  }
   if (state === 'intro') { if (ev.has('ok') || ev.has('pause')) startRace(); }
   else if (state.startsWith('paused') && photo) {
     if (ev.has('ok') || ev.has('wpnL')) { shotReq = true; } else if (ev.has('pause') || ev.has('back')) endPhoto();
   }
   else if (state.startsWith('paused')) {
     const n = pauseOpts().length;
-    if (ev.has('up')) { pauseFocus = (pauseFocus + n - 1) % n; drawPause(); }
-    if (ev.has('down')) { pauseFocus = (pauseFocus + 1) % n; drawPause(); }
+    if (ev.has('menuUp')) { pauseFocus = (pauseFocus + n - 1) % n; drawPause(); }
+    if (ev.has('menuDown')) { pauseFocus = (pauseFocus + 1) % n; drawPause(); }
     if (ev.has('ok')) pauseChoose(); else if (ev.has('pause') || ev.has('back')) setPause(false);
   }
   else if (state === 'results') { if (ev.has('ok')) resAction(); }

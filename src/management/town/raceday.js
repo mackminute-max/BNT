@@ -10,6 +10,13 @@ import {venueText} from '../m5-d2.js';
 import {raceKind} from '../career-race/host.js';
 import {buildEntitlements} from '../../career/championships/e5/rewards.js';
 import {ownRaceBetting} from '../m6-betting.js';
+import {mustTreat} from '../m4.js';
+import {runPreview} from '../../career/m4/progression.js';
+import {fingerprint} from '../../career/cycles/contracts.js';
+import {scoutNotes} from '../../career/m6/scout-notes.js';
+import {wrapupScript, fmtTime} from './wrapup.js';
+import {GEAR} from '../../career/gear.js';
+import {raceLoadout} from '../../career/m6/gear-state.js';
 
 const courseOf = e => typeof e?.course === 'string' ? e.course : e?.course?.id ?? null;
 // One line per award kind; XP goes to each member of the Turnout, so repeats read "4 each (3)".
@@ -17,13 +24,14 @@ const awards = list => { const g = new Map(); for (const q of list) { const e = 
 // Series totals: one line per kind, all races added together.
 const totals = list => { const g = new Map(); for (const q of list) g.set(q.kind, (g.get(q.kind) ?? 0) + q.amount); return [...g].map(([k, n]) => kv(k === 'XP' ? 'XP (whole Turnout)' : k, String(n))).join(''); };
 const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] ?? ['th', 'st', 'nd', 'rd'][n % 100] ?? 'th');
-const TABS = {prep: [['prep', 'Race Preparation']], results: [['results', 'Race Results']], series: [['series', 'Series Results']]};
+const TABS = {prep: [['prep', 'Race Preparation']], post: [['settlement', 'Settlement'], ['standings', 'Series']], series: []};
 
-// Which page applies: null leaves the older Race Day layout (Endowments, recovery, Legacy choice, withdrawn Series).
+// Which page applies: null leaves the older Race Day layout (recovery and withdrawn Series).
 export function racedayStage(s, x, step, seen) {
   if (!x || x.withdrawal || !step) return null;
-  if (x.raceResults.length > (seen[x.id] ?? 0) && ['start', 'resume', 'publish', 'run', 'settle'].includes(step.action)) return 'results';
-  if (step.action === 'settle') return 'series';
+  const unseen = x.raceResults.length > (seen[x.id] ?? 0);
+  if (unseen && ['start', 'resume', 'publish', 'run', 'settle'].includes(step.action)) return 'post';
+  if (['settle', 'legacy'].includes(step.action)) return 'series';
   if (['start', 'resume', 'publish'].includes(step.action)) return 'prep';
   return null;
 }
@@ -31,8 +39,59 @@ export function racedayStage(s, x, step, seen) {
 export function racedayPage(stage, c) {
   const {s, v, step} = c, x = v.active, names = x.m6?.names ?? {};
   const who = id => id === x.playerId ? s.career.name : names[id]?.organization ?? id;
-  const build = {prep, results, series}[stage](c, x, who);
-  return ledger({label: 'Race Day', tabs: TABS[stage], tab: TABS[stage][0][0], left: build.left, right: build.right});
+  const tabs = TABS[stage], tab = tabs.find(([k]) => k === c.ui?.tab)?.[0] ?? tabs[0]?.[0] ?? '';
+  const build = {prep, post: q => post(q, tab), series}[stage](c, x, who);
+  // Race Day pages carry no section label of their own (Mack 2026-12-05): the tabs say where you are.
+  return ledger({label: 'Race Day', tabs, tab, left: build.left, right: build.right});
+}
+
+const hasScout = s => Object.values(s.management?.registries?.specialists ?? {}).some(p => p.role === 'Scout') || !!s.m6?.mastery?.owned?.['talent-scout'];
+const wagerLine = w => `${w.lay ? 'Against your Turnout' : 'Your Turnout to win'}: ${w.stake} Gold at ${Number(w.odds).toFixed(2)} · ${w.outcome === 'Won' || w.outcome === 'Dead heat' ? `<span class="hq-ok">${w.outcome}, returned ${w.payout} Gold</span>` : w.outcome === 'Lost' ? '<span class="hq-cond">Lost</span>' : 'Void, stake returned'}`;
+const timeOf = q => fmtTime(q.time);
+
+// Compact Endowment / completion-bonus choices. Same data attributes as the older cards, so the flow binds them as before.
+function choices(s, x, offer, scope) {
+  const must = mustTreat(s, x, offer, scope);
+  const cards = offer.choices.map(d => {
+    const tr = d.kind === 'treatment';
+    let preview = null, error = '';
+    if (scope === 'run') try { preview = runPreview(s, x, d); } catch (e) { error = e.message; }
+    if (must && !tr) error = 'Take a Treatment first: without one your Turnout is disqualified from the next race.';
+    const tx = preview?.transaction, note = scope !== 'run' ? '' : tr ? 'Pay Gold to patch up your Turnout instead of taking an Endowment.' : d.kind === 'boon' ? 'Boon: lasts this Series and fires on its own in every race.' : d.kind === 'ability' ? 'One temporary Active Ability slot; one charge per race.' : ['stat', 'wear'].includes(d.kind) ? 'Persistent until the Series ends.' : 'Applies immediately.';
+    const label = tr ? `Pay ${d.price} Gold` : d.pact ? 'Seal the Pact in blood' : 'Choose';
+    return `<div class="rd-choice ${d.pact ? 'rd-pact' : ''}"><b>${esc(d.name)}</b>${tr ? ' <small>Treatment</small>' : ''}<p class="hq-muted">${esc(d.description)}</p>${scope === 'run' && !tr ? `<p class="hq-muted">Affects: ${esc(preview?.assets.join(', ') ?? 'your Turnout')}</p>` : ''}<p class="hq-muted">${esc(note)}</p>${tx ? `<p class="hq-muted">${esc(tx.targetName)} · Pay ${tx.price} Gold now (${tx.discount}% off)</p>` : ''}${error ? `<p class="hq-reason">${esc(error)}</p>` : ''}${stamp(label, tr ? 'cond' : 'go', `data-m4-reward="${esc(d.id)}" data-m4-offer="${esc(offer.id)}" data-m4-scope="${scope}" data-m4-quote="${preview ? fingerprint(preview) : ''}" data-reward-scope="${scope}"`, !!error)}</div>`;
+  });
+  return `<div data-bt-focus="reward-${scope}-${x.raceIndex}">${cards.join('')}</div>`;
+}
+
+function conditionRows(s, x, who, only) {
+  return x.entrants.filter(e => !only || e.player).map(e => `<div class="rd-cond"><b>${esc(who(e.id))}</b>
+    ${kv('Driver', `${e.native.driver.condition.toFixed(0)}${x.conditionState[e.id].driver.injury !== 'Healthy' ? ' · ' + esc(x.conditionState[e.id].driver.injury) : ''}`)}
+    ${kv('Beasts · Endurance', e.native.beasts.map(q => `${q.condition.toFixed(0)}/${(100 - q.fatigue).toFixed(0)}`).join(' · '))}
+    ${kv('Chariot · Integrity', `${e.native.chariot.condition.toFixed(0)}/${x.conditionState[e.id].chariot.integrity.toFixed(0)}`)}</div>`).join('');
+}
+
+
+// Item 57: what the Turnout carries into this race: Active Ability uses, the equipped supply, the weapon in a
+// Combat race, and any active Boons earned so far this Series.
+export function loadoutLines(s, x, e) {
+  const m = s.e5?.instances?.[x.id], act = (m?.runSelections ?? []).filter(r => r.active && r.definition), out = [];
+  const abil = [...new Map(act.filter(r => r.definition.kind === 'ability').map(r => [r.definition.abilityId ?? r.definition.name, r.definition.name])).values()];
+  const boons = [...new Map(act.filter(r => r.definition.kind === 'boon').map(r => [r.definition.boonId ?? r.definition.name, r.definition.name])).values()];
+  let lo = {weapon: 'mace', item: null}; try { lo = raceLoadout(s); } catch { /* no gear yet */ }
+  if (abil.length) out.push(['Active Abilities', abil.map(n => `${n} (1 use per race)`).join(', ')]);
+  if (lo.item && GEAR[lo.item]) out.push(['Race supply', GEAR[lo.item].name]);
+  if (e?.format === 'Combat' && GEAR[lo.weapon]) out.push(['Weapon', GEAR[lo.weapon].name]);
+  if (boons.length) out.push(['Active Boons', boons.join(', ')]);
+  return out;
+}
+
+// Item 59: after an Endowment is chosen, the page shows which one and what it does.
+function chosenReward(m, r) {
+  const offer = m?.runOffers.find(o => o.source?.sourceId === r.resultId), sel = offer && m.runSelections.find(q => q.offerId === offer.id), d = sel?.definition;
+  if (!d) return '<p class="hq-muted">No Endowment to choose after this race.</p>';
+  const kind = {boon: 'Boon', ability: 'Active Ability', stat: 'Attribute', wear: 'Wear', treatment: 'Treatment'}[d.kind] ?? 'Endowment';
+  return `<h3>Chosen</h3><div class="rd-choice"><b>${esc(d.name)}</b> <small>${esc(kind)}</small><p class="hq-muted">${esc(d.description ?? '')}</p></div>`;
 }
 
 function prep(c, x, who) {
@@ -45,41 +104,65 @@ function prep(c, x, who) {
   const right = `<h2 class="hq-title">Your Turnout</h2><div class="hq-scroll"><p>${esc(turnoutLine(c, a))}</p>
     <p class="hq-muted">Your Turnout is sealed for the whole Series: no substitutions, care or repairs between races.</p>
     ${blocked ? `<p class="hq-reason">${esc(pe.reason)}. Take a Treatment or withdraw. If you do neither, your Series ends when the next race begins.</p>` : '<p class="hq-ok">Your Turnout may start.</p>'}
-    <p class="hq-muted">Strategies take effect immediately. Your whole race budget is available from the start, and No Strategy is free. Use your selected Active Ability once per race.</p>
+    ${loadoutLines(s, x, e).map(([k, v]) => kv(k, esc(v))).join('')}
     <p class="hq-muted">Race ${Math.min(x.raceIndex + 1, n)} of ${n}.</p><div>${stamp(step.label === 'Go Race' ? 'To the Starting Line' : step.label, 'go', 'id="hs-career-continue"')}${blocked ? stamp('Take a Treatment', 'nav', 'data-tw-go="services"') + stamp('Withdraw from Series', 'cond', 'id="hs-career-withdraw"') : ''}</div>${blocked ? '' : ownRaceBetting(s)}</div>`;
   return {left, right};
 }
 
-function results(c, x, who) {
-  const {s} = c, r = x.raceResults.at(-1), m = s.e5.instances[x.id], terms = m?.terms;
-  const earned = terms ? buildEntitlements(s, {...x, officialFinal: x.officialFinal ?? {championId: null}}, terms).filter(q => q.entrantId === x.playerId && q.source === r.resultId) : [];
-  const ev = x.m6?.competition?.events?.[r.eventIndex], e = x.offer.value.schedule[r.eventIndex], me = r.rows.find(q => q.id === x.playerId);
-  const pts = id => r.effects.find(q => q.entrantId === id)?.points ?? 0;
+// Post-race ledger: Settlement (results, betting, Turnout condition | Endowments) and Series (standing, schedule | condition,
+// scouting, withdraw).
+function post(c, tab) {
+  const {s, v, step} = c, x = v.active, names = x.m6?.names ?? {};
+  const who = id => id === x.playerId ? s.career.name : names[id]?.organization ?? id;
+  const r = x.raceResults.at(-1), m = s.e5.instances[x.id], terms = m?.terms, sched = x.offer.value.schedule;
+  const final = r.eventIndex + 1 >= sched.length, pending = m?.runOffers.find(o => !m.runSelections.some(q => q.offerId === o.id));
+  const e = sched[r.eventIndex], ev = x.m6?.competition?.events?.[r.eventIndex], venue = ev?.venueName ?? (e ? trackLabel(e) : '');
+  const me = r.rows.find(q => q.id === x.playerId), pts = id => r.effects.find(q => q.entrantId === id)?.points ?? 0;
   const lost = (x.m6?.casualties ?? []).filter(q => q.raceIndex === r.eventIndex);
-  const last = x.raceIndex >= x.offer.value.schedule.length;
-  const headline = r.kind === 'NoStarters' ? 'No starters: no places were awarded.' : me?.place ? `You finished ${ord(me.place)}.` : `Your Turnout: ${esc(me?.status ?? 'did not finish')}.`;
-  const left = `<h2 class="hq-title">Race ${r.eventIndex + 1} Results</h2><p class="hq-muted" style="text-align:center">${esc(ev?.venueName ?? (e ? trackLabel(e) : ''))}</p>
-    <div class="hq-scroll">${r.rows.map(q => `<div class="hq-kv ${q.id === x.playerId ? 'tw-me' : ''}"><span>${q.place ?? '—'}. ${esc(who(q.id))}${q.place ? '' : ' (' + esc(q.status) + ')'}</span><b>${pts(q.id)} pts</b></div>`).join('')}</div>`;
-  const right = `<h2 class="hq-title">${esc(headline)}</h2><div class="hq-scroll">
+  const wager = s.m6?.gambling?.participated?.[r.raceId]?.status === 'RESOLVED' ? s.m6.gambling.participated[r.raceId] : null;
+  const earned = terms ? buildEntitlements(s, {...x, officialFinal: x.officialFinal ?? {championId: null}}, terms).filter(q => q.entrantId === x.playerId && q.source === r.resultId) : [];
+  const label = pending ? 'Choose an Endowment first' : final ? 'Continue to Series Results' : 'Continue';
+  const go = stamp(label, 'go', 'data-tw-results-seen', !!pending);
+  // The wrap-up data rides on the page; the WBNT broadcaster (hq/wbnt.js) opens it once per race.
+  const script = wrapupScript({seed: x.id + ':' + r.eventIndex, meName: s.career.name, driver: names[x.playerId]?.driver, earned: earned.length, race: r.eventIndex + 1, of: sched.length, venue, final, seriesName: x.offer.value.name, wager, lost,
+    rows: r.rows.map(q => ({...q, name: who(q.id)})), me: me && {...me, name: who(me.id)}, champion: x.officialFinal?.championId ? who(x.officialFinal.championId) : null, won: x.officialFinal?.championId === x.playerId,
+    standings: x.standings.map(q => ({name: who(q.id), points: q.points, me: q.id === x.playerId}))});
+  const data = `<div hidden data-wrapup="${esc(JSON.stringify(script))}" data-wrapup-key="${esc(x.id + ':' + x.raceResults.length)}" data-wbnt-tab="${tab === 'settlement' ? 'settlement' : 'standings'}"></div>`;
+  if (tab === 'standings') {
+    const rows = x.standings.map((q, i) => `<div class="hq-kv ${q.id === x.playerId ? 'tw-me' : ''}"><span>${i + 1}. ${esc(who(q.id))}</span><b>${q.points} pts</b></div>`).join('');
+    const sch = sched.map((q, i) => { const ev2 = x.m6?.competition?.events?.[i]; return `<div class="hq-kv ${i === x.raceIndex ? 'tw-me' : ''}"><span>${i + 1}. ${esc(ev2?.venueName ?? trackLabel(q))}</span><b>${x.raceResults[i] ? 'Run' : i === x.raceIndex ? 'Next' : 'Ahead'}</b></div>`; }).join('');
+    const scout = hasScout(s) ? x.entrants.filter(q => !q.player).map(q => { const n = x.m6?.names?.[q.id] ?? {}, notes = scoutNotes(s, {team: n.organization, ru: q.native, x, id: q.id}); return `<p><b>${esc(n.organization)}</b><br><small>${notes.length ? notes.map(esc).join(' · ') : 'Nothing known yet.'}</small></p>`; }).join('') : '<p class="hq-muted">Hire a Scout to learn how your rivals race.</p>';
+    const canWithdraw = ['INTERMISSION_READY', 'AI_CONTINUATION'].includes(x.phase) && !x.withdrawal && !final;
+    return {left: `${data}<h2 class="hq-title">Series Standing</h2><p class="hq-muted" style="text-align:center">${esc(x.offer.value.name)}</p><div class="hq-scroll">${rows}<h3>Schedule</h3>${sch}</div>`,
+      right: `<h2 class="hq-title">Participants</h2><div class="hq-scroll"><h3>Condition</h3>${conditionRows(s, x, who)}<h3>Scouting Report</h3>${scout}${canWithdraw ? '<h3>Withdraw</h3><p class="hq-muted">Pull your Turnout out of this Series. The rivals race on without you, and you get no further rewards from it.</p>' + stamp('Withdraw from Series', 'cond', 'id="hs-career-withdraw"') : ''}</div><div class="tw-foot">${go}</div>`};
+  }
+  const order = r.rows.map(q => `<div class="hq-kv ${q.id === x.playerId ? 'tw-me' : ''}"><span>${q.place ?? '—'}. ${esc(who(q.id))}${q.place ? '' : ' (' + esc(q.status) + ')'}</span><b>${timeOf(q) ? esc(timeOf(q)) + ' · ' : ''}${pts(q.id)} pts</b></div>`).join('');
+  const left = `${data}<h2 class="hq-title">Race ${r.eventIndex + 1} Settlement</h2><p class="hq-muted" style="text-align:center">${esc(venue)}</p>
+    <div class="hq-scroll"><p><b>${esc(r.kind === 'NoStarters' ? 'No starters: no places were awarded.' : me?.place ? `You finished ${ord(me.place)}.` : `Your Turnout: ${me?.status ?? 'did not finish'}.`)}</b></p>${order}
+    <h3>Betting</h3>${wager ? `<p>${wagerLine(wager)}</p>` : '<p class="hq-muted">You placed no wager on this race.</p>'}
+    <h3>Turnout Condition</h3>${conditionRows(s, x, who, true)}
+    ${earned.length ? `<h3>Earned this race</h3>${awards(earned)}<p class="hq-muted">Awards are credited once at final Series settlement.</p>` : ''}</div>`;
+  const right = `<h2 class="hq-title">${pending ? 'Endowments' : 'Settled'}</h2><div class="hq-scroll">
     ${lost.length ? `<h3>Lost on the track</h3>${lost.map(q => `<p class="hq-reason"><b>${esc(q.name)}</b> of ${esc(q.team)} ${q.kind === 'destroyed' ? 'was destroyed' : 'was killed'}.${q.player ? (q.member === 'chariot' ? ' Your chariot is gone.' : ' They will be remembered in the Hall of Records.') : ''}</p>`).join('')}${lost.some(q => q.player) ? '<p class="hq-reason">Your Turnout cannot race again this Series.</p>' : ''}` : ''}
-    <h3>Earned this race</h3>${earned.length ? awards(earned) : '<p class="hq-muted">No performance award.</p>'}
-    <p class="hq-muted">Awards are credited once at final Series settlement.</p>
-    <h3>Series standings</h3>${x.standings.slice(0, 6).map((q, i) => `<div class="hq-kv ${q.id === x.playerId ? 'tw-me' : ''}"><span>${i + 1}. ${esc(who(q.id))}</span><b>${q.points} pts</b></div>`).join('')}
-    ${stamp(last ? 'Continue to Series Results' : 'Continue', 'go', 'data-tw-results-seen')}</div>`;
+    ${pending ? `<p class="hq-muted">Choose one. Endowments last for the rest of this Series; caps still apply.</p>${choices(s, x, pending, 'run')}` : chosenReward(m, r)}
+    </div><div class="tw-foot">${go}</div>`;
   return {left, right};
 }
 
 function series(c, x, who) {
-  const {s} = c, m = s.e5.instances[x.id], terms = m?.terms, fin = x.officialFinal;
+  const {s, step} = c, m = s.e5.instances[x.id], terms = m?.terms, fin = x.officialFinal, r = x.raceResults.at(-1);
   const earned = terms ? buildEntitlements(s, {...x, officialFinal: fin ?? {championId: null}}, terms).filter(q => q.entrantId === x.playerId) : [];
-  const place = x.standings.findIndex(q => q.id === x.playerId) + 1, champ = fin?.championId;
-  const won = champ === x.playerId;
-  const left = `<h2 class="hq-title">${esc(x.offer.value.name)}</h2><p class="hq-muted" style="text-align:center">Final standings</p>
-    <div class="hq-scroll">${x.standings.map((q, i) => `<div class="hq-kv ${q.id === x.playerId ? 'tw-me' : ''}"><span>${i + 1}. ${esc(who(q.id))}</span><b>${q.points} pts</b></div>`).join('')}</div>`;
-  const right = `<h2 class="hq-title">${won ? 'Series Champions' : place ? `You finished ${ord(place)}` : 'Series Complete'}</h2><div class="hq-scroll">
-    <p>${champ ? (won ? 'Your stable takes the title.' : `${esc(who(champ))} take the title.`) : 'No eligible champion.'}</p>
-    <h3>Rewards waiting</h3>${earned.length ? totals(earned) : '<p class="hq-muted">No rewards.</p>'}
-    <p class="hq-muted">Collecting settles wages, recovery and contracts once. Permanent choices follow.</p>
-    ${stamp('Collect Reward', 'go', 'id="hs-e5-settle"')}</div>`;
+  const place = x.standings.findIndex(q => q.id === x.playerId) + 1, champ = fin?.championId, won = champ === x.playerId;
+  const t = m?.settlementId && s.e5.terminalRegistry[m.settlementId], legacy = t?.legacyOffer && !t.legacySelection ? t.legacyOffer : null;
+  const wagers = Object.values(s.m6?.gambling?.participated ?? {}).filter(w => w.instanceId === x.id);
+  const staked = wagers.reduce((n, w) => n + w.stake, 0), back = wagers.reduce((n, w) => n + (w.payout ?? 0), 0);
+  const betting = wagers.length ? kv('Wagers', String(wagers.length)) + kv('Staked', staked + ' Gold') + kv('Returned', back + ' Gold') + kv('Net', `<span class="${back - staked >= 0 ? 'hq-ok' : 'hq-cond'}">${back - staked >= 0 ? '+' : ''}${back - staked} Gold</span>`) : '<p class="hq-muted">You placed no wagers this Series.</p>';
+  const left = `<div hidden data-wbnt-tab="series"></div><h2 class="hq-title">${won ? 'Series Champions' : place ? `You finished ${ord(place)}` : 'Series Complete'}</h2><p class="hq-muted" style="text-align:center">${esc(x.offer.value.name)}</p>
+    <div class="hq-scroll"><p>${champ ? (won ? 'Your stable takes the title.' : `${esc(who(champ))} take the title.`) : 'No eligible champion.'}</p>
+    ${legacy ? `<h3>Choose your Series completion bonus</h3><p class="hq-muted">Choose one. This choice finalizes championship awards, payroll and this bonus together.</p>${choices(s, x, legacy, 'legacy')}`
+      : `<h3>Rewards waiting</h3>${earned.length ? totals(earned) : '<p class="hq-muted">No rewards.</p>'}<p class="hq-muted">Collecting settles wages, recovery and contracts once. A permanent choice follows.</p>${stamp('Collect Reward', 'go', 'id="hs-e5-settle"')}`}
+    <h3>Betting Results</h3>${betting}</div>`;
+  const right = `<h2 class="hq-title">Final Race</h2><div class="hq-scroll">${r ? r.rows.map(q => `<div class="hq-kv ${q.id === x.playerId ? 'tw-me' : ''}"><span>${q.place ?? '—'}. ${esc(who(q.id))}${q.place ? '' : ' (' + esc(q.status) + ')'}</span><b>${timeOf(q) ? esc(timeOf(q)) : ''}</b></div>`).join('') : ''}
+    <h3>Series Standing</h3>${x.standings.map((q, i) => `<div class="hq-kv ${q.id === x.playerId ? 'tw-me' : ''}"><span>${i + 1}. ${esc(who(q.id))}</span><b>${q.points} pts</b></div>`).join('')}</div>`;
   return {left, right};
 }
