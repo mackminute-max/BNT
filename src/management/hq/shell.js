@@ -38,9 +38,9 @@ const TOWN = [
   ['racing', 'Racing Grounds', 'championships', null, 35, 2, 51, 33],
   ['recruit', 'Recruitment Hall', 'recruitment', 'ov-recruit', 5.5, 22, 34],
   ['service', 'Service District', 'services', 'ov-service', 65, 28.5, 36],
-  ['square', 'Town Square', 'square', 'ov-square', 40, 46, 20],
+  ['square', 'Town Square', 'square', 'ov-square', 40, 49, 20],
   ['market', 'Marketplace', 'markets', 'ov-market', -1, 51, 39],
-  ['den', 'Gambling Den', 'gambling', 'ov-den', 62, 56, 39],
+  ['den', 'Gambling Den', 'gambling', 'ov-den', 64, 54, 37],
 ];
 // Training Grounds (GF-002.05): Training Yard left, Practice Track right, Stable button bottom centre.
 const TRAINING = [
