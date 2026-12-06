@@ -1,3 +1,4 @@
+import {coatIndex,coatLine} from '../../career/coats.js';
 import {emergencyIdentity} from '../../career/m6/emergency.js';
 import {presentationMetadata} from '../../career/m6/presentation.js';
 import {CATALOGS} from '../../career/m5/content.generated.js';
@@ -18,6 +19,12 @@ export function recruitIdentity(record,presentation,state=null){
  return m?{...r,name:m[1],origin:m[2]}:r;
 }
 function recruitIdentityFull(record,presentation,state=null){
+ const out=recruitIdentity0(record,presentation,state);
+ const g=state?.schema===8?state.m6.identities?.[record?.id]:state?.m5?.identities?.[record?.id];
+ if(g?.category==='beast'&&g.speciesId&&record?.id)out.coat=coatLine(g.speciesId,coatIndex(g,record.id));
+ return out;
+}
+function recruitIdentity0(record,presentation,state=null){
  const staff=state?.schema===8&&state.m6.identities[record?.id]?.category==='specialist'?(state.m6.presentation??presentationMetadata(state)).staff[record.id]:null;
  const generated=state?.schema===8?state.m6.identities[record?.id]??emergencyIdentity(state,record?.id):state?.schema===7?state.m5.identities[record?.id]:null,fallback={...nativeIdentity(record),...(generated?{ancestry:generated.ancestryLabel??CATALOGS.ancestryGameplay.find(a=>a.canonicalAncestryId===staff?.ancestryId)?.label??null,nationalOrigin:generated.originNationLabel??null,cosmeticSpecies:generated.speciesLabel??null,stockStyle:generated.stockLabel??null,characterization:generated.aiLabel??null,bio:generated.backgroundLabel??'',sex:state?.schema===8?state.m6.driverVisuals[record?.id]?.sex??staff?.sex??null:generated.authored?.sex??null}:{})},pin=presentation?.identityPack;
  if(state?.m5?.d2&&generated?.category==='beast'&&generated.authored&&generated.authored.species_id!==generated.speciesId)return fallback;

@@ -74,7 +74,7 @@ function beastProfile(c, x) {
   const needsCare = x.injured || (x.a.fatigue ?? 0) > 0;
   return `<h2 class="hq-title">${esc(x.name)}</h2><div class="tw-prof">${picture(s, x.id, 'beast', 'tw-art', x.name)}<div>
     <p><b>${esc(x.sub)}</b>${x.ident.nationalOrigin ? ` · <span class="hq-muted">${esc(x.ident.nationalOrigin)}</span>` : ''}</p>
-    ${x.ident.origin ? kv('Origin', esc(x.ident.origin)) : ''}${kv('Turnout', x.assigned ? esc(turnout(c).name) : 'Unassigned')}${kv('Training', 'Not training')}</div></div>
+    ${x.ident.origin ? kv('Origin', esc(x.ident.origin)) : ''}${kv('Turnout', x.assigned ? esc(turnout(c).name) : 'Unassigned')}${kv('Training', 'Not training')}${x.ident.coat ? kv('Coat', esc(x.ident.coat)) : ''}</div></div>
     <div class="hq-scroll"><h3>Attributes</h3><div class="tw-stats">${stats(x.attrs)}</div>${conditionBlock(x)}${compat ? `<p class="hq-muted">${esc(compat)}</p>` : ''}
     <div>${stamp('View Training', 'nav', `data-tw-goto="yard|beasts|beasts:${esc(x.id)}"`)}${needsCare ? stamp('Find Treatment', 'cond', `data-tw-goto="services|treatment|treatment-beasts:${esc(x.id)}|beasts"`) : ''}${x.assigned ? stamp('View Turnout', 'nav', 'data-tw-goto="roster|turnouts||roster"') : ''}
     ${stamp('Sell', x.assigned ? 'off' : 'urgent', `data-tw-goto="markets|beasts|beasts-sell:${esc(x.id)}|sell"`, x.assigned)}</div>${x.assigned ? '<p class="hq-muted">Take a Beast out of the Turnout before selling it.</p>' : ''}

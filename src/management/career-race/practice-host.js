@@ -2,6 +2,7 @@
 // started from management. Management picks Honors Practice or Combat Practice and passes
 // it in the race setup as `practice`. Nothing here touches the career: the arcade viewer
 // reads one packet and sends back a lap summary, which is shown and thrown away.
+import {coatIndex} from '../../career/coats.js';
 import {practiceSetup} from '../../career/m6/practice.js';
 import {portraitFor,personFacts} from '../../presentation/media/portraits.js';
 
@@ -18,7 +19,7 @@ export function practicePacket(state,selection,{mode,look={}}){
  if(mode==='combat')for(let i=1;i<=2;i++){const ru=structuredClone(player.ru);ru.id=ru.id+'-spar-'+i;entrants.push({...structuredClone(player),ru});}
  const facts=personFacts(state,selection.driverId,'driver')??{},speciesId=state.m6?.identities?.[selection.beastIds[0]]?.speciesId??null;
  const name=state.career.name,driverName=state.m6?.identities?.[selection.driverId]?.name??driver?.name??'Driver';
- const arcade={[player.ru.id]:{driver:driverName,species:typeof speciesId==='string'?speciesId:null,ancestry:facts.ancestry??null,sex:facts.sex??null,...(look.emblem?{emblem:look.emblem}:{}),...(look.primary?{primary:look.primary,secondary:look.secondary??'#dfb863'}:{})},
+ const arcade={[player.ru.id]:{driver:driverName,species:typeof speciesId==='string'?speciesId:null,coat:coatIndex(state.m6?.identities?.[selection.beastIds[0]],selection.beastIds[0]),ancestry:facts.ancestry??null,sex:facts.sex??null,...(look.emblem?{emblem:look.emblem}:{}),...(look.primary?{primary:look.primary,secondary:look.secondary??'#dfb863'}:{})},
   $venue:{nationId:null,series:'Practice Track',setting:'rural',tod:'midday'}};
  return {setup:{...base,entrants,practice:mode,playerId:player.ru.id},frames:[{tick:0,time:0}],base:{track:{name:'Practice Track'}},
   display:{radio:null,runRewards:[],endowments:[],driverPortrait:portraitFor(facts)?.src??null,stableName:name,driverName,trackName:'Practice Track',raceKind:PRACTICE_MODES[mode].label,
