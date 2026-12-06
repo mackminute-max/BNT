@@ -28,7 +28,7 @@ export function marketRows(c, kind, mode) {
     const team = c.team();
     return Object.values(r[kind] ?? {}).map(a => {
       const id = recruitIdentity(a, c.pres, s), q = c.quote('asset.sell', {assetId: a.id}), inTeam = team.includes(a.id);
-      return {id: a.id, asset: a, name: id.name, ident: id, kind: cat, attrs: a.attributes, price: q.p?.quote?.delta ?? null, condition: a.condition, integrity: a.integrity, injury: a.injury, status: inTeam ? 'In your Turnout' : a.references?.assignment?.length ? 'Assigned' : 'Unassigned', assigned: inTeam || !!a.references?.assignment?.length, reason: q.reason, quote: q, species: id.cosmeticSpecies ?? 'Draft beast'};
+      return {id: a.id, asset: a, name: id.name, ident: id, kind: cat, attrs: a.attributes, price: q.p?.quote?.delta ?? null, condition: a.condition, integrity: a.integrity, injury: a.injury, status: inTeam ? 'In your Turnout' : a.references?.assignment?.length ? 'Assigned' : 'Unassigned', assigned: inTeam || !!a.references?.assignment?.length, reason: q.reason && (inTeam || a.references?.assignment?.length) ? 'It is part of a Turnout. Take it out of the Turnout first, then it can be sold.' : q.reason, quote: q, species: id.cosmeticSpecies ?? 'Draft beast'};
     });
   }
   if (kind === 'gear') {
@@ -38,7 +38,7 @@ export function marketRows(c, kind, mode) {
       ...Object.entries(GEAR).filter(([, d]) => d.kind === 'consumable').map(([id, d]) => ({id: 'gear:' + id, gearId: id, name: d.name, category: 'Race supplies', price: GEAR_PRICE[id], text: d.text, stock: g.items[id] ?? 0, reason: c.gearReason(id)})),
     ];
     return [
-      ...Object.values(r.equipment ?? {}).map(a => { const q = c.quote('asset.sell', {assetId: a.id}), on = a.references?.installedOn?.[0], ch = on && r.chariots?.[on]; return {id: a.id, asset: a, name: a.name, category: 'Chariot equipment', price: q.p?.quote?.delta ?? null, status: ch ? 'Fitted to ' + recruitIdentity(ch, c.pres, s).name : 'Unassigned', assigned: !!ch, reason: q.reason, quote: q}; }),
+      ...Object.values(r.equipment ?? {}).map(a => { const q = c.quote('asset.sell', {assetId: a.id}), on = a.references?.installedOn?.[0], ch = on && r.chariots?.[on]; return {id: a.id, asset: a, name: a.name, category: 'Chariot equipment', price: q.p?.quote?.delta ?? null, status: ch ? 'Fitted to ' + recruitIdentity(ch, c.pres, s).name : 'Unassigned', assigned: !!ch, reason: q.reason && ch ? 'It is fitted to a chariot. Remove it in the Workshop first, then it can be sold.' : q.reason, quote: q}; }),
       ...Object.entries(g.items).filter(([, n]) => n > 0).map(([id, n]) => ({id: 'gear:' + id, gearId: id, name: GEAR[id].name, category: 'Race supplies', price: null, text: GEAR[id].text, stock: n, status: g.equipped.item === id ? 'Carried into races' : 'In store', assigned: g.equipped.item === id, reason: 'The merchants do not buy race supplies back.'})),
     ];
   }
@@ -79,9 +79,9 @@ export function marketPage(c) {
   const none = mode === 'buy'
     ? (rowsAll.length ? 'No matching ' + (tab === 'gear' ? 'equipment' : noun) + '.' : {beasts: 'The Beast pens are empty.', chariots: 'The merchants have no Chariots to offer.', gear: 'The equipment racks are empty.', weapons: 'The weapon racks are empty.'}[tab])
     : (rowsAll.length ? 'No matching ' + noun + '.' : `No ${noun} to sell.`);
-  const lines = rows.map(x => item(listKey, x.id, x.id === selId, {thumb: thumbOf(c, x), name: x.name, sub: [x.species ?? x.category, x.tier, x.regional ? 'Regional stock' : '', x.status, x.stock != null && mode === 'buy' ? `${x.stock} in store` : x.stock != null ? `×${x.stock}` : ''].filter(Boolean).join(' · '), note: x.price != null ? gold(x.price) : x.owned ? 'Owned' : '', off: !!x.reason}));
+  const lines = rows.map(x => item(listKey, x.id, x.id === selId, {thumb: thumbOf(c, x), name: x.name, sub: [x.species ?? x.category, x.tier, x.regional ? 'Regional stock' : '', x.status, x.stock != null && mode === 'buy' ? `${x.stock} in store` : x.stock != null ? `×${x.stock}` : ''].filter(Boolean).join(' · '), note: x.price != null ? (mode === 'sell' ? 'Sells for ' + gold(x.price) : gold(x.price)) : x.owned ? 'Owned' : mode === 'sell' ? 'Not bought here' : '', off: !!x.reason}));
   const owned = tab === 'weapons' ? `${gearOf(s).weapons.length + 1} owned (standard flail-mace included)` : tab === 'gear' ? `${Object.keys(c.v.registries?.equipment ?? {}).length} equipment · ${Object.values(gearOf(s).items).reduce((n, k) => n + k, 0)} race supplies` : '';
-  const left = `<h2 class="hq-title">${esc(noun)} · ${mode === 'buy' ? 'Buy' : 'Sell'}</h2>${kv('Available Gold', gold(s.career.treasury))}
+  const left = `<h2 class="hq-title">${esc(noun)} · ${mode === 'buy' ? 'Buy' : 'Sell'}</h2>
     ${tab === 'beasts' ? capacityLine(c, 'beasts', 'Beast capacity') : tab === 'chariots' ? capacityLine(c, 'chariots', 'Chariot capacity') : owned ? kv('Owned', esc(owned)) : ''}
     ${fl}${list(lines, none)}
     <div>${tab === 'beasts' || tab === 'chariots' ? stamp('View Facilities', 'nav', 'data-tw-hq="facilities"') : ''}${stamp(tab === 'beasts' ? 'View Owned Beasts' : 'View in Workshop', 'nav', `data-tw-go="${tab === 'beasts' ? 'roster' : 'workshop'}"`)}${mode === 'buy' && (tab === 'beasts' || tab === 'chariots') && rows.length ? stamp('Compare', 'nav', 'data-tw-ov="compare"') : ''}</div>`;
@@ -137,7 +137,7 @@ function overview(c) {
   const regional = Object.keys(s.m6?.market?.regional?.offers ?? {}).filter(id => r.marketOffers?.[id]?.available).length;
   const unique = offers.filter(o => s.m6?.identities?.[o.id]?.m6Purpose === 'faction-unique').length;
   const left = `<h2 class="hq-title">The Marketplace</h2><p class="hq-muted" style="text-align:center">${esc(nation)}</p><img class="tw-scene" src="${art('ov-market')}" alt="The Marketplace"><p class="hq-feature">${esc(FLAVOR)}</p>
-    <h3>Available resources</h3>${kv('Current Gold', gold(s.career.treasury))}${kv('Salaries each Cycle', gold(wages))}${kv('Projected after salaries', gold(s.career.treasury - wages))}
+    <h3>Available resources</h3>${kv('Salaries each Cycle', gold(wages))}${kv('Projected after salaries', gold(s.career.treasury - wages))}
     ${stamp('View Treasury', 'nav', 'data-tw-hq="treasury"')}
     <h3>Stable capacity</h3>${capacityLine(c, 'beasts', 'Beasts')}${capacityLine(c, 'chariots', 'Chariots')}${stamp('View Facilities', 'nav', 'data-tw-hq="facilities"')}`;
   const right = `<h2 class="hq-title">Local Merchants</h2><div class="hq-scroll">

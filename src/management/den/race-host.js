@@ -5,7 +5,6 @@
 // Everything the rail shows is computed from the frame the viewer is presenting, never from frames buffered ahead.
 import {teamIdentity} from '../../presentation/identity.js';
 import {spectatorOrder, spectatorProgress} from '../../presentation/spectator.js';
-import {confirmAction} from '../startup/dialogs.js';
 import {LIVE_CLOSE, betOutcome, betLabel, payoutOf, liveOdds, liveOpen, raceProgress} from '../../career/m6/parlor.js';
 import {formatLabel} from '../format-label.js';
 
@@ -13,6 +12,12 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const ENDED = ['Ended', 'Stalled', 'Error'];
 // Provisional order from a presented frame: everyone still going is ranked by distance.
 export const provisionalRows = frame => spectatorOrder(frame.entrants).map((r, i) => ({id: r.id, status: ['Racing', 'Finished'].includes(r.status) ? 'Finished' : r.status, place: ['Racing', 'Finished'].includes(r.status) ? i + 1 : null}));
+// Item 41: one random Rooks and Mags broadcast picture for the spectator viewer's bottom-left corner.
+export function broadcastArt(rand = Math.random) {
+  const art = globalThis.__BNT_MEDIA__?.art ?? {}, names = Object.keys(art).filter(k => k.startsWith('BNT_ART_Broadcast_RooksAndMags_')).sort();
+  if (!names.length) return null;
+  const name = names[Math.floor(rand() * names.length)]; return {name, src: art[name]};
+}
 const chip = o => o === 'Won' || o === 'Dead heat' ? '<span class="den-chip den-chip-win">Winning</span>' : o === 'Void' ? '<span class="den-chip den-chip-void">Void so far</span>' : '<span class="den-chip den-chip-lose">Losing</span>';
 
 // The packet the viewer reads for a spectator race: the native packet plus the names the viewer shows.
@@ -55,7 +60,7 @@ export class DenRaceHost {
     };
     addEventListener('message', this.listener);
     const html = globalThis.__BNT_CAREER_VIEWER_HTML__; if (typeof html !== 'string') { this.close(false); throw Error('Embedded race viewer missing'); }
-    iframe.srcdoc = html.replace('<!-- CAREER TOKEN -->', '<script>globalThis.__BNT_CAREER_TOKEN__=' + JSON.stringify(token) + ';globalThis.__BNT_SPECTATOR__=true;globalThis.__BNT_CAREER_PRESENTATION__=' + JSON.stringify(this.port.durableView?.presentation ?? this.port.store.presentation ?? null) + ';<\/script>');
+    iframe.srcdoc = html.replace('<!-- CAREER TOKEN -->', '<script>globalThis.__BNT_CAREER_TOKEN__=' + JSON.stringify(token) + ';globalThis.__BNT_BROADCAST_ART__=' + JSON.stringify(broadcastArt()) + ';globalThis.__BNT_SPECTATOR__=true;globalThis.__BNT_CAREER_PRESENTATION__=' + JSON.stringify(this.port.durableView?.presentation ?? this.port.store.presentation ?? null) + ';<\/script>');
     root.querySelector('#denRaceLeave').onclick = () => this.close();
     this.paintRail(); this.timer = setInterval(() => this.tick(), 250);
   }
@@ -164,7 +169,7 @@ export class DenRaceHost {
     this.betting = true; const pause = this.iframe.contentWindow?.document.getElementById('pause'), wasPlaying = this.playing();
     try {
       if (wasPlaying) pause?.click();
-      const ok = await confirmAction(`Bet ${stake} Gold on ${a.event.names[id].organization} to win at ${odds.toFixed(2)}? A win returns ${payoutOf(stake, odds)} Gold including your stake (${payoutOf(stake, odds) - stake} profit). Fixed odds: the price is locked when you confirm.`);
+      const ok = true; // no extra confirmation: the stake box and the quoted odds on screen are the commitment
       if (ok) await this.run(() => this.port.e5('m6.denLive', {eventId: a.eventId, entrantId: id, stake, tick, odds, confirmed: true}), `In-race bet placed at ${odds.toFixed(2)}.`);
     } catch (e) { this.status('Bet not placed: ' + e.message); }
     finally { this.betting = false; if (wasPlaying) this.iframe?.contentWindow?.document.getElementById('start')?.click(); this.paintRail(this.presented()); }

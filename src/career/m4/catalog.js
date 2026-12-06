@@ -5,8 +5,8 @@ const row=(id,name,category,kind,target,amount,description,weight=10)=>({id,name
 export const RUN_REWARDS=freeze([
  row('focused-training','Focused Training','Driver Development','stat','driver.driving',5,'+5 Driving for your driver.'),
  row('combat-drills','Combat Drills','Driver Development','stat','driver.combat',5,'+5 Combat for your driver.'),
- row('iron-nerves','Iron Nerves','Driver Development','stat','driver.nerve',5,'+5 Nerve for your driver.'),
- row('conditioning','Conditioning Regimen','Beast Conditioning','stat','beasts.endurance',5,'+5 Endurance for both beasts.'),
+ row('iron-nerves','Iron Nerves','Driver Development','stat','driver.nerve',5,'+5 Grit for your driver.'),
+ row('conditioning','Conditioning Regimen','Beast Conditioning','stat','beasts.endurance',5,'+5 Stamina for both beasts.'),
  row('veterinary','Veterinary Care','Beast Conditioning','heal','beasts',15,'Restore up to 15 condition to both beasts; injuries do not improve automatically.'),
  row('surefooted','Surefooted Team','Beast Conditioning','stat','beasts.agility',5,'+5 Agility for both beasts.'),
  row('reinforced','Reinforced Frame','Chariot Improvements','stat','chariot.durability',10,'+10 structural Durability.'),
@@ -32,8 +32,8 @@ export const BOON_TIER=Object.freeze({permanent:'Core',active:'Major'});
 export const LEGACY_UPGRADES=freeze([
  {id:'recruiters',name:'Veteran Recruiters',cost:typeof BNT_M5_BUILD!=='undefined'&&BNT_M5_BUILD?6:4,kind:'permanent',description:typeof BNT_M5_BUILD!=='undefined'&&BNT_M5_BUILD?'One extra Premium driver now and at each full Home Market renewal; normal hiring costs apply.':'Add one extra Premium driver candidate to this stable’s fixed market.',effects:[]},
  {id:'engineers',name:'Master Engineers',cost:6,kind:'permanent',description:'+5 Stability and +5 Maneuverability for every registered chariot.',effects:[['chariot.stability',5],['chariot.maneuverability',5]]},
- {id:'beastmaster',name:'Beastmaster’s Legacy',cost:6,kind:'permanent',description:'+5 Discipline and +5 Endurance for both registered beasts.',effects:[['beasts.discipline',5],['beasts.endurance',5]]},
- {id:'distinguished',name:'Distinguished Stable',cost:6,kind:'permanent',description:'+5 Awareness and +5 Nerve for every registered driver.',effects:[['driver.awareness',5],['driver.nerve',5]]},
+ {id:'beastmaster',name:'Beastmaster’s Legacy',cost:6,kind:'permanent',description:'+5 Discipline and +5 Stamina for both registered beasts.',effects:[['beasts.discipline',5],['beasts.endurance',5]]},
+ {id:'distinguished',name:'Distinguished Stable',cost:6,kind:'permanent',description:'+5 Awareness and +5 Grit for every registered driver.',effects:[['driver.awareness',5],['driver.nerve',5]]},
  {id:'dynasty',name:'Racing Dynasty',cost:10,kind:'permanent',description:'+5 Driving and +5 Speed for both beasts in every registered team.',effects:[['driver.driving',5],['beasts.speed',5]]},
  {id:'established',name:'Established Stable',cost:3,kind:'active',icon:'◆',description:'+300 spendable Gold at registration after paying the entry fee.',effects:[]},
  {id:'patron',name:'Influential Patron',cost:5,kind:'active',icon:'✦',description:'+20% championship Gold prizes, rounded down once; maximum 2,000 bonus Gold per championship.',effects:[]},

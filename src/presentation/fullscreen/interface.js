@@ -26,10 +26,18 @@ header.append(headerRow); const compact = document.createElement('tbody'); compa
 table.setAttribute('aria-label', 'Presented race positions and stable names'); leaderboard.append(table);
 const fullStandings = $('standings').closest('.panel');
 const fullDetails = node('details', 'panel p22-full-standings'); fullDetails.append(node('summary', '', 'Full native standings and classification diagnostics'), fullStandings); developer.append(fullDetails);
-row.append(racePanel, leaderboard); left.append(row, signPanel, profile); right.append(mapPanel, radioPanel, controls);
+row.append(racePanel, leaderboard); left.append(row, signPanel, profile); right.append(mapPanel, controls);
 // The old wrappers are now empty; remove them without cloning any control/canvas.
 for (const child of [...layout.children]) if (child !== left && child !== right) child.remove();
 const mapKey = mapPanel.querySelector('details'); if (mapKey) developer.append(mapKey);
+// Item 41 (Mack 2026-12-05): a random Rooks and Mags broadcast picture sits bottom left and the radio console takes
+// the rest of the bottom edge; Race Controls moved up under the Tactical map.
+const bottom = node('section', 'p22-bottom'); bottom.id = 'p22Bottom';
+{
+  const pick = globalThis.__BNT_BROADCAST_ART__;
+  if (pick?.src) { const pic = node('div', 'p22-broadcast'), img = node('img'); img.src = pick.src; img.alt = 'Rooks and Mags in the WBNT booth'; pic.append(img); bottom.append(pic); bottom.dataset.pic = pick.name; }
+}
+bottom.append(radioPanel); layout.append(bottom);
 const radioFooter = node('div', 'p22-radio-footer'); radioFooter.append($('radioLatest'), $('radioUnread')); radioPanel.append(radioFooter);
 profile.querySelector('h2').textContent = 'Driver & Team Profile';
 const identity = profile.querySelector('.p2-identity'), details = node('div', 'p22-profile-identity'), gauges = node('div', 'p22-profile-gauges'), endurance = profile.querySelector('.endurance-panel');

@@ -1,3 +1,4 @@
+import {tuneGroup} from '../../config/tuning.js';
 import {homeBatchD2} from '../m5/d2/generation.js';
 import {hasRecruiters} from '../mastery/career.js';
 import {generateIdentity} from '../m5/generation.js';
@@ -6,7 +7,7 @@ import {offerPrice,generateMarket} from '../economy/market.js';
 import {fingerprint} from '../cycles/contracts.js';
 import {gradeBonus} from './upgrades.js';
 // Overall Renown thresholds (Faction & Renown handoff, 03_Economy section 7): 0/60/180/450/900.
-export const MARKET_GRADES=Object.freeze([{id:'quality.affordable',name:'Affordable',reputation:0},{id:'quality.ordinary',name:'Ordinary',reputation:60},{id:'quality.specialized',name:'Specialized',reputation:180},{id:'quality.rare',name:'Rare',reputation:450},{id:'quality.exceptional',name:'Exceptional',reputation:900}]);
+export const MARKET_GRADES=Object.freeze(tuneGroup('economy','grades','Market grades: Reputation needed',[{id:'quality.affordable',name:'Affordable',reputation:0},{id:'quality.ordinary',name:'Ordinary',reputation:60},{id:'quality.specialized',name:'Specialized',reputation:180},{id:'quality.rare',name:'Rare',reputation:450},{id:'quality.exceptional',name:'Exceptional',reputation:900}],[1,2,3,4].map(i=>[i+'.reputation',['','Ordinary','Specialized','Rare','Exceptional'][i],0,3000,5])).map(g=>Object.freeze(g)));
 // Reputation sets the grade; Trader's Eye upgrades (upgrades.js) open grades above it.
 export const reputationGrade=s=>MARKET_GRADES.filter(g=>s.championshipFoundation.facts.reputation>=g.reputation).at(-1);
 export const marketGrade=s=>MARKET_GRADES[Math.min(MARKET_GRADES.length-1,MARKET_GRADES.indexOf(reputationGrade(s))+gradeBonus(s))];

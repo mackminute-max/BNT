@@ -3,7 +3,9 @@
 // shows on hover, keyboard focus or tap (CSS in presentation/frame/theme.css).
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
-const LABELS = {beastHandling: 'Beast Handling', rollingEfficiency: 'Rolling Efficiency'};
+// Mack 2026-12-05: the beast attribute endurance shows as Stamina and the driver attribute nerve as Grit,
+// so Endurance and Nerve only ever name the full-to-empty meters.
+const LABELS = {beastHandling: 'Beast Handling', rollingEfficiency: 'Rolling Efficiency', endurance: 'Stamina', nerve: 'Grit'};
 export const statLabel = k => LABELS[k] ?? String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
 
 // What each rating does in a race (src/model/ru.js derives the race numbers).
@@ -13,13 +15,13 @@ export const STAT_HELP = Object.freeze({
     beastHandling: 'How well the driver keeps the two beasts pulling together. Raises control and teamwork.',
     combat: 'Skill with a weapon in Combat races: hits harder and lands more attacks.',
     awareness: 'Reading the race. Spots openings and danger sooner and makes fewer bad calls.',
-    nerve: 'Steadiness under pressure. Less shaken by a loud crowd, close racing and hits.'
+    nerve: 'Grit: steadiness under pressure. Less shaken by a loud crowd, close racing and hits, so Nerve drains more slowly.'
   },
   beast: {
     speed: 'Top speed. The pair runs at the pace of the slower beast, so match them.',
     power: 'Pulling strength: acceleration out of corners and off the start. The pair adds together.',
     agility: 'Quick turns. Helps cornering; the less agile beast sets the limit.',
-    endurance: 'Stamina. Slows fatigue in long races and helps recovery.',
+    endurance: 'Stamina: wind on the whip and staying power. Gets the wind back faster and slows the Endurance drain.',
     discipline: 'Obeys the driver and keeps in step with its partner. The less disciplined beast sets the limit.',
     toughness: 'Takes hits and wrecks better, and is less likely to be injured or killed.'
   },
@@ -32,10 +34,10 @@ export const STAT_HELP = Object.freeze({
   },
   condition: {
     condition: 'Health from 0 to 100. Low condition weakens every rating in the race. Rest and Services restore it.',
-    fatigue: 'Tiredness from racing. High fatigue slows a beast; Beast Care and rest bring it down.',
-    strain: 'Wear on the driver. High strain weakens their driving.',
+    fatigue: 'Endurance: full at 100 and drains as the beasts race, faster on the whip and with some Active Abilities. Low Endurance slows them; Beast Care and rest restore it.',
+    strain: 'Nerve: full at 100 and drains as the driver takes hits. Low Nerve shakes their driving; Rest and Recovery and the Bunk House restore it.',
     integrity: 'How intact the chariot is. At 0 it is destroyed. Chariot Repair restores it.',
-    wear: 'Worn parts that sap the chariot\'s performance until repaired.'
+    wear: 'Wear: full at 100 and drains with every race and every blow to the chariot. Low Wear costs speed and lets damage bite harder; Refurbishment restores it.'
   }
 });
 const KIND = {personnel: 'driver', driver: 'driver', beasts: 'beast', beast: 'beast', chariots: 'chariot', chariot: 'chariot'};
@@ -47,7 +49,7 @@ export function statHelp(k, kind) {
 // How the systems work and connect.
 export const SYSTEM_HELP = Object.freeze({
   turnout: 'Your Turnout is what races: one driver, two beasts and a chariot. Set it up in Barn and Bunk House.',
-  series: 'A Series is a run of races. You pay an entry fee, race every event with the same Turnout, and earn Gold, Reputation and Legacy Points from your results.',
+  series: 'A Series is a string of races. You pay an entry fee, race every event with the same Turnout, and earn Gold, Reputation and Legacy Points from your results.',
   endowments: 'After each race of a Series you pick one Endowment: a boost, an Active Ability or a reward. Endowments last until the Series ends.',
   treatment: 'Treatment heals an injury or repairs the chariot during a Series. You take it instead of an Endowment and pay Gold for it.',
   strategies: 'In a race, a Strategy changes how your driver races. Each one has a gain and a cost, and No Strategy is free.',

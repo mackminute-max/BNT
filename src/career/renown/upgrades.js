@@ -1,3 +1,4 @@
+import {tuneValue} from '../../config/tuning.js';
 // Faction upgrades: ownership, purchase rules and effect stacking (handoff 01/02/03).
 // Pure functions. Prices and prerequisites come from the generated catalog; what an upgrade DOES in
 // the game is wired separately (see effects.js) so an unsupported effect can be switched off and
@@ -7,10 +8,10 @@ import {wallet, factionTotal, spend, NATIONAL_IDS} from './ledger.js';
 
 export const UPGRADES = Object.freeze(Object.fromEntries(UPGRADE_CATALOG.map(u => [u.id, u])));
 export const HOUSE_STOCK_LIMIT = 3;
-export const DISCOUNT_CAP = 0.4;
+export const DISCOUNT_CAP = tuneValue('economy', 'exchange', 'Exchange rates', 'discountCap', 0.4, 'Largest faction discount', 0, 0.9, 0.01);
 // House Stock arrives at the next Home Market renewal: `stocked` is the snapshot taken then (stockAtRenewal).
 export const stockAtRenewal = st => { st.stocked = st.owned.filter(o => UPGRADES[o].name === 'House Stock').map(o => UPGRADES[o].faction).slice(0, HOUSE_STOCK_LIMIT); };
-export const INSURANCE_CAP = 150;
+export const INSURANCE_CAP = tuneValue('economy', 'exchange', 'Exchange rates', 'insuranceCap', 150, 'Largest bookie insurance refund (Gold)', 0, 1000, 5);
 export const upgradesOf = faction => UPGRADE_CATALOG.filter(u => u.faction === faction);
 export const isRepeatable = u => u.type === 'Repeatable regional' || u.id === 'authority:steward-s-leniency' || u.id === 'ring:bookie-s-insurance';
 export const isService = u => u.type === 'Repeatable regional';           // needs presence in the faction's region (neutral: anywhere)

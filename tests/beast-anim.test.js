@@ -39,3 +39,26 @@ test('Beast animation: reactions and moments end, poses stay finite', () => {
     for (const o of [b.body, b.neck, b.head, b.tail, ...b.legs]) for (const v of [o.rotation.x, o.rotation.y, o.rotation.z, o.position.y]) assert.ok(Number.isFinite(v));
   }
 });
+
+test('Beast fighting: bite and kick animations for all nine species (item 9)', () => {
+  for (let n = 1; n <= 9; n++) {
+    const sp = 'B0' + n;
+    for (const kind of ['bite', 'kick']) {
+      for (const side of [-1, 1]) {
+        const b = fakeBeast(sp), A = makeBeastAnim(0); A.tmr.stamp = A.tmr.paw = A.tmr.toss = A.tmr.flick = A.tmr.shakeMane = A.tmr.snort = 99;
+        poseBeast(b, A, base({ v: 20 }), 0.016); const rest = [b.neck.rotation.y, b.legs[2].rotation.x, b.head.rotation.x];
+        beastEvent(A, kind, { side, k: 1 });
+        let dNeck = 0, dLeg = 0;
+        for (let i = 0; i < 20; i++) { poseBeast(b, A, base({ v: 20 }), 0.016); dNeck = Math.max(dNeck, Math.abs(b.neck.rotation.y - rest[0])); dLeg = Math.max(dLeg, Math.abs(b.legs[2].rotation.x - rest[1])); }
+        for (const o of [b.body, b.neck, b.head, ...b.legs]) assert.ok(Number.isFinite(o.rotation.x + o.rotation.y + o.rotation.z));
+        if (kind === 'bite') assert.ok(dNeck > 0.1, sp + ' bite turns the neck');
+        else assert.ok(dLeg > 0.4, sp + ' kick swings the hind legs');
+        for (let i = 0; i < 60; i++) poseBeast(b, A, base({ v: 20 }), 0.016);
+        assert.equal(A.ev.length, 0);
+      }
+    }
+  }
+  // a bite toward one side turns the neck the opposite way to a bite toward the other
+  const turn = (side) => { const b = fakeBeast('B07'), A = makeBeastAnim(0); beastEvent(A, 'bite', { side, k: 1 }); let m = 0; for (let i = 0; i < 20; i++) { poseBeast(b, A, base({ v: 20 }), 0.016); if (Math.abs(b.neck.rotation.y) > Math.abs(m)) m = b.neck.rotation.y; } return m; };
+  assert.ok(turn(1) * turn(-1) < 0);
+});

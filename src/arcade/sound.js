@@ -2,10 +2,10 @@
 // with the old synthesised sounds as the fallback until a clip is decoded. Lives in its own module
 // so the audio tuning tool can reach it from the menus (Mack 2026-12-04).
 import {SFX} from './sfx-data.js';
-import {TRIGGERS, BY_ID} from './sfx-triggers.js';
+import {TRIGGERS, BY_ID, SFX_MASTER} from './sfx-triggers.js';
 
 export const Sound = {
-  ctx: null, muted: false,
+  ctx: null, muted: false, masterLevel: SFX_MASTER.level,
   buf: {}, cand: {}, pend: {}, lastN: {}, lastT: {}, beds: {}, live: 0,
   cfg: Object.fromEntries(TRIGGERS.map((t) => [t.id, { clips: t.clips.slice(), vol: t.vol, rate: t.rate, jit: t.jit, gap: t.gap, off: t.off, on: true }])),
   solo: new Set(), onFire: null, fired: {},
@@ -165,7 +165,8 @@ export const Sound = {
   clang(v = 1) { if (!this.fire('clang', v)) this.burst(2400, 'highpass', 0.08, 0.6 * v); },
   hit(kind, v = 1) { if (!this.fire('hit_' + (['metal', 'gore', 'spear'].includes(kind) ? kind : 'metal'), v)) this.burst(2400, 'highpass', 0.08, 0.6 * v); },
   arrow(v = 1) { if (!this.fire('arrow', v)) this.burst(2600, 'highpass', 0.05, 0.5 * v); },
-  pow(id) { if (!(id && this.cfg['pow_' + id] && this.fire('pow_' + id)) && !this.fire('pow')) { this.burst(900, 'bandpass', 0.35, 0.6); this.beep(1180, 0.12); } if (Math.random() < 0.4) this.fire('pow_shout'); },
+  // only the individual ability sounds play; the generic "Ability fires" Pow was removed (Mack 2026-12-05)
+  pow(id) { if (id && this.cfg['pow_' + id]) this.fire('pow_' + id); if (Math.random() < 0.4) this.fire('pow_shout'); },
   pickup() { if (!this.fire('pickup')) this.burst(900, 'bandpass', 0.25, 0.5); },
   ui(kind = 'click') { if (!this.fire(kind === 'ok' ? 'ui_ok' : 'ui_click')) this.beep(660, 0.04); },
   skid(v = 1) { if (!this.fire('skid', v)) this.burst(1500, 'bandpass', 0.22, 0.2 * v); },

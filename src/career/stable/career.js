@@ -118,7 +118,7 @@ export function advanceCycle(s) {
   const st = stableOf(s), r = s.management.registries;
   s.career.treasury -= c.wages;
   for (const k of ['personnel', 'beasts', 'specialists']) for (const p of Object.values(r[k])) {
-    if (k === 'personnel') p.fatigue = Math.max(0, p.fatigue - RECOVERY.driverFatigue);
+    if (k === 'personnel') { p.fatigue = Math.max(0, p.fatigue - RECOVERY.driverFatigue); if (Number.isFinite(p.strain)) p.strain = Math.max(0, p.strain - RECOVERY.driverStrain); }
     if (k === 'beasts') p.fatigue = Math.max(0, p.fatigue - RECOVERY.beastFatigue);
     if (p.injury === 'Minor') p.injury = 'Healthy'; else if (p.injury === 'Major') p.injury = 'Minor';
   }

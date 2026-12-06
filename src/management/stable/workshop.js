@@ -1,3 +1,4 @@
+import {meterText} from '../meters.js';
 // Workshop (Game Flow Bible v1.0 GF-002.03): Overview, Chariots, Gear and Weapons. Inventory, condition, repairs
 // and improvements live on each asset's profile. Repairs are the existing service work (service.apply) and
 // improvements the existing chariot engineering (engineering.apply), both behind the shared parchment confirmation.
@@ -90,7 +91,7 @@ function chariots(c) {
 function chariotProfile(c, x) {
   const {s} = c, r = c.v.registries ?? {}, a = x.a, fits = (a.references?.equipment ?? []).map(id => r.equipment?.[id]?.name).filter(Boolean);
   const damaged = (a.integrity ?? 100) < 100, worn = (a.wear ?? 0) > 0;
-  const state = a.status !== 'Functional' ? `${a.status}.` : damaged || worn ? [damaged && `Integrity ${Math.round(a.integrity)} of 100`, worn && `wear ${Math.round(a.wear)}`].filter(Boolean).join(', ') + ': repairs required.' : 'No repairs required.';
+  const state = a.status !== 'Functional' ? `${a.status}.` : damaged || worn ? [damaged && `Integrity ${Math.round(a.integrity)} of 100`, worn && `Wear ${meterText(a.wear)}`].filter(Boolean).join(', ') + ': repairs required.' : 'No repairs required.';
   return `<h2 class="hq-title">${esc(x.name)}</h2><div class="tw-prof">${picture(s, x.id, 'chariot', 'tw-art', x.name)}<div>
     <p><b>${esc(x.sub)}</b></p>${s.m6?.identities?.[x.id]?.manufacturer ? kv('Manufacturer', esc(s.m6.identities[x.id].manufacturer)) : ''}${kv('Weight', String(a.weight ?? '—'))}${kv('Load capacity', String(a.capacity ?? '—'))}${kv('Crew', 'Driver and two Beasts')}
     ${kv('Turnout', x.assigned ? esc(turnout(c).name) : 'Unassigned')}</div></div>

@@ -4,6 +4,7 @@ import {CHARIOT_MODELS} from './chariot-models.js';
 export const NAMING={chariot:2};
 import {CATALOGS as C,METADATA as M,CONTENT_PIN} from './content.generated.js';
 import {fingerprint} from '../cycles/contracts.js';
+import {coatHash} from '../coats.js';
 import {marketStream,seedInteger,integerDraw,generateMarket,offerPrice} from '../economy/market.js';
 import {defaultRU,validateRU} from '../../model/ru.js';
 export {CONTENT_PIN};
@@ -34,7 +35,7 @@ export function generateIdentity(context,{category,tier='Standard',nationId=null
  }else if(category==='beast'){
   const species=speciesId?C.beastSpecies.find(s=>s.canonicalSpeciesId===speciesId):lookup(weighted(identity,origin.speciesWeights));if(!species)throw Error('Unknown canonical species');
   const stock=lookup(weighted(stats,species.stockProfileIds.map(id=>({id,weight:origin.stockWeights.find(r=>r.id===id)?.weight??1})))),temperament=lookup(weighted(stats,stock.temperamentWeights));
-  out.speciesId=species.canonicalSpeciesId;out.speciesLabel=species.label;out.stockLabel=stock.label;out.stockProfileId=stock.id;out.temperamentId=temperament.id;out.attributes=varied(stats,species.baseline,species.individualVariation,stock.statDelta,temperament.attributeDelta,grade.beastDelta);
+  out.speciesId=species.canonicalSpeciesId;out.coatIndex=coatHash('coat:'+out.contextFingerprint)%3;out.speciesLabel=species.label;out.stockLabel=stock.label;out.stockProfileId=stock.id;out.temperamentId=temperament.id;out.attributes=varied(stats,species.baseline,species.individualVariation,stock.statDelta,temperament.attributeDelta,grade.beastDelta);
  }else if(!['chariot','equipment','specialist','organization'].includes(category))throw Error('Unsupported native generation category');
  if(category==='specialist'){if(!['Beast Handler','Mechanic','Physician'].includes(nativeRole))throw Error('Unknown functional profession');out.nativeRole=nativeRole;const profession=C.staffProfession.find(p=>p.nativeRole===nativeRole&&nation.staffWeights.some(w=>w.id===p.id));if(!profession)throw Error('Missing national profession binding');out.staffProfileId=profession.id;out.expertiseProfileId='expertise.practiced';out.qualityLabel=nativeRole;}
  const occupied=new Set(usedNames.map(n=>n.toLowerCase()));

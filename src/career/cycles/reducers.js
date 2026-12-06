@@ -20,7 +20,7 @@ export function removePerson(s,p,{resolveAssignment=false,reason}){
  if(p.references.assignment?.length){if(!resolveAssignment)throw Error('Explicit assignment resolution required');for(const id of [...p.references.assignment]){const a=r.assignments[id];for(const k of ['personnel','beasts','chariots'])for(const subject of a.references.subject)if(r[k][subject])r[k][subject].references.assignment=[];delete r.assignments[id];}}
  archiveCreditor(s,p);const c=r.contracts[p.references.contract[0]];s.cycles.contractArchive[c.id]={...structuredClone(c),closedReason:reason};delete r.contracts[c.id];delete r[p.role==='driver'?'personnel':'specialists'][p.id];
 }
-function recovery(s){for(const k of ['personnel','beasts','specialists'])for(const p of Object.values(s.management.registries[k])){if(k==='personnel')p.fatigue=Math.max(0,p.fatigue-RECOVERY.driverFatigue);if(k==='beasts')p.fatigue=Math.max(0,p.fatigue-RECOVERY.beastFatigue);if(p.injury==='Minor')p.injury='Healthy';else if(p.injury==='Major')p.injury='Minor';}}
+function recovery(s){for(const k of ['personnel','beasts','specialists'])for(const p of Object.values(s.management.registries[k])){if(k==='personnel'){p.fatigue=Math.max(0,p.fatigue-RECOVERY.driverFatigue);if(Number.isFinite(p.strain))p.strain=Math.max(0,p.strain-RECOVERY.driverStrain);}if(k==='beasts')p.fatigue=Math.max(0,p.fatigue-RECOVERY.beastFatigue);if(p.injury==='Minor')p.injury='Healthy';else if(p.injury==='Major')p.injury='Minor';}}
 export function reduceCycle(s,type,p){
  restrict(s,type);const r=s.management.registries;let cost=0,details={};
  if(type==='cycle.settle'){

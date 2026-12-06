@@ -1,7 +1,5 @@
 /* Gambling Den ledger (Game Flow Bible v1.0 GF-004.06, Simple SMC) and the spectator race betting rail. The ledger
    reuses the Headquarters ledger classes; only Den-specific pieces live here. */
-#homeStable .den-book .hq-left{left:8.4%;width:30.6%;top:10.5%;height:74%}
-#homeStable .den-book .hq-right{left:50.2%;width:30.8%;top:10.5%;height:74%}
 #homeStable .den-book :is(td,th,b,small,em,label,select,option,input,ol,li){color:inherit}
 #homeStable .den-book td,#homeStable .den-book .den-odds td b{color:var(--ink)!important}
 #homeStable .den-book select,#homeStable .den-book input{color:var(--ink)!important;background:#fff3cc!important}
@@ -9,7 +7,7 @@
 #homeStable .den-help{font-size:.95cqw;color:var(--ink-soft);margin:.3cqw 0!important}
 #homeStable .den-num{display:inline-flex;width:1.6cqw;height:1.6cqw;border-radius:50%;align-items:center;justify-content:center;font-weight:700;color:#111!important;margin-right:.4cqw;font-size:.9cqw;vertical-align:middle;border:.08cqw solid #2b1a10}
 #homeStable .den-odds{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:.2cqw 0 .5cqw}
-#homeStable .den-odds thead th{position:static;padding:.3cqw .4cqw;background:#3b2414;color:#f6dc9c!important;font:1.05cqw/1 Bangers,Impact,sans-serif;letter-spacing:.08cqw;text-align:left}
+#homeStable .den-odds thead th{position:static;padding:.3cqw .4cqw;background:transparent!important;color:#7d0f1a!important;border-bottom:.15cqw solid #7d0f1a;font:1.05cqw/1 Bangers,Impact,sans-serif;letter-spacing:.08cqw;text-align:left}
 #homeStable .den-odds td{padding:.3cqw .4cqw;border-bottom:.08cqw solid #8a6a4a66;vertical-align:middle}
 #homeStable .den-odds td small{display:block;font-size:.82cqw;color:#5b4030}
 #homeStable .den-odds tr[data-den-pick]{cursor:pointer}

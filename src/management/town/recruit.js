@@ -12,7 +12,7 @@ export const STAFF_ROLES = Object.freeze({
   Mechanic: 'Makes chariot repair and refurbishment cheaper. Works with the Workshop.',
 });
 const TERMS = [['short', 'Short contract'], ['standard', 'Standard contract'], ['long', 'Long contract']];
-const FLAVOR = 'Behind every great racing establishment stand the people who make it work. Aspiring charioteers and seasoned professionals gather here to seek a place with a Stable. Good Beasts and a fine Chariot will only get you so far.';
+const FLAVOR = 'Behind every great racing establishment stand the people who make it work.';
 
 export function candidates(c, kind) {
   const {s, v} = c, cat = kind === 'drivers' ? 'driver' : 'specialist', regional = new Set(Object.keys(s.m6?.market?.regional?.offers ?? {}));
@@ -40,7 +40,7 @@ export function recruitPage(c) {
   const kind = tab === 'drivers' ? 'driver' : 'staff';
   const lines = rows.map(x => item(key, x.id, x.id === selId, {thumb: picture(s, x.id, kind, 'hq-thumb', x.name), name: x.name, sub: [tab === 'staff' ? x.role : x.ancestry, x.tier, x.regional ? 'Regional' : ''].filter(Boolean).join(' · '), note: `${gold(x.fee)}${x.wage != null ? `<br>${x.wage}/Cycle` : ''}`, off: !!x.reason}));
   const none = all.length ? 'No matching candidates.' : tab === 'drivers' ? 'No charioteers seeking employment.' : 'No professionals seeking employment.';
-  const left = `<h2 class="hq-title">${tab === 'drivers' ? 'Drivers' : 'Staff'}</h2>${kv('Available Gold', gold(s.career.treasury))}${tab === 'drivers' ? capLine(c, 'personnel', 'Driver capacity') : capLine(c, 'specialists', 'Staff capacity')}
+  const left = `<h2 class="hq-title">${tab === 'drivers' ? 'Drivers' : 'Staff'}</h2>${tab === 'drivers' ? capLine(c, 'personnel', 'Driver capacity') : capLine(c, 'specialists', 'Staff capacity')}
     ${fl}${list(lines, none)}<div>${stamp(tab === 'drivers' ? 'View Employed Drivers' : 'View Employed Staff', 'nav', `data-tw-goto="facilities|${tab === 'drivers' ? 'drivers' : 'staff'}"`)}${stamp('View Facilities', 'nav', 'data-tw-hq="facilities"')}${tab === 'drivers' && rows.length ? stamp('Compare', 'nav', 'data-tw-ov="compare"') : ''}</div>`;
   const right = sel ? profile(c, tab, sel) : `<h2 class="hq-title">${tab === 'drivers' ? 'Drivers' : 'Staff'}</h2>${empty(none)}<p class="hq-muted">New candidates arrive after every Series you race.</p>`;
   let ov = '';
@@ -60,7 +60,7 @@ function profile(c, tab, x) {
     : `<h3>Qualifications</h3><p>${esc(STAFF_ROLES[x.role] ?? 'Supports the Stable’s work.')}</p><p class="hq-muted">Staff draw a salary every Cycle whether or not there is work for them, and need a staff room in the Bunk House.</p>
        <h3>Existing coverage</h3>${(cov => cov.length ? cov.map(p => kv(recruitIdentity(p, c.pres, s).name, gold(wageOf(c, p)) + '/Cycle')).join('') : '<p class="hq-muted">Your Stable does not currently employ a Staff member in this role.</p>')(employed(c, 'specialists').filter(p => p.role === x.role))}`;
   const terms = `<h3>Employment terms</h3><label class="hq-select"><span>Contract</span><select data-tw-term="${esc(x.id)}">${TERMS.map(([k, n]) => `<option value="${k}" ${k === x.term ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    ${kv('Signing fee', gold(x.fee))}${x.wage != null ? kv('Salary', gold(x.wage) + ' per Cycle') : ''}${x.cycles != null ? kv('Length', `${x.cycles} Cycles`) : ''}
+    ${kv('Signing fee', gold(x.fee))}${x.wage != null ? kv('Salary', gold(x.wage) + ' per Cycle') : ''}${x.cycles != null ? kv('Length', `${x.cycles} Cycle${x.cycles === 1 ? "" : "s"}`) : ''}
     ${x.reason ? `<p class="hq-reason">${esc(x.reason)}</p>` : ''}${stamp(tab === 'drivers' ? 'Recruit Driver' : 'Recruit Staff', x.reason ? 'off' : 'go', `data-tw-buy="${esc(x.id)}"`, !!x.reason)}${tab === 'drivers' ? stamp('Review Candidate', 'nav', 'data-tw-ov="review"') : stamp('Review Qualifications', 'nav', 'data-tw-ov="review"')}`;
   return `${head}<div class="hq-scroll">${body}${terms}</div>`;
 }
@@ -88,7 +88,7 @@ function overview(c) {
   const d = candidates(c, 'drivers'), st = candidates(c, 'staff'), regional = d.filter(x => x.regional).length + st.filter(x => x.regional).length;
   const summary = (label, tab, n, emp, capKey) => `<div class="hq-row"><span class="hq-thumb tw-glyph" aria-hidden="true">${tab === 'drivers' ? '&#9876;' : '&#9874;'}</span><span><b>${label}</b><br><small>${n} seeking work · ${emp} employed${v.capacity?.[capKey] != null ? ` · ${Math.max(0, v.capacity[capKey] - emp)} free places` : ''}</small></span>${stamp('Browse', 'nav', `data-tw-tab="${tab}"`)}${stamp('View Employed', 'nav', 'data-tw-go="facilities"')}</div>`;
   const left = `<h2 class="hq-title">The Recruitment Hall</h2><p class="hq-muted" style="text-align:center">${esc(NATION_NAME[nation] ?? 'Home Region')} · ${home ? 'Home Region' : 'Visiting'}</p><img class="tw-scene" src="${art('ov-recruit')}" alt="The Recruitment Hall"><p class="hq-feature">${esc(FLAVOR)}</p>
-    <h3>Employment costs</h3>${kv('Current Gold', gold(s.career.treasury))}${kv('Driver salaries each Cycle', gold(dWages))}${kv('Staff salaries each Cycle', gold(sWages))}${kv('Total salaries each Cycle', gold(dWages + sWages))}${stamp('View Treasury', 'nav', 'data-tw-hq="treasury"')}
+    <h3>Employment costs</h3>${kv('Driver salaries each Cycle', gold(dWages))}${kv('Staff salaries each Cycle', gold(sWages))}${kv('Total salaries each Cycle', gold(dWages + sWages))}${stamp('View Treasury', 'nav', 'data-tw-hq="treasury"')}
     <h3>Positions</h3>${capLine(c, 'personnel', 'Drivers')}${capLine(c, 'specialists', 'Staff')}${stamp('View Roster', 'nav', 'data-tw-goto="facilities|drivers"')}${stamp('View Facilities', 'nav', 'data-tw-hq="facilities"')}`;
   const right = `<h2 class="hq-title">Seeking Employment</h2><div class="hq-scroll">${summary('Drivers', 'drivers', d.length, employed(c, 'personnel').length, 'drivers')}${summary('Staff', 'staff', st.length, employed(c, 'specialists').length, 'specialists')}
     <h3>Recruitment notices</h3>${regional ? `<p><b>Regional talent</b>: ${regional} candidate${regional > 1 ? 's' : ''} from the local circuit, here for a limited time.</p>${stamp('View Noticeboard', 'nav', 'data-tw-notice="Recruitment"')}` : '<p class="hq-muted">No recruitment notices.</p>'}

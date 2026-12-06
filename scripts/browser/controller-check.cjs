@@ -126,27 +126,26 @@ const B = {A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9,
     await press(B.A, 900); ok('world', await p.locator('.bt-landing-vaern').count() === 1);
     ok('reachContinental', await seek(f => f.data.includes('data-go=continental'), ['DOWN', 'RIGHT', 'UP', 'LEFT'], 14), await focused());
     await press(B.A, 800);
-    for (let i = 0; i < 4 && !(await p.locator('[data-tw-filter="type"]:visible').count()); i++) await press(B.RB, 400);
-    if (await p.locator('[data-tw-filter="type"]:visible').count()) {
-      if (process.env.PAD_DEBUG) console.log(await p.evaluate(() => globalThis.__BNT_PAD__.candidates().filter(e => e.getBoundingClientRect().top < 260 && e.getBoundingClientRect().left < 800).map(e => [e.tagName, (e.textContent||'').slice(0,20), JSON.stringify(e.getBoundingClientRect())])));
-      if (process.env.PAD_DEBUG) console.log(await p.evaluate(() => [...document.querySelectorAll('[data-tw-filter]')].map(e => [e.dataset.twFilter, JSON.stringify(e.getBoundingClientRect())])));
-      ok('reachFilter', await seek(f => f.data.includes('data-tw-filter=type'), ['UP', 'RIGHT', 'LEFT', 'DOWN'], 14), await focused());
-      const v0 = await p.inputValue('[data-tw-filter="type"]');
-      await press(B.A, 400); ok('pickerOpen', await p.locator('#bt-pad-sheet.on .pad-opt').count() > 1); await shot('10-picker');
-      await press(B.DOWN); await press(B.A, 500);
-      const v1 = await p.inputValue('[data-tw-filter="type"]'); ok('pickerChanged', v0 !== v1, [v0, v1]);
-    } else fail.push('no Prestige filter');
-    await press(B.B, 800); ok('bBackToWorld', await p.locator('.bt-landing-vaern').count() === 1);
+    // #59 turned the type drop-down into an icon row (the hidden select stays the source of truth).
+    for (let i = 0; i < 4 && !(await p.locator('.ir-row .ir-btn:visible').count()); i++) await press(B.RB, 400);
+    if (await p.locator('.ir-row .ir-btn:visible').count() > 1) {
+      ok('reachIconRow', await seek(f => f.cls.includes('ir-btn'), ['UP', 'RIGHT', 'LEFT', 'DOWN'], 14), await focused());
+      const v0 = await p.inputValue('[data-tw-filter="type"]', {timeout: 3000}).catch(() => null);
+      for (let k = 0; k < 4 && (await p.inputValue('[data-tw-filter="type"]', {timeout: 3000}).catch(() => null)) === v0; k++) { await press(B.RIGHT, 300); await press(B.A, 500); }
+      const v1 = await p.inputValue('[data-tw-filter="type"]', {timeout: 3000}).catch(() => null); ok('iconRowChanged', v0 !== v1, [v0, v1]);
+    } else fail.push('no icon row on Continental Racing');
+    await press(B.B, 800); ok('bBackFromAssociations', await p.locator('.bt-landing-vaern, #homeStable .bt-landing-stable').count() >= 1);
     // Arcade Practice race: the arcade viewer owns the pad, so the layer stands aside.
     const click = async (sel, wait = 500) => { await p.locator(sel).first().click(); await p.waitForTimeout(wait); };
-    await click('.bt-travel-right', 800); await click('.bt-travel-down', 800); await click('.bt-bld-track', 700);
+    if (await p.locator('.bt-landing-vaern').count()) await click('.bt-travel-right', 800); // World -> Stable; the Associations page returns straight to the Stable now
+    await click('.bt-travel-down', 800); await click('.bt-bld-track', 700);
     await click('[data-tw-practice]', 5000);
     ok('arcadeFrameMarked', await p.locator('#careerRaceFrame[data-pad-owner=frame]').count() === 1);
     await press(B.B, 300); await press(B.A, 300); await press(B.DOWN, 300);
     ok('layerAsideInArcade', await p.evaluate(() => !document.querySelector('#bt-pad-ring.on') && !document.querySelector('#bt-pad-hints.on')));
     ok('arcadeStillOpen', await p.locator('#careerRaceFrame').count() === 1);
     await shot('11-arcade-practice');
-    await click('#careerRaceReturn', 1000);
+    await p.evaluate(() => document.getElementById('careerRaceReturn').click()); await p.waitForTimeout(1000);
     await press(B.DOWN, 300); ok('layerBackAfterRace', await p.locator('#bt-pad-ring.on').count() === 1);
     // Gambling Den spectator race (classic viewer in a frame): its controls join the focus layer.
     await click('.bt-return', 600); await click('.bt-travel-down', 800); await click('.bt-travel-right', 800); await click('.bt-bld-den', 800);
@@ -160,9 +159,10 @@ const B = {A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9,
       summary.stake = await p.inputValue('#den-stake');
     } else fail.push('reach stake: ' + JSON.stringify(await focused()));
     await click('[data-den-add]'); await click('[data-den-place]');
-    await p.waitForSelector('#m1-confirm[open]', {timeout: 5000});
-    await press(B.DOWN, 200); const conf = await focused(); ok('confirmFocus', conf && /m1-confirm/.test(conf.id), conf);
-    await seek(f => f.id === 'm1-confirm-accept', ['LEFT', 'RIGHT', 'DOWN'], 4); await press(B.A, 800);
+    // #59: placing a bet no longer asks for confirmation (a stake is a Gold spend); accept one if a build still shows it.
+    if (await p.waitForSelector('#m1-confirm[open]', {timeout: 3000}).then(() => true, () => false)) {
+      await press(B.DOWN, 200); await seek(f => f.id === 'm1-confirm-accept', ['LEFT', 'RIGHT', 'DOWN'], 4); await press(B.A, 800);
+    }
     await p.waitForSelector('#careerRace.den-race', {timeout: 20000}); await p.waitForTimeout(4000);
     ok('denFrameNotMarked', await p.locator('#careerRaceFrame[data-pad-owner=frame]').count() === 0);
     const inFrame = await seek(f => f.inFrame, ['UP', 'LEFT', 'DOWN', 'RIGHT'], 10);

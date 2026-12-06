@@ -9,11 +9,11 @@
     {
       "key": "driver-recovery",
       "proposed_title": "Driver Recovery",
-      "description": "Arrange recovery for a fatigued driver. The existing service rules determine the resulting change.",
+      "description": "Arrange rest for a shaken driver: restores 25 of their Nerve.",
       "native_cost": 40,
       "native_target": {
         "registry": "personnel",
-        "field": "fatigue"
+        "field": "strain"
       },
       "source": "src/career/economy/catalog.js",
       "status": "PROPOSED_PRESENTATION"

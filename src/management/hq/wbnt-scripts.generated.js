@@ -1002,7 +1002,7 @@ export const WBNT_SCRIPTS = {
 [
 "ROOKS",
 [
-"To your right, you'll find the **Practice Track**, where you can take your assembled Turnouts out for a run and put your own racing skills to the test."
+"To your right, you'll find the **Practice Track**, where you can take your assembled Turnouts out for a spin and put your own racing skills to the test."
 ]
 ],
 [
@@ -1153,7 +1153,7 @@ export const WBNT_SCRIPTS = {
 "MAGS",
 [
 "Those numbers will tell you a fair bit about your Turnout, but they won't tell you how comfortable you'll feel driving it.",
-"Take it out for a run. Get a feel for how quickly it accelerates, how it handles the corners and how well it responds to your controls."
+"Take it out for a spin. Get a feel for how quickly it accelerates, how it handles the corners and how well it responds to your controls."
 ]
 ],
 [
@@ -2062,7 +2062,7 @@ export const WBNT_SCRIPTS = {
 [
 "ROOKS",
 [
-"Your applicable **Race Rewards** are displayed alongside the sporting result. Where a **Run Reward** selection is available, examine its effects before confirming your choice."
+"Your applicable **Race Rewards** are displayed alongside the sporting result. Where a **Series Endowment** selection is available, examine its effects before confirming your choice."
 ]
 ],
 [

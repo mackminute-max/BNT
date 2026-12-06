@@ -10,6 +10,7 @@ import {N23_ARCH,N23_PROPS} from './venues-hd-n23.js';
 import {N678_ARCH,N678_PROPS} from './venues-hd-n678.js';
 import {N45_ARCH,N45_PROPS} from './venues-hd-n45.js';
 import {EXTRA_ARCH,EXTRA_PROPS} from './venues-hd-extra.js';
+import {LEFTOVER_ARCH,LEFTOVER_PROPS} from './venues-hd-leftovers.js';
 import {buildNatureHD,variant} from './nature-hd.js';
 
 let LMref = null;
@@ -146,7 +147,7 @@ export const HD_PROPS = {
   },
 };
 
-Object.assign(HD_ARCH, N23_ARCH, N678_ARCH, N45_ARCH, EXTRA_ARCH); Object.assign(HD_PROPS, N23_PROPS, N678_PROPS, N45_PROPS, EXTRA_PROPS);
+Object.assign(HD_ARCH, N23_ARCH, N678_ARCH, N45_ARCH, EXTRA_ARCH, LEFTOVER_ARCH); Object.assign(HD_PROPS, N23_PROPS, N678_PROPS, N45_PROPS, EXTRA_PROPS, LEFTOVER_PROPS);
 HD_ARCH.standing = N23_ARCH.gv_menhir;
 HD_PROPS.cvcrystals = (K, r, V) => N45_ARCH.cv_crystals(K, V, r); HD_PROPS.cvmush = (K, r, V) => N45_ARCH.cv_mushrooms(K, V, r);
 export function buildArchHD(kind, V, rnd = Math.random) {

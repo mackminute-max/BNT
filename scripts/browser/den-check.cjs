@@ -33,16 +33,16 @@ fs.mkdirSync(out, {recursive: true});
   // Win bet on the first turnout, then an Exacta on the next two.
   await click('[data-den-pick]'); await click('[data-den-overlay="slip"]'); await p.fill('#den-stake', '12'); await p.locator('#den-stake').dispatchEvent('change'); await p.waitForTimeout(300); await shot('05-slip');
   await click('[data-den-add]'); await click('[data-den-close]');
-  await p.selectOption('#den-type', 'exacta'); await p.waitForTimeout(300);
+  await p.selectOption('#den-type', 'exacta', {force: true}); await p.waitForTimeout(300);
   await click('[data-den-pick] >> nth=1'); await click('[data-den-pick] >> nth=2'); await click('[data-den-overlay="slip"]'); await click('[data-den-quick="5"]'); await click('[data-den-add]'); await shot('06-slip-two');
-  await click('[data-den-place]'); await confirm();
+  await click('[data-den-place]'); await p.waitForTimeout(600);
   await p.waitForSelector('#careerRace.den-race', {timeout: 20000}); await p.waitForTimeout(4000); await shot('07-race-open');
   const frame = p.frameLocator('#careerRaceFrame');
   // Start playback at top speed.
   await frame.locator('#start').click({timeout: 20000}).catch(() => {});
   await p.waitForTimeout(6000); await shot('08-race-running');
   await p.waitForSelector('#denLiveBet:enabled', {timeout: 30000});
-  await click('#denLiveBet', 300); await confirm(); await p.waitForTimeout(1500); await shot('09-live-bet');
+  await click('#denLiveBet', 300); await p.waitForFunction(() => /In-race bet placed/.test(document.querySelector('#denRail')?.innerText ?? ''), null, {timeout: 20000}).catch(() => {}); await shot('09-live-bet');
   summary.liveBet = await p.locator('#denRail').innerText().then(t => /In-race bet placed/.test(t));
   // Top speed from the toolbar (the spectator's one control), then check the viewer took it.
   await click('#denSpeed [data-den-speed] >> nth=-1', 300);

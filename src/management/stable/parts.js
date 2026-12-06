@@ -1,3 +1,4 @@
+import {meterText} from '../meters.js';
 // Shared pieces for the Stable facility ledgers (Game Flow Bible v1.0 GF-002, Stable Facility Completion
 // Specifications 1.0): rows for owned people and assets with their separate fitness, availability and Turnout
 // association, a segmented capacity gauge, the generic Turnout picture and the Turnout's gear. Presentation only.
@@ -60,8 +61,8 @@ export const plainReasons = rs => rs.map(r => r.replace(/Native engine component
 // Condition block shared by Beast, Driver and Chariot profiles: health and wear separate from availability.
 export function conditionBlock(x) {
   const a = x.a;
-  return `<h3>Condition</h3>${a.condition != null ? kv('Condition', `${Math.round(a.condition)} / 100`) : ''}${a.fatigue != null ? kv('Fatigue', String(Math.round(a.fatigue))) : ''}${a.strain ? kv('Strain', String(Math.round(a.strain))) : ''}
-    ${a.integrity != null ? kv('Integrity', `${Math.round(a.integrity)} / 100`) : ''}${a.wear != null ? kv('Wear', String(Math.round(a.wear))) : ''}
+  return `<h3>Condition</h3>${a.condition != null ? kv('Condition', `${Math.round(a.condition)} / 100`) : ''}${a.strain != null ? kv('Nerve', meterText(a.strain)) : a.fatigue != null ? kv('Endurance', meterText(a.fatigue)) : ''}
+    ${a.integrity != null ? kv('Integrity', `${Math.round(a.integrity)} / 100`) : ''}${a.wear != null ? kv('Wear', meterText(a.wear)) : ''}
     ${kv(x.kind === 'chariots' ? 'State' : 'Fitness', x.fit ? `<span class="hq-ok">${esc(fitness(x))}</span>` : `<span class="hq-neg">${esc(fitness(x))}</span>`)}
     ${kv('Racing availability', x.available ? 'Available' : `<span class="hq-cond">Unavailable</span>`)}${!x.available && x.reasons.length ? `<p class="hq-reason">${esc(plainReasons(x.reasons))}</p>` : ''}`;
 }
@@ -74,7 +75,7 @@ export function gearLines(c, chariotId) {
 }
 
 // Derived Turnout performance (the race model's own numbers). 0-100 values are bars; the rest are plain figures.
-export const PERF = [['handling', 'Handling'], ['control', 'Control'], ['endurance', 'Endurance'], ['resilience', 'Resilience'], ['combat', 'Combat']];
+export const PERF = [['handling', 'Handling'], ['control', 'Control'], ['endurance', 'Stamina'], ['resilience', 'Resilience'], ['combat', 'Combat']];
 export const PERF_RAW = [['maxSpeed', 'Top speed', 1], ['acceleration', 'Acceleration', 2], ['braking', 'Braking', 2]];
 export function perfBars(d) {
   if (!d) return '<p class="hq-muted">Performance appears once the Turnout is complete and able to race.</p>';
