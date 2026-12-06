@@ -13,9 +13,9 @@ class CareerRPC {
 
 // Arcade Mode: the menu injects __BNT_ARCADE_MODE__ (a config); no career connection is made.
 function arcadeMode(cfg){
- const o=arcadeModeOptions(cfg),host=()=>parent.__BNT_ARCADE_MODE_HOST__;
+ const o=arcadeModeOptions(cfg),send=action=>parent.postMessage({kind:'BNT-arcade-action',action},'*');
  globalThis.__bntArcade=startArcade({...o,continueLabel:'Race again',altLabel:'Return to Arcade menu',onFinish:async out=>{globalThis.__bntArcadeOutcome=out;return out;},
-  onContinue:()=>host()?.again(),onAlt:()=>host()?.menu(),onLeave:()=>host()?.menu()});
+  onContinue:()=>send('again'),onAlt:()=>send('menu'),onLeave:()=>send('menu')});
 }
 async function main(){
  if(globalThis.__BNT_ARCADE_MODE__)return arcadeMode(globalThis.__BNT_ARCADE_MODE__);
