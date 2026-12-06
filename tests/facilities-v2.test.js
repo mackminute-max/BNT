@@ -13,13 +13,13 @@ const caps=s=>Object.values(s.management.registries.properties)[0].capacities;
 const pay=(s,gold)=>{const d=s.career.treasury-gold;s.career.treasury=gold;s.m6.finance.debits+=d;};
 const settle=(s,before)=>{s.m6.finance.debits+=before-s.career.treasury;validateM6(s);};
 
-test('catalog: 8 facilities at 5/5/5/4/3/5/3/3 levels; 6 live; 27 improvements, 12 standard ones live but IMP13',()=>{
+test('catalog: 8 facilities at 5/5/5/4/3/5/3/3 levels; 6 live; 27 improvements, all live but the Lab and Chamber ones (Stage 3)',()=>{
  assert.deepEqual(ALL_FACILITY_IDS.map(maxLevel),[5,5,5,4,3,5,3,3]);
  assert.deepEqual(FACILITY_IDS,['bunkhouse','barn','workshop','yard','infirmary','hall']);
  assert.equal(ALL_FACILITY_IDS.reduce((t,id)=>t+FACILITIES[id].levels.reduce((a,l)=>a+l.cost,0),0),31850);
  assert.equal(IMPROVEMENT_IDS.length,27);
- assert.deepEqual(IMPROVEMENT_IDS.filter(k=>IMPROVEMENTS[k].live),['IMP01','IMP02','IMP04','IMP05','IMP06','IMP09','IMP10','IMP15','IMP16','IMP19','IMP20']);
- assert.equal(IMPROVEMENTS.IMP13.live,false);
+ assert.deepEqual(IMPROVEMENT_IDS.filter(k=>!IMPROVEMENTS[k].live),['IMP22','IMP23','IMP24','IMP25','IMP26','IMP27']);
+ assert.equal(IMPROVEMENTS.IMP13.live,true);
 });
 test('new career starts with v2 facilities and 1 Specialist room; validates',()=>{const s=fresh();assert.equal(s.m6.facilities.version,2);assert.equal(caps(s).specialists,ROOMS[0]);assert.equal(bunkHouse(s).rooms,1);});
 test('L0 core building purchase: correct Gold, L1 benefits, no duplicate capacity, no automatic care',()=>{
@@ -38,7 +38,7 @@ test('improvements: unique, level-gated, legacy-free; buying twice is rejected w
  let s=rich();assert.match(improvementBlock(s,'IMP05'),/Barn level 1/);s=build(s,'barn');
  const beasts=caps(s).beasts;s=run(s,'m6.buildImprovement',{improvementId:'IMP05'});assert.equal(caps(s).beasts,beasts+2);
  const gold=s.career.treasury;assert.throws(()=>run(s,'m6.buildImprovement',{improvementId:'IMP05'}),/Already installed/);assert.equal(s.career.treasury,gold);assert.equal(caps(s).beasts,beasts+2);
- assert.match(improvementBlock(s,'IMP07'),/Master Builder/);assert.match(improvementBlock(s,'IMP13'),/Staff training budgets/);
+ assert.match(improvementBlock(s,'IMP07'),/Master Builder/);assert.match(improvementBlock(s,'IMP13'),/Training Yard level 1/);
  assert.equal(facilityUpkeep(s,'barn'),15);
 });
 test('old one-time purchases are retired for new careers',()=>{const s=rich();const property=Object.keys(s.management.registries.properties)[0];assert.throws(()=>transactM6(s,actionCommand(s,'facility.purchase',{propertyId:property,upgradeId:'staff-quarters'},'legacy-sq')),/Replaced by facility improvements/);});

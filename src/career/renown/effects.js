@@ -83,11 +83,12 @@ function factionValues(s, hook, test = () => true) {
 const pct = v => Math.max(0, -v);   // mastery stores reductions as negative percentages
 
 // The share taken off a market offer, all categories combined (capped at 40%).
-export function purchaseDiscount(s, offer, {origin = 0, tree = 0} = {}) {
+export function purchaseDiscount(s, offer, {origin = 0, tree = 0, staff = 0} = {}) {
   const cat = offer.category === 'equipment' ? (offer.template?.combat > 0 ? 'equipment-combat' : 'equipment-noncombat') : offer.category;
   const m = masteryEffects(s?.m6?.mastery), personnel = ['driver', 'specialist'].includes(offer.category);
   const mastery = personnel ? (offer.category === 'driver' ? m['career.discount.recruit'] ?? 0 : 0) : m['career.discount.purchase'] ?? 0;
-  return combineDiscounts([[origin / 100], [tree / 100, ...factionValues(s, 'buy', f => f.cat.includes(cat))], [mastery]]);
+  // Staff (Logistics, Recruiter, Business Manager) are their own source group (R1).
+  return combineDiscounts([[origin / 100], [tree / 100, ...factionValues(s, 'buy', f => f.cat.includes(cat))], [mastery], [staff / 100]]);
 }
 export const purchasePrice = (base, discount) => discount > 0 ? priced(base, discount) : base;
 export function trainingDiscount(s, kind, attribute) {

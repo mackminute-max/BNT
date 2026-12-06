@@ -1,3 +1,4 @@
+import {PROFESSION_NAMES} from '../m6/staff-catalog.js';
 import {exact,id} from '../legacy-state.js';
 import {validateTypedRecord,integrityStatus,BASIC_CAPACITY} from '../assets.js';
 import {REGISTRY_NAMES,REGISTRY_LINKS} from '../registries.js';
@@ -28,7 +29,7 @@ export function validateRecord3(kind,r){
    else{number(r.fatigue);if(!INJURIES3.includes(r.injury))throw Error('Invalid schema-3 injury');if(kind==='personnel'){number(r.strain);if(r.role!=='driver')throw Error('Invalid driver role');}else if(r.species!=='generic_draft_beast')throw Error('Unsupported species');}
   }else if(e.baseAttributes!==null)throw Error('No invented ratings for equipment/specialists');
   if(kind==='equipment'&&(r.mass!==0||r.combat!==0))throw Error('Equipment effects remain neutral');
-  if(kind==='specialists'&&(!['Beast Handler','Mechanic','Physician'].includes(r.role)||!INJURIES3.includes(r.injury)||typeof r.available!=='boolean'))throw Error('Invalid specialist');
+  if(kind==='specialists'&&(!PROFESSION_NAMES.includes(r.role)||!INJURIES3.includes(r.injury)||typeof r.available!=='boolean'))throw Error('Invalid specialist');
  }
  if(kind==='properties'){exact(r.capacities,Object.keys(BASIC_CAPACITY),'property capacities');Object.values(r.capacities).forEach(n=>integer(n));if(r.tier!=='Basic'||r.catalogVersion!==3)throw Error('Invalid starting property');}
  if(kind==='facilities'&&(r.descriptiveOnly!==false||!Object.hasOwn(UPGRADES,r.upgradeId)))throw Error('Invalid purchased upgrade');

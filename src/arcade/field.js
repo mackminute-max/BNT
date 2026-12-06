@@ -1,6 +1,6 @@
 // Builds the arcade field from the career's race setup and display data.
 import {arcadeHandling,fieldMean} from './handling.js';
-import {masteryEffects} from './mastery.js';
+import {masteryEffects,withStaff} from './mastery.js';
 const ANCESTRIES=['A01','A02','A03','A04','A05','A06','A07','A08','A09','A10','A11','A12','A13'],EMBLEMS=['wheel','shield','bolt','crown','skull','flame','star','sun','hammer','horseshoe','moon','tower','spears'];
 // the chariot build from its ratings, as the management art picks it (see buildVariant in portraits.js)
 const chariotKind=c=>{const n=k=>Number(c?.[k])||0,d=n('rollingEfficiency')+n('maneuverability')-n('protection')-n('durability');return d>=6?'speed':d<=-6?'combat':'basic';};
@@ -32,7 +32,7 @@ export function fight(ru){
 const withMastery=(h,m)=>m&&m.active?{...h,top:+(h.top*m.top).toFixed(2),accel:+(h.accel*m.accel).toFixed(2),grip:+(h.grip*m.grip).toFixed(2),steer:+(h.steer*m.steer).toFixed(3)}:h;
 export function arcadeField(packet){
  const d=packet.display??{},extra=d.arcade??{},entries=new Map((d.entries??[]).map(e=>[e.id,e]));
- const mast=masteryEffects(extra.$mods,{format:packet.setup.format}),playerId=packet.setup.playerId,used=[],mean=fieldMean(packet.setup.entrants.map(e=>e.ru));
+ const mast=withStaff(masteryEffects(extra.$mods,{format:packet.setup.format}),extra.$staff),playerId=packet.setup.playerId,used=[],mean=fieldMean(packet.setup.entrants.map(e=>e.ru));
  const player=extra[playerId];if(player?.primary)used.push(player.primary);
  return packet.setup.entrants.map((e,i)=>{
   const id=e.ru.id,x=extra[id]??{},entry=entries.get(id)??{},isPlayer=id===playerId;

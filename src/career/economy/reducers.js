@@ -2,6 +2,7 @@ import {factionDiscount} from '../m6/factions.js';
 import {purchaseDiscount,purchasePrice} from '../renown/effects.js';
 import {marketCut,signingCut,noSigningFee} from '../m6/upgrades.js';
 import {liveLevels,repairDiscount,careDiscount,legacyPurchaseRetired} from '../m6/facilities.js';
+import {staffOf,serviceCut,purchaseCut} from '../m6/staff.js';
 import {componentReasons} from '../component-eligibility.js';
 import {canonical} from '../../core/determinism.js';
 import {freeze,integrityStatus} from '../assets.js';
@@ -22,7 +23,7 @@ function asset(state,key,allowed=['personnel','beasts','chariots','equipment','s
 export function hasUpgrade(state,key){return Object.values(state.management.registries.facilities).some(f=>f.descriptiveOnly===false&&f.upgradeId===key);}
 function activeRole(state,role){const r=state.management.registries;return Object.values(r.specialists).some(p=>p.role===role&&p.available&&['Healthy','Minor'].includes(p.injury)&&p.references.contract?.length===1&&r.contracts[p.references.contract[0]]?.cyclesRemaining>0);}
 function assigned(record){if(record.references.assignment?.length)throw Error('Asset is assigned: explicitly disassemble the RU first');}
-function serviceDiscount(state,service){let discount=0;if(service.role&&activeRole(state,service.role))discount+=15;if(service.workshop&&hasUpgrade(state,'workshop'))discount+=10;if(service.ward&&hasUpgrade(state,'treatment-ward'))discount+=10;const f=liveLevels(state);if(service.workshop)discount+=repairDiscount(f);if(service.registry!=='chariots'&&service.field==='injury')discount+=careDiscount(f);return Math.min(50,discount);}
+function serviceDiscount(state,service,serviceId){let discount=0;if(staffOf(state))discount+=serviceCut(state,serviceId);else if(service.role&&activeRole(state,service.role))discount+=15;if(service.workshop&&hasUpgrade(state,'workshop'))discount+=10;if(service.ward&&hasUpgrade(state,'treatment-ward'))discount+=10;const f=liveLevels(state);if(service.workshop)discount+=repairDiscount(f);if(service.registry!=='chariots'&&service.field==='injury')discount+=careDiscount(f);return Math.min(50,discount);}
 export function resaleValue(category,record){
  const e=record.economics;if(category==='equipment')return Math.min(e.acquisitionBasis,rounded(mul(e.acquisitionBasis,0.4),'floor'));
  if(!['beast','chariot'].includes(category))throw Error('Personnel cannot be resold');
@@ -47,7 +48,7 @@ export function quoteEconomy(state,type,payload){
   const favorOff=factionDiscount(state,state.m6?.identities?.[offer.id]?.residentNationId),treeOff=personnel?signingCut(state):marketCut(state);
   const surcharge=personnel&&!noSigningFee(state)?TERMS[payload.term].surcharge:0;
   // Renown and Mastery discounts stack per 03_Economy section 6 (strongest per category, categories multiply, 40% cap).
-  cost=purchasePrice(offer.price,purchaseDiscount(state,offer,{origin:favorOff,tree:treeOff}))+surcharge;
+  cost=purchasePrice(offer.price,purchaseDiscount(state,offer,{origin:favorOff,tree:treeOff,staff:purchaseCut(state,offer.category)}))+surcharge;
   const acquired=acquireRecord(offer,state.career.id);details={offerId:offer.id,assetId:acquired.id,category:offer.category,price:offer.price,signingSurcharge:surcharge};
  }else if(type==='asset.sell'){
   const {kind,record}=asset(state,payload.assetId);assigned(record);
@@ -78,7 +79,7 @@ export function quoteEconomy(state,type,payload){
   if(service.field!=='integrity'&&payload.amount!==null)throw Error('Fixed services do not accept a custom amount');
   if(before===after)throw Error('Service has no effect');
   const actual=service.field==='integrity'?add(after,-before):null;
-  const base=service.field==='integrity'?rounded(mul(actual,1.5),'ceil'):service.cost,discount=serviceDiscount(state,service);
+  const base=service.field==='integrity'?rounded(mul(actual,1.5),'ceil'):service.cost,discount=serviceDiscount(state,service,payload.service);
   cost=Math.max(1,rounded(mul(base,(100-discount)/100)));details={assetId:record.id,service:payload.service,field:service.field,before,after,basePrice:base,discountPercent:discount};
  }else if(type==='training.apply'||type==='engineering.apply'){
   const engineering=type==='engineering.apply',{kind,record}=asset(state,payload.assetId,engineering?['chariots']:['personnel','beasts']);

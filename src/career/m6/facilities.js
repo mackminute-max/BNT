@@ -15,6 +15,7 @@ import {exact} from '../legacy-state.js';
 import {add, decimal} from '../economy/arithmetic.js';
 import {tuneGroup} from '../../config/tuning.js';
 import {buildCut, upkeepCut, cut} from './upgrades.js';
+import {staffUpkeepCut, staffBuildCut, staffOffers, autoTrainingRoom, chargeAutoTraining} from './staff.js';
 
 export const FACILITY_RULES = 'bnt-facilities-v2';
 // FAC01 to FAC08 order: invoices, reports and cards follow it.
@@ -62,32 +63,32 @@ export const FACILITIES = Object.freeze(Object.fromEntries(ALL_FACILITY_IDS.map(
 })])));
 export const maxLevel = id => FACILITIES[id].levels.length;
 
-// Supplemental improvements (doc 15). live: standard purchases that work now. Builder-only ones
-// need a Master Builder project (Stage 3); Lab/Chamber ones wait for their building. IMP13 waits
-// for the Stage 3 shared training budget so free points cannot stack without a cap.
+// Supplemental improvements (doc 15). live: they work now. Builder-only ones are raised by a Master
+// Builder project (Stage 3, staff.js); Lab/Chamber ones wait for their building. IMP13 adds its point
+// inside the Stage 3 shared training budget.
 const I = (id, facility, min, cost, upkeep, name, text, effect, extra = {}) => ({id, facility, min, cost, upkeep, name, text, effect, builder: null, live: true, ...extra});
 const IMPS = [
   I('IMP01', 'bunkhouse', 1, 350, 5, 'Driver Quarters', '+1 driver bed.', {drivers: 1}, {legacy: 'driver-quarters'}),
   I('IMP02', 'bunkhouse', 2, 500, 10, 'Extended Sleeping Wing', '+2 Specialist rooms.', {specialists: 2}, {legacy: 'staff-quarters'}),
-  I('IMP03', 'bunkhouse', 4, 950, 15, 'Residential Annex', '+2 Specialist rooms.', {specialists: 2}, {builder: 'BLD-A08', cycles: 2, live: false}),
+  I('IMP03', 'bunkhouse', 4, 950, 15, 'Residential Annex', '+2 Specialist rooms.', {specialists: 2}, {builder: 'BLD-A08', cycles: 2}),
   I('IMP04', 'bunkhouse', 3, 450, 5, 'Restful Quarters', '+5 driver strain recovery after each Series.', {strain: 5}),
   I('IMP05', 'barn', 1, 400, 5, 'Expanded Stables', '+2 beast stalls.', {beasts: 2}, {legacy: 'expanded-stables'}),
   I('IMP06', 'barn', 2, 450, 5, 'Grooming Station', '+5 beast condition recovery after each Series.', {beastCondition: 5}),
-  I('IMP07', 'barn', 3, 650, 10, 'Auxiliary Handling Area', '+1 staff post.', {slots: 1}, {builder: 'BLD-A07', cycles: 2, live: false}),
-  I('IMP08', 'barn', 4, 850, 10, 'Reinforced Stalls', '+2 beast stalls.', {beasts: 2}, {builder: 'BLD-A06', cycles: 1, live: false}),
+  I('IMP07', 'barn', 3, 650, 10, 'Auxiliary Handling Area', '+1 staff post.', {slots: 1}, {builder: 'BLD-A07', cycles: 2}),
+  I('IMP08', 'barn', 4, 850, 10, 'Reinforced Stalls', '+2 beast stalls.', {beasts: 2}, {builder: 'BLD-A06', cycles: 1}),
   I('IMP09', 'workshop', 1, 450, 5, 'Additional Chariot Bay', '+1 chariot bay.', {chariots: 1}, {legacy: 'chariot-bay'}),
   I('IMP10', 'workshop', 2, 500, 5, 'Improved Tools', '+5 chariot integrity recovery after each Series.', {integrity: 5}),
-  I('IMP11', 'workshop', 3, 650, 10, 'Additional Workbench', '+1 staff post.', {slots: 1}, {builder: 'BLD-A07', cycles: 2, live: false}),
-  I('IMP12', 'workshop', 5, 1100, 15, 'Precision Forge', '+10% directed fabrication and repair effectiveness.', {}, {builder: 'BLD-A09', cycles: 2, live: false}),
-  I('IMP13', 'yard', 1, 400, 5, 'Practice Ring', '+1 directed training point when it fits the training budget.', {trainPoint: 1}, {live: false, waits: 'Staff training budgets'}),
-  I('IMP14', 'yard', 2, 650, 10, 'Auxiliary Training Ring', '+1 staff post.', {slots: 1}, {builder: 'BLD-A07', cycles: 2, live: false}),
+  I('IMP11', 'workshop', 3, 650, 10, 'Additional Workbench', '+1 staff post.', {slots: 1}, {builder: 'BLD-A07', cycles: 2}),
+  I('IMP12', 'workshop', 5, 1100, 15, 'Precision Forge', '+10% directed fabrication and repair effectiveness.', {}, {builder: 'BLD-A09', cycles: 2}),
+  I('IMP13', 'yard', 1, 400, 5, 'Practice Ring', '+1 directed training point when it fits the training budget.', {trainPoint: 1}),
+  I('IMP14', 'yard', 2, 650, 10, 'Auxiliary Training Ring', '+1 staff post.', {slots: 1}, {builder: 'BLD-A07', cycles: 2}),
   I('IMP15', 'yard', 3, 700, 10, 'Conditioning Course', '+5 fatigue recovery for the driver and beasts who raced, after each Series.', {racedFatigue: 5}),
   I('IMP16', 'infirmary', 1, 450, 5, 'Treatment Ward', '+5% off treatments (35% at most from the Infirmary).', {treatment: 5}, {legacy: 'treatment-ward'}),
-  I('IMP17', 'infirmary', 2, 650, 10, 'Treatment Annex', '+1 staff post.', {slots: 1}, {builder: 'BLD-A07', cycles: 2, live: false}),
-  I('IMP18', 'infirmary', 3, 900, 10, 'Recovery Ward', '+10% directed medical recovery.', {}, {builder: 'BLD-A09', cycles: 2, live: false}),
+  I('IMP17', 'infirmary', 2, 650, 10, 'Treatment Annex', '+1 staff post.', {slots: 1}, {builder: 'BLD-A07', cycles: 2}),
+  I('IMP18', 'infirmary', 3, 900, 10, 'Recovery Ward', '+10% directed medical recovery.', {}, {builder: 'BLD-A09', cycles: 2}),
   I('IMP19', 'hall', 1, 300, 5, 'Interview Office', '+1 Specialist offer at each market renewal.', {hallSpecialists: 1}),
   I('IMP20', 'hall', 2, 450, 5, 'Driver Liaison Desk', '+1 driver offer at each market renewal.', {hallDrivers: 1}),
-  I('IMP21', 'hall', 4, 800, 10, 'Talent Office', '+5% Exceptional odds at each market renewal.', {hallExceptional: 5}, {builder: 'BLD-A09', cycles: 2, live: false}),
+  I('IMP21', 'hall', 4, 800, 10, 'Talent Office', '+5% Exceptional odds at each market renewal.', {hallExceptional: 5}, {builder: 'BLD-A09', cycles: 2}),
   I('IMP22', 'lab', 1, 400, 5, 'Supply Cabinet', '-5% alchemical production costs.', {}, {live: false}),
   I('IMP23', 'lab', 2, 650, 10, 'Auxiliary Laboratory', '+1 staff post.', {slots: 1}, {builder: 'BLD-A07', cycles: 2, live: false}),
   I('IMP24', 'lab', 3, 1000, 15, 'Precision Apparatus', '-10% experimental production expense.', {}, {builder: 'BLD-A09', cycles: 2, live: false}),
@@ -138,12 +139,14 @@ export function bunkHouse(s) {
 }
 
 // ---- prices -------------------------------------------------------------------------------------
-export const buildPrice = (s, id, level) => cut(FACILITIES[id].levels[level].cost, buildCut(s));
-export const improvementPrice = (s, impId) => cut(IMPROVEMENTS[impId].cost, buildCut(s));
+// Staff cuts are their own source group: they multiply with the tree/Mastery cut, 60% at most.
+const both = (a, b) => Math.min(60, Math.round(100 - (100 - a) * (100 - b) / 100));
+export const buildPrice = (s, id, level) => cut(FACILITIES[id].levels[level].cost, both(buildCut(s), staffBuildCut(s, level ? 'upgrade' : 'build')));
+export const improvementPrice = (s, impId) => cut(IMPROVEMENTS[impId].cost, both(buildCut(s), staffBuildCut(s, 'improvement')));
 // One facility's charge per Series: its level upkeep plus its improvements' upkeep, after discounts.
 export function facilityUpkeep(s, id) {
   const base = (levelInfo(id, levelOf(facilityLevels(s), id))?.upkeep ?? 0) + installed(s).filter(k => IMPROVEMENTS[k].facility === id).reduce((n, k) => n + IMPROVEMENTS[k].upkeep, 0);
-  return base ? cut(base, upkeepCut(s)) : 0;
+  return base ? cut(base, both(upkeepCut(s), staffUpkeepCut(s, id))) : 0;
 }
 export const upkeepFor = s => FACILITY_IDS.reduce((n, id) => n + facilityUpkeep(s, id), 0);
 export const upkeepOf = levels => FACILITY_IDS.reduce((n, id) => n + (levelInfo(id, levelOf(levels, id))?.upkeep ?? 0), 0);
@@ -164,10 +167,12 @@ export const seriesSnapshot = liveLevels;
 
 // Recruitment Hall inputs for the next market renewal (nothing when suspended or unbuilt).
 export function hallBonus(s) {
-  const n = operationalLevels(s).hall, l = levelInfo('hall', n);
-  if (!l) return {specialists: 0, drivers: 0, quality: 0, exceptional: 0};
+  // Recruiters (staff.js) add up to 2 offers per category and better odds, with or without a Hall.
+  const n = operationalLevels(s).hall, l = levelInfo('hall', n), st = staffOffers(s);
+  if (!l) return {specialists: st.specialists, drivers: st.drivers, quality: st.quality, exceptional: 0};
   const imp = k => installed(s).filter(i => IMPROVEMENTS[i].live).reduce((t, i) => t + (IMPROVEMENTS[i].effect[k] ?? 0), 0);
-  return {specialists: l.specialists + imp('hallSpecialists'), drivers: l.drivers + imp('hallDrivers'), quality: l.quality, exceptional: l.exceptional + imp('hallExceptional')};
+  // At most 9 Specialist offers per renewal including the 3 base ones (R1).
+  return {specialists: Math.min(6, l.specialists + imp('hallSpecialists') + st.specialists), drivers: l.drivers + imp('hallDrivers') + st.drivers, quality: l.quality + st.quality, exceptional: l.exceptional + imp('hallExceptional')};
 }
 // Taken when a market renewal starts; the renewal's offers are generated (and re-checked) from it.
 export function snapHall(s) { const f = facilitiesOf(s); if (f) f.hall = hallBonus(s); }
@@ -262,6 +267,8 @@ export function recommissionFacility(s, {facilityId}) {
   delete f.owed[facilityId];
   return {facilityId, cost: owed};
 }
+// A Master Builder project finishing (staff.js) installs its improvement like a purchase.
+export function installBuilderImprovement(s, improvementId) { const f = ensureFacilities(s); withCapacity(s, () => { f.improvements.push(improvementId); }); }
 // Legacy one-time purchases (Staff Quarters and the rest) are retired for careers on the new
 // Facilities; careers that already own one keep it.
 export const legacyPurchaseRetired = s => !!facilitiesOf(s);
@@ -273,9 +280,9 @@ const ease = (injury, steps) => {
   return i <= 0 || i === 3 || i > steps ? injury : INJURIES3[i - 1];
 };
 const weakest = a => Object.entries(a.attributes).filter(([k, v]) => v < 100 && a.training[k] < 100).sort((p, q) => p[1] - q[1] || p[0].localeCompare(q[0]))[0]?.[0];
-function train(a, points, lines) {
+function train(a, points, lines, room = Infinity) {
   let gained = 0;
-  for (let i = 0; i < points; i++) {
+  for (let i = 0; i < Math.min(points, room); i++) {
     const k = weakest(a);
     if (!k) break;
     a.training[k] += 1;
@@ -283,6 +290,7 @@ function train(a, points, lines) {
     gained++;
   }
   if (gained) lines.push(`${a.name} trained: +${gained} rating.`);
+  return gained;
 }
 // Runs once per closed Series (closure ID 'series-N'): one invoice per built facility in FAC order;
 // each paid facility gives its care once, each unpaid one is suspended until recommissioned.
@@ -314,8 +322,10 @@ export function facilitiesAfterSeries(s, x, summary) {
   if (shop) { const extra = imp('IMP10') ? IMPROVEMENTS.IMP10.effect.integrity : 0; for (const c of Object.values(r.chariots).filter(c => c.status !== 'Destroyed' && c.integrity > 0)) { c.wear = clamp(c.wear - shop.wear); c.condition = clamp(c.condition + shop.restore); c.integrity = clamp(c.integrity + shop.restore + extra); c.status = integrityStatus(c.integrity); } lines.push('Workshop: chariots overhauled.'); }
   if (yard && x && summary.starts > 0) {
     const ids = x.entrants.find(e => e.player)?.assetIds, d = ids && r.personnel[ids.driver], rest = imp('IMP15') ? IMPROVEMENTS.IMP15.effect.racedFatigue : 0;
-    if (d && d.available !== false) { train(d, yard.driver, lines); if (rest) d.fatigue = clamp(d.fatigue - rest); }
-    for (const id of ids?.beasts ?? []) { const b = r.beasts[id]; if (b && b.available !== false) { if (yard.beasts) train(b, yard.beasts, lines); if (rest) b.fatigue = clamp(b.fatigue - rest); } }
+    // Automatic points share the Staff training budget for the Series interval (6 per asset).
+    const auto = (a, n) => chargeAutoTraining(s, a.id, summary.sequence, train(a, n, lines, autoTrainingRoom(s, a.id, summary.sequence)));
+    if (d && d.available !== false) { auto(d, yard.driver); if (rest) d.fatigue = clamp(d.fatigue - rest); }
+    for (const id of ids?.beasts ?? []) { const b = r.beasts[id]; if (b && b.available !== false) { if (yard.beasts) auto(b, yard.beasts); if (rest) b.fatigue = clamp(b.fatigue - rest); } }
   }
   f.report = {sequence: summary.sequence, series: String(summary.name).slice(0, 100), upkeep, paid, lines: lines.slice(0, 40)};
 }
