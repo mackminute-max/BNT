@@ -29,10 +29,10 @@ const CSS = `
 #wbnt{position:fixed;inset:0;z-index:2147483200;display:grid;place-items:center;background:rgba(10,5,3,.78)}
 #wbnt[hidden]{display:none}
 #wbnt .wbnt-sheet{position:relative;container-type:size;aspect-ratio:1448/1086;height:min(96vh,calc(96vw * 1086 / 1448));background:var(--wbnt-bg) center/100% 100% no-repeat;color:#241610;font:1.3cqw/1.34 'Courier New',Courier,monospace}
-#wbnt .wbnt-title{position:absolute;left:22%;width:52%;top:11.4cqw;height:6.5cqw;display:grid;place-items:center;text-align:center;font:3cqw/1 Bangers,Impact,sans-serif;letter-spacing:.18cqw;color:#7d0f1a;white-space:nowrap;overflow:hidden}
+#wbnt .wbnt-title{position:absolute;left:22%;width:52%;top:7.6cqw;height:4.6cqw;display:grid;place-items:center;text-align:center;font:3cqw/1 Bangers,Impact,sans-serif;letter-spacing:.18cqw;color:#7d0f1a;white-space:nowrap;overflow:hidden}
 #wbnt .wbnt-meta{position:absolute;left:82.6%;width:12.2%;top:4.9cqw;font:1.05cqw/2.5cqw 'Courier New',Courier,monospace;font-weight:700;color:#241610}
 #wbnt .wbnt-meta div{height:2.5cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#wbnt .wbnt-text{position:absolute;left:6%;width:58%;top:24%;bottom:14%;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#a61924 transparent;padding-right:.8cqw}
+#wbnt .wbnt-text{position:absolute;left:6%;width:58%;top:21%;bottom:14%;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#a61924 transparent;padding-right:.8cqw}
 #wbnt .wbnt-row{display:grid;grid-template-columns:8cqw 1fr;gap:1.2cqw;margin:0 0 1.1cqw}
 #wbnt .wbnt-who{align-self:start;margin-top:.1cqw;padding:.3cqw .4cqw;text-align:center;font:1.4cqw/1.1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#f4e6c8;background:#8a1520;border-radius:.4cqw}
 #wbnt .wbnt-who-mags{background:#3a2a22}
