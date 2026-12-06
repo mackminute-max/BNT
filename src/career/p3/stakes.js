@@ -13,12 +13,12 @@ const roll = (...k) => parseInt(fingerprint([STAKES_RULES, ...k]).slice(0, 8), 1
 
 // Which parts of a wrecked turnout are lost. `final` is the native RU at the end of the race.
 // `survive` is the Infirmary's cut to the death odds, in percent (player only).
-export function rollCasualties({instanceId, resultId, entrantId, format, wrecked, final, survive = 0}) {
+export function rollCasualties({instanceId, resultId, entrantId, format, wrecked, final, survive = 0, surviveBeast = survive}) {
   if (!wrecked) return [];
-  const odds = (DEATH_ODDS[format] ?? DEATH_ODDS.Pure) * (100 - survive) / 100, out = [];
+  const base = DEATH_ODDS[format] ?? DEATH_ODDS.Pure, odds = base * (100 - survive) / 100, beastOdds = base * (100 - surviveBeast) / 100, out = [];
   const {disabledCondition, minimumTeamCondition} = consequenceDefaults;
   if (final.driver.condition <= disabledCondition && roll(instanceId, resultId, entrantId, 'driver') < odds) out.push({member: 'driver', kind: 'death'});
-  final.beasts.forEach((b, i) => { if (b.condition <= minimumTeamCondition && roll(instanceId, resultId, entrantId, 'beast', i) < odds) out.push({member: 'beast-' + i, kind: 'death'}); });
+  final.beasts.forEach((b, i) => { if (b.condition <= minimumTeamCondition && roll(instanceId, resultId, entrantId, 'beast', i) < beastOdds) out.push({member: 'beast-' + i, kind: 'death'}); });
   if (final.chariot.condition <= disabledCondition) out.push({member: 'chariot', kind: 'destroyed'});
   return out;
 }

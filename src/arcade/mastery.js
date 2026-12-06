@@ -28,3 +28,15 @@ export function masteryEffects(race, {format = 'Pure'} = {}) {
   return out;
 }
 export const NO_MASTERY = Object.freeze(masteryEffects(null));
+
+// Staff race modifiers (Stage 3): resolved and capped in management when the Series was entered
+// (x.m6.staff.race, fractions: gains for top/accel/grip/dealt/strategy, reductions for
+// drain/strain/wear/taken). A separate source group, so they multiply with Mastery.
+const STAFF_CAPS = {top: 0.15, accel: 0.15, grip: 0.2, drain: 0.25, strain: 0.25, wear: 0.25, taken: 0.25, dealt: 0.2, strategy: 0.25};
+export function withStaff(m, staff) {
+  const s = staff && typeof staff === 'object' ? staff : {}, g = (k) => clamp(num(s[k]), 0, STAFF_CAPS[k]);
+  if (!Object.keys(STAFF_CAPS).some((k) => g(k) > 0)) return m;
+  return {...m, top: m.top * (1 + g('top')), accel: m.accel * (1 + g('accel')), grip: m.grip * (1 + g('grip')),
+    dealt: m.dealt * (1 + g('dealt')), taken: m.taken * (1 - g('taken')), wear: m.wear * (1 - g('wear')), strain: m.strain * (1 - g('strain')), drain: m.drain * (1 - g('drain')),
+    stratEffect: m.stratEffect + g('strategy'), active: true};
+}
