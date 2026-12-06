@@ -215,3 +215,7 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 /* Town landing (item 56): buildings may extend past the edge; the foreground layer sits over everything */
 #homeStable .bt-landing-town .bt-stage{overflow:hidden;isolation:isolate}
 #homeStable .bt-fg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:8}
+#homeStable .fac-pips{letter-spacing:.2em;color:#6b3f12}
+#homeStable .fac-suspended{border:2px solid #a61924;padding:.6cqw .9cqw;margin:.5cqw 0;background:rgba(166,25,36,.08)}
+#homeStable .fac-suspended h3{margin:0 0 .3cqw;color:#a61924}
+#homeStable .fac-imp{align-items:flex-start;gap:.8cqw}

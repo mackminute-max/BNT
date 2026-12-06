@@ -17,8 +17,9 @@ import {GOALS, TIERS, progressOf as renownProgress, acceptCheck, suspended, ACTI
 import {championshipStatus, invitationalStatus, accessible} from '../../career/renown/regions.js';
 import {TALENTS, TALENT_BY_ID, BRANCHES, BRANCH_NAMES, rankCost, isShared, isCapstone} from '../../career/mastery/catalog.js';
 import {review, available, buildCost, branchInvested, buildProblems, EXCHANGE, exchangeExcess, exchangeUnlocked, PRESET_LIMIT} from '../../career/mastery/build.js';
-import {FACILITIES, FACILITY_IDS, buildPrice, levelOf, facilityLevels, upkeepFor, maxLevel} from '../../career/m6/facilities.js';
+import {FACILITIES, FACILITY_IDS, buildPrice, levelOf, facilityLevels, upkeepFor, maxLevel, isSuspended} from '../../career/m6/facilities.js';
 import {confirmAction} from '../startup/dialogs.js';
+import {facilityStatus, facilitiesSummary, facilityDetail} from './facilities-ui.js';
 
 export const HQ_TABS = Object.freeze([['overview', 'Overview'], ['daytoday', 'Day to Day'], ['goals', 'Goals'], ['mastery', 'Mastery'], ['renown', 'Renown'], ['treasury', 'Treasury'], ['facilities', 'Facilities']]);
 export const BOOKMARKS = Object.freeze({daytoday: ['Agenda', 'Maintenance', 'Events'], goals: ['Active Goals', 'Long Term', 'Short Term'], renown: ['Overview', 'Factions', 'Upgrades', 'Goals'], treasury: ['Overview', 'Expenses', 'Ledger']});
@@ -90,6 +91,7 @@ export function createHeadquarters({port, run, navigate, render}) {
     if (st && !st.short) add('Assignments', 'Short Term Goal slot is open.', 'Find Goal', 'data-hq-open="goals:Short Term"', 'go');
     if (s.m6.renown.goals.active.length < ACTIVE_LIMIT) add('Assignments', `${ACTIVE_LIMIT - s.m6.renown.goals.active.length} Renown Goal slot(s) open.`, 'Find Renown Goal', 'data-hq-open="renown:Goals"', 'go');
     add('Assignments', 'Drivers and beasts can be trained.', 'Assign Training', 'data-go="yard"', 'nav');
+    for (const id of FACILITY_IDS) if (isSuspended(s, id)) add('Needs attention', `${FACILITIES[id].name} is suspended: upkeep unpaid.`, 'Recommission', `data-hq-open="facilities" data-hq-sel="facility:${id}"`, 'urgent');
     const lv = facilityLevels(s), next = FACILITY_IDS.find(id => levelOf(lv, id) < maxLevel(id) && buildPrice(s, id, levelOf(lv, id)) <= s.career.treasury);
     if (next && between(s)) add('Assignments', `${FACILITIES[next].name} can be improved.`, 'Upgrade Facility', `data-hq-open="facilities" data-hq-sel="facility:${next === 'bunkhouse' ? 'bunkhouse' : next}"`, 'go');
     const wages = Math.ceil(cycleSalaries(s)), upkeep = upkeepFor(s);
@@ -306,19 +308,11 @@ export function createHeadquarters({port, run, navigate, render}) {
 
   // ---------------------------------------------------------------- Facilities (GF-002.01.07)
   function facilities(s) {
-    const lv = facilityLevels(s), sel = STAFF_FACILITIES.find(f => f.id === ui.sel.facility) ?? STAFF_FACILITIES[0]; ui.sel.facility = sel.id;
-    const status = f => f.build ? `Level ${levelOf(lv, f.build)} of ${maxLevel(f.build)}` : 'No improvements yet';
-    const left = page('Facilities', `<div class="hq-list">${STAFF_FACILITIES.map(f => `<button type="button" class="hq-item ${f === sel ? 'hq-sel' : ''}" data-hq-sel="facility:${f.id}"><span><b>${esc(f.name)}</b><br><small>${esc(f.job)}</small></span><small>${esc(status(f))}</small></button>`).join('')}</div>`, 'hq-scroll');
-    const pic = {hq: 'ov-hq', barn: 'ov-barn', workshop: 'ov-workshop', bunkhouse: 'ov-bunk', rock: 'ov-rock', yard: null, infirmary: 'ov-service'}[sel.id];
-    let body = `<p class="hq-feature">${esc(sel.job)}</p>${pic ? `<img class="hq-fac-art" src="${art(pic)}" alt="">` : ''}`;
-    if (sel.build) {
-      const d = FACILITIES[sel.build], now = levelOf(lv, sel.build);
-      body += `<h3>Current</h3><p>${now ? esc(d.levels[now - 1].effect) : 'Not yet improved.'}</p>`;
-      if (now < maxLevel(sel.build)) {
-        const next = d.levels[now], price = buildPrice(s, sel.build, now), ok = between(s) && price <= s.career.treasury;
-        body += `<h3>Next improvement: level ${now + 1}</h3><p>${esc(next.effect)}</p>${kv('Cost', price + ' Gold')}${kv('Upkeep after', next.upkeep + ' Gold per Series')}${kv('Gold after', s.career.treasury - price)}${kv('Duration', 'Immediate')}${stamp('Improve', ok ? 'go' : 'off', `data-hq-build="${sel.build}"`, !ok)}${ok ? '' : `<p class="hq-reason">${between(s) ? `Needs ${price} Gold.` : 'Facilities can be improved between Series.'}</p>`}`;
-      } else body += stamp('Fully improved', 'done');
-    } else body += '<p class="hq-muted">No improvements are available yet.</p>';
+    const sel = STAFF_FACILITIES.find(f => f.id === ui.sel.facility) ?? STAFF_FACILITIES[0]; ui.sel.facility = sel.id;
+    const left = page('Facilities', `<div class="hq-list">${STAFF_FACILITIES.map(f => `<button type="button" class="hq-item ${f === sel ? 'hq-sel' : ''}" data-hq-sel="facility:${f.id}"><span><b>${esc(f.name)}</b><br><small>${esc(f.job)}</small></span><small>${esc(facilityStatus(s, f))}</small></button>`).join('')}</div>${facilitiesSummary(s)}`, 'hq-scroll');
+    let body;
+    if (sel.build) body = facilityDetail(s, sel, between(s));
+    else { const pic = {hq: 'ov-hq', rock: 'ov-rock'}[sel.id]; body = `<p class="hq-feature">${esc(sel.job)}</p>${pic ? `<img class="hq-fac-art" src="${art(pic)}" alt="">` : ''}<p class="hq-muted">No improvements are available yet.</p>`; }
     if (sel.page) body += stamp('Visit Facility', 'nav', `data-go="${sel.page}"`);
     return [left, page(sel.name, body, 'hq-scroll')];
   }
@@ -357,6 +351,8 @@ export function createHeadquarters({port, run, navigate, render}) {
     q('[data-hq-rdrop]', async el => { if (await confirmAction('Drop this Renown Goal? There is no Renown penalty.')) e5('m6.goalDrop', {goalId: el.dataset.hqRdrop}, 'Renown Goal dropped.'); });
     q('[data-hq-buy]', el => { const u = UPGRADES[el.dataset.hqBuy]; e5('m6.renownBuy', {upgradeId: u.id}, 'Upgrade purchased.'); });
     q('[data-hq-build]', el => e5('m6.buildFacility', {facilityId: el.dataset.hqBuild}, 'Facility improved.'));
+    q('[data-hq-imp]', el => e5('m6.buildImprovement', {improvementId: el.dataset.hqImp}, 'Improvement built.'));
+    q('[data-hq-recommission]', el => e5('m6.recommissionFacility', {facilityId: el.dataset.hqRecommission}, 'Facility recommissioned.'));
     // Mastery tree
     const m = s.m6.mastery, draft = () => (ui.draft ??= structuredClone(m.owned));
     q('[data-mt-node]', el => { ui.node = el.dataset.mtNode; render(); });
