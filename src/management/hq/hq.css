@@ -212,3 +212,6 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 /* Item 29: bold arrow glyphs */
 #homeStable .bt-travel-ico svg{width:1.05em;height:1.05em;display:block}
 #homeStable .bt-return svg{width:26px;height:26px;display:block}
+/* Town landing (item 56): buildings may extend past the edge; the foreground layer sits over everything */
+#homeStable .bt-landing-town .bt-stage{overflow:hidden;isolation:isolate}
+#homeStable .bt-fg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:8}

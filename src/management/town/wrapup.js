@@ -71,7 +71,8 @@ export function wrapupScript(i) {
     add(pick(place === 1 ? 'C12.07' : place === 2 ? 'C12.08' : place === 3 ? 'C12.09' : 'C12.10', ft, seed + 's'));
     if (win && i.champion && win.name !== i.champion) add(pick('C12.13', {...ft, entrant: win.name}, seed));
     add(pick('C12.18', ft, seed));
-    add(pick('C14.02', ft, seed).slice(0, 2));
   }
+  // Every wrap-up ends with the Rooks and Mags sign-off (item 58).
+  add(pick('C14.02', {}, seed + 'o').slice(0, 2));
   return {title: i.final ? 'Series Wrap-Up' : 'Race Wrap-Up', program: 'Race Day. Every Day.', segment: i.final ? 'Series Coverage' : 'Race Coverage', art: 'Presenting', time: i.final ? '3:00' : '1:30', lines: L};
 }
