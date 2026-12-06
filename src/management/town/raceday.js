@@ -91,7 +91,7 @@ function chosenReward(m, r) {
   const offer = m?.runOffers.find(o => o.source?.sourceId === r.resultId), sel = offer && m.runSelections.find(q => q.offerId === offer.id), d = sel?.definition;
   if (!d) return '<p class="hq-muted">No Endowment to choose after this race.</p>';
   const kind = {boon: 'Boon', ability: 'Active Ability', stat: 'Attribute', wear: 'Wear', treatment: 'Treatment'}[d.kind] ?? 'Endowment';
-  return `<h3>Chosen</h3><div class="rd-choice"><b>${esc(d.name)}</b> <small>${esc(kind)}</small><p class="hq-muted">${esc(d.description ?? '')}</p></div>`;
+  return `<h3>Endowment selected</h3><div class="rd-choice"><b>${esc(d.name)}</b> <small>${esc(kind)}</small><p class="hq-muted">${esc(d.description ?? '')}</p></div>`;
 }
 
 function prep(c, x, who) {
