@@ -2,6 +2,7 @@
 // way the sim viewer does, runs the live race, and sends the finish order back.
 import {startArcade} from './race.js';
 import {arcadeField} from './field.js';
+import {arcadeModeOptions} from './arcade-mode.js';
 import {buildArena} from './arenas.js';
 import {buildPath,shapeFromSetup,arcadeLapsFor,VENUES} from './tracks.js';
 
@@ -10,7 +11,14 @@ class CareerRPC {
  async call(type,payload={}){await this.ready;const id=++this.seq;return new Promise((resolve,reject)=>{this.pending.set(id,{resolve,reject});this.port.postMessage({id,type,payload});});}
 }
 
+// Arcade Mode: the menu injects __BNT_ARCADE_MODE__ (a config); no career connection is made.
+function arcadeMode(cfg){
+ const o=arcadeModeOptions(cfg),host=()=>parent.__BNT_ARCADE_MODE_HOST__;
+ globalThis.__bntArcade=startArcade({...o,continueLabel:'Race again',altLabel:'Return to Arcade menu',onFinish:async out=>{globalThis.__bntArcadeOutcome=out;return out;},
+  onContinue:()=>host()?.again(),onAlt:()=>host()?.menu(),onLeave:()=>host()?.menu()});
+}
 async function main(){
+ if(globalThis.__BNT_ARCADE_MODE__)return arcadeMode(globalThis.__BNT_ARCADE_MODE__);
  const rpc=new CareerRPC(),p=await rpc.call('read'),d=p.display??{};globalThis.__bntPacket=p;
  // Practice Track (management's choice of 'honors' or 'combat' in setup.practice): the player's turnout alone,
  // plus two sparring turnouts in Combat Practice. The result is sent as a 'practice' call and changes nothing.
