@@ -1405,7 +1405,13 @@ let capture = null; // while the layout screen waits for a key or button: { id, 
 const heldKey = (id) => (BIND.key[id] || []).some((c) => keys[c]);
 function pollInput(dt) {
   const ev = input.events; ev.clear();
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let pads = [];
+  try {
+    if (navigator.getGamepads) pads = navigator.getGamepads();
+  } catch (error) {
+    // A browser may expose the API while denying it inside the race iframe.
+    if (error.name !== 'SecurityError') throw error;
+  }
   const gp = Array.from(pads || []).find((p) => p && p.connected);
   const pv = (id) => (gp ? Math.max(0, ...(BIND.pad[id] || []).map((i) => (gp.buttons[i] ? gp.buttons[i].value : 0))) : 0);
   if (capture) { // rebinding: the next key or button press is taken, nothing else is heard
