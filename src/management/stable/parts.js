@@ -13,6 +13,9 @@ export const KIND = {drivers: 'personnel', beasts: 'beasts', chariots: 'chariots
 export const PIC = {personnel: 'driver', beasts: 'beast', chariots: 'chariot', specialists: 'staff'};
 const REG = {personnel: 'personnel', beasts: 'beasts', chariots: 'chariots'};
 export const WEAPON_ART = {mace: 'wg-mace', sword: 'wg-sword', lance: 'wg-lance', javelin: 'wg-javelin', crossbow: 'wg-crossbow'};
+// Consumable art (Stage 1): the four race supplies, with the old glyphs as a fallback when no art is embedded.
+const SUPPLY_FILE = {potion: 'Healing_Potion', salve: 'Animal_Salve', stimulant: 'Stimulant', repair: 'Repair_Kit'};
+export const supplyImg = (id, cls = 'hq-thumb') => { const src = globalThis.__BNT_MEDIA__?.art?.['BNT_ART_Consumable_' + SUPPLY_FILE[id]]; return src ? `<img class="${cls}" src="${src}" alt="">` : `<span class="${cls} tw-glyph" aria-hidden="true">${SUPPLY_ICON[id] ?? ''}</span>`; };
 export const SUPPLY_ICON = {potion: '&#9877;', salve: '&#10047;', stimulant: '&#9889;', repair: '&#9874;'};
 export const WEAPON_CLASS = {mace: 'Blunt melee weapon', sword: 'Bladed melee weapon', lance: 'Polearm', javelin: 'Thrown weapon', crossbow: 'Ranged weapon'};
 

@@ -3,7 +3,7 @@ import {meterText} from '../meters.js';
 // Turnouts (Roster and Assembly bookmarks). Beasts and the assembled Turnout only; drivers live in the Bunk House,
 // chariots and weapons in the Workshop. The career keeps one Turnout: Assembly edits a draft of it and Save Turnout
 // applies the changes with the existing commands (active-team selection, equipment install/detach, gear carry).
-import {esc, stamp, art, kv, picture, capacity, turnout, readinessTag, rowsOf, assetRow, statusLine, fitness, conditionBlock, gearLines, perfBars, turnoutImg, plainReasons, PERF, PERF_RAW, WEAPON_ART, SUPPLY_ICON} from './parts.js';
+import {esc, stamp, art, kv, picture, capacity, turnout, readinessTag, rowsOf, assetRow, statusLine, fitness, conditionBlock, gearLines, perfBars, turnoutImg, plainReasons, PERF, PERF_RAW, WEAPON_ART, SUPPLY_ICON, supplyImg} from './parts.js';
 import {empty, item, list, filters, sortBy, stats, overlay, gold} from '../town/common.js';
 import {teamReadiness} from '../headquarters/active-team.js';
 import {compatibilityText} from '../m5-d2.js';
@@ -138,7 +138,7 @@ export const dirty = c => !!c.ui.draft && !same(c.ui.draft, currentDraft(c));
 function candidates(c, d, slot) {
   const {s} = c, r = c.v.registries ?? {};
   if (slot === 'weapon') { const g = gearOf(s); return ['mace', ...g.weapons].map(id => ({id, name: GEAR[id].name, sub: 'Weapon', text: GEAR[id].text, on: d.weapon === id, reason: '', thumb: `<img class="hq-thumb" src="${art(WEAPON_ART[id])}" alt="">`})); }
-  if (slot === 'item') { const g = gearOf(s); return Object.entries(GEAR).filter(([, x]) => x.kind === 'consumable').map(([id, x]) => ({id, name: x.name, sub: `${g.items[id] ?? 0} in store`, text: x.text, on: d.item === id, reason: (g.items[id] ?? 0) > 0 ? '' : 'None in store: buy more in the Marketplace.', thumb: `<span class="hq-thumb tw-glyph" aria-hidden="true">${SUPPLY_ICON[id]}</span>`})); }
+  if (slot === 'item') { const g = gearOf(s); return Object.entries(GEAR).filter(([, x]) => x.kind === 'consumable').map(([id, x]) => ({id, name: x.name, sub: `${g.items[id] ?? 0} in store`, text: x.text, on: d.item === id, reason: (g.items[id] ?? 0) > 0 ? '' : 'None in store: buy more in the Marketplace.', thumb: supplyImg(id, 'hq-thumb')})); }
   if (slot === 'fit') return Object.values(r.equipment ?? {}).map(e => { const on = e.references?.installedOn?.[0], elsewhere = on && on !== d.chariotId ? r.chariots?.[on] : null; return {id: e.id, name: e.name, sub: elsewhere ? 'Fitted to ' + c.name(elsewhere) : 'Chariot fitting', text: `Mass ${e.mass} · Combat ${e.combat}`, on: d.fittings.includes(e.id), reason: d.chariotId ? '' : 'Choose a Chariot first.', thumb: '<span class="hq-thumb tw-glyph" aria-hidden="true">&#9881;</span>'}; });
   const kind = slotKind(slot), cur = slotId(d, slot);
   return rowsOf(c, kind).map(x => {
@@ -156,7 +156,7 @@ function assembly(c) {
   const fitNames = d.fittings.map(id => r.equipment?.[id]?.name).filter(Boolean);
   const left = `<h2 class="hq-title">Assembly · ${esc(turnout(c).name)}</h2>${changed ? '<p class="hq-cond">Unsaved changes.</p>' : '<p class="hq-muted">Choose a position, then assign from the right-hand page.</p>'}
     ${quad(c, d, {active: slot, assembly: true})}
-    <div class="st-quad">${equipTile('weapon', 'Weapon', GEAR[d.weapon]?.name ?? 'Flail-mace', `<img class="st-quad-art" src="${art(WEAPON_ART[d.weapon ?? 'mace'])}" alt="">`)}${equipTile('item', 'Race supply', d.item ? GEAR[d.item].name : 'None', `<span class="st-quad-art st-empty tw-glyph" aria-hidden="true">${d.item ? SUPPLY_ICON[d.item] : '&#8709;'}</span>`)}${equipTile('fit', 'Chariot fittings', fitNames.length ? (fitNames.length === 1 ? fitNames[0] : `${fitNames.length} fitted`) : 'None', '<span class="st-quad-art st-empty tw-glyph" aria-hidden="true">&#9881;</span>', fitNames.join(', '))}</div>
+    <div class="st-quad">${equipTile('weapon', 'Weapon', GEAR[d.weapon]?.name ?? 'Flail-mace', `<img class="st-quad-art" src="${art(WEAPON_ART[d.weapon ?? 'mace'])}" alt="">`)}${equipTile('item', 'Race supply', d.item ? GEAR[d.item].name : 'None', d.item ? supplyImg(d.item, 'st-quad-art') : `<span class="st-quad-art st-empty tw-glyph" aria-hidden="true">&#8709;</span>`)}${equipTile('fit', 'Chariot fittings', fitNames.length ? (fitNames.length === 1 ? fitNames[0] : `${fitNames.length} fitted`) : 'None', '<span class="st-quad-art st-empty tw-glyph" aria-hidden="true">&#9881;</span>', fitNames.join(', '))}</div>
     ${missing.length ? `<p class="hq-reason">Still needs ${esc(missing.join(', '))}.</p>` : proposed.eligible ? '<p class="hq-ok">This Turnout could race.</p>' : `<p class="hq-reason">${esc(plainReasons(proposed.reasons))}</p>`}
     ${v.blocked ? `<p class="hq-reason">${esc(v.active ? 'Committed to the current Series: changes wait until it is over.' : v.restriction)}</p>` : ''}
     <div>${stamp('Review Performance', 'nav', 'data-tw-ov="perf"')}${stamp('Save Turnout', changed && !v.blocked ? 'go' : 'off', 'data-tw-act="assemble:x"', !changed || !!v.blocked)}${stamp('Cancel', changed ? 'urgent' : 'off', 'data-tw-do="discard"', !changed)}</div>`;

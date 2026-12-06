@@ -5,7 +5,7 @@ import {meterText} from '../meters.js';
 // Gear = chariot fittings (Market equipment) and race supplies; Weapons = the stable's weapon rack (s.m6.gear).
 // Putting gear and weapons on the Turnout happens in Barn Assembly: the Equip stamps here open it with the item
 // already placed in the draft.
-import {esc, stamp, art, kv, picture, capacity, turnout, rowsOf, statusLine, fitness, conditionBlock, plainReasons, WEAPON_ART, SUPPLY_ICON, WEAPON_CLASS} from './parts.js';
+import {esc, stamp, art, kv, picture, capacity, turnout, rowsOf, statusLine, fitness, conditionBlock, plainReasons, WEAPON_ART, SUPPLY_ICON, supplyImg, WEAPON_CLASS} from './parts.js';
 import {empty, item, list, filters, sortBy, stats, overlay, gold} from '../town/common.js';
 import {recipients} from '../town/services.js';
 import {compare as compareAssets, renameRow, draftOf} from './barn.js';
@@ -131,7 +131,7 @@ function gearTab(c) {
   return {left, right, overlay: ov};
 }
 const comparable = (all, sel) => !!sel && all.filter(x => x.category === sel.category).length >= 2;
-const gearThumb = (x, cls = 'hq-thumb') => x.slot === 'weapon' ? `<img class="${cls}" src="${art(WEAPON_ART[x.gearId])}" alt="">` : x.gearId ? `<span class="${cls} tw-glyph${cls === 'tw-art' ? ' tw-glyph-big' : ''}" aria-hidden="true">${SUPPLY_ICON[x.gearId]}</span>` : `<span class="${cls} tw-glyph${cls === 'tw-art' ? ' tw-glyph-big' : ''}" aria-hidden="true">&#9881;</span>`;
+const gearThumb = (x, cls = 'hq-thumb') => x.slot === 'weapon' ? `<img class="${cls}" src="${art(WEAPON_ART[x.gearId])}" alt="">` : x.gearId ? supplyImg(x.gearId, cls) : `<span class="${cls} tw-glyph${cls === 'tw-art' ? ' tw-glyph-big' : ''}" aria-hidden="true">&#9881;</span>`;
 
 function itemProfile(c, x) {
   const weapon = x.slot === 'weapon', w = weapon ? WEAPON_STATS[x.gearId] : null;
