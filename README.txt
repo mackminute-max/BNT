@@ -1,3 +1,16 @@
+Frostgate gate asset test
+
+This isolated checkout contains the standalone Frostgate race preview.
+Start it with Play Frostgate Preview.cmd. Press O to toggle outlines.
+The gate asset is in frostgate_gate.gd and gate_surface.gdshader. Its
+build parameters are track half-width, beam clearance, independent
+footing elevations and slopes, and optional sign text (empty for blank).
+It receives its framing from the track and has no gameplay collision.
+
+To capture the gate from the grid, run:
+node bridge.mjs --node-only --field --frostgate --career-venue-capture
+Add --gate-detail to capture a close-up instead.
+
 Blood and Thunder — Godot Arcade proof
 
 Launch Play Arcade Proof.cmd. It needs Node.js with a built-in WebSocket

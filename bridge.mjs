@@ -322,6 +322,7 @@ async function drive(cdp, game, smokeMode, careerScreen, nextRace, seriesAction)
   const options = headless ? ['--headless'] : smokeMode ? ['--resolution', '1920x1080'] : [];
   const projectArgs = packaged ? [] : ['--path', project];
   const godot = spawn(game, [...options, ...projectArgs, '--', '--bridge-port=' + port,
+    ...(process.argv.includes('--gate-detail') ? ['--gate-detail'] : []),
     ...(smokeMode ? [smokeMode] : []), ...(fullField ? ['--field'] : []),
     ...(nodeOnly ? ['--node-only'] : []), ...(careerScreen ? ['--career', '--field'] : [])],
   { stdio: 'inherit', windowsHide: headless });

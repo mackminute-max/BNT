@@ -18,12 +18,11 @@ var team_color := BURGUNDY
 var trim_color := GOLD
 static var paints: Dictionary = {}
 static var meshes: Dictionary = {}
-static var gate_timber: ShaderMaterial
-static var gate_rope: ShaderMaterial
 static var outline_shader: Shader
 static var outline_materials: Dictionary = {}
 var outline_meshes: Dictionary = {}
 var outline_proxies: Array[MeshInstance3D] = []
+var frostgate_mount: Node3D
 
 
 func _ready() -> void:
@@ -518,60 +517,18 @@ func course(course_data: Dictionary) -> void:
 func build_frostgate(samples: Array, start: Array, half: float, verge: Vector3) -> void:
 	var timber := paint("#684632")
 	var stone := paint("#616970")
-	var gate := anchor(start, 0, 0, 0)
-	var beam_height := 5.55 + absf(float(start[5])) * half
-	var post_x := half + 2.12
-	var beam_end := post_x + 0.92
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 38142
-	frostgate_log(gate, Vector3(-beam_end, beam_height, 0), Vector3(beam_end, beam_height, 0), 0.64)
-	for side in [-1.0, 1.0]:
-		var x: float = side * post_x
-		var foot := verge_edge(start, Vector2(x, 0), verge).y - gate.position.y
-		frostgate_log(gate, Vector3(x, foot - 0.30, 0), Vector3(x, beam_height + 1.10, 0), 0.71)
-		var brace_base := Vector3(x, beam_height - 2.12, 0)
-		var brace_top := Vector3(x - side * 2.35, beam_height - 0.22, 0)
-		frostgate_log(gate, brace_base, brace_top, 0.36)
-		for i in range(9):
-			var angle := float(i) * TAU / 9.0
-			var rock_x := x + cos(angle) * rng.randf_range(0.74, 1.23)
-			var rock_z := sin(angle) * rng.randf_range(0.74, 1.33)
-			var rock_y := verge_edge(start, Vector2(rock_x, 0), verge).y - gate.position.y
-			frostgate_rock(gate, Vector3(rock_x, rock_y - 0.10, rock_z), rng)
-		for turn in range(3):
-			var spacing := turn * 0.14
-			frostgate_ring(gate, Vector3(x, beam_height + 0.45 + spacing, 0), 0.74, 0.075, "#ca9f66", Vector3.UP, true)
-			frostgate_ring(gate, Vector3(x - side * (0.78 + spacing), beam_height, 0), 0.66, 0.073,
-				"#ca9f66", Vector3.RIGHT, true)
-			frostgate_ring(gate, Vector3(x, beam_height - 0.74 - spacing, 0), 0.74, 0.070, "#bd925e", Vector3.UP, true)
-			frostgate_ring(gate, Vector3(x, foot + 1.45 + spacing, 0), 0.72, 0.070, "#b58a53", Vector3.UP, true)
-		for face in [-1.0, 1.0]:
-			frostgate_pennant(gate, Vector3(x, beam_height - 1.24, face * 0.79))
-	for i in range(11):
-		var x := lerpf(-beam_end + 0.34, beam_end - 0.34, i / 10.0)
-		if absf(x) > 4.0:
-			shape(gate, Vector3(rng.randf_range(0.9, 1.6), 0.20, rng.randf_range(0.55, 0.92)),
-				Vector3(x, beam_height + 0.60, rng.randf_range(-0.10, 0.10)), "#d3dfe1")
-	var plaque := [Vector2(-4.1, -0.38), Vector2(-3.65, -0.70), Vector2(3.65, -0.70),
-		Vector2(4.1, -0.38), Vector2(4.1, 0.37), Vector2(2.75, 0.76), Vector2(0, 0.93),
-		Vector2(-2.75, 0.76), Vector2(-4.1, 0.37)]
-	for face in [-1.0, 1.0]:
-		var face_z: float = face * 0.66
-		frostgate_panel(gate, Vector3(0, beam_height, face_z), plaque, "#a46836")
-		frostgate_panel_ink(gate, Vector3(0, beam_height, face_z), plaque, 0.075)
-		var inset := []
-		for vertex in plaque:
-			inset.append(vertex * Vector2(0.94, 0.82))
-		frostgate_panel(gate, Vector3(0, beam_height, face_z * 1.025), inset, "#4a2c22")
-		var signboard := Label3D.new()
-		signboard.text = "FROSTGATE  ARENA"
-		signboard.font_size = 64
-		signboard.pixel_size = 0.011
-		signboard.modulate = Color("#f2d293")
-		signboard.outline_size = 0
-		signboard.position = Vector3(0, beam_height - 0.04, face * 0.73)
-		signboard.rotation.y = PI if face < 0 else 0.0
-		gate.add_child(signboard)
+	var mount := anchor(start, 0, 0, 0)
+	frostgate_mount = mount
+	var gate := preload("res://frostgate_gate.gd").new()
+	mount.add_child(gate)
+	var width := half + 2.2
+	var feet := Vector2(verge_edge(start, Vector2(-width, 0), verge).y,
+		verge_edge(start, Vector2(width, 0), verge).y) - Vector2.ONE * mount.position.y
+	var slopes := Vector2(
+		verge_edge(start, Vector2(-width + 0.5, 0), verge).y - verge_edge(start, Vector2(-width - 0.5, 0), verge).y,
+		verge_edge(start, Vector2(width + 0.5, 0), verge).y - verge_edge(start, Vector2(width - 0.5, 0), verge).y)
+	gate.build(half, 5.1 + absf(float(start[5])) * half, feet, slopes, "Frostgate Arena")
+	outline_meshes.merge(gate.ink)
 	var center := Vector3.ZERO
 	for sample in samples:
 		center += point(sample)
@@ -595,188 +552,6 @@ func build_frostgate(samples: Array, start: Array, half: float, verge: Vector3) 
 				var height := 0.70 + tier * 0.48
 				box(stand, Vector3(1.15, height + 0.9, 8.5), Vector3(x, (height - 0.9) * 0.5, 0), stone)
 				box(stand, Vector3(1.23, 0.15, 8.7), Vector3(x, height, 0), timber)
-
-
-func frostgate_log(parent: Node3D, a: Vector3, b: Vector3, radius: float) -> void:
-	var axis := (b - a).normalized()
-	var right := axis.cross(Vector3.FORWARD).normalized()
-	var forward := right.cross(axis)
-	var body := cylinder(parent, radius * 0.94, radius, (a + b) * 0.5, a.distance_to(b), "#805037", 32)
-	body.material_override = frostgate_grain()
-	body.set_instance_shader_parameter("log_length", a.distance_to(b))
-	var small := radius < 0.45
-	body.set_instance_shader_parameter("bark_scale", radius / 0.64 if small else 1.0)
-	body.basis = Basis(right, axis, forward)
-	if radius >= 0.30:
-		outline_meshes[body] = 3.5
-	for face in [-1.0, 1.0]:
-		var end := b if face > 0 else a
-		var cut := cylinder(parent, radius * 0.87, radius * 0.87, end + axis * face * 0.015,
-			0.056, "#875832", 32)
-		cut.basis = body.basis
-		if not small:
-			for band in [0.28, 0.51, 0.73]:
-				frostgate_ring(parent, end + axis * face * 0.051, radius * band, radius * 0.018, "#62402a", axis)
-
-
-func frostgate_grain() -> ShaderMaterial:
-	if not gate_timber:
-		var shader := Shader.new()
-		shader.code = """
-shader_type spatial;
-instance uniform float log_length = 1.0;
-instance uniform float bark_scale = 1.0;
-varying vec3 log_position;
-
-void vertex() {
-	log_position = VERTEX;
-}
-
-void fragment() {
-	float angle = atan(log_position.z, log_position.x);
-	float along = log_position.y / log_length + 0.5;
-	// Use fewer ridges around a narrow log and space its breaks along the timber.
-	float axial = bark_scale < 1.0 ? log_position.y / 8.0 + 0.5 : along;
-	float winding = max(1.0, round(4.0 * bark_scale));
-	float flow = 0.27 * sin(axial * 22.0 + sin(angle * max(1.0, winding - 1.0)))
-		+ 0.19 * sin(axial * 43.0 - angle * winding);
-	float grain = 0.5 + 0.5 * sin(angle * round(11.0 * bark_scale) + flow * 3.2);
-	float brush = 0.5 + 0.5 * sin(angle * round(32.0 * bark_scale) + flow * 7.0);
-	float split = smoothstep(0.88, 0.99, grain) *
-		smoothstep(0.07, 0.59, 0.5 + 0.5 * sin(angle * winding + flow + axial * 38.0));
-	float broken_ridge = 0.5 + 0.5 * sin(angle * round(23.0 * bark_scale) + axial * 58.0 + flow * 6.0);
-	float ridge = smoothstep(0.21, 0.88, grain * 0.65 + brush * 0.24 + broken_ridge * 0.11);
-	vec3 bark = mix(vec3(0.112, 0.035, 0.016), vec3(0.295, 0.123, 0.050), ridge);
-	ALBEDO = mix(bark, vec3(0.038, 0.013, 0.007), split * 0.80);
-	ROUGHNESS = 0.97;
-}
-"""
-		gate_timber = ShaderMaterial.new()
-		gate_timber.shader = shader
-	return gate_timber
-
-
-func frostgate_ring(parent: Node3D, at: Vector3, radius: float, thickness: float, color: String,
-		axis := Vector3.UP, rope := false) -> void:
-	var key := [3, radius, thickness, rope]
-	if not meshes.has(key):
-		var torus := TorusMesh.new()
-		torus.inner_radius = radius - thickness
-		torus.outer_radius = radius + thickness
-		torus.rings = 48 if rope else 20
-		torus.ring_segments = 12 if rope else 8
-		meshes[key] = torus
-	var ring := model(parent, meshes[key], at, paint(color))
-	if rope:
-		ring.material_override = frostgate_rope()
-		ring.set_instance_shader_parameter("wrap_radius", radius)
-		outline_meshes[ring] = 1.45
-	ring.quaternion = Quaternion(Vector3.UP, axis)
-
-
-func frostgate_rope() -> ShaderMaterial:
-	if not gate_rope:
-		var shader := Shader.new()
-		shader.code = """
-shader_type spatial;
-instance uniform float wrap_radius = 0.74;
-varying vec3 rope_position;
-
-void vertex() {
-	rope_position = VERTEX;
-}
-
-void fragment() {
-	float travel = atan(rope_position.z, rope_position.x);
-	float around = atan(rope_position.y, length(rope_position.xz) - wrap_radius);
-	float twist = travel * round(53.0 * wrap_radius) - around * 3.0;
-	float grooves = 0.5 + 0.5 * cos(twist);
-	float blend = max(fwidth(twist) * 0.12, 0.03);
-	float seam = smoothstep(0.81 - blend, 0.98 + blend, grooves);
-	vec3 jute = mix(vec3(0.27, 0.132, 0.053), vec3(0.55, 0.327, 0.149), 1.0 - grooves * 0.60);
-	ALBEDO = mix(jute, vec3(0.108, 0.051, 0.022), seam * 0.65);
-	ROUGHNESS = 0.94;
-}
-"""
-		gate_rope = ShaderMaterial.new()
-		gate_rope.shader = shader
-	return gate_rope
-
-
-func frostgate_rock(parent: Node3D, at: Vector3, rng: RandomNumberGenerator) -> void:
-	var sides := 6
-	var base: Array[Vector3] = []
-	var top: Array[Vector3] = []
-	var height := rng.randf_range(1.14, 1.69)
-	var radius := rng.randf_range(0.56, 0.86)
-	var offset := rng.randf_range(0.0, TAU)
-	for i in sides:
-		var angle := offset + i * TAU / sides
-		var radial := Vector3(cos(angle), 0, sin(angle))
-		base.append(radial * radius * rng.randf_range(0.88, 1.18))
-		top.append(radial * radius * rng.randf_range(0.49, 0.85) + Vector3.UP * height * rng.randf_range(0.79, 1.16))
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cap := SurfaceTool.new()
-	cap.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var silhouette := SurfaceTool.new()
-	silhouette.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var crown := Vector3.UP * height * 1.02
-	for i in sides:
-		var next := (i + 1) % sides
-		for vertex in [base[i], base[next], top[i], base[next], top[next], top[i]]:
-			surface.add_vertex(vertex)
-			silhouette.set_normal((vertex - Vector3.UP * height * 0.48).normalized())
-			silhouette.add_vertex(vertex)
-		for vertex in [top[i], top[next], crown]:
-			cap.add_vertex(vertex)
-			silhouette.set_normal((vertex - Vector3.UP * height * 0.48).normalized())
-			silhouette.add_vertex(vertex)
-	surface.generate_normals()
-	cap.generate_normals()
-	model(parent, surface.commit(), at, two_sided(["#56575d", "#6f6b68", "#7b7975"][rng.randi_range(0, 2)]))
-	model(parent, cap.commit(), at, two_sided("#cedbdd" if rng.randf() > 0.28 else "#777474"))
-	var ink := model(parent, silhouette.commit(), at, comic_outline(2.0))
-	ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ink.hide()
-	outline_proxies.append(ink)
-
-
-func frostgate_panel(parent: Node3D, at: Vector3, outline: Array, color: String,
-		material: Material = null) -> MeshInstance3D:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for index in Geometry2D.triangulate_polygon(PackedVector2Array(outline)):
-		var vertex: Vector2 = outline[index]
-		surface.add_vertex(Vector3(vertex.x, vertex.y, 0))
-	surface.generate_normals()
-	return model(parent, surface.commit(), at, material if material else two_sided(color))
-
-
-func frostgate_panel_ink(parent: Node3D, at: Vector3, outline: Array, width: float) -> void:
-	var contours := Geometry2D.offset_polygon(PackedVector2Array(outline), width)
-	for contour in contours:
-		var mat := two_sided("#161218")
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		var ink := frostgate_panel(parent, at - Vector3(0, 0, signf(at.z) * 0.015),
-			Array(contour), "#161218", mat)
-		ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ink.hide()
-		outline_proxies.append(ink)
-
-
-func frostgate_pennant(parent: Node3D, at: Vector3) -> void:
-	var hem := [Vector2(-0.61, 0), Vector2(0.61, 0), Vector2(0.56, -2.16),
-		Vector2(0, -1.80), Vector2(-0.56, -2.16)]
-	frostgate_panel(parent, at, hem, BRASS)
-	frostgate_panel_ink(parent, at, hem, 0.045)
-	var cloth := [Vector2(-0.52, -0.04), Vector2(0.52, -0.04), Vector2(0.48, -1.97),
-		Vector2(0, -1.66), Vector2(-0.48, -1.97)]
-	var face := signf(at.z)
-	frostgate_panel(parent, at + Vector3.FORWARD * -face * 0.024, cloth, "#742e33")
-	var emblem := [Vector2(0, 0.36), Vector2(0.28, 0), Vector2(0, -0.36), Vector2(-0.28, 0)]
-	frostgate_panel(parent, at + Vector3(0, -0.87, face * 0.043), emblem, "#e4c58e")
-	frostgate_log(parent, at - Vector3.RIGHT * 0.75, at + Vector3.RIGHT * 0.75, 0.085)
 
 
 func anchor(sample: Array, x: float, y: float, z: float) -> Node3D:

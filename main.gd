@@ -42,6 +42,7 @@ var career_action_label := ""
 var series_smoke := ""
 var career_continue_smoke := false
 var venue_capture := false
+var gate_detail := false
 var frostgate_course := false
 var comic_outlines := true
 var controller_start_held := false
@@ -113,6 +114,8 @@ func _ready() -> void:
 			smoke = true
 		if argument == "--career-venue-capture":
 			venue_capture = true
+		if argument == "--gate-detail":
+			gate_detail = true
 		if argument == "--career-repair-smoke":
 			series_smoke = "repair"
 			smoke = true
@@ -187,11 +190,18 @@ func _process(delta: float) -> void:
 		var grid_direction := Vector3(float(snapshot.dx), 0, float(snapshot.dz)).normalized()
 		camera.position = grid_position - grid_direction * 18.0 + Vector3.UP * 7.0
 		camera.look_at(grid_position + grid_direction * 12.0 + Vector3.UP * 3.0)
+		var path := "res://frostgate-preview.png"
+		if gate_detail and art.frostgate_mount:
+			var mount: Node3D = art.frostgate_mount
+			var approach := signf(mount.to_local(grid_position).z)
+			camera.position = mount.to_global(Vector3(15.5, 5.6, approach * 14.5))
+			camera.look_at(mount.to_global(Vector3(9.0, 3.9, 0.0)))
+			path = "res://frostgate-detail.png"
 		hud_layer.hide()
 		await RenderingServer.frame_post_draw
 		var venue_image := get_viewport().get_texture().get_image()
 		print("Captured ", track_label, " · ", track_laps, " laps")
-		get_tree().quit(int(venue_image.save_png("res://frostgate-preview.png") != OK))
+		get_tree().quit.call_deferred(int(venue_image.save_png(path) != OK))
 		return
 	if career_capture and career_received and (course_ready or career_result):
 		career_capture = false
