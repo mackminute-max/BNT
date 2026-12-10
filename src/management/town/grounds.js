@@ -14,6 +14,7 @@ import {shapeFromSetup, buildPath} from '../../arcade/tracks.js';
 import {raceEarned, factionTotal, REGION_UNLOCK, INVITATIONAL_UNLOCK} from '../../career/renown/ledger.js';
 import {championshipStatus, invitationalStatus} from '../../career/renown/regions.js';
 import {FACTIONS} from '../hq/factions-content.js';
+import {entryBlock} from '../../career/m6/fittings.js';
 
 export const GROUNDS_TABS = Object.freeze([['overview', 'Overview'], ['competitions', 'Competitions'], ['current', 'Current Series'], ['tracks', 'Tracks']]);
 const PHASE = {INTERMISSION_READY: 'Ready for the next race', RACE_START_PENDING: 'Race about to start', RACE_ACTIVE: 'Race under way', RESULT_PENDING: 'Result being recorded', AI_CONTINUATION: 'Rivals racing on', SETTLEMENT_PENDING: 'Series complete: settlement waiting', COMPLETED_ARCHIVED: 'Series complete'};
@@ -93,6 +94,7 @@ function registrationReasons(c, comp) {
   const {s, v} = c, reasons = [], a = Object.values(s.management?.registries?.assignments ?? {})[0];
   if (!a) reasons.push('Assemble a Turnout in the Barn first.');
   else { const team = c.teamRecord(); if (team.driverId !== a.driverId || team.chariotId !== a.chariotId || JSON.stringify(team.beastIds) !== JSON.stringify(a.beastIds)) reasons.push('Your Barn selection does not match the assembled Turnout. Reconfirm it in the Barn.'); const legal = selectionPreview(s, {driverId: a.driverId, beastIds: a.beastIds, chariotId: a.chariotId}, a.id); if (!legal.eligible) reasons.push(...legal.reasons); }
+  if (a && comp?.def) { const fw = entryBlock(s, a.chariotId, comp.def.offer.value.schedule.map(e => e.format)); if (fw) reasons.push(fw); }
   if (comp && comp.status === 'Restricted') reasons.push('Qualification unmet: ' + comp.qual + '.');
   if (comp && comp.status === 'Not enough Gold') reasons.push('Not enough Gold for the entry fee.');
   if (v.active) reasons.push('Your Stable is already committed to a Series.');

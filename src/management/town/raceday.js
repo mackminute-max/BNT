@@ -5,6 +5,7 @@
 import {ledger, stamp, esc, kv} from './common.js';
 import {trackMap, trackCatalog, turnoutLine} from './grounds.js';
 import {frozenStaffLines} from '../hq/staff-ui.js';
+import {FITTINGS, ENHANCEMENTS} from '../../career/m6/fittings-catalog.js';
 import {formatLabel} from '../format-label.js';
 import {trackLabel, distanceLabel} from '../../presentation/content/copy.js';
 import {venueText} from '../m5-d2.js';
@@ -95,6 +96,7 @@ function chosenReward(m, r) {
   return `<h3>Endowment selected</h3><div class="rd-choice"><b>${esc(d.name)}</b> <small>${esc(kind)}</small><p class="hq-muted">${esc(d.description ?? '')}</p></div>`;
 }
 
+const fitName = id => { const [d, e] = id.split('+'); return [FITTINGS[d]?.name ?? d, e && ENHANCEMENTS[e]?.name].filter(Boolean).join(' · '); };
 function prep(c, x, who) {
   const {s, step} = c, val = x.offer.value, n = val.schedule.length, e = val.schedule[x.raceIndex], ev = x.m6?.competition?.events?.[x.raceIndex];
   const t = e && trackCatalog().find(t => t.id === courseOf(e)), a = s.management.registries.assignments[x.lockedSelection?.assignmentId];
@@ -106,7 +108,8 @@ function prep(c, x, who) {
     <p class="hq-muted">Your Turnout is sealed for the whole Series: no substitutions, care or repairs between races.</p>
     ${blocked ? `<p class="hq-reason">${esc(pe.reason)}. Take a Treatment or withdraw. If you do neither, your Series ends when the next race begins.</p>` : '<p class="hq-ok">Your Turnout may start.</p>'}
     ${loadoutLines(s, x, e).map(([k, v]) => kv(k, esc(v))).join('')}
-    ${(l => l.length ? `<h3>Staff effects (fixed for this Series)</h3>${l.map(([k, v]) => kv(k, esc(v))).join('')}` : '')(frozenStaffLines(x))}
+    ${x.m6?.staff?.fittings?.length ? kv('Chariot fittings', esc(x.m6.staff.fittings.map(id => fitName(id)).join(', '))) : ''}
+    ${(l => l.length ? `<h3>Staff and fitting effects (fixed for this Series)</h3>${l.map(([k, v]) => kv(k, esc(v))).join('')}` : '')(frozenStaffLines(x))}
     <p class="hq-muted">Race ${Math.min(x.raceIndex + 1, n)} of ${n}.</p><div>${stamp(step.label === 'Go Race' ? 'To the Starting Line' : step.label, 'go', 'id="hs-career-continue"')}${blocked ? stamp('Take a Treatment', 'nav', 'data-tw-go="services"') + stamp('Withdraw from Series', 'cond', 'id="hs-career-withdraw"') : ''}</div>${blocked ? '' : ownRaceBetting(s)}</div>`;
   return {left, right};
 }

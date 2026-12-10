@@ -47,3 +47,7 @@
 #homeStable .rd-choice small{color:#6d5643}
 #homeStable .rd-pact b{color:#8a1520}
 #homeStable .rd-cond{margin:.2cqw 0 .6cqw}
+.fit-cmp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.fit-cmp h4{margin:0 0 4px;font-size:.95em}
+.fit-fx{margin:2px 0 4px;padding-left:16px;font-size:.9em}
+.fit-row .hq-reason{display:block}

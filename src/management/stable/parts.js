@@ -71,9 +71,10 @@ export function conditionBlock(x) {
 }
 
 // What the Turnout carries: chariot fittings (Market equipment) and the stable's carried weapon and race supply.
+import {fittingsOf, itemsOn, fittingView} from '../../career/m6/fittings.js';
 export function gearLines(c, chariotId) {
   const {s} = c, r = c.v.registries ?? {}, g = gearOf(s), ch = r.chariots?.[chariotId];
-  const fits = (ch?.references?.equipment ?? []).map(id => r.equipment?.[id]?.name).filter(Boolean);
+  const fits = [...(ch?.references?.equipment ?? []).map(id => r.equipment?.[id]?.name), ...(fittingsOf(s) && chariotId ? itemsOn(s, chariotId).map(id => fittingView(s, id).name) : [])].filter(Boolean);
   return {fittings: fits, weapon: GEAR[g.equipped.weapon]?.name ?? 'Flail-mace', item: g.equipped.item ? `${GEAR[g.equipped.item].name} (${g.items[g.equipped.item] ?? 0} in store)` : 'None carried'};
 }
 

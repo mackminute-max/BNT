@@ -4,7 +4,8 @@
 import {FACILITIES, FACILITY_IDS, levelOf, facilitiesOf, assignedTo, assignmentSlots, POSTS, isSuspended} from '../../career/m6/facilities.js';
 import {staffOf, staffView, staffIds, previewAction, builderImprovements, staffEffects, trainingRoom} from '../../career/m6/staff.js';
 import {CAPABILITIES, capabilityText} from '../../career/m6/staff-catalog.js';
-import {CHANNELS} from '../../career/m6/fittings-catalog.js';
+import {CHANNELS, FITTINGS, FITTING_IDS, ENHANCEMENTS, ENHANCEMENT_IDS} from '../../career/m6/fittings-catalog.js';
+import {fittingIds, fittingView} from '../../career/m6/fittings.js';
 import {esc, stamp} from './text.js';
 
 const kv = (k, v) => `<div class="hq-kv"><span>${esc(k)}</span><b>${v}</b></div>`;
@@ -53,6 +54,16 @@ export function formSpec(s, sid, cap) {
   }
   if (cap.hook === 'train') option = {label: 'Rating', list: sp.attrs.map(k => [k, attrName(k)])};
   if (cap.hook === 'upkeepCut' && sp.facility !== 'all') option = {label: 'Facility', list: FACILITY_IDS.filter(f => levelOf(facilitiesOf(s)?.levels, f)).map(f => [f, FACILITIES[f].name])};
+  const kind = cap.hook === 'project' ? sp.out : cap.hook;
+  if (['fabricate', 'fitting', 'enhance', 'unenchant', 'transfer', 'reforge'].includes(kind)) {
+    const items = fittingIds(s).map(id => fittingView(s, id)), label = v => `${v.name}${v.enhancement ? ` (${v.enhancement.name})` : ''}${v.chariot ? ` · on ${v.chariot.name}` : ''}`;
+    const enchanted = items.filter(v => v.enhancement?.kind === 'enchantment');
+    if (kind === 'fabricate' || kind === 'fitting') option = {label: 'Fitting', list: FITTING_IDS.filter(id => FITTINGS[id].producer === cap.id && FITTINGS[id].live).map(id => [id, FITTINGS[id].name])};
+    if (kind === 'enhance') { target = {label: 'Fitting', list: items.filter(v => !v.enhancement).map(v => [v.id, label(v)])}; option = {label: 'Enhancement', list: ENHANCEMENT_IDS.filter(id => ENHANCEMENTS[id].capability === cap.id).map(id => [id, ENHANCEMENTS[id].name])}; }
+    if (kind === 'unenchant') target = {label: 'Enchanted fitting', list: enchanted.map(v => [v.id, label(v)])};
+    if (kind === 'transfer') { target = {label: 'Move from', list: enchanted.map(v => [v.id, label(v)])}; option = {label: 'Move to', list: items.filter(v => !v.enhancement).map(v => [v.id, label(v)])}; }
+    if (kind === 'reforge') { target = {label: 'Enchanted fitting', list: enchanted.map(v => [v.id, label(v)])}; option = {label: 'New enchantment', list: ENHANCEMENT_IDS.filter(id => ENHANCEMENTS[id].kind === 'enchantment').map(id => [id, ENHANCEMENTS[id].name])}; }
+  }
   return {target, option};
 }
 const sel = (key, d, cur) => `<label class="hq-select"><span>${esc(d.label)}</span><select data-hq-pick="${esc(key)}">${d.list.map(([v, n]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;

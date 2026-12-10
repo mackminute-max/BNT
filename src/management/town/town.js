@@ -86,6 +86,7 @@ export function createTown(port, {run, navigate, render, openHq = () => navigate
       if (act.sig && q.signature !== act.sig) throw Error('The terms changed before you confirmed. Review them again.');
       await port.perform(store => store.transaction(q.command));
     } else if (act.t === 'e5') await port.e5(act.type, act.payload);
+    else if (act.t === 'fit') await port.e5(act.type, {...act.payload, confirmed: true});
     else if (act.t === 'gear') await port.e5('m6.gearBuy', {gearId: act.gearId, confirmed: true});
     else if (act.t === 'register') {
       const a = s.management.registries.assignments[act.assignmentId];
@@ -136,6 +137,8 @@ export function createTown(port, {run, navigate, render, openHq = () => navigate
       if (spec && !spec.reason && NO_CONFIRM.has(spec.title)) { ui.confirm = null; run(() => execute(page, spec), spec.title.replace(/^Confirm /, '') + ' complete.'); return; }
       if (spec) { ui.confirm = {page, spec}; render(); }
     };
+    change('[data-tw-fitpick]', el => { f.sel[el.dataset.twFitpick] = el.value; render(); });
+    on('[data-tw-fit]', el => { const [type, ...kv] = el.dataset.twFit.split('|'), payload = Object.fromEntries(kv.map(x => x.split('='))); run(() => port.e5(type, {...payload, confirmed: true}), {'m6.fittingInstall': 'Fitted.', 'm6.fittingRemove': 'Removed.', 'm6.fittingStock': 'Chariot returned to stock.'}[type] ?? 'Done.'); });
     on('[data-tw-buy]', el => open('buy', el.dataset.twBuy));
     on('[data-tw-sell]', el => open('sell', el.dataset.twSell));
     on('[data-tw-act]', el => { const [k, ...rest] = el.dataset.twAct.split(':'); open(k, rest.join(':')); });
