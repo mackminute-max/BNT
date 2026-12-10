@@ -3563,12 +3563,14 @@ async function submit() {
     if (opts.altLabel) { $('resAlt').textContent = opts.altLabel; $('resAlt').classList.remove('hidden'); resFocus = 0; drawRes(); }
   } catch (e) {
     $('resStatus').textContent = 'Result not saved: ' + e.message; $('resAction').textContent = 'Try again'; $('resAction').classList.remove('hidden');
+    // never a dead end: a career race that cannot be saved can always go back to the stable
+    if (!opts.altLabel && opts.onLeave) { failBack = true; $('resAlt').textContent = 'Back to the stable'; $('resAlt').classList.remove('hidden'); resFocus = 0; drawRes(); }
   } finally { saving = false; }
 }
 // Arcade Mode adds a second result button (opts.altLabel / onAlt): "Race again" and "Return to menu".
-let resFocus = 0;
+let resFocus = 0, failBack = false;
 function drawRes() { $('resAction').classList.toggle('focus', resFocus === 0); $('resAlt').classList.toggle('focus', resFocus === 1); }
-function resAction() { if (saving) return; if (saved) (resFocus === 1 && opts.altLabel ? opts.onAlt : opts.onContinue)?.(); else submit(); }
+function resAction() { if (saving) return; if (!saved && failBack && resFocus === 1) { opts.onLeave(); return; } if (saved) (resFocus === 1 && opts.altLabel ? opts.onAlt : opts.onContinue)?.(); else submit(); }
 // the joust is decided by a wreck, or on points (least battered) at the time limit
 function joustCheck() {
   if (finishOrder.length) return;
@@ -3663,7 +3665,7 @@ function handleEvents() {
     if (ev.has('menuDown')) { pauseFocus = (pauseFocus + 1) % n; drawPause(); }
     if (ev.has('ok')) pauseChoose(); else if (ev.has('pause') || ev.has('back')) setPause(false);
   }
-  else if (state === 'results') { if (saved && opts.altLabel && (ev.has('menuUp') || ev.has('menuDown'))) { resFocus = 1 - resFocus; drawRes(); } if (ev.has('ok')) resAction(); else if (ev.has('back') && saved && opts.altLabel) opts.onAlt?.(); }
+  else if (state === 'results') { if (((saved && opts.altLabel) || (!saved && failBack)) && (ev.has('menuUp') || ev.has('menuDown'))) { resFocus = 1 - resFocus; drawRes(); } if (ev.has('ok')) resAction(); else if (ev.has('back') && saved && opts.altLabel) opts.onAlt?.(); }
   else {
     if (ev.has('pause')) setPause(true);
     if (ev.has('cam')) { camMode = (camMode + 1) % 3; player.model.driver.visible = camMode !== 2; updateCamera(0, true); toast(['Chase view', 'Far chase view', 'Driver view'][camMode]); }
