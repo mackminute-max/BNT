@@ -3,6 +3,7 @@
 // Three.js and no sound: what happens is reported as events (a wreck, a blow, a lap, a radio
 // line) for whatever draws the race, the browser view (race.js) or Godot (headless.js and the
 // Node companion). Given the same seed, field, track and inputs, it plays out the same in both.
+import * as DM from './dmath.js';
 import {buildPath,shapeFromSetup,TERRAIN,VENUES,BIOMES} from './tracks.js';
 import {settingFor} from './venue-settings.js';
 import {ABILITIES,abilityValue} from './abilities.js';
@@ -24,6 +25,7 @@ export const CORE_VERSION = 1;
 // host.event(type, data) hears every event; data may hold racer objects (see racerRefs below).
 export function createRaceCore(opts, host = {}) {
 const SEED = (opts.seed >>> 0) || freshSeed();
+const AUTOPILOT = !!opts.autopilot; // see autopilot()
 const RNG = makeRng(SEED); // every roll the rules make
 const W = makeRng(subSeed(SEED, 7)); // the radio's choice of words, kept apart so words never change the race
 const pickW = (arr) => arr[Math.floor(W() * arr.length)];
@@ -35,7 +37,7 @@ const alert = (text, color, sub) => { if (state === 'race') emit('alert', { text
 const gesture = (r, kind, who, delay) => emit('gesture', { r, kind, who, at: raceTime + delay });
 // "near": close to the player's turnout, where the camera is (radio calls and banners only;
 // never a rule). The view still decides for itself what is near its camera.
-const nearFocus = (r, d = 140) => !!player && r.wx !== undefined && player.wx !== undefined && Math.hypot(r.wx - player.wx, r.wz - player.wz) < d;
+const nearFocus = (r, d = 140) => !!player && r.wx !== undefined && player.wx !== undefined && DM.hypot(r.wx - player.wx, r.wz - player.wz) < d;
 // Skid look and sound scale with the size of the corner (Mack 2026-12-05, item 47): a chicane none, a U-turn full.
 const skidSev = (ta) => { const x = clamp((ta - 0.5) / 1.8, 0, 1); return x * x * (3 - 2 * x); };
 const JAVS = []; // javelins and bolts in flight: the hit is rolled at the throw, this only times the flight
@@ -93,7 +95,7 @@ const wrapA = (a) => ((((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI
 // angled forward, it drains stamina and strikes whatever its tip meets.
 const CL_ANGLE = LANCE.clAngle, CL_DRAIN = LANCE.clDrain, CL_CD = LANCE.clCooldown;
 const LANCE_LEN = LANCE.length, COMBAT_LANCE_LEN = LANCE.combatLength, LANCE_ANGLE = LANCE.angle, LANCE_DRAIN = LANCE.drain, LANCE_COUCH = LANCE.couch;
-const LANCE_FWD = Math.cos(LANCE_ANGLE) * (LANCE_LEN - 0.8), LANCE_SIDE = Math.sin(LANCE_ANGLE) * (LANCE_LEN - 0.8) + 2.4;
+const LANCE_FWD = DM.cos(LANCE_ANGLE) * (LANCE_LEN - 0.8), LANCE_SIDE = DM.sin(LANCE_ANGLE) * (LANCE_LEN - 0.8) + 2.4;
 // ---------------------------------------------------------------- racers
 let racers = [], player = null, wrecks = [], debris = [];
 let state = 'intro', raceTime = 0, countdown = 0, finishOrder = [], endTimer = 0, totalLaps = 3;
@@ -156,7 +158,7 @@ function setupRace() {
   opts.entrants.forEach((e, i) => {
     const row = Math.floor(i / 2), side = i % 2 ? 4.5 : -4.5;
     const r = ARENA ? makeRacer({ ...e, ai: !e.player, s: SP[i].u, d: SP[i].v, a: SP[i].a }) : JOUST ? makeRacer({ ...e, ai: !e.player, s: i ? LAP / 2 : 0, d: HALF - 2.5 }) : makeRacer({ ...e, ai: !e.player, s: -8 - row * 11, d: side });
-    if (e.player) { r.lane = 0; r.aggro = 0.5; player = r; }
+    if (e.player) { r.lane = 0; r.aggro = 0.5; player = r; if (AUTOPILOT) { r.pace = 1; if (!e.personality) r.pers = { ag: 0.2, ca: 0, pa: 0.2, op: 0.2, sm: 0.5, td: 0.8 }; } }
     r.dk = e.player || e.sparring ? DIFFICULTY.easy : DK; // difficulty sharpens rivals only, never the player's turnout
     if (r.dk.top !== 1) { r.top *= r.dk.top; r.accel *= r.dk.accel; r.grip *= r.dk.grip; } // and gives their turnouts a little more go
     racers.push(r);
@@ -186,7 +188,7 @@ function aiInput(r) {
   // the inside line: aggressive and opportunist drivers cut it tighter, cautious ones leave room
   let target = kA > 0 ? Math.sign(kS) * (HALF - 3 - (1 - r.aggro) * 3 + Math.max(0, P.op) * 1.2 - Math.max(0, P.ca) * 1) : r.lane;
   // undisciplined drivers wander off their line
-  if (P.td < 0) target += Math.sin(raceTime * 0.7 + r.phase) * -P.td * 1.6;
+  if (P.td < 0) target += DM.sin(raceTime * 0.7 + r.phase) * -P.td * 1.6;
   // avoid whoever is just ahead in our line
   for (const o of racers) {
     if (o === r) continue;
@@ -244,7 +246,7 @@ function aiTail(r, steer, throttle, brake, whip, kA, lastLap) {
   let lance = false, holdL = false, holdR = false;
   if (JOUST && r.ai && !r.finished) {
     // one decision per pass: a skilled jouster commits to the lance more often, and lowers it in time
-    const o = racers.find((x) => x !== r && !x.wrecked), dist = o ? Math.hypot(o.wx - r.wx, o.wz - r.wz) : 999;
+    const o = racers.find((x) => x !== r && !x.wrecked), dist = o ? DM.hypot(o.wx - r.wx, o.wz - r.wz) : 999;
     const closing = o && ((o.wx - r.wx) * r.dx + (o.wz - r.wz) * r.dz) > -4;
     const coming = closing && dist < 14 + (r.v + (o?.v ?? 0)) * (0.35 + (r.passEarly || 0));
     if (!r.passSeen && dist < 80) { r.passEarly = rand(0, 1.4) * (1 - clamp((r.combat - 30) / 60, 0, 1)); }
@@ -302,7 +304,7 @@ function aiTail(r, steer, throttle, brake, whip, kA, lastLap) {
 // just the gap along it and across it; in an arena it turns with r's heading.
 function rel(r, o) {
   if (!ARENA) return { f: gap(r.s, o.s), l: o.d - r.d };
-  const du = o.s - r.s, dv = o.d - r.d, c = Math.cos(r.a), n = Math.sin(r.a);
+  const du = o.s - r.s, dv = o.d - r.d, c = DM.cos(r.a), n = DM.sin(r.a);
   return { f: du * c + dv * n, l: -du * n + dv * c };
 }
 // opportunists go for rivals who are already hurt, sliding or on their own
@@ -624,7 +626,7 @@ function stepLance(r, inp, dt) {
   const o = racers.find((x) => x !== r && !x.wrecked);
   if (!o || o.wx === undefined || r.wx === undefined) return;
   const fx = o.wx - r.wx, fz = o.wz - r.wz, f = fx * r.dx + fz * r.dz, side = Math.abs(fx * r.dz - fz * r.dx);
-  if (f < -8 || Math.hypot(fx, fz) > 45) { r.lanceHit = false; return; }
+  if (f < -8 || DM.hypot(fx, fz) > 45) { r.lanceHit = false; return; }
   // the tip meets the rival as they come level with it
   if (!r.lanceHit && r.lance > 0.8 && f < LANCE_FWD + 1.2 && f > -2 && side < LANCE_SIDE) { r.lanceHit = true; landLance(r, o, r.lanceHeld > LANCE_COUCH ? 'front' : 'rear'); }
   else if (!r.lanceHit && f < -2) r.lanceHit = true; // passed without a strike
@@ -637,7 +639,7 @@ function stepLance(r, inp, dt) {
 const primarySide = (r) => (r.hand === 'left' ? 1 : -1);
 const crossReach = (r, dir) => (dir === primarySide(r) ? 1 : r.weapon === 'lance' ? 0.85 : 0.7);
 function lanceTip(r) {
-  const side = r.clDir || 1, fwd = 0.25 + Math.cos(CL_ANGLE) * COMBAT_LANCE_LEN, lat = side * (0.6 + Math.sin(CL_ANGLE) * COMBAT_LANCE_LEN * crossReach(r, side));
+  const side = r.clDir || 1, fwd = 0.25 + DM.cos(CL_ANGLE) * COMBAT_LANCE_LEN, lat = side * (0.6 + DM.sin(CL_ANGLE) * COMBAT_LANCE_LEN * crossReach(r, side));
   return { x: r.wx + r.dx * fwd + r.dz * lat, z: r.wz + r.dz * fwd - r.dx * lat, fwd, lat };
 }
 function stepCombatLance(r, inp, dt) {
@@ -649,7 +651,7 @@ function stepCombatLance(r, inp, dt) {
   if (r.clance < 0.8 || r.wx === undefined) return;
   const t = lanceTip(r);
   // a wall or an obstacle knocks the tip up
-  const wall = ARENA ? ARENA.free(t.x, -t.z) > 0 : Math.abs(r.d + t.fwd * Math.sin(r.a) + t.lat * Math.cos(r.a)) > HALF + 0.4;
+  const wall = ARENA ? ARENA.free(t.x, -t.z) > 0 : Math.abs(r.d + t.fwd * DM.sin(r.a) + t.lat * DM.cos(r.a)) > HALF + 0.4;
   if (wall) { r.clance = 0.35; r.stamina = Math.max(0, r.stamina - 2); emit('lanceWall', { r, x: t.x, z: t.z }); return; }
   r.clCd = r.clCd || {};
   for (const o of racers) {
@@ -694,7 +696,7 @@ function strikeTarget(r, dir) {
     for (const o of racers) {
       if (o === r || o.wrecked || o.finished) continue;
       const b = worldOf(o), dx = b.x - a.x, dz = b.z - a.z;
-      if (Math.hypot(dx, dz) < JOUST_REACH && (dx * a.nx + dz * a.nz) * dir > 2) return o;
+      if (DM.hypot(dx, dz) < JOUST_REACH && (dx * a.nx + dz * a.nz) * dir > 2) return o;
     }
     return null;
   }
@@ -715,7 +717,7 @@ function javTarget(r, dir) {
     if (o === r || o.wrecked || o.finished) continue;
     const q = rel(r, o), dd = q.l * dir;
     if (dd < 0.8) continue;
-    const dist = Math.hypot(q.f, q.l);
+    const dist = DM.hypot(q.f, q.l);
     if (dist < bd) { best = o; bd = dist; }
   }
   return best ? { o: best, dist: bd } : null;
@@ -844,12 +846,12 @@ function stepRacer(r, inp, dt) {
   if (ARENA) { arenaMove(r, inp, dt, ter); return; }
   // steering: positive a heads toward the infield
   const kEff = k / Math.max(0.3, 1 - k * r.d);
-  const dsC = (r.v * Math.cos(r.a)) / Math.max(0.3, 1 - k * r.d);
+  const dsC = (r.v * DM.cos(r.a)) / Math.max(0.3, 1 - k * r.d);
   r.a += inp.steer * steerRate(r.v, r) * dt * Math.min(1, r.v / 3);
   r.a -= k * dsC * dt;
   r.a -= r.a * (Math.abs(inp.steer) > 0.1 ? DRIVE.settleSteering : DRIVE.settle) * (abOn(r, 'steady') ? AB_FX.steady : 1) * dt; // Steady the Team: quicker to settle
   r.a = clamp(r.a, -0.8, 0.8);
-  r.d += r.v * Math.sin(r.a) * dt;
+  r.d += r.v * DM.sin(r.a) * dt;
   // side ram: a hard lurch toward the chosen side
   if (r.ramT > 0) { r.ramT -= dt; r.d += r.ramDir * RAM.lurch * dt; }
   // beasts slide wide when a bend is taken too fast
@@ -864,7 +866,7 @@ function stepRacer(r, inp, dt) {
   if (r.slide > 0) { r.d -= Math.sign(lat) * r.slide * AI.drift * focus * dt; r.v -= r.slide * AI.scrub * focus * dt; r.stamina = Math.max(0, r.stamina - r.slide * 0.6 * dt); }
   // weather (Mack 2026-11-29): wind gusts shove turnouts across the track; standing water
   // and mud pits on wet days snatch at the wheels and scrub speed
-  if (GUST && r.v > 6) r.d += GUST * (0.6 + 0.4 * Math.sin(raceTime * 0.9 + r.phase)) * dt * (r.mods.handle > 1 ? 0.8 : 1);
+  if (GUST && r.v > 6) r.d += GUST * (0.6 + 0.4 * DM.sin(raceTime * 0.9 + r.phase)) * dt * (r.mods.handle > 1 ? 0.8 : 1);
   if (POOLS.length && r.v > 10) {
     const here2 = (r.s + START_S) % LEN;
     for (const pl of POOLS) if (Math.abs(here2 - pl.s) < pl.r && Math.abs(r.d - pl.d) < pl.r * 0.7) {
@@ -884,7 +886,7 @@ function stepRacer(r, inp, dt) {
   if (r.d > lim || r.d < -lim) {
     const side = Math.sign(r.d);
     r.d = side * lim;
-    const impact = Math.abs(Math.sin(r.a)) * r.v + 2 + (r.ramT > 0 ? 4 : 0);
+    const impact = Math.abs(DM.sin(r.a)) * r.v + 2 + (r.ramT > 0 ? 4 : 0);
     if (Math.sign(r.a) === side) r.a = -r.a * 0.35;
     r.v *= 1 - clamp(0.5 * dt + impact * 0.004, 0, 0.2);
     r.wallHit = impact;
@@ -928,7 +930,7 @@ function hitDebris() {
       hurt(r, 'chariot', (COMBAT() ? 4 : 2.5) * hard, undefined, 'debris'); hurt(r, 'beasts', 2 * hard, Math.sign(dd) || 1, 'debris');
       r.v *= 1 - 0.12 * p.size; r.a += (RNG() - 0.5) * 0.12 * p.size;
       p.vs = r.v * 0.5; p.vd = (Math.sign(dd) || 1) * rand(3, 8);
-      if (ARENA) { const c = Math.cos(r.a), n = Math.sin(r.a), fw = p.vs, sd = p.vd; p.vs = c * fw - n * sd; p.vd = n * fw + c * sd; }
+      if (ARENA) { const c = DM.cos(r.a), n = DM.sin(r.a), fw = p.vs, sd = p.vd; p.vs = c * fw - n * sd; p.vd = n * fw + c * sd; }
       emit('debrisHit', { r, piece: p });
       break;
     }
@@ -1021,7 +1023,7 @@ function updateDrafts(dt) {
       const ds = o.s - r.s;
       if (!o.wrecked && !o.mods.blockDraft && ds > 7 && ds < 26 && Math.abs(o.d - r.d) < 2.2 && r.v > 18) on = 1;
     }
-    r.draft = lerp(r.draft, on, 1 - Math.exp(-dt * (on ? 1.2 : 3)));
+    r.draft = lerp(r.draft, on, 1 - DM.exp(-dt * (on ? 1.2 : 3)));
   }
 }
 
@@ -1038,14 +1040,14 @@ function arenaMove(r, inp, dt, ter) {
   const focus = (abOn(r, 'focus') ? AB_FX.focus : 1) * r.mods.slide;
   r.slide = Math.max(0, Math.abs(lat) - grip) * clamp((inp.throttle - 0.05) / 0.2, 0, 1); r.lat = lat; // lifting off the drive: no skid (steering still falls off with speed)
   r.skid = r.slide; // arenas have no corners: a turn is a turn
-  const ca = Math.cos(r.a), sa = Math.sin(r.a);
+  const ca = DM.cos(r.a), sa = DM.sin(r.a);
   let ms = r.v * ca, md = r.v * sa;
   // past the grip limit the beasts skid out of the turn and scrub speed
   if (r.slide > 0) { const k = Math.sign(lat) * r.slide * AI.drift * focus; ms += sa * k; md -= ca * k; r.v -= r.slide * AI.scrub * focus * dt; r.stamina = Math.max(0, r.stamina - r.slide * 0.6 * dt); }
   // side ram: a hard lurch to the chosen side
   if (r.ramT > 0) { r.ramT -= dt; ms -= sa * r.ramDir * RAM.lurch; md += ca * r.ramDir * RAM.lurch; }
-  if (GUST && r.v > 6) md += GUST * (0.6 + 0.4 * Math.sin(raceTime * 0.9 + r.phase)) * (r.mods.handle > 1 ? 0.8 : 1);
-  if (POOLS.length && r.v > 10) for (const pl of POOLS) if (Math.hypot(r.s - pl.s, r.d - pl.d) < pl.r * 0.85) {
+  if (GUST && r.v > 6) md += GUST * (0.6 + 0.4 * DM.sin(raceTime * 0.9 + r.phase)) * (r.mods.handle > 1 ? 0.8 : 1);
+  if (POOLS.length && r.v > 10) for (const pl of POOLS) if (DM.hypot(r.s - pl.s, r.d - pl.d) < pl.r * 0.85) {
     r.v -= (pl.mud ? 9 : 4) * dt * (r.v / 30);
     if (RNG() < (pl.mud ? 3 : 1.6) * dt) r.a += (RNG() - 0.5) * (pl.mud ? 0.22 : 0.14) * focus;
     break;
@@ -1061,14 +1063,14 @@ function arenaMove(r, inp, dt, ter) {
 function arenaWalls(r, dt) {
   r.wallHit = 0;
   for (const [off, part] of [[0, 'chariot'], [5, 'beasts']]) {
-    const ca = Math.cos(r.a), sa = Math.sin(r.a), u = r.s + ca * off, v = r.d + sa * off, rad = 1.5, f = ARENA.free(u, v);
+    const ca = DM.cos(r.a), sa = DM.sin(r.a), u = r.s + ca * off, v = r.d + sa * off, rad = 1.5, f = ARENA.free(u, v);
     if (f <= -rad) continue;
     const [nu, nv] = ARENA.grad(u, v), pen = f + rad;
     r.s -= nu * pen; r.d -= nv * pen;
     const vn = r.v * (ca * nu + sa * nv);
     if (vn <= 0.2) continue;
     if (vn > r.v * 0.75) r.v *= 0.3;
-    else { const ts = r.v * ca - nu * vn, td = r.v * sa - nv * vn, sp = Math.hypot(ts, td); if (sp > 0.5) r.a = wrapA(r.a + clamp(wrapA(Math.atan2(td, ts) - r.a), -0.5, 0.5)); r.v = sp * 0.94; }
+    else { const ts = r.v * ca - nu * vn, td = r.v * sa - nv * vn, sp = DM.hypot(ts, td); if (sp > 0.5) r.a = wrapA(r.a + clamp(wrapA(DM.atan2(td, ts) - r.a), -0.5, 0.5)); r.v = sp * 0.94; }
     const impact = vn + (r.ramT > 0 ? 4 : 0);
     r.wallHit = Math.max(r.wallHit, impact);
     if (impact > 9 && r.wallCd <= 0) {
@@ -1086,10 +1088,10 @@ function segClosest(p0, p1, q0, q1) {
   let s = den > 1e-6 ? clamp((b * f - c * e) / den, 0, 1) : 0, t = (b * s + f) / e;
   if (t < 0) { t = 0; s = clamp(-c / a, 0, 1); } else if (t > 1) { t = 1; s = clamp((b - c) / a, 0, 1); }
   const pu = p0[0] + d1u * s, pv = p0[1] + d1v * s, qu = q0[0] + d2u * t, qv = q0[1] + d2v * t;
-  return { s, t, pu, pv, qu, qv, dist: Math.hypot(qu - pu, qv - pv) };
+  return { s, t, pu, pv, qu, qv, dist: DM.hypot(qu - pu, qv - pv) };
 }
 const TO_REAR = ZONE.rear[0], TO_FRONT = 6.2, BODY_R = 1.35;
-const body = (r) => { const c = Math.cos(r.a), n = Math.sin(r.a); return [[r.s + c * TO_REAR, r.d + n * TO_REAR], [r.s + c * TO_FRONT, r.d + n * TO_FRONT]]; };
+const body = (r) => { const c = DM.cos(r.a), n = DM.sin(r.a); return [[r.s + c * TO_REAR, r.d + n * TO_REAR], [r.s + c * TO_FRONT, r.d + n * TO_FRONT]]; };
 // Turnouts meet at any angle in an arena. Each is a capsule from the chariot to the beasts'
 // heads. Driving your beasts into a rival (a charge) hurts the part you hit, and your
 // beasts a little; side rams (LB/RB) land as on the track.
@@ -1101,18 +1103,18 @@ function collideArena() {
     const [a0, a1] = body(A), [b0, b1] = body(B), q = segClosest(a0, a1, b0, b1);
     const rA = A.wrecked ? 2.2 : BODY_R, rB = B.wrecked ? 2.2 : BODY_R;
     if (q.dist >= rA + rB) continue;
-    const nu = q.dist > 1e-4 ? (q.qu - q.pu) / q.dist : Math.cos(A.a + Math.PI / 2), nv = q.dist > 1e-4 ? (q.qv - q.pv) / q.dist : Math.sin(A.a + Math.PI / 2), pen = rA + rB - q.dist + 0.02;
+    const nu = q.dist > 1e-4 ? (q.qu - q.pu) / q.dist : DM.cos(A.a + Math.PI / 2), nv = q.dist > 1e-4 ? (q.qv - q.pv) / q.dist : DM.sin(A.a + Math.PI / 2), pen = rA + rB - q.dist + 0.02;
     const mA = A.wrecked ? 0 : B.wrecked ? 1 : 0.5, mB = 1 - mA;
     A.s -= nu * pen * mA; A.d -= nv * pen * mA; B.s += nu * pen * mB; B.d += nv * pen * mB;
-    const vAu = A.v * Math.cos(A.a), vAv = A.v * Math.sin(A.a), vBu = B.v * Math.cos(B.a), vBv = B.v * Math.sin(B.a);
+    const vAu = A.v * DM.cos(A.a), vAv = A.v * DM.sin(A.a), vBu = B.v * DM.cos(B.a), vBv = B.v * DM.sin(B.a);
     const intoA = vAu * nu + vAv * nv, intoB = -(vBu * nu + vBv * nv), closing = intoA + intoB;
     let strength = 0.15;
     if (closing > 0) {
       // trade the closing speed: each loses its share along the line between them
       const nAu = vAu - nu * closing * (B.wrecked ? 1 : 0.55), nAv = vAv - nv * closing * (B.wrecked ? 1 : 0.55);
       const nBu = vBu + nu * closing * (A.wrecked ? 1 : 0.55), nBv = vBv + nv * closing * (A.wrecked ? 1 : 0.55);
-      if (!A.wrecked) A.v = Math.max(0, nAu * Math.cos(A.a) + nAv * Math.sin(A.a));
-      if (!B.wrecked) B.v = Math.max(0, nBu * Math.cos(B.a) + nBv * Math.sin(B.a));
+      if (!A.wrecked) A.v = Math.max(0, nAu * DM.cos(A.a) + nAv * DM.sin(A.a));
+      if (!B.wrecked) B.v = Math.max(0, nBu * DM.cos(B.a) + nBv * DM.sin(B.a));
       strength = clamp(closing / 14, 0.15, 1);
       if (A.wrecked || B.wrecked) {
         const m = A.wrecked ? B : A;
@@ -1141,7 +1143,7 @@ function collideArena() {
       att.st.hits++; att.st.dealt += dmg; onHit(att, def, 'ram', dmg);
       hurt(def, 'chariot', dmg * split.chariot, dir, 'ram'); hurt(def, 'beasts', dmg * split.beasts, dir, 'ram');
       hurt(att, 'chariot', dmg * clamp(0.2 + (def.protection - 50) * 0.004, 0.1, 0.35), -dir, 'ramBack');
-      const c = Math.cos(att.a), n = Math.sin(att.a); def.s -= n * dir * 1.6; def.d += c * dir * 1.6; def.a = wrapA(def.a + dir * 0.18); def.v *= 0.92;
+      const c = DM.cos(att.a), n = DM.sin(att.a); def.s -= n * dir * 1.6; def.d += c * dir * 1.6; def.a = wrapA(def.a + dir * 0.18); def.v *= 0.92;
       strength = 1;
     }
     // a scrape counts toward a kill too: whoever it was with gets the credit if it finishes you
@@ -1162,13 +1164,13 @@ function arenaDrive(r) {
   if (r.tgtT <= 0 || !r.tgt || r.tgt.wrecked) {
     r.tgtT = rand(1.4, 2.6) + P.td * 0.4;
     let best = null, bs = -1;
-    for (const o of foes) { const d = Math.hypot(o.s - r.s, o.d - r.d), sc = (prey(r, o) * (o === r.lastHitBy && raceTime - r.lastHitAt < 6 ? 1.6 : 1)) / (d + 30); if (sc > bs) { bs = sc; best = o; } }
+    for (const o of foes) { const d = DM.hypot(o.s - r.s, o.d - r.d), sc = (prey(r, o) * (o === r.lastHitBy && raceTime - r.lastHitAt < 6 ? 1.6 : 1)) / (d + 30); if (sc > bs) { bs = sc; best = o; } }
     if (best !== r.tgt) r.charge = RNG() < 0.2 + Math.max(0, P.ag) * 0.3 + (ranged(r) && r.javs <= 0 ? 0.3 : 0);
     r.tgt = best;
   }
   const o = r.tgt, hp = Math.min(r.hp.chariot, r.hp.driver, beastHp(r));
   let near = null, nd = 1e9;
-  for (const x of foes) { const d = Math.hypot(x.s - r.s, x.d - r.d); if (d < nd) { nd = d; near = x; } }
+  for (const x of foes) { const d = DM.hypot(x.s - r.s, x.d - r.d); if (d < nd) { nd = d; near = x; } }
   if (r.retreatT > 0) r.retreatT -= STEP;
   else if (near && nd < 28 && hp < 30 + Math.max(0, P.ca) * 18 - Math.max(0, P.ag) * 14 && RNG() < 1.5 * STEP) r.retreatT = rand(2.5, 4.5);
   // a scrum at walking pace helps nobody: if we are stuck, break out and come round again
@@ -1180,12 +1182,12 @@ function arenaDrive(r) {
     // break away toward the open ground furthest from the nearest threat
     let bestS = -1e9;
     for (let k = 0; k < 10; k++) {
-      const a = r.a + (k - 4.5) * 0.5, u = r.s + Math.cos(a) * 26, v = r.d + Math.sin(a) * 26, sc = Math.min(-ARENA.free(u, v), 18) + Math.hypot(u - near.s, v - near.d) * 0.6;
+      const a = r.a + (k - 4.5) * 0.5, u = r.s + DM.cos(a) * 26, v = r.d + DM.sin(a) * 26, sc = Math.min(-ARENA.free(u, v), 18) + DM.hypot(u - near.s, v - near.d) * 0.6;
       if (sc > bestS) { bestS = sc; gu = u; gv = v; }
     }
   } else if (o) {
-    dist = Math.hypot(o.s - r.s, o.d - r.d);
-    const oc = Math.cos(o.a), on = Math.sin(o.a), side = rel(o, r).l >= 0 ? 1 : -1, lead = Math.min(1, dist / 35) * o.v;
+    dist = DM.hypot(o.s - r.s, o.d - r.d);
+    const oc = DM.cos(o.a), on = DM.sin(o.a), side = rel(o, r).l >= 0 ? 1 : -1, lead = Math.min(1, dist / 35) * o.v;
     const rng = ranged(r) && r.javs > 0, W = wOf(r);
     if (r.charge && !rng) { gu = o.s + oc * (2 + lead * 0.5); gv = o.d + on * (2 + lead * 0.5); }
     else {
@@ -1196,10 +1198,10 @@ function arenaDrive(r) {
       alongside = dist < 12;
     }
   }
-  const desired = Math.atan2(gv - r.d, gu - r.s);
+  const desired = DM.atan2(gv - r.d, gu - r.s);
   let err = wrapA(desired - r.a);
   // feel ahead for walls and obstacles
-  const look = 7 + r.v * 0.7, probe = (a) => -ARENA.free(r.s + Math.cos(a) * look, r.d + Math.sin(a) * look), ahead = probe(r.a);
+  const look = 7 + r.v * 0.7, probe = (a) => -ARENA.free(r.s + DM.cos(a) * look, r.d + DM.sin(a) * look), ahead = probe(r.a);
   if (ahead < 5) { const L = probe(r.a + 0.8), R = probe(r.a - 0.8); err = (L > R ? 1 : -1) * Math.max(Math.abs(err), 1.1); }
   const steer = clamp(err * 2.4, -1, 1);
   let want = r.top * (1 - clamp(Math.abs(err) / 2.6, 0, 0.45)) * (0.92 + r.aggro * 0.1) * (1 + r.dk.pace);
@@ -1243,7 +1245,7 @@ function arenaCheck() {
 function respawn(r) {
   let best = null, bd = -1;
   for (const p of ARENA.spawns(Math.max(8, racers.length + 2))) {
-    let d = 999; for (const o of racers) if (o !== r && !o.wrecked) d = Math.min(d, Math.hypot(o.s - p.u, o.d - p.v));
+    let d = 999; for (const o of racers) if (o !== r && !o.wrecked) d = Math.min(d, DM.hypot(o.s - p.u, o.d - p.v));
     if (d > bd) { bd = d; best = p; }
   }
   r.wrecked = false; r.s = best.u; r.d = best.v; r.a = best.a; r.v = 0; r.slide = 0; r.skid = 0; r.spawnT = 2;
@@ -1335,13 +1337,21 @@ function buildPools() {
 // (sxw, szw). Rules that reach across the track (lances, javelins, the joust) use these.
 function pose(r) {
   const p = tp(r.s + START_S);
-  const ca = Math.cos(r.a), sa = Math.sin(r.a);
+  const ca = DM.cos(r.a), sa = DM.sin(r.a);
   r.wx = p.x + p.nx * r.d; r.wz = p.z + p.nz * r.d;
   r.dx = p.tx * ca + p.nx * sa; r.dz = p.tz * ca + p.nz * sa; r.sxw = p.nx * ca - p.tx * sa; r.szw = p.nz * ca - p.tz * sa;
   r.wy = HILLY ? PY(r.s + START_S, r.d) : 0;
 }
 // ---------------------------------------------------------------- stepping
 const NO_INPUT = Object.freeze({ steer: 0, throttle: 0, brake: 0 });
+// Autopilot (opts.autopilot, for tests and fixtures): the AI drives the player's turnout, and the
+// player's presses (rams, swings, lance, ability, item, whip) still come from the input.
+const PRESSES = ['ramLeft', 'ramRight', 'wpnLeft', 'wpnRight', 'ability', 'item', 'whip', 'lance', 'holdL', 'holdR'];
+function autopilot(r, inp) {
+  const i = { ...aiInput(r) };
+  for (const k of PRESSES) if (inp[k]) i[k] = inp[k];
+  return i;
+}
 // the player's own commands that are not driving: the next Active Power, and the Strategy ladder
 function playerCommands(inp) {
   if (!player || !inp) return;
@@ -1366,9 +1376,9 @@ function step(inp = NO_INPUT) {
   }
   raceStep++; raceTime = raceStep * STEP; // whole steps, so both engines agree to the last bit
   playerCommands(inp);
-  GUST = WX.wind ? (Math.sin(raceTime * 0.13) > 0 ? 1 : -1) * Math.max(0, Math.sin(raceTime * 0.37) * 0.7 + Math.sin(raceTime * 1.1) * 0.3) * 4.2 : 0;
+  GUST = WX.wind ? (DM.sin(raceTime * 0.13) > 0 ? 1 : -1) * Math.max(0, DM.sin(raceTime * 0.37) * 0.7 + DM.sin(raceTime * 1.1) * 0.3) * 4.2 : 0;
   for (const r of racers) {
-    const i = r.ai || r.finished ? aiInput(r) : inp;
+    const i = r.ai || r.finished ? aiInput(r) : AUTOPILOT && r === player ? autopilot(r, inp) : inp;
     r.lastSteer = i.steer;
     r.inPool = null;
     stepRacer(r, i, STEP);

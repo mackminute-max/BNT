@@ -1,0 +1,31 @@
+// The career's race packet (what the career host sends the race viewer) turned into the race
+// options: the field with its Mastery, Staff and Fittings channel (x.m6.staff, applied by
+// field.js), the course, venue, setting, laps and format. The browser viewer and the headless
+// engine (Godot) both use this, so a career race is the same race in either.
+import {arcadeField} from './field.js';
+import {buildArena} from './arenas.js';
+import {buildPath,shapeFromSetup,arcadeLapsFor,VENUES} from './tracks.js';
+
+export function careerRaceOptions(packet) {
+ const p = {...packet}, d = p.display ?? {};
+ // Practice Track (management's choice of 'honors' or 'combat' in setup.practice): the player's turnout alone,
+ // plus two sparring turnouts in Combat Practice. The result is sent as a 'practice' call and changes nothing.
+ const practice = ['honors','combat'].includes(p.setup?.practice) ? p.setup.practice : null;
+ if (practice) p.setup = {...p.setup, course: 'practice'};
+ const careerCourse = !practice ? d.arcade?.$venue?.course : null;
+ if (careerCourse?.id) p.setup = {...p.setup, course: careerCourse.id};
+ const arenaId = !practice ? d.arcade?.$venue?.arenaId : null, shape = arenaId ? null : shapeFromSetup(p.setup), nation = d.arcade?.$venue?.nationId, setting0 = d.arcade?.$venue?.setting ?? 'wild';
+ const field = arcadeField(p), entrants = practice ? field.filter(e => e.player).concat(practice === 'combat' ? field.filter(e => !e.player).slice(0, 2).map(e => ({...e, sparring: true, weapon: 'mace', item: null, abilities: [], boons: []})) : []) : field;
+ const view = {tick: p.frames.at(-1).tick, time: p.frames.at(-1).time};
+ const opts = {
+  entrants, practice: practice || undefined, laps: practice || arenaId ? 1 : arcadeLapsFor(p.setup, shape), format: practice ? (practice === 'combat' ? 'Combat' : 'Pure') : arenaId ? 'Combat' : p.setup.format,
+  difficulty: practice ? undefined : d.arcade?.$difficulty ?? 'easy', weather: p.setup.weather,
+  path: arenaId ? buildArena(arenaId, /urban$/.test(setting0) ? 'stone' : 'dirt') : buildPath(shape),
+  venue: VENUES[nation] ? nation : 'classic', title: arenaId ? 'Arena Death Match' : d.raceKind ?? 'Race day', banner: d.arcade?.$venue?.series ?? null,
+  tod: d.arcade?.$venue?.tod ?? 'random', setting: d.arcade?.$venue?.setting ?? 'wild',
+  trackName: careerCourse?.name ? (d.trackName ? d.trackName + ' · ' + careerCourse.name : careerCourse.name) : (d.trackName ?? p.base?.track?.name),
+ };
+ // what the Godot side needs to know about the track and venue beyond the path
+ const source = {course: careerCourse?.id ?? p.setup?.course ?? null, arenaId: arenaId ?? null, nation: opts.venue, setting: opts.setting};
+ return {opts, practice, view, source};
+}

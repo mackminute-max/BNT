@@ -1,3 +1,4 @@
+import * as DM from './dmath.js';
 // Short tracks designed for the arcade race (Mack 2026-11-30): laid out around the driving,
 // in arcade units (no scaling). Each piece is {len, turn (radians, + = left), terrain},
 // and may rise or fall (rise, units over the piece), be banked (bank, sideways tilt on a
@@ -33,13 +34,13 @@ function figureEight(R=60,over=true,terrain='dirt',H=8){
 const S=(len,o={})=>({len,turn:0,free:true,...o});
 const L=(deg,r,o={})=>({len:r*Math.abs(deg)*PI/180,turn:deg*PI/180,...o});
 const R=(deg,r,o={})=>L(-deg,r,o);
-function endOf(ps){let x=0,z=0,h=0;for(const p of ps){const k=p.turn?p.turn/p.len:0;if(!k){x+=Math.cos(h)*p.len;z+=Math.sin(h)*p.len;}else{const h2=h-k*p.len;x+=-(Math.sin(h2)-Math.sin(h))/k;z+=(Math.cos(h2)-Math.cos(h))/k;h=h2;}}return{x,z,h};}
+function endOf(ps){let x=0,z=0,h=0;for(const p of ps){const k=p.turn?p.turn/p.len:0;if(!k){x+=DM.cos(h)*p.len;z+=DM.sin(h)*p.len;}else{const h2=h-k*p.len;x+=-(DM.sin(h2)-DM.sin(h))/k;z+=(DM.cos(h2)-DM.cos(h))/k;h=h2;}}return{x,z,h};}
 function closeUp(ps,min=30){
  ps=ps.map(p=>({...p}));
  for(let it=0;it<30;it++){
-  const e=endOf(ps);if(Math.hypot(e.x,e.z)<0.01)break;
+  const e=endOf(ps);if(DM.hypot(e.x,e.z)<0.01)break;
   let a=0,b=0,c=0;const us=[];let h=0;
-  for(const p of ps){if(p.free&&p.len>min+0.01){us.push([p,Math.cos(h),Math.sin(h)]);a+=Math.cos(h)**2;b+=Math.cos(h)*Math.sin(h);c+=Math.sin(h)**2;}h-=p.turn;}
+  for(const p of ps){if(p.free&&p.len>min+0.01){us.push([p,DM.cos(h),DM.sin(h)]);a+=DM.cos(h)**2;b+=DM.cos(h)*DM.sin(h);c+=DM.sin(h)**2;}h-=p.turn;}
   const det=a*c-b*b;let wx,wz;
   if(Math.abs(det)>1e-9){wx=(c*-e.x-b*-e.z)/det;wz=(a*-e.z-b*-e.x)/det;}
   else if(a>1e-9&&c<1e-9){wx=-e.x/a;wz=0;}else if(c>1e-9&&a<1e-9){wx=0;wz=-e.z/c;}else break;

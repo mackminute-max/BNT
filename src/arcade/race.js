@@ -11,7 +11,7 @@ import {ABILITIES,abilityValue,TIER_NAMES} from './abilities.js';
 import {boonState,boonBonus,boonFire,STYLE_COLOURS} from './boons.js';
 import {makeRadio} from './radio.js';
 import {ACTIONS,ACTION,PAD_BUTTONS,sanitizeBindings,indexBindings,isDefault,defaultBindings,assign,resetBindings,describe,keyLabel,padLabel} from './bindings.js';
-import {LOOKS,LOOK_IDS,TIMES,pickTime,makeRamp,makePost} from './look.js';
+import {LOOKS,LOOK_IDS,TIMES,makeRamp,makePost} from './look.js';
 import {makeModels} from './models.js';
 import {Sound} from './sound.js';
 import {makeDriver} from './people.js';
@@ -29,6 +29,7 @@ import {settingFor,buildArch,buildProp,PROPS,FOOT} from './venues.js';
 import {setNatureLM,makeTreeHD} from './nature-hd.js';
 import {METER_RULES,staminaDrain,nerveLoss,shaken,enduranceTop,enduranceRegen,whipBurst,wearTop,wearTaken,meterColour} from './meters.js';
 import {beastFightAllowed,beastReach,strikeChance,strikeDamage,BEAST_FIGHT} from './beast-fight.js';
+import {timeOfDay} from './track-snapshot.js';
 import {createRaceCore,STEP} from './race-core.js';
 import {readDifficulty} from '../presentation/difficulty-pref.js';
 import {AI,DRIVE,STAMINA,WEATHER,WX_SOFT,STRAT_TIME,TURNOUT_MOD,RAM,HIT,WEAPONS,SWING,LANCE,ITEMS,AB_FX,MATCH} from './race-rules.js';
@@ -81,7 +82,7 @@ const BIOME_ID = BIOMES[SET.biome] ? SET.biome : VENUE.biome;
 const BIOME = { ...(BIOMES[BIOME_ID] || BIOMES.plains), ...(SET.biomeOver || {}) };
 if (SET.paved) { BIOME.verge = SET.paved; BIOME.ground = '#' + new T.Color(BIOME.ground).lerp(new T.Color(SET.paved), 0.55).getHexString(); }
 const SEA_OFF = SET.seaNear ? 150 : 420;
-const TOD = SET.cavern ? 'cavern' : pickTime(opts.tod), TD = TIMES[TOD];
+const TOD = timeOfDay(opts.tod, core.seed, !!SET.cavern), TD = TIMES[TOD];
 const TRACK = { W: PATH.width };
 const LEN = PATH.LEN, LAP = PATH.LAP, START_S = PATH.START_S, FINISH_S = PATH.closed ? START_S : START_S + LAP;
 const HALF = TRACK.W / 2;
@@ -2334,7 +2335,7 @@ function startRace() {
   Sound.init(); setTimeout(() => { if (Sound.ctx?.state === 'suspended') toast('Sound is locked by the browser: click or press any key once to switch it on'); }, 700);
   $('intro').classList.add('hidden'); $('results').classList.add('hidden'); $('pause').classList.add('hidden'); $('hud').classList.remove('hidden');
   core.start(); setupView();
-  lastBeep = 4; frameSteps = 0;
+  lastBeep = 4;
   updateCamera(0, true);
 }
 let lastBeep = 4;
@@ -2658,5 +2659,5 @@ function advance(n, inputFor = () => input) {
   for (let i = 0; i < n && (state === 'countdown' || state === 'race'); i++) { core.stepOnce(inputFor(core.step)); sync(); }
   return { state, step: core.step, time: raceTime };
 }
-return { simulate, core, get difficulty() { return core.difficulty; }, get state() { return core.state; }, get racers() { return core.racers; }, get debris() { return core.debris; }, get raceTime() { return core.raceTime; }, advance, pause: (on) => setPause(on), withdraw: () => { const ok = core.withdraw(); sync(); return ok; }, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, drawnTris: (() => { const fr = new T.Frustum(), pm = new T.Matrix4(); camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); let n = 0; scene.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const sp = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (o.isInstancedMesh || fr.intersectsSphere(sp)) n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return Math.round(n); })(), sceneryTris: (() => { let n = 0, d = 0; const fr = new T.Frustum(), pm = new T.Matrix4(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); scene.traverse((o) => { if (!o.userData.scenery) return; const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3; n += t; if (fr.intersectsSphere(g.boundingSphere.clone().applyMatrix4(o.matrixWorld))) d += t; }); return [Math.round(n), Math.round(d)]; })(), sceneTris: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh && o.visible) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return Math.round(n); })(), ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog: core.radioLog, snapCam: () => updateCamera(0, true), set camHook(f) { camHook = f; }, animEvent: (r, k, o) => animEvent(r.anim, k, o), sound: Sound, useItem: (r) => core.useItem(r), pow: (n, c) => powAlert(n, c), alert: (t, c, s) => alertMsg(t, c, s) };
+return { simulate, core, get difficulty() { return core.difficulty; }, get state() { return core.state; }, get racers() { return core.racers; }, get debris() { return core.debris; }, get raceTime() { return core.raceTime; }, advance, pause: (on) => setPause(on), withdraw: () => { const ok = core.withdraw(); sync(); return ok; }, endPractice, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, drawnTris: (() => { const fr = new T.Frustum(), pm = new T.Matrix4(); camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); let n = 0; scene.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const sp = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (o.isInstancedMesh || fr.intersectsSphere(sp)) n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return Math.round(n); })(), sceneryTris: (() => { let n = 0, d = 0; const fr = new T.Frustum(), pm = new T.Matrix4(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); scene.traverse((o) => { if (!o.userData.scenery) return; const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3; n += t; if (fr.intersectsSphere(g.boundingSphere.clone().applyMatrix4(o.matrixWorld))) d += t; }); return [Math.round(n), Math.round(d)]; })(), sceneTris: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh && o.visible) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return Math.round(n); })(), ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog: core.radioLog, snapCam: () => updateCamera(0, true), set camHook(f) { camHook = f; }, animEvent: (r, k, o) => animEvent(r.anim, k, o), sound: Sound, useItem: (r) => core.useItem(r), pow: (n, c) => powAlert(n, c), alert: (t, c, s) => alertMsg(t, c, s) };
 }

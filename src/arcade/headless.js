@@ -1,0 +1,169 @@
+// The arcade race with no screen, for Godot: a race session that takes protocol messages
+// (protocol.js) and answers with the race's frames, events and result. The Node companion
+// (scripts/godot/race-companion.mjs) carries the messages over a socket; tests call it directly.
+// Nothing here touches the DOM, WebGL, sound or storage.
+import {createRaceCore,STEP,CORE_VERSION} from './race-core.js';
+import {careerRaceOptions} from './career-options.js';
+import {arcadeModeOptions} from './arcade-mode.js';
+import {buildPath,shapeFromSetup,testSetup} from './tracks.js';
+import {buildArena} from './arenas.js';
+import {makeRng,freshSeed,subSeed} from './rng.js';
+import {trackSnapshot,venueSnapshot} from './track-snapshot.js';
+import {PROTOCOL,PROTOCOL_VERSION,negotiate,readControls,protocolError,validRaceId,MAX_STEPS_PER_INPUT} from './protocol.js';
+
+// the Arcade Mode pick a fixture draws its field from, unless it names its own
+export const FIXTURE_PICK = { ancestry: 'A01', sex: 'male', species: 'B01', chariot: 'basic', weapon: 'lance', item: 'potion', ability: 'thunder', track: 'oval', venue: 'N2', setting: 'wild', format: 'Combat', difficulty: 'hard' };
+
+// A race config names where the race comes from:
+//   {kind: 'career', packet}          the career host's race packet (with x.m6.staff, Mastery, Fittings)
+//   {kind: 'arcadeMode', cfg}         an Arcade Mode pick from the main menu (field drawn from the seed)
+//   {kind: 'fixture', opts}           explicit options: entrants plus track (a test id or an arena id)
+export function raceOptions(config, seed) {
+  if (!config || typeof config !== 'object') throw Error('Race config missing');
+  if (config.kind === 'career') { const c = careerRaceOptions(config.packet); return { ...c, opts: config.autopilot ? { ...c.opts, autopilot: true } : c.opts }; }
+  if (config.kind === 'arcadeMode') return { opts: arcadeModeOptions(config.cfg, makeRng(subSeed(seed, 3))), practice: null, source: { arcadeMode: config.cfg } };
+  if (config.kind === 'fixture') {
+    // a test race: an Arcade Mode field drawn from the seed (or the entrants given) on any test
+    // track or arena. 'joust' keeps two turnouts; 'practice' turns the rivals into sparring partners.
+    const o = config.opts || {}, track = o.track ?? 'oval';
+    const base = arcadeModeOptions({ ...FIXTURE_PICK, ...(o.pick || {}) }, makeRng(subSeed(seed, 3)));
+    const path = String(track).startsWith('arena-') ? buildArena(track.slice(6), o.surface || 'dirt') : buildPath(shapeFromSetup(testSetup(track, o.surface || null)));
+    let entrants = o.entrants ?? base.entrants;
+    if (track === 'joust') entrants = entrants.filter((e) => e.player).concat(entrants.filter((e) => !e.player).slice(0, 1));
+    const practice = path.kind === 'Practice' ? o.practice ?? 'honors' : null;
+    if (practice && !o.entrants) entrants = entrants.filter((e) => e.player).concat(entrants.filter((e) => !e.player).slice(0, 2).map((e) => ({ ...e, sparring: true })));
+    const { pick, entrants: _e, track: _t, surface: _s, ...rest } = o;
+    return { opts: { ...base, title: 'Fixture', ...rest, entrants, path, laps: path.closed ? o.laps ?? 1 : 1, practice }, practice, source: { fixture: track } };
+  }
+  throw Error('Unknown race config kind: ' + config.kind);
+}
+
+// racer objects in events become their ids; other objects are copied plainly (no cycles)
+export function plain(v, depth = 0) {
+  if (v === null || typeof v !== 'object') return typeof v === 'number' && !Number.isFinite(v) ? null : v;
+  if (v.hp && v.id !== undefined && 'house' in v) return v.id; // a racer
+  if (depth > 4) return null;
+  if (Array.isArray(v)) return v.map((x) => plain(x, depth + 1));
+  const o = {};
+  for (const [k, x] of Object.entries(v)) if (k !== 'mesh') o[k] = plain(x, depth + 1);
+  return o;
+}
+const r3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
+// a racer as Godot draws it: where, which way, how fast, what it is doing, how hurt
+export function racerFrame(r, core) {
+  return {
+    id: r.id, s: r3(r.s), d: r3(r.d), a: r3(r.a), v: r3(r.v), x: r3(r.wx), y: r3(r.wy), z: r3(r.wz), dx: r3(r.dx), dz: r3(r.dz),
+    lap: r.lap, finished: r.finished, wrecked: r.wrecked, steer: r3(r.lastSteer ?? 0), slide: r3(r.slide), skid: r3(r.skid), lat: r3(r.lat ?? 0),
+    whip: !!r.whip, stamina: r3(r.stamina), hp: { driver: r3(r.hp.driver), chariot: r3(r.hp.chariot), beasts: r.hp.beasts.map(r3) },
+    endurance: r3(core.liveEnd(r)), nerve: r3(core.liveNerve(r)), wear: r3(core.liveWear(r)),
+    ram: r.ramT > 0 ? r.ramDir : 0, swing: r.wpnT > 0 ? r.wpnDir : 0, lance: r3(r.lance || r.clance || 0), lanceSide: r.clDir || 0, javs: r.javs, aim: r.javAim || 0,
+    ability: r.abAct ? r.abAct.id : null, strategy: r.strat, item: r.item && !r.itemUsed ? r.item : null, draft: r3(r.draft), leading: !!r.leading,
+  };
+}
+// a short stable digest of a result, so the same result sent twice is known for the same
+export function digest(value) {
+  const t = JSON.stringify(value);
+  let a = 0x811c9dc5, b = 0x01000193;
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b ^ c, 2246822519) >>> 0; }
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+}
+
+// One live race. events since the last take() are kept in order.
+export function createHeadlessRace({ raceId, config, seed }) {
+  const SEED = (seed >>> 0) || freshSeed();
+  const { opts, practice, source, view } = raceOptions(config, SEED);
+  const events = [];
+  const core = createRaceCore({ ...opts, seed: SEED }, { event: (type, data) => events.push({ type, at: core?.step ?? 0, data }) });
+  core.intro(); events.length = 0;
+  return {
+    raceId, seed: SEED, opts, practice, source, view, core,
+    track: trackSnapshot(core.PATH), venue: venueSnapshot(opts, core),
+    take() { return events.splice(0).map((e) => ({ type: e.type, step: e.at, ...(e.type === 'results' ? { status: e.data.status } : plain(e.data)) })); },
+  };
+}
+
+// Results, once per race: the first result for a race identity is passed on (to the career);
+// the same result again is answered with the first answer; a different one is refused.
+export function createResultLedger(submit = async () => ({ accepted: true })) {
+  const byRace = new Map();
+  return {
+    async submit(env) {
+      const known = byRace.get(env.raceId);
+      if (known) {
+        if (known.digest !== env.digest) return { raceId: env.raceId, conflict: true, error: 'A different result was already recorded for this race' };
+        return { ...(await known.ack), duplicate: true };
+      }
+      const entry = { digest: env.digest, ack: Promise.resolve().then(() => submit(env)).then((a) => ({ raceId: env.raceId, digest: env.digest, ...a })) };
+      byRace.set(env.raceId, entry);
+      try { return await entry.ack; } catch (e) { byRace.delete(env.raceId); throw e; } // a failed hand-over may be tried again
+    },
+    has: (id) => byRace.has(id),
+    get size() { return byRace.size; },
+  };
+}
+
+// A protocol session: one client (Godot), one race at a time. handle(msg) returns the replies.
+export function createRaceSession({ submit, ledger = createResultLedger(submit), now = () => Date.now() } = {}) {
+  let version = null, race = null, lastSeq = -1, counts = {}, resultEnv = null;
+  const replyErr = (code, message, extra) => [protocolError(code, message, extra)];
+  function resultEnvelope() {
+    const res = race.core.result;
+    if (!res) return null;
+    const body = { status: res.status, outcome: res.outcome };
+    return { t: 'result', protocol: PROTOCOL, version, raceId: race.raceId, seed: race.seed, steps: race.core.step, time: r3(res.time), practice: race.practice, ...body, digest: digest({ raceId: race.raceId, ...body }) };
+  }
+  function frame(seq) {
+    const c = race.core;
+    const out = { t: 'frame', raceId: race.raceId, seq, step: c.step, time: r3(c.raceTime), state: c.state, countdown: r3(c.countdown), gust: r3(c.gust), racers: c.racers.map((r) => racerFrame(r, c)), debris: c.debris.map((p) => ({ id: p.id, s: r3(p.s), d: r3(p.d), size: p.size, spin: r3(p.spin) })), javelins: c.JAVS.map((q) => ({ id: q.id, from: q.from.id, to: q.to.id ?? null, t: r3(q.t), dur: q.dur, hit: q.hit, bolt: q.bolt })), events: race.take() };
+    const replies = [out];
+    if (!resultEnv && (c.state === 'results' || c.state === 'withdrawn')) { resultEnv = resultEnvelope(); replies.push(resultEnv); }
+    return replies;
+  }
+  async function handle(msg) {
+    if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return replyErr('bad-message', 'Each line must be a JSON object with a type t');
+    if (msg.t === 'hello') {
+      const v = negotiate(msg);
+      if (!v) return replyErr('version', 'No protocol version in common', { protocol: PROTOCOL, versions: [PROTOCOL_VERSION] });
+      version = v;
+      return [{ t: 'welcome', protocol: PROTOCOL, version, core: CORE_VERSION, stepHz: Math.round(1 / STEP), server: 'bnt-race-companion', time: now() }];
+    }
+    if (!version) return replyErr('no-hello', 'Send hello first');
+    if (msg.t === 'race') {
+      if (!validRaceId(msg.raceId)) return replyErr('race-id', 'raceId must be 1-96 letters, digits or . _ : -');
+      try { race = createHeadlessRace({ raceId: msg.raceId, config: msg.config, seed: msg.seed }); } catch (e) { race = null; return replyErr('race-config', e.message); }
+      lastSeq = -1; counts = {}; resultEnv = null;
+      return [{ t: 'raceReady', raceId: race.raceId, seed: race.seed, laps: race.core.totalLaps, format: race.opts.format, practice: race.practice, source: race.source, track: race.track, venue: race.venue,
+        field: race.core.racers.map((r) => ({ id: r.id, player: !!r.player, house: r.house, name: r.name, colors: r.colors, species: r.species, coat: r.coat ?? null, chariot: r.chariot ?? 'basic', weapon: r.weapon, item: r.item, ancestry: r.ancestry ?? null, sex: r.sex ?? null, emblem: r.emblem ?? null, hand: r.hand, abilities: r.abs.map((a) => ({ id: a.id, tier: a.tier, uses: a.uses })), boons: r.boon.boons.map((b) => b.def?.name ?? b.id) })) }];
+    }
+    if (msg.t === 'snapshot') return race ? [{ t: 'snapshot', raceId: race.raceId, track: race.track, venue: race.venue }] : replyErr('no-race', 'No race');
+    if (!race || msg.raceId !== race.raceId) return replyErr('race-id', 'Unknown raceId', { raceId: msg.raceId });
+    const c = race.core;
+    switch (msg.t) {
+      case 'start':
+        if (c.state !== 'intro') return replyErr('state', 'The race has already started');
+        c.start(); return frame(lastSeq);
+      case 'input': {
+        if (!Number.isInteger(msg.seq) || msg.seq < 0) return replyErr('seq', 'input needs a whole seq');
+        if (msg.seq <= lastSeq) return [{ t: 'frame', raceId: race.raceId, seq: lastSeq, stale: msg.seq, step: c.step, time: r3(c.raceTime), state: c.state, racers: [], events: [] }];
+        lastSeq = msg.seq;
+        const { controls, presses, counts: next } = readControls(msg, counts); counts = next;
+        const steps = Math.max(0, Math.min(MAX_STEPS_PER_INPUT, Math.floor(msg.steps ?? 1)));
+        for (let i = 0; i < steps; i++) { if (!c.stepOnce(i === 0 ? { ...controls, ...presses } : controls)) break; }
+        return frame(msg.seq);
+      }
+      case 'pause': { const ack = c.pause(!!msg.paused); return [{ t: 'pauseAck', raceId: race.raceId, ...ack, state: c.state }]; }
+      case 'withdraw': c.withdraw(); return frame(lastSeq);
+      case 'endPractice': if (!race.practice) return replyErr('state', 'Only a practice can be ended'); c.endPractice(); return frame(lastSeq);
+      case 'submit': {
+        const env = resultEnv ?? resultEnvelope();
+        if (!env) return replyErr('state', 'The race has no result yet');
+        if (env.status !== 'complete') return [{ t: 'resultAck', raceId: race.raceId, status: env.status, submitted: false }];
+        const ack = await ledger.submit(env);
+        return [{ t: 'resultAck', ...ack, status: env.status, submitted: !ack.conflict }];
+      }
+      case 'bye': race = null; return [];
+      default: return replyErr('bad-type', 'Unknown message type ' + msg.t);
+    }
+  }
+  return { handle, get race() { return race; }, get version() { return version; }, ledger };
+}

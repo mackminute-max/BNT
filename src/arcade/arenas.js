@@ -1,3 +1,4 @@
+import * as DM from './dmath.js';
 // Arena Death Match layouts (Mack 2026-11-29): freeform combat grounds with no laps and no
 // racing line. The last turnout standing wins.
 // Six arenas: three open ones (Circle, Square, Cross), each with a variant that has
@@ -12,7 +13,7 @@ const C = (u, v, r, kind) => ({ t: 'c', u, v, r, kind });
 const R = (u, v, hu, hv) => ({ t: 'r', u, v, hu, hv });
 const P = (pts, w = 11) => ({ t: 'p', pts, w });
 const O = (u, v, hu, hv, ang, kind) => ({ t: 'o', u, v, hu, hv, ang, kind });
-const spokes = (n, r0, r1, thick, off = 0) => Array.from({ length: n }, (_, i) => { const a = off + (i / n) * Math.PI * 2, m = (r0 + r1) / 2; return O(Math.cos(a) * m, Math.sin(a) * m, (r1 - r0) / 2, thick, a, 'wall'); });
+const spokes = (n, r0, r1, thick, off = 0) => Array.from({ length: n }, (_, i) => { const a = off + (i / n) * Math.PI * 2, m = (r0 + r1) / 2; return O(DM.cos(a) * m, DM.sin(a) * m, (r1 - r0) / 2, thick, a, 'wall'); });
 
 export const ARENAS = {
   ring: { name: 'The Ring', group: 'Open', areas: [C(0, 0, 70)], obstacles: [] },
@@ -44,14 +45,14 @@ export const ARENAS = {
 };
 export const ARENA_IDS = Object.keys(ARENAS);
 
-const sdC = (s, u, v) => Math.hypot(u - s.u, v - s.v) - s.r;
-const sdBox = (qu, qv, hu, hv) => { const a = Math.abs(qu) - hu, b = Math.abs(qv) - hv; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0); };
+const sdC = (s, u, v) => DM.hypot(u - s.u, v - s.v) - s.r;
+const sdBox = (qu, qv, hu, hv) => { const a = Math.abs(qu) - hu, b = Math.abs(qv) - hv; return DM.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0); };
 const sdR = (s, u, v) => sdBox(u - s.u, v - s.v, s.hu, s.hv);
-const sdO = (s, u, v) => { const c = Math.cos(s.ang), n = Math.sin(s.ang), du = u - s.u, dv = v - s.v; return sdBox(du * c + dv * n, -du * n + dv * c, s.hu, s.hv); };
+const sdO = (s, u, v) => { const c = DM.cos(s.ang), n = DM.sin(s.ang), du = u - s.u, dv = v - s.v; return sdBox(du * c + dv * n, -du * n + dv * c, s.hu, s.hv); };
 function sdSeg(u, v, a, b, w) {
   const bu = b[0] - a[0], bv = b[1] - a[1], pu = u - a[0], pv = v - a[1];
   const h = Math.max(0, Math.min(1, (pu * bu + pv * bv) / (bu * bu + bv * bv)));
-  return Math.hypot(pu - bu * h, pv - bv * h) - w;
+  return DM.hypot(pu - bu * h, pv - bv * h) - w;
 }
 const sdP = (s, u, v) => { let d = Infinity; for (let i = 0; i < s.pts.length - 1; i++) d = Math.min(d, sdSeg(u, v, s.pts[i], s.pts[i + 1], s.w)); return d; };
 const SD = { c: sdC, r: sdR, p: sdP, o: sdO };
@@ -64,7 +65,7 @@ export function buildArena(id, terrain = 'dirt') {
   const solid = (u, v) => { let d = Infinity; for (const s of obst) d = Math.min(d, SD[s.t](s, u, v)); return d; };
   // free < 0: open ground; > 0: wall or obstacle
   const free = (u, v) => Math.max(region(u, v), -solid(u, v));
-  const grad = (u, v, f = free) => { const e = 0.4, gu = f(u + e, v) - f(u - e, v), gv = f(u, v + e) - f(u, v - e), l = Math.hypot(gu, gv) || 1; return [gu / l, gv / l]; };
+  const grad = (u, v, f = free) => { const e = 0.4, gu = f(u + e, v) - f(u - e, v), gv = f(u, v + e) - f(u, v - e), l = DM.hypot(gu, gv) || 1; return [gu / l, gv / l]; };
   let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
   for (const s of shapes) {
     const pts = s.t === 'p' ? s.pts.map(([u, v]) => [u, v, s.w]) : s.t === 'c' ? [[s.u, s.v, s.r]] : [[s.u - s.hu, s.v - s.hv, 0], [s.u + s.hu, s.v + s.hv, 0]];
@@ -85,8 +86,8 @@ export function buildArena(id, terrain = 'dirt') {
 // only where it is the edge of the whole arena (where shapes overlap, there is no wall).
 function outline(shapes, region, step = 3) {
   const runs = [];
-  const arc = (u, v, r, closed) => { const n = Math.max(12, Math.ceil((Math.PI * 2 * r) / step)), pts = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); pts.push({ u: u + c * r, v: v + s * r, nu: c, nv: s }); } return { pts, closed }; };
-  const line = (u0, v0, u1, v1, nu, nv) => { const L = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.ceil(L / step)), pts = []; for (let i = 0; i <= n; i++) pts.push({ u: u0 + ((u1 - u0) * i) / n, v: v0 + ((v1 - v0) * i) / n, nu, nv }); return { pts, closed: false }; };
+  const arc = (u, v, r, closed) => { const n = Math.max(12, Math.ceil((Math.PI * 2 * r) / step)), pts = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, c = DM.cos(a), s = DM.sin(a); pts.push({ u: u + c * r, v: v + s * r, nu: c, nv: s }); } return { pts, closed }; };
+  const line = (u0, v0, u1, v1, nu, nv) => { const L = DM.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.ceil(L / step)), pts = []; for (let i = 0; i <= n; i++) pts.push({ u: u0 + ((u1 - u0) * i) / n, v: v0 + ((v1 - v0) * i) / n, nu, nv }); return { pts, closed: false }; };
   const raw = [];
   for (const s of shapes) {
     const n0 = raw.length;
@@ -96,7 +97,7 @@ function outline(shapes, region, step = 3) {
       raw.push(line(a, c, b, c, 0, -1), line(b, c, b, d, 1, 0), line(b, d, a, d, 0, 1), line(a, d, a, c, -1, 0));
     } else {
       for (let i = 0; i < s.pts.length - 1; i++) {
-        const [u0, v0] = s.pts[i], [u1, v1] = s.pts[i + 1], L = Math.hypot(u1 - u0, v1 - v0), pu = -(v1 - v0) / L, pv = (u1 - u0) / L;
+        const [u0, v0] = s.pts[i], [u1, v1] = s.pts[i + 1], L = DM.hypot(u1 - u0, v1 - v0), pu = -(v1 - v0) / L, pv = (u1 - u0) / L;
         raw.push(line(u0 + pu * s.w, v0 + pv * s.w, u1 + pu * s.w, v1 + pv * s.w, pu, pv), line(u0 - pu * s.w, v0 - pv * s.w, u1 - pu * s.w, v1 - pv * s.w, -pu, -pv));
       }
       for (const [u, v] of s.pts) raw.push(arc(u, v, s.w, true));
@@ -125,18 +126,18 @@ function spawns(A, shapes, free, n) {
     // open arenas: a ring, facing the centre
     const s = areas[0], R = (s.t === 'c' ? s.r : Math.min(s.hu, s.hv)) * 0.66;
     for (let i = 0; i < n; i++) {
-      let a = (i / n) * Math.PI * 2 + 0.3, u = Math.cos(a) * R, v = Math.sin(a) * R;
-      for (let k = 0; k < 12 && free(u, v) > -8; k++) { a += 0.12; u = Math.cos(a) * R; v = Math.sin(a) * R; }
-      out.push({ u, v, a: Math.atan2(-v, -u) });
+      let a = (i / n) * Math.PI * 2 + 0.3, u = DM.cos(a) * R, v = DM.sin(a) * R;
+      for (let k = 0; k < 12 && free(u, v) > -8; k++) { a += 0.12; u = DM.cos(a) * R; v = DM.sin(a) * R; }
+      out.push({ u, v, a: DM.atan2(-v, -u) });
     }
     return out;
   }
   // connected arenas: turn about through the open areas
   for (let i = 0; i < n; i++) {
     const s = areas[i % areas.length], round = Math.floor(i / areas.length), rad = (s.t === 'c' ? s.r : Math.min(s.hu, s.hv)) * 0.55;
-    let a = round * 2.3 + 0.7, u = s.u + Math.cos(a) * rad, v = s.v + Math.sin(a) * rad;
-    for (let k = 0; k < 16 && free(u, v) > -7; k++) { a += 0.4; u = s.u + Math.cos(a) * rad; v = s.v + Math.sin(a) * rad; }
-    out.push({ u, v, a: Math.atan2(s.v - v, s.u - u) + 1.2 });
+    let a = round * 2.3 + 0.7, u = s.u + DM.cos(a) * rad, v = s.v + DM.sin(a) * rad;
+    for (let k = 0; k < 16 && free(u, v) > -7; k++) { a += 0.4; u = s.u + DM.cos(a) * rad; v = s.v + DM.sin(a) * rad; }
+    out.push({ u, v, a: DM.atan2(s.v - v, s.u - u) + 1.2 });
   }
   return out;
 }

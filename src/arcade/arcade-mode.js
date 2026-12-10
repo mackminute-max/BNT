@@ -35,13 +35,16 @@ function makeRu(id,level,spread){
   chariot:{stability:c,durability:c,protection:c,rollingEfficiency:c,maneuverability:c,condition:100},equipment:{mass:0,combat:0}};
 }
 // cfg: {ancestry,sex,species,chariot,weapon,item,ability,track,venue,setting,format,difficulty}
+// a fair shuffle with the draw's RNG (a random sort comparator differs between JS engines, so the
+// same seed would give Node and Chrome different fields)
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 export function arcadeModeField(cfg,rng=Math.random){
  R=rng;
  const pru=makeRu('P',60,5),rrus=Array.from({length:5},(_,i)=>makeRu('R'+i,55,12)),mean=fieldMean([pru,...rrus]);
  const pc=pick(COLOURS),list=[{id:'P',player:true,hand:'right',house:'Your stable',name:'Your driver',colors:{p:pc[0],s:pc[1]},species:cfg.species,coat:Math.floor(R()*3),chariot:cfg.chariot,weapon:cfg.format==='Pure'?'mace':cfg.weapon,item:cfg.item||null,ancestry:cfg.ancestry,sex:cfg.sex,emblem:pick(EMBLEM_IDS),
   handling:arcadeHandling(pru,mean),...fight(pru),personality:null,abilities:cfg.ability?[{id:cfg.ability,tier:3,uses:1}]:[],boons:[]}];
- const cols=COLOURS.filter(c=>c!==pc).sort(()=>R()-0.5);
- rrus.forEach((ru,i)=>{const c=cols[i%cols.length],ids=ABILITY_IDS.slice().sort(()=>R()-0.5).slice(0,1);
+ const cols=shuffle(COLOURS.filter(c=>c!==pc));
+ rrus.forEach((ru,i)=>{const c=cols[i%cols.length],ids=shuffle(ABILITY_IDS.slice()).slice(0,1);
   list.push({id:ru.id,player:false,hand:R()<0.125?'left':'right',weapon:cfg.format==='Pure'?'mace':pick(WEAPONS)[0],house:HOUSES[i],name:NAMES[i],colors:{p:c[0],s:c[1]},species:pick(SPECIES)[0],ancestry:pick(ANCESTRY_IDS),sex:R()<0.5?'male':'female',emblem:pick(EMBLEM_IDS),coat:Math.floor(R()*3),chariot:pick(CHARIOTS)[0],
    handling:arcadeHandling(ru,mean),...fight(ru),abilities:cfg.format==='Pure'?[]:ids.map(id=>({id,tier:2,uses:1})),boons:[]});});
  for(let i=list.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[list[i],list[j]]=[list[j],list[i]];}

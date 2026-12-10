@@ -1,3 +1,4 @@
+import * as DM from './dmath.js';
 import {tuneGroup} from '../config/tuning.js';
 // Arcade tracks are made of three independent parts, so one layout can serve many
 // venues: the SHAPE (the sim's own course geometry, scaled up for arcade speeds),
@@ -122,9 +123,15 @@ export function shapeFromSetup(setup){
  return ovalPieces(setup,setup?.surfaces);
 }
 
+const QN=v=>typeof v==='number'&&Number.isFinite(v)?Math.round(v*1e9)/1e9:v;
+// a bend keeps its radius exactly (turn and radius rounded, the length follows)
+function qPiece(p){const q={...p};if(typeof p.turn==='number'&&p.turn&&p.len){const t=QN(p.turn),r=QN(p.len/Math.abs(p.turn));q.turn=t;q.len=r*Math.abs(t);}else q.len=QN(p.len);if('rise' in p)q.rise=QN(p.rise);if('bank' in p)q.bank=QN(p.bank);return q;}
 // Turns pieces into a path: tp(s) gives position, tangent, left normal and signed
 // curvature (+ bends left). Lengths are scaled so the tightest bend stays raceable.
 export function buildPath(shape,width=26){
+ // course geometry made elsewhere (track/course.js, the career) went through the engine's own trig:
+ // rounded to a nanometre here so every JS engine lays out the same path (see dmath.js)
+ if(!shape.quantized)shape={...shape,quantized:true,pieces:shape.pieces.map(qPiece)};
  if(shape.compress&&shape.closed&&shape.kind==='Circuit'&&!shape.trimmed)shape=trimCircuit(shape,width);
  if(shape.compress&&!shape.closed&&shape.kind==='Rally'&&!shape.trimmed)shape={...shape,trimmed:true,pieces:shape.pieces.map(p=>p.turn?p:{...p,len:p.len*RALLY_KEEP})};
  const arcs=shape.pieces.filter(p=>p.turn).map(p=>p.len/Math.abs(p.turn));
@@ -152,16 +159,16 @@ export function buildPath(shape,width=26){
  function closeLoop(lens){
   lens=[...lens];const idx=shape.pieces.map((p,i)=>p.turn?-1:i).filter(i=>i>=0);
   let free=new Set(idx),t=lay(lens);
-  for(let iter=0;iter<8&&Math.hypot(t.x,t.z)>0.01;iter++){
+  for(let iter=0;iter<8&&DM.hypot(t.x,t.z)>0.01;iter++){
    // end point is linear in the straight lengths: e = A + sum l_i u_i
    let a=0,b=0,c=0;const us=[];
-   for(const i of free){const h=t.segs[i].h,ux=Math.cos(h),uz=Math.sin(h);us.push([i,ux,uz]);a+=ux*ux;b+=ux*uz;c+=uz*uz;}
+   for(const i of free){const h=t.segs[i].h,ux=DM.cos(h),uz=DM.sin(h);us.push([i,ux,uz]);a+=ux*ux;b+=ux*uz;c+=uz*uz;}
    const det=a*c-b*b;if(Math.abs(det)<1e-6)return null;
    const wx=(c*-t.x-b*-t.z)/det,wz=(a*-t.z-b*-t.x)/det;
    for(const [i,ux,uz] of us){lens[i]+=ux*wx+uz*wz;if(lens[i]<STRAIGHT_MIN){lens[i]=STRAIGHT_MIN;free.delete(i);}}
    t=lay(lens);
   }
-  return Math.hypot(t.x,t.z)<0.5?t:null;
+  return DM.hypot(t.x,t.z)<0.5?t:null;
  }
  function overlaps(t){
   // any two parts of the track, far apart along it, closer than a road and a verge
@@ -171,7 +178,7 @@ export function buildPath(shape,width=26){
   for(let i=0;i<pts.length;i+=3){const cx=Math.floor(pts[i]/cell),cz=Math.floor(pts[i+1]/cell);
    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const j of grid.get((cx+a)+','+(cz+b))??[]){
     let ds=Math.abs(pts[i+2]-pts[j+2]);if(closed)ds=Math.min(ds,t.LEN-ds);
-    if(ds>need*3&&Math.hypot(pts[i]-pts[j],pts[i+1]-pts[j+1])<need)return true;}}
+    if(ds>need*3&&DM.hypot(pts[i]-pts[j],pts[i+1]-pts[j+1])<need)return true;}}
   return false;
  }
  const segs=laid.segs,RACE_LEN=laid.LEN;
@@ -181,9 +188,9 @@ export function buildPath(shape,width=26){
  if(RUNOUT){const g=segs.at(-1),e=at(g,g.len);segs.push({s0:RACE_LEN,len:RUNOUT,k:0,x:e.x,z:e.z,h:e.h,terrain:g.terrain,rise:0,bank:0,bridge:false,foot:false});}
  const LEN=RACE_LEN+RUNOUT;
  function at(g,u){
-  if(!g.k)return {x:g.x+Math.cos(g.h)*u,z:g.z+Math.sin(g.h)*u,h:g.h};
+  if(!g.k)return {x:g.x+DM.cos(g.h)*u,z:g.z+DM.sin(g.h)*u,h:g.h};
   const h2=g.h-g.k*u; // heading turns toward the left normal for k > 0
-  return {x:g.x-(Math.sin(h2)-Math.sin(g.h))/g.k,z:g.z+(Math.cos(h2)-Math.cos(g.h))/g.k,h:h2};
+  return {x:g.x-(DM.sin(h2)-DM.sin(g.h))/g.k,z:g.z+(DM.cos(h2)-DM.cos(g.h))/g.k,h:h2};
  }
  function find(s){let lo=0,hi=segs.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(segs[m].s0<=s)lo=m;else hi=m-1;}return segs[lo];}
  function tp(s){
@@ -192,7 +199,7 @@ export function buildPath(shape,width=26){
   else if(s<0){g=segs[0];u=s;}
   else if(s>LEN){g=segs.at(-1);u=s-g.s0;if(g.k){const e=at(g,g.len);g={x:e.x,z:e.z,h:e.h,k:0,s0:LEN,terrain:g.terrain};u=s-LEN;}}
   else{g=find(s);u=s-g.s0;}
-  const p=at(g,u),tx=Math.cos(p.h),tz=Math.sin(p.h),e=ht(s);
+  const p=at(g,u),tx=DM.cos(p.h),tz=DM.sin(p.h),e=ht(s);
   return {x:p.x,z:p.z,tx,tz,nx:tz,nz:-tx,k:(u<0||u>g.len)?0:g.k,ta:(u<0||u>g.len)?0:g.corner||0,terrain:g.terrain,y:e.y,b:e.b,gy:e.gy,cy:e.cy};
  }
  // height along the track (Mack 2026-11-30): y(s) for hills and ramps, b(s) the road's
@@ -218,7 +225,7 @@ export function buildPath(shape,width=26){
  // distance from a point to the nearest centre line (good to about 2 units)
  function clearance(px,pz,limit=200){
   const r=Math.ceil(limit/cell),cx=Math.floor(px/cell),cz=Math.floor(pz/cell);let best=Infinity;
-  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const list=grid.get((cx+i)+','+(cz+j));if(!list)continue;for(let n=0;n<list.length;n+=3){const d=Math.hypot(list[n]-px,list[n+1]-pz);if(d<best)best=d;}}
+  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const list=grid.get((cx+i)+','+(cz+j));if(!list)continue;for(let n=0;n<list.length;n+=3){const d=DM.hypot(list[n]-px,list[n+1]-pz);if(d<best)best=d;}}
   return best;
  }
  // the nearest point on the centre line: s along it and d across (+ = left)
@@ -236,7 +243,7 @@ export function buildPath(shape,width=26){
  function groundBase(px,pz){
   if(!PROF)return {y:0,c:Infinity};
   const reach=HALFW+16,r=Math.ceil(240/cell),cx=Math.floor(px/cell),cz=Math.floor(pz/cell);let best=Infinity,bi=-1,lo=Infinity;
-  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const list=grid.get((cx+i)+','+(cz+j));if(!list)continue;for(let n=0;n<list.length;n+=3){const d=Math.hypot(list[n]-px,list[n+1]-pz);if(d<best){best=d;bi=list[n+2];}if(d<reach){const p=tp(sampleS[list[n+2]]),dd=(px-p.x)*p.nx+(pz-p.z)*p.nz;if(Math.abs((px-p.x)*p.tx+(pz-p.z)*p.tz)>2.5)continue;lo=Math.min(lo,yAt(sampleS[list[n+2]],Math.max(-HALFW,Math.min(HALFW,dd))));}}}
+  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const list=grid.get((cx+i)+','+(cz+j));if(!list)continue;for(let n=0;n<list.length;n+=3){const d=DM.hypot(list[n]-px,list[n+1]-pz);if(d<best){best=d;bi=list[n+2];}if(d<reach){const p=tp(sampleS[list[n+2]]),dd=(px-p.x)*p.nx+(pz-p.z)*p.nz;if(Math.abs((px-p.x)*p.tx+(pz-p.z)*p.tz)>2.5)continue;lo=Math.min(lo,yAt(sampleS[list[n+2]],Math.max(-HALFW,Math.min(HALFW,dd))));}}}
   if(bi<0)return {y:PROF.mean,c:Infinity};
   const near=lo<Infinity?lo:yAt(sampleS[bi],0),w=Math.max(0,Math.min(1,(best-reach)/200)),sm=w*w*(3-2*w);
   return {y:near+(PROF.mean-near)*sm,c:best};
@@ -272,10 +279,10 @@ function profile(shape,segs,LEN,closed,startS,width){
   B[i]=g.k&&g.bank?-Math.sign(g.k)*g.bank:0;}
  if(hills){
   const rnd=seeded(shape.seed??shape.name),waves=[[380,0.55],[210,0.3],[120,0.15]].map(([l,a])=>{const len=l*(0.8+rnd()*0.4),m=closed?Math.max(1,Math.round(LEN/len)):0;return {f:2*Math.PI/(closed?LEN/m:len),a:a*hills*(0.8+rnd()*0.4),ph:rnd()*Math.PI*2};});
-  for(let i=0;i<n;i++){const s=i*st;let h=0;for(const w of waves)h+=Math.sin(s*w.f+w.ph)*w.a;
+  for(let i=0;i<n;i++){const s=i*st;let h=0;for(const w of waves)h+=DM.sin(s*w.f+w.ph)*w.a;
    // level ground on the start grid, rising in after it
    const env=closed?1:(()=>{const t=Math.max(0,Math.min(1,(s-startS-30)/120));return t*t*(3-2*t);})();
-   const at0=closed?0:waves.reduce((t,w)=>t+Math.sin(startS*w.f+w.ph)*w.a,0);
+   const at0=closed?0:waves.reduce((t,w)=>t+DM.sin(startS*w.f+w.ph)*w.a,0);
    Y[i]+=(h-at0)*env;}
  }
  // smooth kinks away (heights over about 12 units, banking over about 24)
