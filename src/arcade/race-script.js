@@ -32,7 +32,9 @@ export function checkpoint(core) {
   return {
     step: core.step, time: core.raceTime, state: core.state, contacts: core.contacts, leadChanges: core.leadChanges, debris: core.debris.length, javs: core.JAVS.length,
     finish: core.finishOrder.map((r) => r.id), wrecks: core.wrecks.map((r) => r.id),
-    racers: core.racers.map((r) => [r.id, r.s, r.d, r.a, r.v, r.lap, r.finished ? 1 : 0, r.wrecked ? 1 : 0, r.hp.driver, r.hp.chariot, ...r.hp.beasts, r.stamina, r.strain ?? 0, r.stress ?? 0, r.wear ?? 0, near(r.wx), near(r.wz), r.strat ?? null, r.abs.map((a) => a.used).join(','), r.item && !r.itemUsed ? r.item : null]),
+    racers: core.racers.map((r) => [r.id, r.s, r.d, r.a, r.v, r.lap, r.finished ? 1 : 0, r.wrecked ? 1 : 0, r.hp.driver, r.hp.chariot, ...r.hp.beasts, r.stamina, r.strain ?? 0, r.stress ?? 0, r.wear ?? 0, near(r.wx), near(r.wz), r.strat ?? null, r.abs.map((a) => a.used).join(','), r.item && !r.itemUsed ? r.item : null,
+      // protocol 1.1 fields: pedals, swing timing, lance hold
+      r.lastBrake ?? 0, r.lastThrottle ?? 0, r.wpnT ?? 0, r.wpnCd ?? 0, r.wpnDir ?? 0, r.lance ?? 0, r.lanceHeld ?? 0, r.clance ?? 0, r.clHeld ?? 0, r.clDir ?? 0]),
   };
 }
 export function checkpointDigest(cp) {
@@ -68,7 +70,7 @@ export async function runScript(engine, fx, { yieldEvery = 0, onYield = null } =
   }
   cps.push(checkpoint(engine.core));
   const res = engine.core.result;
-  return { checkpoints: cps.map(checkpointDigest), ...(fx.full ? { full: cps } : {}), last: cps.at(-1), log, result: res ? { status: res.status, outcome: res.outcome } : null, steps: engine.step };
+  return { checkpoints: cps.map(checkpointDigest), ...(fx.full ? { full: cps } : {}), last: cps.at(-1), log, result: res ? { status: res.status, outcome: res.outcome, order: (res.order ?? []).map((r) => r.id) } : null, steps: engine.step };
 }
 
 // the engine runScript drives: the rules core alone (Node), or the browser view's handle

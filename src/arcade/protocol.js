@@ -5,6 +5,9 @@
 export const PROTOCOL = 'bnt-race';
 export const PROTOCOL_VERSION = 1;
 export const SUPPORTED_VERSIONS = [1];
+// 1.1 (additive, so a v1 client simply ignores the new fields): racer brake/throttle, weapon swing
+// phase and timing, lance hold time, the finish order in frames and the result
+export const PROTOCOL_MINOR = 1;
 export const MAX_LINE = 65536; // a line longer than this is refused (track snapshots go out, never in)
 
 // client -> companion

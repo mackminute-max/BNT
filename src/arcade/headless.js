@@ -9,7 +9,7 @@ import {buildPath,shapeFromSetup,testSetup} from './tracks.js';
 import {buildArena} from './arenas.js';
 import {makeRng,freshSeed,subSeed} from './rng.js';
 import {trackSnapshot,venueSnapshot} from './track-snapshot.js';
-import {PROTOCOL,PROTOCOL_VERSION,negotiate,readControls,protocolError,validRaceId,MAX_STEPS_PER_INPUT} from './protocol.js';
+import {PROTOCOL,PROTOCOL_VERSION,PROTOCOL_MINOR,negotiate,readControls,protocolError,validRaceId,MAX_STEPS_PER_INPUT} from './protocol.js';
 
 // the Arcade Mode pick a fixture draws its field from, unless it names its own
 export const FIXTURE_PICK = { ancestry: 'A01', sex: 'male', species: 'B01', chariot: 'basic', weapon: 'lance', item: 'potion', ability: 'thunder', track: 'oval', venue: 'N2', setting: 'wild', format: 'Combat', difficulty: 'hard' };
@@ -56,7 +56,12 @@ export function racerFrame(r, core) {
     lap: r.lap, finished: r.finished, wrecked: r.wrecked, steer: r3(r.lastSteer ?? 0), slide: r3(r.slide), skid: r3(r.skid), lat: r3(r.lat ?? 0),
     whip: !!r.whip, stamina: r3(r.stamina), hp: { driver: r3(r.hp.driver), chariot: r3(r.hp.chariot), beasts: r.hp.beasts.map(r3) },
     endurance: r3(core.liveEnd(r)), nerve: r3(core.liveNerve(r)), wear: r3(core.liveWear(r)),
-    ram: r.ramT > 0 ? r.ramDir : 0, swing: r.wpnT > 0 ? r.wpnDir : 0, lance: r3(r.lance || r.clance || 0), lanceSide: r.clDir || 0, javs: r.javs, aim: r.javAim || 0,
+    ram: r.ramT > 0 ? r.ramDir : 0, swing: r.wpnT > 0 ? r.wpnDir : 0,
+    // 1.1: pedals as the rules used them this step; the swing's progress (0 = drawn back, 0.5 = the
+    // strike lands, 1 = done; null when not swinging); seconds the lance has been fully lowered
+    brake: r3(r.lastBrake ?? 0), throttle: r3(r.lastThrottle ?? 0), braking: (r.lastBrake ?? 0) > 0.05,
+    swingPhase: r.wpnT > 0 ? r3(1 - r.wpnT / core.WPN_SWING) : null, swingLeft: r3(Math.max(0, r.wpnT)), swingCooldown: r3(Math.max(0, r.wpnCd || 0)),
+    lanceHeld: r3((core.JOUST ? r.lanceHeld : r.clHeld) || 0), couched: (core.JOUST ? r.lance : r.clance) >= 1 && ((core.JOUST ? r.lanceHeld : r.clHeld) || 0) < core.LANCE_COUCH, lance: r3(r.lance || r.clance || 0), lanceSide: r.clDir || 0, javs: r.javs, aim: r.javAim || 0,
     ability: r.abAct ? r.abAct.id : null, strategy: r.strat, item: r.item && !r.itemUsed ? r.item : null, draft: r3(r.draft), leading: !!r.leading,
   };
 }
@@ -110,11 +115,13 @@ export function createRaceSession({ submit, ledger = createResultLedger(submit),
     const res = race.core.result;
     if (!res) return null;
     const body = { status: res.status, outcome: res.outcome };
-    return { t: 'result', protocol: PROTOCOL, version, raceId: race.raceId, seed: race.seed, steps: race.core.step, time: r3(res.time), practice: race.practice, ...body, digest: digest({ raceId: race.raceId, ...body }) };
+    // 1.1: the full official order, finishers first, then the wrecked (practice: the player alone)
+    const order = (res.order ?? []).map((r, i) => ({ id: r.id, place: i + 1, finished: !!r.finished, wrecked: !!r.wrecked, time: r.finished ? r3(r.finishTime) : null }));
+    return { t: 'result', protocol: PROTOCOL, version, raceId: race.raceId, seed: race.seed, steps: race.core.step, time: r3(res.time), practice: race.practice, ...body, order, digest: digest({ raceId: race.raceId, ...body }) };
   }
   function frame(seq) {
     const c = race.core;
-    const out = { t: 'frame', raceId: race.raceId, seq, step: c.step, time: r3(c.raceTime), state: c.state, countdown: r3(c.countdown), gust: r3(c.gust), racers: c.racers.map((r) => racerFrame(r, c)), debris: c.debris.map((p) => ({ id: p.id, s: r3(p.s), d: r3(p.d), size: p.size, spin: r3(p.spin) })), javelins: c.JAVS.map((q) => ({ id: q.id, from: q.from.id, to: q.to.id ?? null, t: r3(q.t), dur: q.dur, hit: q.hit, bolt: q.bolt })), events: race.take() };
+    const out = { t: 'frame', raceId: race.raceId, seq, step: c.step, time: r3(c.raceTime), state: c.state, countdown: r3(c.countdown), gust: r3(c.gust), finishOrder: c.finishOrder.map((r) => r.id), racers: c.racers.map((r) => racerFrame(r, c)), debris: c.debris.map((p) => ({ id: p.id, s: r3(p.s), d: r3(p.d), size: p.size, spin: r3(p.spin) })), javelins: c.JAVS.map((q) => ({ id: q.id, from: q.from.id, to: q.to.id ?? null, t: r3(q.t), dur: q.dur, hit: q.hit, bolt: q.bolt })), events: race.take() };
     const replies = [out];
     if (!resultEnv && (c.state === 'results' || c.state === 'withdrawn')) { resultEnv = resultEnvelope(); replies.push(resultEnv); }
     return replies;
@@ -125,14 +132,14 @@ export function createRaceSession({ submit, ledger = createResultLedger(submit),
       const v = negotiate(msg);
       if (!v) return replyErr('version', 'No protocol version in common', { protocol: PROTOCOL, versions: [PROTOCOL_VERSION] });
       version = v;
-      return [{ t: 'welcome', protocol: PROTOCOL, version, core: CORE_VERSION, stepHz: Math.round(1 / STEP), server: 'bnt-race-companion', time: now() }];
+      return [{ t: 'welcome', protocol: PROTOCOL, version, minor: PROTOCOL_MINOR, core: CORE_VERSION, stepHz: Math.round(1 / STEP), server: 'bnt-race-companion', time: now() }];
     }
     if (!version) return replyErr('no-hello', 'Send hello first');
     if (msg.t === 'race') {
       if (!validRaceId(msg.raceId)) return replyErr('race-id', 'raceId must be 1-96 letters, digits or . _ : -');
       try { race = createHeadlessRace({ raceId: msg.raceId, config: msg.config, seed: msg.seed }); } catch (e) { race = null; return replyErr('race-config', e.message); }
       lastSeq = -1; counts = {}; resultEnv = null;
-      return [{ t: 'raceReady', raceId: race.raceId, seed: race.seed, laps: race.core.totalLaps, format: race.opts.format, practice: race.practice, source: race.source, track: race.track, venue: race.venue,
+      return [{ t: 'raceReady', raceId: race.raceId, seed: race.seed, timing: { swing: race.core.WPN_SWING, strikeAt: 0.5, lanceCouch: race.core.LANCE_COUCH }, laps: race.core.totalLaps, format: race.opts.format, practice: race.practice, source: race.source, track: race.track, venue: race.venue,
         field: race.core.racers.map((r) => ({ id: r.id, player: !!r.player, house: r.house, name: r.name, colors: r.colors, species: r.species, coat: r.coat ?? null, chariot: r.chariot ?? 'basic', weapon: r.weapon, item: r.item, ancestry: r.ancestry ?? null, sex: r.sex ?? null, emblem: r.emblem ?? null, hand: r.hand, abilities: r.abs.map((a) => ({ id: a.id, tier: a.tier, uses: a.uses })), boons: r.boon.boons.map((b) => b.def?.name ?? b.id) })) }];
     }
     if (msg.t === 'snapshot') return race ? [{ t: 'snapshot', raceId: race.raceId, track: race.track, venue: race.venue }] : replyErr('no-race', 'No race');

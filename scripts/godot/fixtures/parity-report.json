@@ -1,5 +1,5 @@
 {
- "at": "2026-12-10T09:59:00.827Z",
+ "at": "2026-12-10T10:44:35.138Z",
  "fixtures": {
   "oval-finish": {
    "what": "Honors oval to the flag",
@@ -7,7 +7,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 22,
-   "nodeMs": 768,
+   "nodeMs": 746,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -73,7 +73,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 18,
-   "nodeMs": 720,
+   "nodeMs": 756,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -146,7 +146,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 16,
-   "nodeMs": 529,
+   "nodeMs": 571,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -218,7 +218,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 22,
-   "nodeMs": 681,
+   "nodeMs": 702,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -284,13 +284,85 @@
    },
    "ok": true
   },
+  "combat-lance": {
+   "what": "Combat lance held low on each side in turn, with braking into the bends (protocol 1.1 lance hold and pedals)",
+   "steps": 3887,
+   "state": "results",
+   "status": "complete",
+   "checkpoints": 17,
+   "nodeMs": 527,
+   "log": [],
+   "deterministic": true,
+   "protocolSame": true,
+   "protocol": {
+    "events": {
+     "racerRemoved": 6,
+     "racer": 6,
+     "start": 1,
+     "countdown": 3,
+     "go": 1,
+     "radio": 6,
+     "cheer": 7,
+     "hurt": 53,
+     "contact": 83,
+     "ability": 4,
+     "throw": 4,
+     "gesture": 18,
+     "beastStrike": 5,
+     "alert": 4,
+     "ram": 5,
+     "ramHit": 5,
+     "blow": 5,
+     "swing": 3,
+     "finish": 6,
+     "lap": 1,
+     "results": 1
+    },
+    "pauseAcks": [],
+    "stale": {
+     "step": 3887,
+     "stale": 0
+    },
+    "submits": [
+     {
+      "t": "resultAck",
+      "raceId": "parity-combat-lance",
+      "digest": "5a478e8a4b343944",
+      "accepted": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "t": "resultAck",
+      "raceId": "parity-combat-lance",
+      "digest": "5a478e8a4b343944",
+      "accepted": true,
+      "duplicate": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "raceId": "parity-combat-lance",
+      "conflict": true,
+      "error": "A different result was already recorded for this race"
+     }
+    ],
+    "errors": []
+   },
+   "chrome": {
+    "same": true,
+    "firstDiff": -1,
+    "pageErrors": []
+   },
+   "ok": true
+  },
   "pause": {
    "what": "Pause mid-race: steps are refused while paused, then the race resumes",
    "steps": 5039,
    "state": "results",
    "status": "complete",
    "checkpoints": 21,
-   "nodeMs": 700,
+   "nodeMs": 713,
    "log": [
     {
      "at": 1000,
@@ -483,7 +555,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 94,
-   "nodeMs": 1020,
+   "nodeMs": 990,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -543,7 +615,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 50,
-   "nodeMs": 1424,
+   "nodeMs": 1447,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -616,7 +688,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 17,
-   "nodeMs": 247,
+   "nodeMs": 256,
    "log": [
     {
      "at": 4000,
@@ -680,7 +752,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 20,
-   "nodeMs": 397,
+   "nodeMs": 424,
    "log": [],
    "deterministic": true,
    "protocolSame": true,

@@ -119,3 +119,28 @@ test('headless: the companion speaks the protocol over stdio', async () => {
   assert.deepEqual(lines.map((l) => l.t), ['welcome', 'raceReady', 'frame', 'error']);
   assert.equal(lines[3].code, 'bad-json');
 });
+
+test('headless: protocol 1.1 adds pedals, swing timing, lance hold and the finish order', async () => {
+  const { scriptMessage } = await import('../src/arcade/race-script.js');
+  const s = createRaceSession(), f = fx('combat-lance');
+  assert.equal((await s.handle(hello))[0].minor, 1);
+  const ready = (await s.handle({ t: 'race', raceId: 'v11', seed: f.seed, config: f.config }))[0];
+  assert.ok(ready.timing.swing > 0 && ready.timing.strikeAt === 0.5 && ready.timing.lanceCouch > 0);
+  await s.handle({ t: 'start', raceId: 'v11' });
+  let counts = {}, held = 0, couched = false, braking = false, swingKeys = true, res = null, order = null;
+  for (let q = 0; !res && q < 9000; q++) {
+    const m = scriptMessage(f.script, s.race.core.step, counts); counts = m.presses;
+    for (const o of await s.handle({ t: 'input', raceId: 'v11', seq: q, steps: 1, ...m })) {
+      if (o.t === 'result') res = o;
+      if (o.t !== 'frame') continue;
+      const p = o.racers.find((r) => r.id === 'P');
+      held = Math.max(held, p.lanceHeld); couched ||= p.couched; braking ||= p.braking;
+      swingKeys &&= 'swingPhase' in p && 'swingLeft' in p && 'swingCooldown' in p && 'brake' in p && 'throttle' in p;
+      order = o.finishOrder;
+    }
+  }
+  assert.ok(held > 1 && couched && braking && swingKeys);
+  assert.equal(res.order.length, 6); assert.deepEqual(res.order.map((r) => r.place), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(order, res.order.filter((r) => r.finished).map((r) => r.id));
+  assert.deepEqual(res.order.map((r) => r.id), res.outcome.placings.map((p) => p.id));
+});

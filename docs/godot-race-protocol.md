@@ -1,4 +1,4 @@
-# Godot race protocol (bnt-race, version 1)
+# Godot race protocol (bnt-race, version 1.1)
 
 The arcade race rules run in Node: `src/arcade/race-core.js` behind the companion
 `scripts/godot/race-companion.mjs`. Godot draws the race and reads the controller. Node is the race
@@ -34,6 +34,28 @@ Determinism: with the same seed, config and input messages, a race is identical 
 JS engine. The rules use `src/arcade/dmath.js` for sin, cos, atan2, exp and hypot, and seeded RNGs
 (`src/arcade/rng.js`). Cosmetic randomness stays in the view. `scripts/godot/parity.mjs` checks
 Chrome against Node.
+
+## Version 1.1 (additive)
+
+Version 1.1 only adds fields, so a version 1 client keeps working and ignores them. The handshake
+still negotiates `version: 1`, and `welcome.minor: 1` says the companion sends the 1.1 fields.
+
+| where | field | meaning |
+|---|---|---|
+| `raceReady.timing` | `swing` | seconds a weapon swing (or throw) lasts |
+| | `strikeAt` | where in the swing the strike lands, as a fraction (0.5) |
+| | `lanceCouch` | seconds a fully lowered lance stays couched; held longer, the tip sags |
+| `frame.racers[]` | `brake`, `throttle` | the pedals (0..1) the rules used in the last step, for the AI too |
+| | `braking` | `brake > 0.05` |
+| | `swingPhase` | `null` when not swinging; otherwise 0 (drawn back) to 1 (done), and the strike lands at `timing.strikeAt` |
+| | `swingLeft`, `swingCooldown` | seconds left in the swing, and until the next one is allowed |
+| | `lanceHeld` | seconds the lance has been fully lowered: the joust lance in a joust, the Combat lance otherwise |
+| | `couched` | fully lowered and held for less than `timing.lanceCouch` |
+| `frame` | `finishOrder` | ids of the turnouts that have finished, in order |
+| `result` | `order` | the full official order: `[{id, place, finished, wrecked, time}]`, finishers first and then the wrecked (in practice, the player alone) |
+
+The existing `swing` (side, -1/0/1), `lance` (how far it is lowered, 0..1) and `lanceSide`
+fields are unchanged. The `finish` event (with `place`) still fires as each turnout crosses the line.
 
 ## Messages: client to companion
 
@@ -73,17 +95,18 @@ Chrome against Node.
 
 ## Messages: companion to client
 
-- `welcome {protocol, version, core, stepHz, server}`
-- `raceReady {raceId, seed, laps, format, practice, source, track, venue, field[]}`. Each entry in
+- `welcome {protocol, version, minor, core, stepHz, server}`
+- `raceReady {raceId, seed, timing, laps, format, practice, source, track, venue, field[]}`. Each entry in
   `field` has id, player, house, name, colors, species, coat, chariot, weapon, item, ancestry, sex,
   emblem, hand, abilities and boons: enough to build the models.
-- `frame {raceId, seq, step, time, state, countdown, gust, racers[], debris[], javelins[], events[]}`
+- `frame {raceId, seq, step, time, state, countdown, gust, finishOrder, racers[], debris[], javelins[], events[]}`
   - `state`: `intro`, `countdown`, `race`, `paused:race`, `paused:countdown`, `results` or `withdrawn`.
   - Each racer has: `id`, track position (`s` along, `d` across, `a` heading against the track,
     `v` speed), world pose (`x y z` and facing `dx dz`), `lap`, `finished`, `wrecked`, `steer`,
     `slide`, `skid`, `whip`, `stamina`, `hp {driver, chariot, beasts[]}`, the Endurance, Nerve and
     Wear meters, `ram`, `swing`, `lance`, `lanceSide`, `javs`, `aim`, `ability`, `strategy`, `item`,
-    `draft` and `leading`.
+    `draft` and `leading`. Since 1.1 it also has `brake`, `throttle`, `braking`, `swingPhase`,
+    `swingLeft`, `swingCooldown`, `lanceHeld` and `couched`.
   - `events`: everything that happened in those steps, in order, as `{type, step, ...data}`. Racers
     are referred to by id. Types: `racer`, `racerRemoved`, `start`, `countdown {n}`, `go`, `lap`,
     `finish {place}`, `results`, `withdrawn`, `pause`, `hurt`, `wreck {by, debris}`,
@@ -91,7 +114,7 @@ Chrome against Node.
     `lanceWall`, `beastStrike`, `ability`, `abilitySelect`, `boon`, `item`, `respawn`, `cheer`,
     `gesture`, `banner`, `alert`, `radio {who, text}`. Godot turns these into sounds, animation and
     HUD toasts, just as race.js `onCoreEvent` does.
-- `result {protocol, version, raceId, seed, steps, time, practice, status, outcome, digest}`. It is
+- `result {protocol, version, raceId, seed, steps, time, practice, status, outcome, order, digest}`. It is
   sent once, when the race ends. `outcome` is exactly what the career validates:
   `{version, placings}`, `{arena, version, placings}` for arenas, or `{practice, version}` for
   practice.
@@ -139,7 +162,7 @@ built per venue.
 - `src/arcade/dmath.js`: math that every JS engine computes the same way.
 - `scripts/godot/race-companion.mjs`: the companion.
 - `scripts/godot/fixtures.js`: saved fixtures (oval and rally finishes, contacts, abilities, pause,
-  withdrawal, joust, arena, practice, and a career packet with Fittings).
+  withdrawal, joust, arena, practice, combat lance, and a career packet with Fittings).
 - `scripts/godot/parity.mjs`: the Chrome-vs-Node check (`--node-only` for no browser). It writes
   `scripts/godot/fixtures/parity-report.json`.
 - `tests/arcade-headless.test.js`: Node tests.

@@ -1345,11 +1345,12 @@ function pose(r) {
 // ---------------------------------------------------------------- stepping
 const NO_INPUT = Object.freeze({ steer: 0, throttle: 0, brake: 0 });
 // Autopilot (opts.autopilot, for tests and fixtures): the AI drives the player's turnout, and the
-// player's presses (rams, swings, lance, ability, item, whip) still come from the input.
+// player's presses (rams, swings, lance, ability, item, whip) and any brake still come from the input.
 const PRESSES = ['ramLeft', 'ramRight', 'wpnLeft', 'wpnRight', 'ability', 'item', 'whip', 'lance', 'holdL', 'holdR'];
 function autopilot(r, inp) {
   const i = { ...aiInput(r) };
   for (const k of PRESSES) if (inp[k]) i[k] = inp[k];
+  if (inp.brake > 0) i.brake = inp.brake; // a scripted brake overrides the AI's
   return i;
 }
 // the player's own commands that are not driving: the next Active Power, and the Strategy ladder
@@ -1379,7 +1380,7 @@ function step(inp = NO_INPUT) {
   GUST = WX.wind ? (DM.sin(raceTime * 0.13) > 0 ? 1 : -1) * Math.max(0, DM.sin(raceTime * 0.37) * 0.7 + DM.sin(raceTime * 1.1) * 0.3) * 4.2 : 0;
   for (const r of racers) {
     const i = r.ai || r.finished ? aiInput(r) : AUTOPILOT && r === player ? autopilot(r, inp) : inp;
-    r.lastSteer = i.steer;
+    r.lastSteer = i.steer; r.lastBrake = i.brake || 0; r.lastThrottle = i.throttle || 0;
     r.inPool = null;
     stepRacer(r, i, STEP);
     if (!r.wrecked) r.phase += r.v * STEP * 0.42;
@@ -1476,6 +1477,6 @@ return {
   get leadChanges() { return leadChanges; }, get lastOrder() { return lastOrder; }, get contacts() { return contacts; }, get crowdExcite() { return crowdExcite; }, get gust() { return GUST; }, get result() { return result; }, get difficulty() { return DK.id; },
   radioLog, practiceLaps,
   COMBAT, beastHp, standings, arenaStandings, liveEnd, liveNerve, liveWear, rel, javTarget, wOf, ranged, abOn, abReady, steerRate, lastLapOf, LADDER, gap, terrainAt, tp,
-  intro, start, stepOnce: step, pause, withdraw, finish, endPractice, outcome, simulate, useItem, pose,
+  WPN_SWING, intro, start, stepOnce: step, pause, withdraw, finish, endPractice, outcome, simulate, useItem, pose,
 };
 }
