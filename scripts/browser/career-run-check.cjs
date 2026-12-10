@@ -26,8 +26,10 @@ fs.mkdirSync(out, {recursive: true});
     window.__padSet = (i, on) => { pad.buttons[i] = {pressed: on, touched: on, value: on ? 1 : 0}; pad.timestamp++; };
   });
   await p.addInitScript(() => localStorage.setItem('bnt.wbnt.off', '1')); await p.goto('file://' + file); await p.waitForTimeout(1500);
-  const maybeClick = async (sel, wait = 350) => { if (await p.locator(sel).first().isVisible().catch(() => false)) await p.locator(sel).first().click(); await p.waitForTimeout(wait); };
-  const click = async (sel, wait = 600) => { await p.locator(sel).first().click(); await p.waitForTimeout(wait); };
+  // WBNT broadcast sheets (tutorials and the Race wrap-up after each race) cover the page: close them first
+  const dismiss = async () => { for (let k = 0; k < 3; k++) { const x = p.locator('#wbnt:not([hidden]) .wbnt-close'); if (!(await x.isVisible().catch(() => false))) return; summary.wbntClosed = (summary.wbntClosed ?? 0) + 1; await x.click(); await p.waitForTimeout(500); } };
+  const maybeClick = async (sel, wait = 350) => { await dismiss(); if (await p.locator(sel).first().isVisible().catch(() => false)) await p.locator(sel).first().click(); await p.waitForTimeout(wait); };
+  const click = async (sel, wait = 600) => { await dismiss(); await p.locator(sel).first().click(); await p.waitForTimeout(wait); };
   const pressA = async () => { await p.evaluate(() => window.__padSet(0, true)); await p.waitForTimeout(120); await p.evaluate(() => window.__padSet(0, false)); await p.waitForTimeout(300); };
   const shot = name => p.screenshot({path: `${out}/${name}.png`});
   const info = async () => (await p.locator('.bt-info').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
@@ -47,8 +49,8 @@ fs.mkdirSync(out, {recursive: true});
     summary.series = (await p.locator('.hq-left .hq-title').first().textContent()).trim();
     await click('[data-tw-raceday]', 1500);
     for (let race = 1; race <= 9; race++) {
-      await p.waitForTimeout(2000);
-      for (let k = 0; k < 3; k++) { const pick = p.locator('button[data-m4-reward]:enabled:visible').first(); if (await pick.count()) { summary.endowments = (summary.endowments ?? 0) + 1; await pick.click(); await p.waitForTimeout(1200); if (await p.locator('#m1-confirm-accept').waitFor({state: 'visible', timeout: 5000}).then(() => true, () => false)) await click('#m1-confirm-accept', 2500); } else break; }
+      await p.waitForTimeout(2000); await dismiss();
+      for (let k = 0; k < 3; k++) { await dismiss(); const pick = p.locator('button[data-m4-reward]:enabled:visible').first(); if (await pick.count()) { summary.endowments = (summary.endowments ?? 0) + 1; await pick.click(); await p.waitForTimeout(1200); if (await p.locator('#m1-confirm-accept').waitFor({state: 'visible', timeout: 5000}).then(() => true, () => false)) await click('#m1-confirm-accept', 2500); } else break; }
       // Race Results page (phase 3): look at it, then continue. Endowment picks can follow it.
       if (await p.locator('[data-tw-results-seen]:visible').count()) { if (race > 1) await shot(`4${race - 1}-race-results`); await click('[data-tw-results-seen]', 1500); summary.resultsPages = (summary.resultsPages ?? 0) + 1; for (let k = 0; k < 3; k++) { const pick = p.locator('button[data-m4-reward]:enabled:visible').first(); if (await pick.count()) { summary.endowments = (summary.endowments ?? 0) + 1; await pick.click(); await p.waitForTimeout(1200); if (await p.locator('#m1-confirm-accept').waitFor({state: 'visible', timeout: 2500}).then(() => true, () => false)) await click('#m1-confirm-accept', 2500); } } }
       if (!(await p.locator('#hs-career-continue:visible').count())) { summary.stopAt = race; break; }
