@@ -8,12 +8,12 @@ import {compatibilityText} from '../m5-d2.js';
 import {GEAR, GEAR_PRICE} from '../../career/gear.js';
 import {gearOf} from '../../career/m6/gear-state.js';
 import {NATION_NAME} from '../hq/text.js';
+import {supplyImg} from '../stable/parts.js';
 
 export const MARKET_TABS = Object.freeze([['overview', 'Overview'], ['beasts', 'Beasts'], ['chariots', 'Chariots'], ['gear', 'Gear'], ['weapons', 'Weapons']]);
 export const BUY_SELL = Object.freeze([['buy', 'Buy'], ['sell', 'Sell']]);
 const CAT = {beasts: 'beast', chariots: 'chariot'};
 const WEAPON_ART = {mace: 'wp-mace', sword: 'wp-sword', lance: 'wp-lance', javelin: 'wp-javelin', crossbow: 'wp-crossbow'};
-const SUPPLY_ICON = {potion: '&#9877;', salve: '&#10047;', stimulant: '&#9889;', repair: '&#9874;'};
 const FLAVOR = 'Merchants call their wares across the cobbles: racing stock in the pens, chariots on the stands and the forges’ latest weapons on the racks. Look closely before you pay. Something that shines in a merchant’s yard might not be what your Turnout needs.';
 
 // Everything a market line or profile needs about one offer or owned asset.
@@ -48,9 +48,9 @@ export function marketRows(c, kind, mode) {
   return ['mace', ...g.weapons].map(id => ({id: 'gear:' + id, gearId: id, name: GEAR[id].name, category: 'Weapon', price: null, text: GEAR[id].text, status: g.equipped.weapon === id ? 'Carried into races' : 'On the rack', assigned: g.equipped.weapon === id, reason: id === 'mace' ? 'Every chariot keeps its standard flail-mace.' : 'The merchants do not buy weapons back.'}));
 }
 
-const thumbOf = (c, x) => x.gearId ? (GEAR[x.gearId].kind === 'weapon' ? `<img class="hq-thumb" src="${art(WEAPON_ART[x.gearId])}" alt="">` : `<span class="hq-thumb tw-glyph" aria-hidden="true">${SUPPLY_ICON[x.gearId]}</span>`)
+const thumbOf = (c, x) => x.gearId ? (GEAR[x.gearId].kind === 'weapon' ? `<img class="hq-thumb" src="${art(WEAPON_ART[x.gearId])}" alt="">` : supplyImg(x.gearId, 'hq-thumb'))
   : x.kind ? picture(c.s, x.id, x.kind, 'hq-thumb', x.name) : `<span class="hq-thumb tw-glyph" aria-hidden="true">&#9881;</span>`;
-const bigArt = (c, x) => x.gearId ? (GEAR[x.gearId].kind === 'weapon' ? `<img class="tw-art" src="${art(WEAPON_ART[x.gearId])}" alt="${esc(x.name)}">` : `<span class="tw-art tw-glyph tw-glyph-big" aria-hidden="true">${SUPPLY_ICON[x.gearId]}</span>`)
+const bigArt = (c, x) => x.gearId ? (GEAR[x.gearId].kind === 'weapon' ? `<img class="tw-art" src="${art(WEAPON_ART[x.gearId])}" alt="${esc(x.name)}">` : supplyImg(x.gearId, 'tw-art'))
   : x.kind ? picture(c.s, x.id, x.kind, 'tw-art', x.name) : `<span class="tw-art tw-glyph tw-glyph-big" aria-hidden="true">&#9881;</span>`;
 
 function capacityLine(c, key, label) {

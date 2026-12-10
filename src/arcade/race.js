@@ -3413,6 +3413,7 @@ function drawAsk() { $('askYes').classList.toggle('focus', ask.focus === 0); $('
 function closeAsk(yes) { const f = ask && ask.yes; ask = null; $('ask').classList.add('hidden'); if (yes && f) f(); }
 function askLeave() {
   if (PRACTICE) { setPause(false); opts.onLeave(); return; }
+  if (opts.altLabel) { openAsk('Leave the race?', 'Return to the Arcade menu. This race is not kept.', 'Leave race', () => opts.onLeave()); return; }
   openAsk('Leave the race?', 'The race is not saved. It restarts from the gate next time, and nothing from it is kept.', 'Leave race', () => opts.onLeave());
 }
 // Control layout: every key and controller button, one table saved in the settings.
@@ -3538,11 +3539,15 @@ async function submit() {
     await opts.onFinish(outcome());
     saved = true; $('resStatus').textContent = opts.savedLabel ?? 'Official result saved.';
     $('resAction').textContent = opts.continueLabel || 'Return to the stable'; $('resAction').classList.remove('hidden');
+    if (opts.altLabel) { $('resAlt').textContent = opts.altLabel; $('resAlt').classList.remove('hidden'); resFocus = 0; drawRes(); }
   } catch (e) {
     $('resStatus').textContent = 'Result not saved: ' + e.message; $('resAction').textContent = 'Try again'; $('resAction').classList.remove('hidden');
   } finally { saving = false; }
 }
-function resAction() { if (saving) return; if (saved) opts.onContinue?.(); else submit(); }
+// Arcade Mode adds a second result button (opts.altLabel / onAlt): "Race again" and "Return to menu".
+let resFocus = 0;
+function drawRes() { $('resAction').classList.toggle('focus', resFocus === 0); $('resAlt').classList.toggle('focus', resFocus === 1); }
+function resAction() { if (saving) return; if (saved) (resFocus === 1 && opts.altLabel ? opts.onAlt : opts.onContinue)?.(); else submit(); }
 // the joust is decided by a wreck, or on points (least battered) at the time limit
 function joustCheck() {
   if (finishOrder.length) return;
@@ -3605,7 +3610,8 @@ $('pauseControls').addEventListener('click', () => openControls());
 if (opts.onLeave) { $('pauseLeave').classList.remove('hidden'); $('pauseLeave').textContent = opts.leaveLabel || (PRACTICE ? 'Leave practice' : 'Leave race'); $('pauseLeave').addEventListener('click', () => askLeave()); }
 if (opts.onConfigure) { $('pauseSetup').classList.remove('hidden'); }
 if (!opts.onLeave && !opts.onConfigure) $('pauseHelp').textContent = 'Leave from the race screen. The race restarts from the gate next time.'; else $('pauseHelp').classList.add('hidden');
-$('resAction').addEventListener('click', resAction);
+$('resAction').addEventListener('click', () => { resFocus = 0; resAction(); });
+$('resAlt').addEventListener('click', () => { resFocus = 1; resAction(); });
 
 function handleEvents() {
   const ev = input.events;
@@ -3636,7 +3642,7 @@ function handleEvents() {
     if (ev.has('menuDown')) { pauseFocus = (pauseFocus + 1) % n; drawPause(); }
     if (ev.has('ok')) pauseChoose(); else if (ev.has('pause') || ev.has('back')) setPause(false);
   }
-  else if (state === 'results') { if (ev.has('ok')) resAction(); }
+  else if (state === 'results') { if (saved && opts.altLabel && (ev.has('menuUp') || ev.has('menuDown'))) { resFocus = 1 - resFocus; drawRes(); } if (ev.has('ok')) resAction(); else if (ev.has('back') && saved && opts.altLabel) opts.onAlt?.(); }
   else {
     if (ev.has('pause')) setPause(true);
     if (ev.has('cam')) { camMode = (camMode + 1) % 3; player.model.driver.visible = camMode !== 2; updateCamera(0, true); toast(['Chase view', 'Far chase view', 'Driver view'][camMode]); }
