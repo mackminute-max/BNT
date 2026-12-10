@@ -4,6 +4,8 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {ARCADE_CSS,ARCADE_HTML} from './markup.js';
+import {ARCADE_THEME_CSS} from './ui-theme.js';
+import {ITEM_ICONS} from './ui-icons.js';
 import {buildPath,shapeFromSetup,TERRAIN,VENUES,BIOMES} from './tracks.js';
 import {ABILITIES,abilityValue,TIER_NAMES} from './abilities.js';
 import {boonState,boonBonus,boonFire,STYLE_COLOURS} from './boons.js';
@@ -34,7 +36,7 @@ import {ARCADE_STRATEGIES as STRATEGIES,strategyLadder,STRATEGY_ICONS,strategyMo
 export function startArcade(opts) {
 // rival difficulty (Easy / Hard / Champion): the career's Series setting, else the saved preference
 let DK = difficultyRules(opts.difficulty ?? readDifficulty());
-document.head.insertAdjacentHTML('beforeend', '<style>' + ARCADE_CSS + '</style>');
+document.head.insertAdjacentHTML('beforeend', '<style>' + ARCADE_CSS + ARCADE_THEME_CSS + '</style>');
 document.body.insertAdjacentHTML('beforeend', ARCADE_HTML);
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -3268,7 +3270,7 @@ const PIPS = {
 };
 function pipSet(id, vis, frac, ready, max) {
   const box = id === 'wpn' ? $('wpnPip') : $('ramPip'); let el = box.querySelector('[data-p="' + id + '"]');
-  if (!el) { el = document.createElement('div'); el.className = 'pip'; el.dataset.p = id; el.style.setProperty('--c', PIPS[id].c); el.innerHTML = PIPS[id].svg; box.appendChild(el); el._was = ready; }
+  if (!el) { el = document.createElement('div'); el.className = 'pip'; el.dataset.p = id; el.style.setProperty('--c', PIPS[id].c); el.innerHTML = id === 'item' && ITEM_ICONS[player.item] ? '<img alt="" src="' + ITEM_ICONS[player.item] + '">' : PIPS[id].svg; if (id === 'item') el.classList.add('art'); box.appendChild(el); el._was = ready; }
   el.classList.toggle('hidden', !vis);
   el.style.setProperty('--f', Math.round(clamp(frac, 0, 1) * 360) + 'deg');
   el.classList.toggle('ready', !!ready); el.classList.toggle('wait', !ready);
