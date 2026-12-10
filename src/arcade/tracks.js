@@ -7,6 +7,8 @@ import {tuneGroup} from '../config/tuning.js';
 import {ovalPresets,circuitCatalog} from '../track/catalog.js';
 import {coursePresets,terrainProfiles} from '../track/course.js';
 import {SHORT_TRACKS,shortTrackShape,practiceShape} from './short-tracks.js';
+import {ARCADE_CIRCUITS,arcadeCircuit} from './circuits.js';
+import {RACE_LENGTHS,lapsForLength} from './race-length.js';
 
 // How each surface feels and looks in the arcade race.
 export const TERRAIN={
@@ -113,8 +115,38 @@ function coursePieces(def,surfaces){
  // sim turns are positive to the right
  return {kind:def.kind==='Circuit'?'Circuit':'Rally',name:def.name,seed:def.seed??def.id??def.name,closed:!!def.closed,compress:true,pieces:def.segments.map(s=>({len:s.length,turn:-deg(s.turn),terrain:terrainOf(surfaces?.[s.id]??s.surface,s.terrain&&TERRAIN[s.terrain]?s.terrain:'dirt'),...(Number.isFinite(s.rise)?{rise:s.rise}:{}),...(Number.isFinite(s.bank)?{bank:s.bank}:{})}))};
 }
+// The arcade circuits (C01 to C12) are authored in circuits.js. The career's surfaces carry over:
+// one surface for the whole course (a Series' nation terrain), or the career's own mix of surfaces
+// laid over the circuit's surface changes in order.
+function circuitShape(c,surfaces){
+ const sh=c.build(),all=surfaces?.all;
+ let map=null;
+ if(typeof all==='string'&&TERRAIN[all])map=()=>all;
+ else if(surfaces&&typeof surfaces==='object'){
+  const theirs=[...new Set(Object.values(surfaces).map(v=>terrainOf(v,null)).filter(Boolean))];
+  if(theirs.length){const ours=[...new Set(sh.pieces.map(p=>p.terrain))];map=t=>theirs[ours.indexOf(t)%theirs.length];}
+ }
+ if(map)sh.pieces=sh.pieces.map(p=>({...p,terrain:map(p.terrain)}));
+ return {...sh,name:c.name,id:c.id};
+}
+// A course run the other way round (Mack 2026-12-10): the same road driven in reverse, so the
+// pieces come in the opposite order, every bend turns the other way and every climb is a descent.
+// The start stays on the same stretch of road, facing the other way.
+export function reverseShape(shape){
+ if(!shape?.closed||shape.kind==='Joust'||shape.reversed)return shape;
+ let pieces=shape.pieces.slice().reverse().map(p=>({...p,turn:p.turn?-p.turn:0,...(p.rise?{rise:-p.rise}:{})}));
+ let startS=shape.startS;
+ if(shape.scale===1){const total=pieces.reduce((t,p)=>t+p.len,0);startS=total-(startS??shape.pieces[0].len/2);}
+ else{const i=pieces.findIndex(p=>!p.turn);if(i>0)pieces=pieces.slice(i).concat(pieces.slice(0,i));startS=undefined;}
+ return {...shape,pieces,startS,reversed:true,name:shape.name?shape.name+' (Reverse)':shape.name};
+}
 export function shapeFromSetup(setup){
+ const sh=forwardShape(setup);
+ return setup?.reverse?reverseShape(sh):sh;
+}
+function forwardShape(setup){
  let course=setup?.course;
+ {const c=arcadeCircuit(typeof course==='string'?course:course?.id);if(c)return circuitShape(c,setup?.surfaces);}
  if(isJoustSetup(setup)){const segs=course?.segments??[];return joustShape(terrainOf(setup.surfaces?.[segs[0]?.id]??segs[0]?.surface,segs[0]?.terrain&&TERRAIN[segs[0].terrain]?segs[0].terrain:'dirt'));}
  if(course==='practice')return practiceShape(setup.surfaces?.all);
  if(typeof course==='string'&&course.startsWith('st-')){const sh=shortTrackShape(course,setup.surfaces?.all);if(sh)return sh;}
@@ -249,10 +281,30 @@ export function buildPath(shape,width=26){
   return {y:near+(PROF.mean-near)*sm,c:best};
  }
  // the longest straights, for stands and the start
+ // where the road runs across itself (Mack 2026-12-10): s1 < s2 along the lap, the crossing angle,
+ // and level (true when the two roads meet on the flat, so cross traffic can collide; false for a bridge)
+ const crossings=closed?findCrossings():[];
+ function findCrossings(){
+  const out=[],n=samples.length/2,seen=(a,b)=>out.some(c=>Math.abs(c.s1-a)<30&&Math.abs(c.s2-b)<30);
+  for(let i=0;i<n;i++){const i2=(i+1)%n,ax=samples[2*i],az=samples[2*i+1],bx=samples[2*i2],bz=samples[2*i2+1];
+   const cx=Math.floor(ax/cell),cz=Math.floor(az/cell);
+   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const list=grid.get((cx+a)+','+(cz+b));if(!list)continue;
+    for(let m=0;m<list.length;m+=3){const j=list[m+2];if(j<=i+1)continue;const j2=(j+1)%n;
+     const ds=sampleS[j]-sampleS[i];if(Math.min(ds,LEN-ds)<width*3)continue;
+     const px=samples[2*j],pz=samples[2*j+1],qx=samples[2*j2],qz=samples[2*j2+1];
+     const rx=bx-ax,rz=bz-az,ux=qx-px,uz=qz-pz,den=rx*uz-rz*ux;if(Math.abs(den)<1e-9)continue;
+     const t=((px-ax)*uz-(pz-az)*ux)/den,u=((px-ax)*rz-(pz-az)*rx)/den;
+     if(t<0||t>=1||u<0||u>=1)continue;
+     const s1=sampleS[i]+t*(sampleS[i2]-sampleS[i]||4),s2=sampleS[j]+u*(sampleS[j2]-sampleS[j]||4);
+     if(seen(s1,s2))continue;
+     const A=tp(s1),B=tp(s2),cos=Math.abs(A.tx*B.tx+A.tz*B.tz);
+     out.push({s1,s2,x:ax+t*rx,z:az+t*rz,angle:Math.acos(Math.min(1,cos)),level:Math.abs(yAt(s1,0)-yAt(s2,0))<3});}}}
+  return out;
+ }
  const straights=segs.filter(g=>!g.k).sort((a,b)=>b.len-a.len);
  const totalTurn=shape.pieces.reduce((t,p)=>t+p.turn,0);
  const startS=shape.startS??(closed?segs[0].len/2:40);
- return {LEN,closed,scale:S,width,segs,tp,yAt,surfY,groundBase,locate,hilly:!!PROF,samples,bounds:{minX,maxX,minZ,maxZ},clearance,straights,
+ return {LEN,closed,scale:S,width,segs,tp,yAt,surfY,groundBase,locate,hilly:!!PROF,samples,bounds:{minX,maxX,minZ,maxZ},clearance,straights,crossings,reversed:!!shape.reversed,
   outside:totalTurn>=0?-1:1, // the side away from the infield on a closed track
   squeeze:laid.strength??0,START_S:startS,LAP:closed?LEN:Math.max(200,RACE_LEN-startS-30),kind:shape.kind,name:shape.name};
 }
@@ -307,20 +359,24 @@ export function joustShape(terrain='dirt',L=520,R=34){
 }
 export const isJoustSetup=setup=>String((typeof setup?.course==='string'?setup.course:setup?.course?.id)??'').startsWith('joust-');
 
-// Laps for an arcade race: open tracks are run once; ovals keep the career's laps;
-// circuits run as many laps as make a race of about two and a half minutes.
-export function arcadeLapsFor(setup,shape,path=buildPath(shape)){
- const laps=Number(setup?.overrides?.laps);
+// Laps for an arcade race: open tracks are run once. Closed tracks run as many laps as fit the
+// race's length bracket (Mack 2026-12-10: the target is the whole race's time, not the lap's): Short,
+// Medium, Long or Epic (race-length.js). Circuits run at most 8 laps; short circuits and ovals as many
+// as the time needs. With no bracket, ovals keep the career's laps and circuits run a Short race.
+export function arcadeLapsFor(setup,shape,path=buildPath(shape),length=setup?.length){
  if(!shape.closed)return 1;
- if(shape.kind==='Oval')return Number.isInteger(laps)?Math.max(1,Math.min(5,laps)):3;
- return Math.max(1,Math.min(3,Math.round(5500/path.LEN)));
+ const laps=Number(setup?.overrides?.laps);
+ if(!RACE_LENGTHS[length]&&shape.kind==='Oval')return Number.isInteger(laps)?Math.max(1,Math.min(5,laps)):3;
+ return lapsForLength(lapEstimate(path),RACE_LENGTHS[length]?length:'short',isLongCircuit(shape));
 }
+// circuits (the 12 authored ones and any sim circuit) are capped at 8 laps; short circuits, ovals and the Practice Track are not
+export const isLongCircuit=shape=>!!arcadeCircuit(shape?.id)||(shape?.kind==='Circuit'&&!!shape?.compress);
 
 // Shapes offered on the race test page.
 export const TEST_SHAPES=[
  {id:'joust',label:'Jousting Lists (1 rival)'},
  ...Object.values(ovalPresets).map(o=>({id:o.id,label:o.name})),
- ...Object.values(circuitCatalog).map(c=>({id:c.id,label:c.name})),
+ ...ARCADE_CIRCUITS.map(c=>({id:c.id,label:c.name})),
  ...SHORT_TRACKS.map(t=>({id:t.id,label:t.name+' (new)'})),
  {id:'practice',label:'Practice Track (solo dirt oval)'},
  {id:'mixed-rally',label:'Mixed-Terrain Rally'},{id:'technical-rally',label:'Technical Rally'},{id:'hill-rally',label:'Hill Country Rally (steeper hills)'},{id:'drag',label:'Drag Strip'},
@@ -328,7 +384,7 @@ export const TEST_SHAPES=[
 export function testSetup(shapeId,terrain){
  if(shapeId==='joust'){const shape={id:'joust-test',segments:[{id:'straight-0',terrain:terrain||'dirt'}]};return {course:shape,surfaces:{}};}
  if(shapeId==='practice')return {course:'practice',surfaces:terrain?{all:terrain}:{}};
- if(shapeId.startsWith('st-'))return {course:shapeId,surfaces:terrain?{all:terrain}:{}};
+ if(shapeId.startsWith('st-')||arcadeCircuit(shapeId))return {course:shapeId,surfaces:terrain?{all:terrain}:{}};
  if(shapeId==='hill-rally'){const def=coursePresets['mixed-rally'];return {course:{...def,id:'hill-rally',name:'Hill Country Rally'},hills:RALLY_HILLS*2,name:'Hill Country Rally',surfaces:terrain?Object.fromEntries(def.segments.map(x=>[x.id,terrain])):{}};}
  if(shapeId==='drag'){const seg=(id,next)=>({id,length:300,tiles:38,turn:0,terrain:'dirt',next});return {course:{id:'drag',name:'Drag Strip',kind:'Rally',closed:false,segments:[seg('sector-0','sector-1'),seg('sector-1',null)]},surfaces:terrain?{'sector-0':terrain,'sector-1':terrain}:{}};}
  const setup={course:shapeId,surfaces:{}};

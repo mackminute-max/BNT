@@ -29,6 +29,10 @@ export function trackSnapshot(path, { every = 2 } = {}) {
     pointFields: ['s', 'x', 'y', 'z', 'tx', 'tz', 'nx', 'nz', 'curvature', 'bank', 'grade', 'crest', 'yLeft', 'yRight', 'terrain'],
     terrains: terrains.map((id) => ({ id, label: TERRAIN[id]?.label ?? id, grip: TERRAIN[id]?.grip ?? 1, top: TERRAIN[id]?.top ?? 1, rough: TERRAIN[id]?.rough ?? 0, road: TERRAIN[id]?.road ?? null })),
     every, points, segments,
+    // track rebuild (2026-12-10): whether the course is run in reverse, and where the road crosses itself
+    // (level: on the flat, cross traffic collides; otherwise the later stretch is a bridge over the earlier)
+    reversed: !!path.reversed,
+    crossings: (path.crossings || []).map((c) => ({ s1: r4(c.s1), s2: r4(c.s2), x: r4(c.x), z: r4(c.z), angle: r4(c.angle), level: !!c.level })),
   };
   if (path.arena) {
     const A = path.arena;

@@ -1011,7 +1011,45 @@ function collide() {
     contacts++;
     emit('contact', { a: A, b: B, strength });
   }
-  for (const r of racers) { r.debrisCd = Math.max(0, (r.debrisCd || 0) - STEP); r.bumpCd = Math.max(0, (r.bumpCd || 0) - STEP); }
+  crossTraffic();
+  for (const r of racers) { r.debrisCd = Math.max(0, (r.debrisCd || 0) - STEP); r.bumpCd = Math.max(0, (r.bumpCd || 0) - STEP); r.crossCd = Math.max(0, (r.crossCd || 0) - STEP); }
+}
+// Level crossings (Mack 2026-12-10): where the road crosses itself on the flat (The Labyrinth,
+// Crosstown Dirt), turnouts on the two roads meet side-on. Contact along the road is handled above;
+// this is the cross traffic: a T-bone. A bridge crossing is not level, so nothing meets there.
+const CROSS = (PATH.crossings || []).filter((c) => c.level);
+// a turnout is about 7.6 long and 2.7 wide; side-on, each reaches half its length plus half the other's width
+const CROSS_NEAR = 12, CROSS_HIT = 5.2;
+function crossTraffic() {
+  if (!CROSS.length) return;
+  const at = (r) => { const s = (((r.s + START_S) % LEN) + LEN) % LEN, q = tp(s); return { s, x: q.x + q.nx * r.d, z: q.z + q.nz * r.d, tx: q.tx, tz: q.tz, nx: q.nx, nz: q.nz }; };
+  const near = (a, b) => { const d = Math.abs(a - b) % LEN; return Math.min(d, LEN - d) < CROSS_NEAR; };
+  for (let i = 0; i < racers.length; i++) for (let j = i + 1; j < racers.length; j++) {
+    const A = racers[i], B = racers[j];
+    if ((A.wrecked && B.wrecked) || (A.crossCd || 0) > 0 || (B.crossCd || 0) > 0) continue;
+    const pa = at(A), pb = at(B);
+    if (!CROSS.some((c) => (near(pa.s, c.s1) && near(pb.s, c.s2)) || (near(pa.s, c.s2) && near(pb.s, c.s1)))) continue;
+    const dx = pb.x - pa.x, dz = pb.z - pa.z;
+    if (Math.abs(dx * pa.tx + dz * pa.tz) >= CROSS_HIT || Math.abs(dx * pa.nx + dz * pa.nz) >= CROSS_HIT) continue;
+    // the closing speed of the two, each moving along its own road
+    const va = A.wrecked ? 0 : A.v, vb = B.wrecked ? 0 : B.v, hit = DM.hypot(pa.tx * va - pb.tx * vb, pa.tz * va - pb.tz * vb);
+    for (const [r, p, ox, oz, other] of [[A, pa, -dx, -dz, B], [B, pb, dx, dz, A]]) {
+      if (r.wrecked) continue;
+      // thrown sideways off the other's line, and most of the speed gone
+      r.d += (Math.sign(ox * p.nx + oz * p.nz) || 1) * 1.4;
+      r.v *= other.wrecked ? 0.45 : 0.5;
+      // the one driving into the other's flank leads with the beasts; the one struck takes it in the chariot
+      const into = (p.tx * -ox + p.tz * -oz) > 0;
+      if (hit > 6) {
+        if (COMBAT()) { hurt(r, 'chariot', hit * (into ? 0.25 : 0.55), undefined, 'bump'); hurt(r, 'beasts', hit * (into ? 0.35 : 0.2), undefined, 'bump'); hurt(r, 'driver', hit * 0.08, undefined, 'bump'); }
+        else hurt(r, 'chariot', hit * 0.25, undefined, 'bump');
+      }
+      r.crossCd = 1;
+      if (!r.wrecked) boonQ(r, 'contact');
+    }
+    contacts++;
+    emit('contact', { a: A, b: B, strength: 1 });
+  }
 }
 
 function updateDrafts(dt) {

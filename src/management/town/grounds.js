@@ -8,7 +8,8 @@ import {trackLabel, distanceLabel} from '../../presentation/content/copy.js';
 import {SPECIALS} from '../../career/m6/specials.js';
 import {scoutNotes} from '../../career/m6/scout-notes.js';
 import {selectionPreview} from '../model.js';
-import {ovalPresets, circuitCatalog} from '../../track/catalog.js';
+import {ovalPresets} from '../../track/catalog.js';
+import {ARCADE_CIRCUITS} from '../../arcade/circuits.js';
 import {SHORT_TRACKS, shortTrackShape} from '../../arcade/short-tracks.js';
 import {shapeFromSetup, buildPath} from '../../arcade/tracks.js';
 import {raceEarned, factionTotal, REGION_UNLOCK, INVITATIONAL_UNLOCK} from '../../career/renown/ledger.js';
@@ -28,9 +29,10 @@ function polyline(pieces) {
 }
 export function trackCatalog() {
   const oval = (id, p) => ({id, name: p.name, format: 'Oval', kind: 'Oval', pieces: [{len: p.overrides.straightLength, turn: 0}, {len: Math.PI * p.overrides.innerRadius, turn: Math.PI}, {len: p.overrides.straightLength, turn: 0}, {len: Math.PI * p.overrides.innerRadius, turn: Math.PI}], surfaces: ['Dirt'], desc: `A ${p.overrides.straightLength >= 200 ? 'long' : p.overrides.straightLength >= 150 ? 'standard' : 'short'} oval: two straights joined by two even turns. Drafting and timing decide it.`});
-  const circ = (id, c) => ({id, name: c.name, format: 'Circuit', kind: 'Circuit', pieces: c.segments.map(g => ({len: g.length, turn: g.turn})), surfaces: [...new Set(c.segments.map(g => SURF[g.terrain] ?? g.terrain))], corners: c.segments.filter(g => g.turn).length, desc: `An irregular circuit of ${c.segments.filter(g => g.turn).length} corners on ${[...new Set(c.segments.map(g => (SURF[g.terrain] ?? g.terrain).toLowerCase()))].join(', ')}.`});
+  // the 12 circuits as the arcade race lays them out (circuits.js, track rebuild 2026-12-10)
+  const circ = c => { const sh = c.build(), corners = sh.pieces.filter(p => p.turn).length; return {id: c.id, name: c.name, format: 'Circuit', kind: 'Circuit', pieces: sh.pieces, surfaces: [...new Set(sh.pieces.map(p => SURF[p.terrain] ?? p.terrain))], corners, desc: c.desc + ' (' + c.archetype + '; signature: ' + c.signature + '.)'}; };
   const short = t => { const sh = shortTrackShape(t.id); return {id: t.id, name: t.name, format: 'Circuit', kind: 'Short circuit', pieces: sh.pieces, surfaces: [...new Set(sh.pieces.map(p => SURF[p.terrain] ?? p.terrain))], desc: t.desc}; };
-  return [...Object.entries(ovalPresets).map(([id, p]) => oval(id, p)), ...Object.entries(circuitCatalog).map(([id, c]) => circ(id, c)), ...SHORT_TRACKS.map(short)]
+  return [...Object.entries(ovalPresets).map(([id, p]) => oval(id, p)), ...ARCADE_CIRCUITS.map(circ), ...SHORT_TRACKS.map(short)]
     .map(t => ({...t, sortName: t.name.replace(/^the\s+/i, ''), length: Math.round(t.pieces.reduce((n, p) => n + p.len, 0))}));
 }
 // Item 18 (Mack 2026-12-05): the diagram is drawn from the arcade race's own road, so it matches the circuit

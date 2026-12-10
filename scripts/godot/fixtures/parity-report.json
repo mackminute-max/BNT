@@ -1,5 +1,5 @@
 {
- "at": "2026-12-10T10:44:35.138Z",
+ "at": "2026-12-10T21:07:57.219Z",
  "fixtures": {
   "oval-finish": {
    "what": "Honors oval to the flag",
@@ -7,7 +7,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 22,
-   "nodeMs": 746,
+   "nodeMs": 759,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -73,7 +73,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 18,
-   "nodeMs": 756,
+   "nodeMs": 741,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -146,7 +146,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 16,
-   "nodeMs": 571,
+   "nodeMs": 536,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -218,7 +218,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 22,
-   "nodeMs": 702,
+   "nodeMs": 792,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -290,7 +290,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 17,
-   "nodeMs": 527,
+   "nodeMs": 507,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -362,7 +362,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 21,
-   "nodeMs": 713,
+   "nodeMs": 758,
    "log": [
     {
      "at": 1000,
@@ -504,7 +504,7 @@
    "state": "withdrawn",
    "status": "withdrawn",
    "checkpoints": 7,
-   "nodeMs": 129,
+   "nodeMs": 127,
    "log": [
     {
      "at": 1500,
@@ -555,7 +555,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 94,
-   "nodeMs": 990,
+   "nodeMs": 1025,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -615,7 +615,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 50,
-   "nodeMs": 1447,
+   "nodeMs": 1506,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -688,7 +688,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 17,
-   "nodeMs": 256,
+   "nodeMs": 277,
    "log": [
     {
      "at": 4000,
@@ -746,13 +746,89 @@
    },
    "ok": true
   },
+  "crossroads": {
+   "what": "Combat on The Labyrinth run in reverse: cross traffic at the level crossroads (track rebuild 2026-12-10)",
+   "steps": 9823,
+   "state": "results",
+   "status": "complete",
+   "checkpoints": 41,
+   "nodeMs": 1564,
+   "log": [],
+   "deterministic": true,
+   "protocolSame": true,
+   "protocol": {
+    "events": {
+     "racerRemoved": 6,
+     "racer": 6,
+     "start": 1,
+     "countdown": 3,
+     "go": 1,
+     "radio": 16,
+     "cheer": 43,
+     "hurt": 234,
+     "contact": 456,
+     "beastStrike": 19,
+     "gesture": 70,
+     "ability": 5,
+     "ram": 21,
+     "ramHit": 21,
+     "alert": 8,
+     "throw": 32,
+     "blow": 33,
+     "swing": 7,
+     "item": 1,
+     "wreck": 1,
+     "banner": 1,
+     "debrisHit": 8,
+     "finish": 5,
+     "lap": 1,
+     "results": 1
+    },
+    "pauseAcks": [],
+    "stale": {
+     "step": 9823,
+     "stale": 0
+    },
+    "submits": [
+     {
+      "t": "resultAck",
+      "raceId": "parity-crossroads",
+      "digest": "a2e222418f98d1ab",
+      "accepted": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "t": "resultAck",
+      "raceId": "parity-crossroads",
+      "digest": "a2e222418f98d1ab",
+      "accepted": true,
+      "duplicate": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "raceId": "parity-crossroads",
+      "conflict": true,
+      "error": "A different result was already recorded for this race"
+     }
+    ],
+    "errors": []
+   },
+   "chrome": {
+    "same": true,
+    "firstDiff": -1,
+    "pageErrors": []
+   },
+   "ok": true
+  },
   "fittings": {
    "what": "Career race packet with Staff and Chariot Fittings hooks (x.m6.staff.race)",
    "steps": 4719,
    "state": "results",
    "status": "complete",
    "checkpoints": 20,
-   "nodeMs": 424,
+   "nodeMs": 399,
    "log": [],
    "deterministic": true,
    "protocolSame": true,

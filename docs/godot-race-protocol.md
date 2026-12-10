@@ -144,6 +144,12 @@ A withdrawn race has no outcome and sends nothing to the career, as in the brows
 - `points`, one every 2 m, with `pointFields` naming the columns: `s, x, y, z, tx, tz, nx, nz,
   curvature, bank, grade, crest, yLeft, yRight, terrain`;
 - `segments` with bridge and footbridge flags, and the `terrains` table;
+- `reversed` (true when the course is run the other way round; the points already run that way) and
+  `crossings`, each `{s1, s2, x, z, angle, level}`: where the road crosses itself. `level` means
+  the two roads meet on the flat (The Labyrinth, Crosstown Dirt): leave out walls and kerbs there,
+  and cross traffic collides in the rules. Otherwise the stretch at `s2` is the higher one (a bridge);
+- the 12 circuits are authored in arcade units in `src/arcade/circuits.js` (track rebuild,
+  2026-12-10), so every track's snapshot is final geometry: none is trimmed or squeezed later;
 - for arenas, `arena {id, terrain, centre, outline, spawns}`.
 
 `venue` holds only keys for dressing: venue, setting, biome and colours, trees, street, landmarks,

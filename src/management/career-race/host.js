@@ -11,7 +11,7 @@ import {styleCounts} from '../../career/p3/boons.js';
 export function raceEndowments(state,x){const m=state.e5?.instances[x.id],seen=new Map();for(const r of (m?.runSelections??[]).filter(r=>r.active)){const d=r.definition;if(d.kind==='treatment')continue;const key=d.kind==='boon'?'boon:'+d.boonId:d.kind==='ability'?'ability:'+(d.abilityId??d.name):'id:'+d.id;seen.set(key,{name:d.name,icon:iconKey(d),text:d.description,category:d.category??''});}const out=[...seen.values()];try{const counts=styleCounts(x);for(const st of Object.keys(CAPSTONES).filter(st=>(counts[st]??0)>=CAPSTONE_AT))out.push({name:CAPSTONES[st].name+' capstone',icon:'capstone',text:CAPSTONES[st].text,category:'Capstone'});}catch{}return out.map(e=>({...e,help:[e.text,...(e.category?e.category.split(' · ').map(t=>tagHelp(t,null)).filter(Boolean).slice(0,1):[])].join(' ')}));}
 import {identity} from '../content.js';
 import {raceLoadout} from '../../career/m6/gear-state.js';
-import {pickSeriesTrack} from '../../arcade/short-tracks.js';
+import {pickSeriesRace,ownCourseId} from '../../arcade/series-tracks.js';
 import {arcadeSetting} from './arcade-setting.js';
 import {trackNames} from '../../career/m5/team-name.js';
 const withTrackNames=(playerId,list)=>{const short=trackNames(list.map(e=>e.id===playerId?null:e.stableName));return list.map((e,i)=>({...e,trackName:short[i]??e.stableName}));};
@@ -27,7 +27,8 @@ function arcadeDisplay(port,state,x,setup){const names=x.m6?.names??{},look=port
   // Mack 2026-12-05 (item 6): the career picks the setting, caverns for Ironhold and prestige sets for Sundaran included (arcade-setting.js). Time of day is random until management adds it.
   setting:arcadeSetting(x,event,nationId),tod:event?.timeOfDay??'random',course:arcadeCourse(x,event),arenaId:typeof event?.arenaId==='string'?event.arenaId:null},$mods:x.m4?.terms?.race??{},$staff:x.m6?.staff?.race??{},$difficulty:x.m6?.difficulty??'easy'};}
 // Series races on ovals and circuits draw from the full pool: the 15 originals (the event's own course) and the 15 short circuits (the opening cup keeps its plain oval; rally, drag and joust keep theirs).
-const arcadeCourse=(x,event)=>{if(event?.arenaId)return null;if(event?.arcadeCourse)return {id:event.arcadeCourse};const kind=event?.geometryKind;if(x.m6?.type==='intro'||x.m6?.competition?.special||!['Oval','Circuit'].includes(kind))return null;const t=pickSeriesTrack(x.id+':'+(x.raceIndex??0));return t?{id:t.id,name:t.name,desc:t.desc}:null;};
+// Mack 2026-12-10: each also draws its race length (Short/Medium/Long/Epic) and its direction (reverse or not); series-tracks.js.
+const arcadeCourse=(x,event)=>{if(event?.arenaId)return null;if(event?.arcadeCourse)return {id:event.arcadeCourse};const kind=event?.geometryKind;if(x.m6?.type==='intro'||x.m6?.competition?.special||!['Oval','Circuit'].includes(kind))return null;const t=pickSeriesRace(x.id+':'+(x.raceIndex??0),ownCourseId(event));return {...(t.id?{id:t.id,name:t.name,desc:t.desc}:{}),reverse:t.reverse,length:t.length};};
 const gearFor=state=>{try{const l=raceLoadout(state);return {weapon:l.weapon,item:l.item};}catch{return {};}};
 export class CareerRaceHost {
  constructor(port,{onReturn=()=>{}}={}){this.boundary=globalThis.__BNT_BOUNDARY_RACES__===true;this.port=port;this.onReturn=onReturn;this.root=document.createElement('section');this.root.id='careerRace';this.root.hidden=true;document.body.append(this.root);this.sequence=0;this.busy=false;this.latest=null;}
