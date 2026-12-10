@@ -1,7 +1,7 @@
 import {factionDiscount} from '../m6/factions.js';
 import {purchaseDiscount,purchasePrice} from '../renown/effects.js';
 import {marketCut,signingCut,noSigningFee} from '../m6/upgrades.js';
-import {facilityLevels,repairDiscount,careDiscount} from '../m6/facilities.js';
+import {liveLevels,repairDiscount,careDiscount,legacyPurchaseRetired} from '../m6/facilities.js';
 import {componentReasons} from '../component-eligibility.js';
 import {canonical} from '../../core/determinism.js';
 import {freeze,integrityStatus} from '../assets.js';
@@ -22,7 +22,7 @@ function asset(state,key,allowed=['personnel','beasts','chariots','equipment','s
 export function hasUpgrade(state,key){return Object.values(state.management.registries.facilities).some(f=>f.descriptiveOnly===false&&f.upgradeId===key);}
 function activeRole(state,role){const r=state.management.registries;return Object.values(r.specialists).some(p=>p.role===role&&p.available&&['Healthy','Minor'].includes(p.injury)&&p.references.contract?.length===1&&r.contracts[p.references.contract[0]]?.cyclesRemaining>0);}
 function assigned(record){if(record.references.assignment?.length)throw Error('Asset is assigned: explicitly disassemble the RU first');}
-function serviceDiscount(state,service){let discount=0;if(service.role&&activeRole(state,service.role))discount+=15;if(service.workshop&&hasUpgrade(state,'workshop'))discount+=10;if(service.ward&&hasUpgrade(state,'treatment-ward'))discount+=10;const f=facilityLevels(state);if(service.workshop)discount+=repairDiscount(f);if(service.registry!=='chariots'&&service.field==='injury')discount+=careDiscount(f);return Math.min(50,discount);}
+function serviceDiscount(state,service){let discount=0;if(service.role&&activeRole(state,service.role))discount+=15;if(service.workshop&&hasUpgrade(state,'workshop'))discount+=10;if(service.ward&&hasUpgrade(state,'treatment-ward'))discount+=10;const f=liveLevels(state);if(service.workshop)discount+=repairDiscount(f);if(service.registry!=='chariots'&&service.field==='injury')discount+=careDiscount(f);return Math.min(50,discount);}
 export function resaleValue(category,record){
  const e=record.economics;if(category==='equipment')return Math.min(e.acquisitionBasis,rounded(mul(e.acquisitionBasis,0.4),'floor'));
  if(!['beast','chariot'].includes(category))throw Error('Personnel cannot be resold');
@@ -66,6 +66,7 @@ export function quoteEconomy(state,type,payload){
   if(chariot.status==='Destroyed'||!(chariot.integrity>0))throw Error('This chariot is too damaged to fit equipment.');
   details={equipmentId:record.id,chariotId:chariot.id};
  }else if(type==='facility.purchase'){
+  if(legacyPurchaseRetired(state))throw Error('Replaced by facility improvements: build them from Facilities');
   const property=r.properties[payload.propertyId],upgrade=UPGRADES[payload.upgradeId];if(!property||!upgrade)throw Error('Invalid property or upgrade');if(hasUpgrade(state,payload.upgradeId))throw Error('Upgrade already owned');cost=upgrade.cost;details={propertyId:property.id,upgradeId:payload.upgradeId,facilityId:upgradeRecordId(property.id,payload.upgradeId)};
  }else if(type==='service.apply'){
   const service=SERVICES[payload.service];if(!service)throw Error('Unsupported service');const {record}=asset(state,payload.assetId,[service.registry]);let before=record[service.field],after;

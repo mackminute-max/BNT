@@ -4,13 +4,12 @@
 //    for Headquarters > Treasury. Older movements are not kept (the bible allows no expanded retention).
 //  - Cycles (Game Flow Bible v1.0 section 7): every Series race that is completed advances one Cycle. With no
 //    active Series the player may advance one Cycle by hand from Headquarters > Day to Day > Events.
-//    A manual Cycle pays one Cycle of salaries and facility upkeep, then gives one round of rest: drivers and
-//    beasts shed fatigue, injuries ease one step, and the facilities give their care.
+//    A manual Cycle pays one Cycle of salaries, then gives one round of rest: drivers and
+//    beasts shed fatigue and injuries ease one step. Facility care comes only when a Series closes (Facilities v2).
 //    Contract terms still count Series (unchanged), and the Series close keeps its own wage settlement.
 //  - Ambitions: see ambitions.js. Race and Series events are fed at the Series close (like Renown Goals);
 //    stable events (training, recruiting, upgrades, facility work, recovery) after each command.
 import {initialAmbitions, validateAmbitions, acceptAmbition, dropAmbition, ambitionEvent} from './ambitions.js';
-import {facilitiesAfterSeries} from '../m6/facilities.js';
 import {RECOVERY} from '../cycles/policy.js';
 import {earnMastery} from '../mastery/career.js';
 import {trackType} from '../m6/factions.js';
@@ -85,7 +84,7 @@ export function stableAfterCommand(before, s, t) {
       else if (injured(r0[kind][id]) && !injured(a)) event(s, {kind: 'recovered'});
     }
   }
-  if (t.type === 'm6.buildFacility') event(s, {kind: 'facility'});
+  if (['m6.buildFacility', 'm6.buildImprovement'].includes(t.type)) event(s, {kind: 'facility'});
   if (['engineering.apply', 'equipment.install'].includes(t.type)) event(s, {kind: 'upgrade'});
   if (t.type === 'm6.train') {
     const d = r1.personnel[t.payload.assetId];
@@ -123,6 +122,5 @@ export function advanceCycle(s) {
     if (p.injury === 'Minor') p.injury = 'Healthy'; else if (p.injury === 'Major') p.injury = 'Minor';
   }
   st.cycle += 1;
-  facilitiesAfterSeries(s, null, {starts: 0, sequence: s.m6.closedThrough, name: 'Cycle ' + st.cycle});
   return {cycle: st.cycle, wages: c.wages};
 }

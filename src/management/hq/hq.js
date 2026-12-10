@@ -17,7 +17,7 @@ import {GOALS, TIERS, progressOf as renownProgress, acceptCheck, suspended, ACTI
 import {championshipStatus, invitationalStatus, accessible} from '../../career/renown/regions.js';
 import {TALENTS, TALENT_BY_ID, BRANCHES, BRANCH_NAMES, rankCost, isShared, isCapstone} from '../../career/mastery/catalog.js';
 import {review, available, buildCost, branchInvested, buildProblems, EXCHANGE, exchangeExcess, exchangeUnlocked, PRESET_LIMIT} from '../../career/mastery/build.js';
-import {FACILITIES, FACILITY_IDS, buildPrice, levelOf, facilityLevels, upkeepFor} from '../../career/m6/facilities.js';
+import {FACILITIES, FACILITY_IDS, buildPrice, levelOf, facilityLevels, upkeepFor, maxLevel} from '../../career/m6/facilities.js';
 import {confirmAction} from '../startup/dialogs.js';
 
 export const HQ_TABS = Object.freeze([['overview', 'Overview'], ['daytoday', 'Day to Day'], ['goals', 'Goals'], ['mastery', 'Mastery'], ['renown', 'Renown'], ['treasury', 'Treasury'], ['facilities', 'Facilities']]);
@@ -29,6 +29,7 @@ const STAFF_FACILITIES = Object.freeze([
   {id: 'bunkhouse', name: 'Bunk House', job: 'Drivers and staff.', page: 'facilities', build: 'bunkhouse'},
   {id: 'yard', name: 'Training Grounds', job: 'Training and the Practice Track.', page: 'training', build: 'yard'},
   {id: 'rock', name: 'Rock of Legend', job: 'The Stable’s sporting honors and its fallen.', page: 'records'},
+  {id: 'hall', name: 'Recruitment Hall', job: 'More and better recruits at each market renewal.', page: null, build: 'hall'},
   {id: 'infirmary', name: 'Infirmary', job: 'Care for the injured and better odds in a deadly wreck.', page: 'services', build: 'infirmary'},
 ]);
 const between = s => !s.championshipFoundation.activeId;
@@ -89,9 +90,9 @@ export function createHeadquarters({port, run, navigate, render}) {
     if (st && !st.short) add('Assignments', 'Short Term Goal slot is open.', 'Find Goal', 'data-hq-open="goals:Short Term"', 'go');
     if (s.m6.renown.goals.active.length < ACTIVE_LIMIT) add('Assignments', `${ACTIVE_LIMIT - s.m6.renown.goals.active.length} Renown Goal slot(s) open.`, 'Find Renown Goal', 'data-hq-open="renown:Goals"', 'go');
     add('Assignments', 'Drivers and beasts can be trained.', 'Assign Training', 'data-go="yard"', 'nav');
-    const lv = facilityLevels(s), next = FACILITY_IDS.find(id => levelOf(lv, id) < 3 && buildPrice(s, id, levelOf(lv, id)) <= s.career.treasury);
+    const lv = facilityLevels(s), next = FACILITY_IDS.find(id => levelOf(lv, id) < maxLevel(id) && buildPrice(s, id, levelOf(lv, id)) <= s.career.treasury);
     if (next && between(s)) add('Assignments', `${FACILITIES[next].name} can be improved.`, 'Upgrade Facility', `data-hq-open="facilities" data-hq-sel="facility:${next === 'bunkhouse' ? 'bunkhouse' : next}"`, 'go');
-    const wages = Math.ceil(cycleSalaries(s)), upkeep = upkeepFor(s, lv);
+    const wages = Math.ceil(cycleSalaries(s)), upkeep = upkeepFor(s);
     add('Finances', `Salaries ${wages} Gold per Cycle${upkeep ? `, upkeep ${upkeep} Gold` : ''}.`, 'View Expenses', 'data-hq-open="treasury:Expenses"', 'nav');
     const groups = [...new Set(items.map(i => i.group))];
     const list = g => items.filter(i => i.group === g).map(i => `<div class="hq-row"><span>${esc(i.text)}</span>${i.action}</div>`).join('');
@@ -112,7 +113,7 @@ export function createHeadquarters({port, run, navigate, render}) {
       const n = x.offer.value.schedule?.length ?? 0, done = x.raceResults.length, place = (x.standings ?? []).findIndex(r => r.id === x.playerId) + 1;
       series = `<div class="hq-slot"><div class="hq-slot-h">Active Series</div><b>${esc(x.offer.value.name)}</b>${kv('Races', `${done} / ${n}`)}${place ? kv('Standing', place) : ''}${done < n ? kv('Next race', done + 1) : ''}${stamp('Open Series', 'nav', 'data-go="championships"')}</div>`;
     } else series = `<div class="hq-slot hq-slot-empty"><div class="hq-slot-h">Series</div><p class="hq-muted">No Series is active.</p>${stamp('Find Series', 'go', 'data-go="championships"')}</div>`;
-    const cyc = `<div class="hq-slot"><div class="hq-slot-h">Cycle</div><p class="hq-big">Cycle ${currentCycle(s)}</p><p>Each Series race you complete advances one Cycle.${x ? '' : ' With no Series under way you may advance one Cycle here: salaries are paid, facilities give their care, and injuries ease.'}</p>
+    const cyc = `<div class="hq-slot"><div class="hq-slot-h">Cycle</div><p class="hq-big">Cycle ${currentCycle(s)}</p><p>Each Series race you complete advances one Cycle.${x ? '' : ' With no Series under way you may advance one Cycle here: salaries are paid and injuries ease. Facilities give their care when a Series ends.'}</p>
       ${stamp('Advance Cycle', c.ok ? 'cond' : 'off', 'data-hq-advance', !c.ok)}${c.ok ? `<p class="hq-muted">Costs ${c.wages} Gold in salaries.</p>` : `<p class="hq-reason">${esc(c.reason)}</p>`}</div>`;
     const specials = (s.e5.board ?? []).filter(d => d.m6?.special).map(d => `<div class="hq-row"><span><b>${esc(d.offer.value.name ?? 'Special event')}</b><br><small>${esc(d.m6.special.kind ?? d.m6.special)}</small></span>${stamp('View Event', 'nav', 'data-go="championships"')}</div>`).join('');
     const goals = s.m6.renown.goals.active.map(a => `<div class="hq-row"><span><b>${esc(GOALS[a.id].name)}</b><br><small>${esc(factionName(a.faction))}</small></span>${stamp('Review', 'nav', `data-hq-open="renown:Goals" data-hq-sel="rgoal:${esc(a.id)}"`)}</div>`).join('');
@@ -272,7 +273,7 @@ export function createHeadquarters({port, run, navigate, render}) {
     return j;
   }
   function treasuryOverview(s) {
-    const wages = Math.ceil(cycleSalaries(s)), upkeep = upkeepFor(s, facilityLevels(s)), owed = Math.ceil(Object.values(s.cycles?.obligations ?? {}).reduce((n, o) => n + Number(o.balance || 0), 0)), total = wages + upkeep + owed, after = s.career.treasury - total;
+    const wages = Math.ceil(cycleSalaries(s)), upkeep = upkeepFor(s), owed = Math.ceil(Object.values(s.cycles?.obligations ?? {}).reduce((n, o) => n + Number(o.balance || 0), 0)), total = wages + upkeep + owed, after = s.career.treasury - total;
     const left = page('Stable Treasury', `<div class="hq-coin" aria-hidden="true">&#9678;</div>${kv('Available Funds', `<span class="hq-big">${s.career.treasury} Gold</span>`)}${kv('Personnel salaries (per Cycle)', wages)}${kv('Facility upkeep (per Series)', upkeep)}${kv('Outstanding payments', owed)}${kv('Total commitments', total)}${kv('Projected remaining', `<span class="${after < 0 ? 'hq-neg' : 'hq-pos'}">${after}</span>`)}
       <p class="${owed > 0 || after < 0 ? 'hq-reason' : 'hq-ok'}">${owed > 0 ? 'Wages are overdue.' : after < 0 ? 'Funds fall short of your commitments.' : 'Funds cover your commitments.'}</p>${stamp('View Expenses', 'nav', 'data-hq-open="treasury:Expenses"')}`);
     const rows = periodRows(s), sum = pred => rows.filter(pred).reduce((n, e) => n + e.d, 0), cat = name => rows.filter(e => CATEGORY(e.t)[0] === name).reduce((n, e) => n + e.d, 0);
@@ -284,7 +285,7 @@ export function createHeadquarters({port, run, navigate, render}) {
   const periodPicker = s => `<label class="hq-select">Period <select data-hq-pick="period">${[['current', 'Current Series', !!active(s)], ['last', 'Last Completed Series', s.m6.summaries.length > 0], ['career', 'Career Total', true]].filter(p => p[2]).map(([k, n]) => `<option value="${k}" ${ui.period === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
   function treasuryExpenses(s) {
     const r = s.management.registries, people = Object.values(r.contracts).filter(c => c.lifecycle === 'active').map(c => { const id = c.references.employee[0], p = r.personnel[id] ?? r.specialists[id]; return p ? `<div class="hq-row">${portraitImg(personFacts(s, id, p.role === 'driver' ? 'driver' : 'staff'), 'hq-thumb')}<span><b>${esc(p.name)}</b><br><small>${esc(p.role ?? 'staff')}</small></span><b>${c.wage} Gold</b></div>` : ''; }).join('');
-    const wages = Math.ceil(cycleSalaries(s)), upkeep = upkeepFor(s, facilityLevels(s));
+    const wages = Math.ceil(cycleSalaries(s)), upkeep = upkeepFor(s);
     const left = page('Personnel', `${people || empty('No salaried personnel.')}${upkeep ? `<h3>Facility upkeep</h3>${kv('Per Series close', upkeep + ' Gold')}` : ''}${kv('Salaries per Cycle', wages + ' Gold')}${stamp('View Personnel', 'nav', 'data-go="facilities"')}`, 'hq-scroll');
     const owed = Object.values(s.cycles?.obligations ?? {}).filter(o => o.balance > 0), exp = Object.values(r.contracts).filter(c => c.lifecycle === 'expired-pending-decision');
     const list = owed.map(o => `<div class="hq-row"><span><b>${esc(o.creditor.name)}</b><br><small class="hq-reason">Overdue wages from Cycle ${o.cycle}</small></span><b>${o.balance} Gold</b>${stamp('Review', 'nav', 'data-go="facilities"')}</div>`).join('') + exp.map(c => `<div class="hq-row"><span><b>${esc(c.name)}</b><br><small>Contract expired: renew or release</small></span>${stamp('Review', 'nav', 'data-go="facilities"')}</div>`).join('');
@@ -306,14 +307,14 @@ export function createHeadquarters({port, run, navigate, render}) {
   // ---------------------------------------------------------------- Facilities (GF-002.01.07)
   function facilities(s) {
     const lv = facilityLevels(s), sel = STAFF_FACILITIES.find(f => f.id === ui.sel.facility) ?? STAFF_FACILITIES[0]; ui.sel.facility = sel.id;
-    const status = f => f.build ? `Level ${levelOf(lv, f.build)} of 3` : 'No improvements yet';
+    const status = f => f.build ? `Level ${levelOf(lv, f.build)} of ${maxLevel(f.build)}` : 'No improvements yet';
     const left = page('Facilities', `<div class="hq-list">${STAFF_FACILITIES.map(f => `<button type="button" class="hq-item ${f === sel ? 'hq-sel' : ''}" data-hq-sel="facility:${f.id}"><span><b>${esc(f.name)}</b><br><small>${esc(f.job)}</small></span><small>${esc(status(f))}</small></button>`).join('')}</div>`, 'hq-scroll');
     const pic = {hq: 'ov-hq', barn: 'ov-barn', workshop: 'ov-workshop', bunkhouse: 'ov-bunk', rock: 'ov-rock', yard: null, infirmary: 'ov-service'}[sel.id];
     let body = `<p class="hq-feature">${esc(sel.job)}</p>${pic ? `<img class="hq-fac-art" src="${art(pic)}" alt="">` : ''}`;
     if (sel.build) {
       const d = FACILITIES[sel.build], now = levelOf(lv, sel.build);
       body += `<h3>Current</h3><p>${now ? esc(d.levels[now - 1].effect) : 'Not yet improved.'}</p>`;
-      if (now < 3) {
+      if (now < maxLevel(sel.build)) {
         const next = d.levels[now], price = buildPrice(s, sel.build, now), ok = between(s) && price <= s.career.treasury;
         body += `<h3>Next improvement: level ${now + 1}</h3><p>${esc(next.effect)}</p>${kv('Cost', price + ' Gold')}${kv('Upkeep after', next.upkeep + ' Gold per Series')}${kv('Gold after', s.career.treasury - price)}${kv('Duration', 'Immediate')}${stamp('Improve', ok ? 'go' : 'off', `data-hq-build="${sel.build}"`, !ok)}${ok ? '' : `<p class="hq-reason">${between(s) ? `Needs ${price} Gold.` : 'Facilities can be improved between Series.'}</p>`}`;
       } else body += stamp('Fully improved', 'done');
