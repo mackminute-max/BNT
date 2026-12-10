@@ -29,14 +29,30 @@ export function masteryEffects(race, {format = 'Pure'} = {}) {
 }
 export const NO_MASTERY = Object.freeze(masteryEffects(null));
 
-// Staff race modifiers (Stage 3): resolved and capped in management when the Series was entered
-// (x.m6.staff.race, fractions: gains for top/accel/grip/dealt/strategy, reductions for
-// drain/strain/wear/taken). A separate source group, so they multiply with Mastery.
-const STAFF_CAPS = {top: 0.15, accel: 0.15, grip: 0.2, drain: 0.25, strain: 0.25, wear: 0.25, taken: 0.25, dealt: 0.2, strategy: 0.25};
+// Staff race modifiers (Stage 3) and Chariot Fittings (Stage 4): resolved and capped in management
+// when the Series was entered (x.m6.staff.race, fractions: gains for top/accel/grip/steer/dealt/
+// strategy, reductions for drain/strain/wear/taken). Equipment and staff are separate source groups,
+// so they multiply with Mastery here. Fittings can carry drawbacks, so values are signed (a negative
+// gain slows, a negative reduction costs more), floored at -50%. The other fitting hooks travel in
+// m.fit and are read by race.js (fv); absorb and repair are points.
+const STAFF_CAPS = {top: 0.15, accel: 0.15, grip: 0.2, steer: 0.2, drain: 0.25, strain: 0.25, wear: 0.25, taken: 0.25, dealt: 0.2, strategy: 0.25};
+const FIT_CAPS = {brake: 0.2, rough: 0.2, surge: 0.15, stability: 0.2, rolling: 0.2, protection: 0.25, contact: 0.2, weapon: 0.2, itemStr: 0.25, itemDur: 0.25,
+  wearRate: 0.25, wearHealthy: 0.25, collision: 0.25, driverHit: 0.25, beastHit: 0.25, disrupt: 0.25, absorb: 10, repair: 8};
+const POINTS = ['absorb', 'repair'];
 export function withStaff(m, staff) {
-  const s = staff && typeof staff === 'object' ? staff : {}, g = (k) => clamp(num(s[k]), 0, STAFF_CAPS[k]);
-  if (!Object.keys(STAFF_CAPS).some((k) => g(k) > 0)) return m;
-  return {...m, top: m.top * (1 + g('top')), accel: m.accel * (1 + g('accel')), grip: m.grip * (1 + g('grip')),
+  const s = staff && typeof staff === 'object' ? staff : {}, g = (k) => clamp(num(s[k]), -0.5, STAFF_CAPS[k]);
+  const fit = {};
+  for (const [k, cap] of Object.entries(FIT_CAPS)) { const v = clamp(num(s[k]), POINTS.includes(k) ? 0 : -0.5, cap); if (v) fit[k] = v; }
+  const any = Object.keys(STAFF_CAPS).some((k) => g(k) !== 0) || Object.keys(fit).length > 0;
+  if (!any) return m;
+  return {...m, top: m.top * (1 + g('top')), accel: m.accel * (1 + g('accel')), grip: m.grip * (1 + g('grip')), steer: m.steer * (1 + g('steer')),
     dealt: m.dealt * (1 + g('dealt')), taken: m.taken * (1 - g('taken')), wear: m.wear * (1 - g('wear')), strain: m.strain * (1 - g('strain')), drain: m.drain * (1 - g('drain')),
-    stratEffect: m.stratEffect + g('strategy'), active: true};
+    stratEffect: m.stratEffect + Math.max(0, g('strategy')), fit: Object.keys(fit).length ? fit : null, active: true};
+}
+// Stability, rolling efficiency and protection are chariot ratings: fittings scale the stock rating
+// (before the field comparison) for the player's turnout only.
+export function fitRatings(ru, fit) {
+  if (!fit || !(fit.stability || fit.rolling || fit.protection)) return ru;
+  const c = ru?.chariot ?? {}, r = (k, f) => Number.isFinite(Number(c[k])) ? clamp(Number(c[k]) * (1 + (f || 0)), 0, 100) : c[k];
+  return {...ru, chariot: {...c, stability: r('stability', fit.stability), rollingEfficiency: r('rollingEfficiency', fit.rolling), protection: r('protection', fit.protection)}};
 }

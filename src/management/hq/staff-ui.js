@@ -4,6 +4,7 @@
 import {FACILITIES, FACILITY_IDS, levelOf, facilitiesOf, assignedTo, assignmentSlots, POSTS, isSuspended} from '../../career/m6/facilities.js';
 import {staffOf, staffView, staffIds, previewAction, builderImprovements, staffEffects, trainingRoom} from '../../career/m6/staff.js';
 import {CAPABILITIES, capabilityText} from '../../career/m6/staff-catalog.js';
+import {CHANNELS} from '../../career/m6/fittings-catalog.js';
 import {esc, stamp} from './text.js';
 
 const kv = (k, v) => `<div class="hq-kv"><span>${esc(k)}</span><b>${v}</b></div>`;
@@ -141,7 +142,9 @@ export function postsBlock(s, facilityId, between) {
 export function frozenStaffLines(x) {
   const f = x?.m6?.staff;
   if (!f) return [];
-  const out = Object.entries(f.race ?? {}).map(([k, v]) => [RACE_NAME[k] ?? k, `+${Math.round(v * 1000) / 10}%`]);
+  // Stage 4: the snapshot also holds fittings (signed: a drawback shows as a minus; reductions are
+  // shown as the change to the cost); absorb and repair are points.
+  const out = Object.entries(f.race ?? {}).map(([k, v]) => { const c = CHANNELS[k]; if (c?.kind === 'pts') return [c.label, String(v)]; const sign = (c?.kind === 'cut' ? -v : v) >= 0 ? '+' : '-'; return [RACE_NAME[k] ?? c?.label ?? k, `${sign}${Math.round(Math.abs(v) * 1000) / 10}%`]; });
   if (f.award?.reputation) out.push(['Reputation awards', `+${f.award.reputation}%`]);
   if (f.award?.gold) out.push(['Gold awards', `+${f.award.gold}%`]);
   if (f.survive?.driver) out.push(['Driver wreck survival', `+${f.survive.driver}%`]);

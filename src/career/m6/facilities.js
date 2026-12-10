@@ -20,7 +20,9 @@ import {staffUpkeepCut, staffBuildCut, staffOffers, autoTrainingRoom, chargeAuto
 export const FACILITY_RULES = 'bnt-facilities-v2';
 // FAC01 to FAC08 order: invoices, reports and cards follow it.
 export const ALL_FACILITY_IDS = Object.freeze(['bunkhouse', 'barn', 'workshop', 'yard', 'infirmary', 'hall', 'lab', 'chamber']);
-export const FACILITY_IDS = Object.freeze(['bunkhouse', 'barn', 'workshop', 'yard', 'infirmary', 'hall']);
+// Built and run now. The Enchanting Chamber opened with Chariot Fittings (Stage 4); the Alchemy Lab
+// waits for Consumables. Careers saved before Stage 4 have no 'chamber' key in their levels (level 0).
+export const FACILITY_IDS = Object.freeze(['bunkhouse', 'barn', 'workshop', 'yard', 'infirmary', 'hall', 'chamber']);
 const CODE = {bunkhouse: 'FAC01', barn: 'FAC02', workshop: 'FAC03', yard: 'FAC04', infirmary: 'FAC05', hall: 'FAC06', lab: 'FAC07', chamber: 'FAC08'};
 
 // Specialist rooms are totals (doc 14): 1 room before the Bunk House is built.
@@ -38,7 +40,7 @@ const TABLES = {
 };
 const NAMES = {bunkhouse: 'Bunk House', barn: 'Barn', workshop: 'Workshop', yard: 'Training Yard', infirmary: 'Infirmary', hall: 'Recruitment Hall', lab: 'Alchemy Laboratory', chamber: 'Enchanting Chamber'};
 // Dev Tools > Economy: prices, upkeep and care numbers (capacities stay fixed: saves store them).
-const TUNED = {bunkhouse: ['fatigue', 'condition'], barn: ['fatigue', 'condition'], workshop: ['wear', 'restore', 'discount'], yard: ['driver', 'beasts'], infirmary: ['survive', 'discount'], hall: ['specialists', 'drivers', 'quality', 'exceptional']};
+const TUNED = {bunkhouse: ['fatigue', 'condition'], barn: ['fatigue', 'condition'], workshop: ['wear', 'restore', 'discount'], yard: ['driver', 'beasts'], infirmary: ['survive', 'discount'], hall: ['specialists', 'drivers', 'quality', 'exceptional'], chamber: []};
 for (const id of FACILITY_IDS) tuneGroup('economy', 'fac-' + id, 'Facilities: ' + NAMES[id], TABLES[id], TABLES[id].flatMap((l, i) => ['cost', 'upkeep', ...TUNED[id]].map(k => [`${i}.${k}`, `Level ${i + 1} ${k}`])));
 
 const injuryText = h => h >= 2 ? ' Major and minor injuries ease one step.' : h === 1 ? ' Minor injuries heal.' : '';
@@ -50,7 +52,7 @@ const TEXT = {
   infirmary: l => `${l.slots} staff post${l.slots > 1 ? 's' : ''}. Your driver and beasts are ${l.survive}% less likely to die in a wreck. Treatments ${l.discount}% cheaper.`,
   hall: l => `At each market renewal: +${l.specialists} Specialist offer${l.specialists > 1 ? 's' : ''}${l.drivers ? `, +${l.drivers} driver offer${l.drivers > 1 ? 's' : ''}` : ''}, better odds of higher quality (+${l.quality}%${l.exceptional ? `, Exceptional +${l.exceptional}%` : ''}).`,
   lab: l => `${l.slots} staff post${l.slots > 1 ? 's' : ''}. Alchemical work (arrives with Consumables).`,
-  chamber: l => `${l.slots} staff post${l.slots > 1 ? 's' : ''}. Enchanting work (arrives with Chariot Fittings).`,
+  chamber: l => `${l.slots} staff post${l.slots > 1 ? 's' : ''} for Enchanters and Mages: enchantments for chariot fittings and magical race preparations.`,
 };
 const JOB = {bunkhouse: 'Driver beds, Specialist rooms and rest for your drivers.', barn: 'Houses and restores beasts.', workshop: 'Maintains chariots; cheaper repairs.', yard: 'The Turnout that raced improves each Series.', infirmary: 'Better wreck survival and cheaper treatment.', hall: 'More and better recruits at each market renewal.', lab: 'Alchemical production.', chamber: 'Equipment enchantment.'};
 const ICON = {bunkhouse: 'driver', barn: 'beast', workshop: 'chariot', yard: 'yard', infirmary: 'infirmary', hall: 'users', lab: 'flask', chamber: 'gem'};
@@ -92,9 +94,9 @@ const IMPS = [
   I('IMP22', 'lab', 1, 400, 5, 'Supply Cabinet', '-5% alchemical production costs.', {}, {live: false}),
   I('IMP23', 'lab', 2, 650, 10, 'Auxiliary Laboratory', '+1 staff post.', {slots: 1}, {builder: 'BLD-A07', cycles: 2, live: false}),
   I('IMP24', 'lab', 3, 1000, 15, 'Precision Apparatus', '-10% experimental production expense.', {}, {builder: 'BLD-A09', cycles: 2, live: false}),
-  I('IMP25', 'chamber', 1, 450, 5, 'Rune Workbench', '-5% enchantment expense.', {}, {live: false}),
-  I('IMP26', 'chamber', 2, 700, 10, 'Ritual Annex', '+1 staff post.', {slots: 1}, {builder: 'BLD-A07', cycles: 2, live: false}),
-  I('IMP27', 'chamber', 3, 1100, 15, 'Arcane Tools', '-10% advanced enchantment expense.', {}, {builder: 'BLD-A09', cycles: 2, live: false}),
+  I('IMP25', 'chamber', 1, 450, 5, 'Rune Workbench', '-5% enchantment expense.', {enchant: 5}),
+  I('IMP26', 'chamber', 2, 700, 10, 'Ritual Annex', '+1 staff post.', {slots: 1}, {builder: 'BLD-A07', cycles: 2}),
+  I('IMP27', 'chamber', 3, 1100, 15, 'Arcane Tools', '-10% advanced enchantment expense.', {enchantAdvanced: 10}, {builder: 'BLD-A09', cycles: 2}),
 ];
 const IMP_TABLE = Object.fromEntries(IMPS.map(i => [i.id, i]));
 tuneGroup('economy', 'fac-improvements', 'Facilities: improvements', IMP_TABLE, IMPS.filter(i => i.live).flatMap(i => [[`${i.id}.cost`, `${i.name} cost`], [`${i.id}.upkeep`, `${i.name} upkeep`]]));
@@ -118,6 +120,10 @@ export const isSuspended = (s, id) => Object.hasOwn(facilitiesOf(s)?.owed ?? {},
 export const operationalLevels = s => Object.fromEntries(FACILITY_IDS.map(id => [id, isSuspended(s, id) ? 0 : levelOf(facilityLevels(s), id)]));
 const on = (s, impId) => hasImprovement(s, impId) && !isSuspended(s, IMPROVEMENTS[impId].facility);
 const impSum = (s, key, facility = null) => installed(s).map(k => IMPROVEMENTS[k]).filter(i => (!facility || i.facility === facility)).reduce((n, i) => n + (i.effect[key] ?? 0), 0);
+
+// Enchanting Chamber improvements: % off enchantment work (Rune Workbench all; Arcane Tools adds to the
+// advanced ones, which run as projects).
+export const enchantCut = (s, advanced = false) => (on(s, 'IMP25') ? IMPROVEMENTS.IMP25.effect.enchant : 0) + (advanced && on(s, 'IMP27') ? IMPROVEMENTS.IMP27.effect.enchantAdvanced : 0);
 
 // Structural capacity on top of the property and the legacy one-time purchases. Kept through
 // suspension. Only careers with v2 facility state get the base room (added when it is created).
@@ -188,9 +194,10 @@ export function validateFacilities(s) {
   if (f.version !== 2) throw Error('This career was made before the new Facilities. Start a new career to play this build.');
   exact(f, ['version', 'rules', 'levels', 'improvements', 'assigned', 'owed', 'closure', 'hall', 'report']);
   if (f.hall !== null) { exact(f.hall, ['specialists', 'drivers', 'quality', 'exceptional']); if (Object.values(f.hall).some(v => !Number.isSafeInteger(v) || v < 0 || v > 1000)) throw Error('Invalid Recruitment Hall snapshot'); }
-  exact(f.levels, FACILITY_IDS);
+  const ids = Object.hasOwn(f.levels, 'chamber') ? FACILITY_IDS : FACILITY_IDS.filter(k => k !== 'chamber');
+  exact(f.levels, ids);
   exact(f.assigned, POSTED);
-  if (f.rules !== FACILITY_RULES || FACILITY_IDS.some(k => !Number.isInteger(f.levels[k]) || f.levels[k] < 0 || f.levels[k] > maxLevel(k))) throw Error('Invalid facility levels');
+  if (f.rules !== FACILITY_RULES || ids.some(k => !Number.isInteger(f.levels[k]) || f.levels[k] < 0 || f.levels[k] > maxLevel(k))) throw Error('Invalid facility levels');
   if (!Array.isArray(f.improvements) || new Set(f.improvements).size !== f.improvements.length || f.improvements.some(k => !IMPROVEMENTS[k] || !FACILITY_IDS.includes(IMPROVEMENTS[k].facility) || levelOf(f.levels, IMPROVEMENTS[k].facility) < IMPROVEMENTS[k].min)) throw Error('Invalid facility improvements');
   for (const id of POSTED) { const a = f.assigned[id]; if (!Array.isArray(a) || new Set(a).size !== a.length || a.some(k => typeof k !== 'string') || a.length > assignmentSlots(s, id)) throw Error('Invalid facility assignments'); }
   if (!f.owed || typeof f.owed !== 'object' || Array.isArray(f.owed) || Object.entries(f.owed).some(([k, v]) => !FACILITY_IDS.includes(k) || !f.levels[k] || !Number.isSafeInteger(v) || v < 1)) throw Error('Invalid facility invoices');
@@ -224,7 +231,8 @@ export function buildFacility(s, {facilityId}) {
   if (!d) throw Error('Unknown facility');
   if (!d.live) throw Error(`${d.name} opens in a later update`);
   between(s);
-  const f = ensureFacilities(s), now = f.levels[facilityId];
+  const f = ensureFacilities(s), now = f.levels[facilityId] ?? 0;
+  for (const [need, lv] of Object.entries(d.requires ?? {})) if (levelOf(f.levels, need) < lv) throw Error(`${d.name} needs ${FACILITIES[need].name} level ${lv}`);
   if (now >= maxLevel(facilityId)) throw Error('This facility is already at its top level');
   if (isSuspended(s, facilityId)) throw Error(`${d.name} is suspended for unpaid upkeep. Recommission it first`);
   const price = buildPrice(s, facilityId, now);

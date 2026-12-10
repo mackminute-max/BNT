@@ -23,6 +23,8 @@ import {integrityStatus} from '../assets.js';
 import {add, decimal} from '../economy/arithmetic.js';
 import {seedInteger, marketStream, integerDraw} from '../economy/market.js';
 import {currentCycle} from '../stable/career.js';
+import {CHANNELS} from './fittings-catalog.js';
+import {fittingWork, applyFittingWork, startFittingProject, finishFittingProject} from './fittings.js';
 import {facilitiesOf, operationalLevels, assignedTo, assignmentSlots, POSTS, FACILITIES, FACILITY_IDS, IMPROVEMENTS, improvementPrice, hasImprovement, levelOf, isSuspended, installBuilderImprovement} from './facilities.js';
 
 export const STAFF_RULES = 'bnt-staff-v1';
@@ -31,7 +33,8 @@ export const WC_MAX = 6;
 export const TRAIN_CYCLE = 3, TRAIN_SERIES = 6;
 // R1 caps on the new staff contribution (fractions): speed/acceleration +15%, grip/handling +20%,
 // protection 25%, resource costs -25%, offense +20%, strength +25% (Strategy effect).
-export const RACE_CAPS = Object.freeze({top: 0.15, accel: 0.15, grip: 0.2, drain: 0.25, strain: 0.25, wear: 0.25, taken: 0.25, dealt: 0.2, strategy: 0.25});
+// Stage 4: every channel key (fittings-catalog.js), same caps; 'pts' channels (absorb) are points.
+export const RACE_CAPS = Object.freeze(Object.fromEntries(Object.entries(CHANNELS).map(([k, c]) => [k, c.cap])));
 export const AWARD_CAP = 15, SURVIVE_CAP = 70, OFFER_CAP = 2;
 const COUNT_WEIGHTS = [45, 35, 15, 5];
 
@@ -143,7 +146,7 @@ export function chargeAutoTraining(s, assetId, sequence, n) {
 const medicalUsed = (s, assetId) => staffOf(s).medical[assetId] === interval(s);
 
 // ---- discounts and other passive hooks (used by economy, facilities and markets) ---------------------------
-const PURCHASE_CATS = {beast: ['beast', 'market'], chariot: ['chariot', 'market'], equipment: ['market'], driver: ['signing'], specialist: ['signing']};
+const PURCHASE_CATS = {beast: ['beast', 'market'], chariot: ['chariot', 'market'], equipment: ['market'], fitting: ['fitting', 'market'], driver: ['signing'], specialist: ['signing']};
 const SERVICE_CATS = {'chariot-repair': ['repair', 'service'], 'chariot-refurbishment': ['repair', 'service'], 'beast-care': ['care', 'service'], 'beast-treatment': ['treatBeast', 'service'], 'driver-treatment': ['treatDriver', 'service'], 'driver-recovery': ['service']};
 // Strongest staff discount (passive or a pending one-off voucher) over the invoice's categories, in %.
 export function staffCut(s, cats) {
@@ -165,6 +168,9 @@ export function staffOffers(s) {
   const o = passives(s, 'offers');
   return {specialists: Math.min(OFFER_CAP, strongest(o, sp => sp.cat === 'specialist')), drivers: Math.min(OFFER_CAP, strongest(o, sp => sp.cat === 'driver')), quality: strongest(passives(s, 'quality'))};
 }
+// Fitting amplifiers (%), strongest per kind: all (Fitting Optimization), offense (Offensive
+// Engineering), and each enchantment family (Enchanter artifice passives).
+export function fitAmps(s) { const out = {}; for (const {cap, v} of passives(s, 'fitAmp')) out[cap.spec.of] = Math.max(out[cap.spec.of] ?? 0, v); return out; }
 // Wreck survival (%), per target, from Emergency Medicine.
 export const staffSurvive = s => ({driver: Math.min(SURVIVE_CAP, strongest(passives(s, 'survive'), sp => sp.target === 'driver')), beast: Math.min(SURVIVE_CAP, strongest(passives(s, 'survive'), sp => sp.target === 'beast'))});
 
@@ -178,6 +184,7 @@ export function staffEffects(s, turnout) {
   if (!st) return {race, award: {reputation: 0, gold: 0}, survive: {driver: 0, beast: 0}, lines};
   const pass = passives(s, 'race'), preps = st.preps.filter(p => p.turnout ? sameTurnout(p.turnout, turnout) : true);
   for (const k of RACE_PARAMS) {
+    if (CHANNELS[k].kind === 'pts') { const v = Math.min(RACE_CAPS[k], strongest(pass, sp => sp.param === k)); if (v > 0) { race[k] = v; lines.push(`${k}: ${v} points`); } continue; }
     const a = strongest(pass, sp => sp.param === k) / 100, b = preps.reduce((m, p) => Math.max(m, p.params[k] ?? 0), 0) / 100;
     const raw = (1 + a) * (1 + b) - 1, v = Math.min(RACE_CAPS[k], raw);
     if (v > 0) { race[k] = +v.toFixed(4); lines.push(`${k}: +${Math.round(v * 1000) / 10}%${raw > RACE_CAPS[k] ? ' (capped)' : ''}`); }
@@ -294,9 +301,17 @@ export function previewAction(s, {specialistId, capabilityId, targetId = null, o
       const now = currentCycle(s), end = Math.max(pr.start + 1, now + 1, pr.end - 1);
       if (end >= pr.end) return no('Already at its shortest');
       out = {to: targetId, end};
+    } else if (['fabricate', 'enhance', 'unenchant'].includes(cap.hook)) {
+      const w = fittingWork(s, cap, targetId, option);
+      if (s.career.treasury < w.gold) return no(`Needs ${w.gold} Gold`);
+      return {block: '', cap, wc: cap.wc, ...w};
     } else if (cap.hook === 'project') {
       let price = gold;
-      if (sp.out === 'heal') {
+      if (['fitting', 'enhance', 'transfer', 'reforge'].includes(sp.out)) {
+        const w = fittingWork(s, cap, targetId, option);
+        price = w.gold;
+        out = {target: w.target, option: w.option, fit: true};
+      } else if (sp.out === 'heal') {
         const a = assetFor(s, sp.kind, targetId);
         if (a.injury !== sp.from) return no(`Needs a ${sp.from} injury`);
         if (Object.values(st.people).some(p => p.project?.target === a.id)) return no('Already in someone\'s care');
@@ -337,7 +352,8 @@ export function staffAct(s, payload) {
   s.career.treasury -= q.gold;
   spendWC(s, person, q.wc);
   const name = r.specialists[specialistId].name;
-  if (cap.hook === 'care' || cap.hook === 'team') for (const id of q.targets) care(cap.hook === 'team' ? r.beasts[id] : assetFor(s, sp.kind, id), sp.fields, q.amount);
+  if (['fabricate', 'enhance', 'unenchant'].includes(cap.hook)) applyFittingWork(s, cap, q);
+  else if (cap.hook === 'care' || cap.hook === 'team') for (const id of q.targets) care(cap.hook === 'team' ? r.beasts[id] : assetFor(s, sp.kind, id), sp.fields, q.amount);
   else if (cap.hook === 'heal') { const a = assetFor(s, sp.kind, targetId); a.injury = q.to; st.medical[a.id] = interval(s); }
   else if (cap.hook === 'train' || cap.hook === 'balanced') { const a = assetFor(s, sp.kind, targetId); for (const [k, n] of q.plan) train(a, k, n); chargeTraining(s, a.id, q.total); }
   else if (cap.hook === 'prep') { st.preps = st.preps.filter(p => !q.replaces.includes(p.cap) || (q.turnout ? !sameTurnout(p.turnout, q.turnout) : !!p.turnout)); st.preps.push({cap: capabilityId, by: specialistId, turnout: q.turnout, params: q.params}); }
@@ -348,7 +364,9 @@ export function staffAct(s, payload) {
   else if (cap.hook === 'speedup') { const pr = st.people[q.to].project; pr.end = q.end; pr.sped = true; }
   else if (cap.hook === 'project') {
     const now = currentCycle(s), out = sp.out;
-    person.project = {cap: capabilityId, out, target: q.target, option: option ?? null, points: q.points ?? 0, start: now, end: now + q.cycles, sped: false};
+    const at = q.fit ? startFittingProject(s, cap, q) : {target: q.target, option: option ?? null};
+    // points: training points, or the Gold paid for a fitting project (the made item's cost basis)
+    person.project = {cap: capabilityId, out, target: at.target, option: at.option, points: q.fit ? q.gold : q.points ?? 0, start: now, end: now + q.cycles, sped: false};
     if (out === 'train') chargeTraining(s, q.target, q.points);
   }
   note(st, `${name}: ${cap.name}${q.gold ? ` (${q.gold} Gold)` : ''}.`);
@@ -392,6 +410,7 @@ export function settleProjects(s) {
     if (pr.out === 'heal') { const a = cap.spec.kind === 'driver' ? r.personnel[pr.target] : r.beasts[pr.target]; if (a && INJURIES3.indexOf(a.injury) > INJURIES3.indexOf(cap.spec.to)) a.injury = cap.spec.to; }
     else if (pr.out === 'train') { const a = cap.spec.kind === 'driver' ? r.personnel[pr.target] : r.beasts[pr.target]; if (a) train(a, pr.option, pr.points); }
     else if (pr.out === 'improvement' && !hasImprovement(s, pr.option)) installBuilderImprovement(s, pr.option);
+    else if (['fitting', 'enhance', 'transfer', 'reforge'].includes(pr.out)) finishFittingProject(s, pr, pr.points);
     note(st, `${name}: ${cap.name} complete.`);
     person.project = null;
   }
