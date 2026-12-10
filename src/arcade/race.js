@@ -1694,14 +1694,33 @@ function steerRate(v, r) { return DRIVE.steerBase * (r?.steer || 1) * (0.35 + 0.
 // ---- stamina, damage and wrecks
 const COMBAT = () => (PRACTICE ? PRACTICE === 'combat' : opts.format === 'Combat');
 const beastHp = (r) => r.hp.beasts.reduce((t, b) => t + b, 0) / r.hp.beasts.length;
+// Chariot fittings and Stage 4 staff (management's frozen race channel, player only): extra hooks
+// beyond Mastery's. fv reads one value (fractions; absorb and repair are points).
+const fv = (r, k) => r?.mast?.fit?.[k] || 0;
+const COLLIDE = (src) => src !== 'weapon' && src !== 'beast';
+function fitTaken(r, part, src) {
+  if (!r.mast?.fit) return 1;
+  return (COLLIDE(src) ? 1 - fv(r, 'collision') : 1) * (src === 'weapon' && part === 'driver' ? 1 - fv(r, 'driverHit') : 1) * ((src === 'weapon' || src === 'beast') && part === 'beasts' ? 1 - fv(r, 'beastHit') : 1);
+}
+// once per race: the first damaging collision is absorbed up to the points (every part it hits)
+function fitAbsorb(r, amount, src) {
+  const pts = fv(r, 'absorb');
+  if (!pts || amount <= 0 || !COLLIDE(src) || (r.fitAbsorbT !== undefined && r.fitAbsorbT !== raceTime)) return amount;
+  r.fitAbsorbT = raceTime; r.fitAbsorbLeft ??= pts;
+  const a = Math.min(amount, r.fitAbsorbLeft); r.fitAbsorbLeft -= a;
+  return amount - a;
+}
+// Wear meter gain: Lubricator, Preservation Magic and the like (the healthy-chariot part above 75%)
+const wearMul = (r) => Math.max(0.1, (1 - fv(r, 'wearRate')) * (r.hp.chariot > 75 ? 1 - fv(r, 'wearHealthy') : 1));
 function hurt(r, part, amount, side, src) {
   if (r.wrecked || amount <= 0 || (r.finished && r !== player) || r.spawnT > 0) return;
   // Brace for Impact softens every collision (weapon blows are not collisions)
   if (src !== 'weapon' && abOn(r, 'brace')) amount *= AB_FX.brace;
-  amount *= r.mods.taken * (part === 'chariot' ? r.mods.wear * wearTaken(liveWear(r)) : 1) * (1 - bb(r, 'shield')) * (COMBAT() && !JOUST ? AI.dmg : 1);
+  amount *= fitTaken(r, part, src) * r.mods.taken * (part === 'chariot' ? r.mods.wear * wearTaken(liveWear(r)) : 1) * (1 - bb(r, 'shield')) * (COMBAT() && !JOUST ? AI.dmg : 1);
+  amount = fitAbsorb(r, amount, src);
   if (amount <= 0) return;
   // every blow shakes the driver's Nerve; blows to the chariot also wear it
-  if (!PRACTICE) { r.nerveUsed += nerveLoss(amount, r.nerve, r.mods.strain); if (part === 'chariot') r.wearUsed += amount * METER_RULES.wearHit; }
+  if (!PRACTICE) { r.nerveUsed += nerveLoss(amount, r.nerve, r.mods.strain); if (part === 'chariot') r.wearUsed += amount * METER_RULES.wearHit * wearMul(r); }
   // a blow from a rival also takes the wind out of the beasts (item 48)
   if (METER_RULES.endHitFrom.includes(src)) spendEnd(r, amount * METER_RULES.endHit);
   r.boon.damagedLap = true; if (amount > 0.5) boonQ(r, 'hurt');
@@ -1717,6 +1736,8 @@ function hurt(r, part, amount, side, src) {
   }
   if (amount > 0.8) animEvent(r.anim, 'hit', { side: src === 'wall' ? 0 : side ?? 0, k: amount / 10, wall: src === 'wall' || src === 'debris' });
   if (part === 'chariot') r.hp.chariot = Math.max(0, r.hp.chariot - amount);
+  // Emergency Repair Assembly (fittings): once per race, a surviving chariot that first drops below 25%
+  if (part === 'chariot' && fv(r, 'repair') > 0 && !r.fitRepaired && r.hp.chariot > 0 && r.hp.chariot < 25 && r.hp.chariot + amount >= 25) { r.fitRepaired = true; r.hp.chariot = Math.min(100, r.hp.chariot + fv(r, 'repair')); }
   else if (part === 'driver') r.hp.driver = Math.max(0, r.hp.driver - amount);
   else {
     // the beast on the struck side takes most of it; tough beasts shrug some off
@@ -1991,10 +2012,10 @@ const ITEM_USE = { potion: ['drink', '#e04848'], stimulant: ['drink', '#f0c040']
 function useItem(r) {
   if (!r.item || r.itemUsed || r.wrecked || r.finished) return false;
   r.itemUsed = true;
-  if (r.item === 'potion') r.hp.driver = Math.min(100, r.hp.driver + ITEMS.potion.heal);
-  else if (r.item === 'salve') { let k = 0; r.hp.beasts.forEach((b, i) => { if (b < r.hp.beasts[k]) k = i; }); r.hp.beasts[k] = Math.min(100, r.hp.beasts[k] + ITEMS.salve.heal); r.anim.itemBeast = k; }
-  else if (r.item === 'stimulant') r.stimT = ITEMS.stimulant.dur;
-  else if (r.item === 'repair') r.hp.chariot = Math.min(100, r.hp.chariot + ITEMS.repair.heal);
+  if (r.item === 'potion') r.hp.driver = Math.min(100, r.hp.driver + ITEMS.potion.heal * (1 + fv(r, 'itemStr')));
+  else if (r.item === 'salve') { let k = 0; r.hp.beasts.forEach((b, i) => { if (b < r.hp.beasts[k]) k = i; }); r.hp.beasts[k] = Math.min(100, r.hp.beasts[k] + ITEMS.salve.heal * (1 + fv(r, 'itemStr'))); r.anim.itemBeast = k; }
+  else if (r.item === 'stimulant') r.stimT = ITEMS.stimulant.dur * (1 + fv(r, 'itemDur'));
+  else if (r.item === 'repair') r.hp.chariot = Math.min(100, r.hp.chariot + ITEMS.repair.heal * (1 + fv(r, 'itemStr')));
   const [use, col] = ITEM_USE[r.item];
   animEvent(r.anim, use); r.model.flaskM.color.set(col); r.anim.itemCol = col;
   if (use === 'drink') itemGlow(r, 'driver', col, 0.6);
@@ -2068,7 +2089,7 @@ function stepCombatLance(r, inp, dt) {
 function landCombatLance(att, def, front, t) {
   // a lance thrust in from behind or as you close up hits harder; a freshly lowered (couched) lance too
   const closing = Math.max(0, att.v - def.v * (att.dx * def.dx + att.dz * def.dz)), couched = att.clHeld < LANCE_COUCH;
-  const dmg = Math.max(SWING.min, (WEAPONS.lance.dmg + (att.combat - 50) * SWING.perCombat + closing * SWING.speedPart + (couched ? LANCE.couchBonus : 0)) * (1 - clamp((def.protection - 50) * SWING.protection, -0.25, 0.25))) * (abOn(att, 'savage') ? AB_FX.savage : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
+  const dmg = Math.max(SWING.min, (WEAPONS.lance.dmg + (att.combat - 50) * SWING.perCombat + closing * SWING.speedPart + (couched ? LANCE.couchBonus : 0)) * (1 - clamp((def.protection - 50) * SWING.protection, -0.25, 0.25))) * (abOn(att, 'savage') ? AB_FX.savage : 1) * att.mods.dealt * (1 + bb(att, 'combat')) * (1 + fv(att, 'weapon'));
   const split = front ? HIT.weaponFront : HIT.weaponRear, dir = att.clDir || 1;
   att.st.hits++; att.st.dealt += dmg;
   onHit(att, def, 'weapon', dmg);
@@ -2078,7 +2099,7 @@ function landCombatLance(att, def, front, t) {
   if (att === player || def === player) { Sound.thump(0.75); Sound.clang(0.9); rumble(0.7, 0.5, 160); if (def === player) shake = Math.max(shake, 0.6); }
 }
 function landLance(att, def, zone) {
-  const dmg = Math.max(2, (6.5 + (att.combat - 50) * 0.12 + (att.v + def.v) * 0.14) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * JOUST_BLOW * (abOn(att, 'savage') ? AB_FX.savage : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
+  const dmg = Math.max(2, (6.5 + (att.combat - 50) * 0.12 + (att.v + def.v) * 0.14) * (1 - clamp((def.protection - 50) * 0.005, -0.25, 0.25))) * JOUST_BLOW * (abOn(att, 'savage') ? AB_FX.savage : 1) * att.mods.dealt * (1 + bb(att, 'combat')) * (1 + fv(att, 'weapon'));
   const split = zone === 'front' ? HIT.weaponFront : HIT.weaponRear, dir = 1;
   hurt(def, 'driver', dmg * split.driver, dir, 'weapon'); hurt(def, 'beasts', dmg * split.beasts, dir, 'weapon'); hurt(def, 'chariot', dmg * split.chariot, dir, 'weapon');
   att.st.hits++; att.st.dealt += dmg;
@@ -2185,7 +2206,7 @@ function landStrike(att) {
   landBlow(att, def, att.wpnDir, wOf(att), att.v * wOf(att).sp);
 }
 function landBlow(att, def, dir, W, speedPart) {
-  const dmg = Math.max(SWING.min, (W.dmg + (att.combat - 50) * SWING.perCombat + speedPart) * (1 - clamp((def.protection - 50) * SWING.protection, -0.25, 0.25))) * (abOn(att, 'savage') ? AB_FX.savage : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
+  const dmg = Math.max(SWING.min, (W.dmg + (att.combat - 50) * SWING.perCombat + speedPart) * (1 - clamp((def.protection - 50) * SWING.protection, -0.25, 0.25))) * (abOn(att, 'savage') ? AB_FX.savage : 1) * att.mods.dealt * (1 + bb(att, 'combat')) * (1 + fv(att, 'weapon'));
   att.st.hits++; att.st.dealt += dmg;
   onHit(att, def, 'weapon', dmg);
   // the box beside the attacker's driver takes it
@@ -2201,7 +2222,7 @@ function landBlow(att, def, dir, W, speedPart) {
   }
 }
 function ramDamage(att, def) {
-  const base = (RAM.base + (att.combat - 50) * RAM.perCombat + att.v * RAM.perSpeed) * (abOn(att, 'savage') ? AB_FX.savage : 1) * att.mods.dealt * (1 + bb(att, 'combat'));
+  const base = (RAM.base + (att.combat - 50) * RAM.perCombat + att.v * RAM.perSpeed) * (abOn(att, 'savage') ? AB_FX.savage : 1) * att.mods.dealt * (1 + bb(att, 'combat')) * (1 + fv(att, 'contact'));
   return Math.max(RAM.min, base * (1 - clamp((def.protection - 50) * RAM.protection, -0.3, 0.3)));
 }
 
@@ -2241,7 +2262,7 @@ function stepRacer(r, inp, dt) {
   // Endurance: racing costs a little, whipping a good deal more (Second Wind halves both)
   if (state === 'race' && !r.finished) {
     spendEnd(r, (METER_RULES.endBase + (r.whip ? METER_RULES.endWhip * r.mods.drain : 0)) * WX_END * staminaDrain(r.endurance) * (abOn(r, 'secondwind') ? AB_FX.secondWind : 1) * dt);
-    if (!PRACTICE) r.wearUsed += METER_RULES.wearTime * clamp(r.v / 30, 0, 1.3) * (1 + ((TERRAIN[p.terrain] || TERRAIN.dirt).rough || 0)) * dt;
+    if (!PRACTICE) r.wearUsed += wearMul(r) * METER_RULES.wearTime * clamp(r.v / 30, 0, 1.3) * (1 + ((TERRAIN[p.terrain] || TERRAIN.dirt).rough || 0)) * dt;
     stepBeastFight(r, dt);
   }
   if (JOUST) stepLance(r, inp, dt);
@@ -2265,10 +2286,10 @@ function stepRacer(r, inp, dt) {
   if (r.stimT > 0) r.stimT -= dt;
   const burst = abOn(r, 'thunder');
   const top = r.top * ter.top / WX_DRAG * (1 + r.draft * DRIVE.draft * r.mods.draft + (r.whip ? DRIVE.whipTop * whipBurst(liveEnd(r)) : 0)) * tired * worn * enduranceTop(r.endUsed) * wearTop(liveWear(r)) * (burst ? AB_FX.thunderTop : 1) * (r.stimT > 0 ? ITEMS.stimulant.top : 1) * r.mods.top * (1 - 0.06 * r.strain) * (1 + bb(r, 'speed'));
-  const accel = r.accel * (r.whip ? DRIVE.whipAccel : 1) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50)) * (burst ? AB_FX.thunderAccel : 1) * r.mods.accel * (1 + bb(r, 'accel'));
+  const accel = r.accel * (r.whip ? DRIVE.whipAccel : 1) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50)) * (burst ? AB_FX.thunderAccel : 1) * r.mods.accel * (1 + bb(r, 'accel')) * (liveEnd(r) > 75 ? 1 + fv(r, 'surge') : 1);
   r.v += inp.throttle * accel * Math.max(0, 1 - r.v / top) * dt;
   if (r.v > top) r.v -= (r.v - top) * 1.2 * dt;
-  r.v -= inp.brake * DRIVE.brake * dt;
+  r.v -= inp.brake * DRIVE.brake * (1 + fv(r, 'brake')) * dt;
   if (inp.throttle < 0.05) r.v -= DRIVE.coast * dt;
   r.v = Math.max(0, r.v);
   if (ARENA) { arenaMove(r, inp, dt, ter); return; }
@@ -2305,7 +2326,7 @@ function stepRacer(r, inp, dt) {
     }
   }
   // rough ground jolts the wheels about
-  if (ter.rough > 0.1 && r.v > 8) r.a += (Math.random() - 0.5) * ter.rough * 0.9 * focus * dt * (r.v / 40);
+  if (ter.rough > 0.1 && r.v > 8) r.a += (Math.random() - 0.5) * ter.rough * 0.9 * focus * dt * (r.v / 40) * (1 - fv(r, 'rough'));
   // a strained driver makes small errors at the reins
   if (r.strain > 0.15 && r.v > 8) r.a += (Math.random() - 0.5) * r.strain * 0.9 * focus * dt * (r.v / 40);
   // walls
@@ -2394,7 +2415,7 @@ function collide() {
       strength = clamp(hit / 20, 0.2, 1);
     } else if (oD < oS * 0.6) {
       const push = oD / 2 + 0.05, sd = Math.sign(dd) || 1;
-      A.d -= sd * push; B.d += sd * push;
+      A.d -= sd * push * (1 - fv(A, 'disrupt')); B.d += sd * push * (1 - fv(B, 'disrupt'));
       const rel = Math.abs(A.a - B.a) * (A.v + B.v) * 0.5 + 1;
       A.a -= sd * 0.08; B.a += sd * 0.08;
       strength = clamp(rel / 10, 0.15, 1);
@@ -2425,7 +2446,7 @@ function collide() {
             att.st.hits++; att.st.dealt += dmg * 0.5;
             onHit(att, def, 'ram', dmg * 0.5);
           }
-          def.d += dir * 1.6; def.a += dir * 0.18; def.v *= 0.92;
+          { const kd = 1 - fv(def, 'disrupt'); def.d += dir * 1.6 * kd; def.a += dir * 0.18 * kd; def.v *= 1 - 0.08 * kd; }
           strength = 1;
           const p = tp(def.s + START_S);
           for (let n = 0; n < 12; n++) emit(p.x + p.nx * def.d, 1, p.z + p.nz * def.d, rand(-5, 5), rand(2, 6), rand(-5, 5), pick(['#ffb030', '#ffe070', '#6b4526', '#9e1b1b']), 0.6, 0.7);
@@ -2736,7 +2757,7 @@ function arenaMove(r, inp, dt, ter) {
     if (Math.random() < (pl.mud ? 3 : 1.6) * dt) r.a += (Math.random() - 0.5) * (pl.mud ? 0.22 : 0.14) * focus;
     break;
   }
-  if (ter.rough > 0.1 && r.v > 8) r.a += (Math.random() - 0.5) * ter.rough * 0.9 * focus * dt * (r.v / 40);
+  if (ter.rough > 0.1 && r.v > 8) r.a += (Math.random() - 0.5) * ter.rough * 0.9 * focus * dt * (r.v / 40) * (1 - fv(r, 'rough'));
   if (r.strain > 0.15 && r.v > 8) r.a += (Math.random() - 0.5) * r.strain * 0.9 * focus * dt * (r.v / 40);
   r.s += ms * dt; r.d += md * dt;
   arenaWalls(r, dt);

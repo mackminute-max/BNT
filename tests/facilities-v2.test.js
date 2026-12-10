@@ -13,12 +13,12 @@ const caps=s=>Object.values(s.management.registries.properties)[0].capacities;
 const pay=(s,gold)=>{const d=s.career.treasury-gold;s.career.treasury=gold;s.m6.finance.debits+=d;};
 const settle=(s,before)=>{s.m6.finance.debits+=before-s.career.treasury;validateM6(s);};
 
-test('catalog: 8 facilities at 5/5/5/4/3/5/3/3 levels; 6 live; 27 improvements, all live but the Lab and Chamber ones (Stage 3)',()=>{
+test('catalog: 8 facilities at 5/5/5/4/3/5/3/3 levels; 7 live (Chamber since Stage 4); 27 improvements, all live but the Lab ones',()=>{
  assert.deepEqual(ALL_FACILITY_IDS.map(maxLevel),[5,5,5,4,3,5,3,3]);
- assert.deepEqual(FACILITY_IDS,['bunkhouse','barn','workshop','yard','infirmary','hall']);
+ assert.deepEqual(FACILITY_IDS,['bunkhouse','barn','workshop','yard','infirmary','hall','chamber']);
  assert.equal(ALL_FACILITY_IDS.reduce((t,id)=>t+FACILITIES[id].levels.reduce((a,l)=>a+l.cost,0),0),31850);
  assert.equal(IMPROVEMENT_IDS.length,27);
- assert.deepEqual(IMPROVEMENT_IDS.filter(k=>!IMPROVEMENTS[k].live),['IMP22','IMP23','IMP24','IMP25','IMP26','IMP27']);
+ assert.deepEqual(IMPROVEMENT_IDS.filter(k=>!IMPROVEMENTS[k].live),['IMP22','IMP23','IMP24']);
  assert.equal(IMPROVEMENTS.IMP13.live,true);
 });
 test('new career starts with v2 facilities and 1 Specialist room; validates',()=>{const s=fresh();assert.equal(s.m6.facilities.version,2);assert.equal(caps(s).specialists,ROOMS[0]);assert.equal(bunkHouse(s).rooms,1);});
@@ -33,7 +33,7 @@ test('upgrade L2 Workshop to L3 charges only that level; upkeep replaced, not su
  s=build(s,'workshop');assert.equal(gold-s.career.treasury,800);assert.equal(facilityUpkeep(s,'workshop'),25);assert.equal(assignmentSlots(s,'workshop'),2);
  s=build(s,'workshop',2);assert.equal(caps(s).chariots,2);assert.throws(()=>build(s,'workshop'),/top level/);
 });
-test('Lab and Chamber stay in the data but cannot be built',()=>{const s=rich();assert.throws(()=>build(s,'lab'),/later update/);assert.throws(()=>build(s,'chamber'),/later update/);});
+test('Lab stays in the data but cannot be built; the Chamber needs Workshop level 3 (Stage 4)',()=>{let s=rich();assert.throws(()=>build(s,'lab'),/later update/);assert.throws(()=>build(s,'chamber'),/Workshop level 3/);s=build(s,'workshop',3);s=build(s,'chamber');assert.equal(s.m6.facilities.levels.chamber,1);});
 test('improvements: unique, level-gated, legacy-free; buying twice is rejected with no change',()=>{
  let s=rich();assert.match(improvementBlock(s,'IMP05'),/Barn level 1/);s=build(s,'barn');
  const beasts=caps(s).beasts;s=run(s,'m6.buildImprovement',{improvementId:'IMP05'});assert.equal(caps(s).beasts,beasts+2);

@@ -33,16 +33,24 @@
 //  amp      passive  effectiveness of directed work (spec.scope 'self' or a facility id; spec.of)
 //  wc       passive  +1 personal Work Capacity
 //  give     active   +1 Work Capacity to another person this Cycle (not a Steward, once per Cycle)
+// Chariot Fittings (Stage 4, rules in fittings.js):
+//  fabricate active  make one fitting whose definition names this capability as its producer (option = fitting id)
+//  enhance  active   apply one enhancement whose capability is this one to an owned fitting (target = item, option = enhancement)
+//  unenchant active  remove an enchantment, keeping the fitting (target = item)
+//  project  out 'fitting' | 'enhance' | 'transfer' | 'reforge': the multi-Cycle versions of the above
+//  fitAmp   passive  +% to the beneficial effects of fittings (spec.of 'all' | 'offense' | an enchantment family)
 
+import {CHANNEL_KEYS, CHANNELS} from './fittings-catalog.js';
 export const QUALITIES = Object.freeze(['Budget', 'Standard', 'Premium']);
-export const RACE_PARAMS = Object.freeze(['top', 'accel', 'grip', 'drain', 'strain', 'wear', 'taken', 'dealt', 'strategy']);
+// Race parameters: the shared race channel (fittings-catalog.js CHANNELS). Stage 3 used the first nine.
+export const RACE_PARAMS = CHANNEL_KEYS;
 
 const P = (id, name, category, workplace, prefix, themes, wave = true) => ({id, name, category, workplace, prefix, themes, wave});
 // workplace: facility id for Facility-Based staff, null for Field-Based (doc 02).
 export const PROFESSIONS = Object.freeze([
   P('SP01', 'Mechanic', 'Engineering', 'workshop', 'MEC', ['Wheelwright', 'Restoration', 'Race-day crew']),
-  P('SP02', 'Chariot Engineer', 'Engineering', 'workshop', 'ENG', ['Armorer', 'Harness maker'], false),
-  P('SP03', 'Weaponsmith', 'Engineering', 'workshop', 'WPN', ['Bladesmith', 'Bowyer'], false),
+  P('SP02', 'Chariot Engineer', 'Engineering', 'workshop', 'ENG', ['Armorer', 'Harness maker']),
+  P('SP03', 'Weaponsmith', 'Engineering', 'workshop', 'WPN', ['Bladesmith', 'Bowyer']),
   P('SP04', 'Beast Handler', 'Beast', 'barn', 'HND', ['Farrier', 'Nutritionist', 'Groom']),
   P('SP05', 'Beast Trainer', 'Beast', 'yard', 'BTR', ['Sprint trainer', 'Draft trainer']),
   P('SP06', 'Beast Healer', 'Beast', 'infirmary', 'BHL', ['Field medic', 'Beast surgeon']),
@@ -52,8 +60,8 @@ export const PROFESSIONS = Object.freeze([
   P('SP10', 'Physician', 'Medical', 'infirmary', 'PHY', ['Rehabilitation', 'Trauma surgeon']),
   P('SP11', 'Apothecary', 'Medical', 'infirmary', 'APO', ['Herbalist'], false),
   P('SP12', 'Alchemist', 'Magical', 'lab', 'ALC', ['Distiller'], false),
-  P('SP13', 'Enchanter', 'Magical', 'chamber', 'ENC', ['Runesmith'], false),
-  P('SP14', 'Mage', 'Magical', 'chamber', 'MAG', ['Ward-caster'], false),
+  P('SP13', 'Enchanter', 'Magical', 'chamber', 'ENC', ['Runesmith']),
+  P('SP14', 'Mage', 'Magical', 'chamber', 'MAG', ['Ward-caster']),
   P('SP15', 'Priest', 'Magical', null, 'PRI', ['Chaplain'], false),
   P('SP16', 'Logistics Specialist', 'Commercial', null, 'LOG', ['Quartermaster', 'Trader']),
   P('SP17', 'Recruiter', 'Commercial', null, 'REC', ['Talent agent', 'International contacts']),
@@ -197,6 +205,62 @@ const ROWS = [
   C('PHY-P09', 'Impact Trauma Preparation', 'race', {param: 'taken'}, [3, 6, 10]),
   C('PHY-P10', 'Medical Connections', 'discount', {cat: 'treatDriver'}, [5, 10, 15]),
   C('PHY-P12', 'Medical Organization', 'wc', {}, fix(1)),
+  // ---- Chariot Engineer (Workshop, Stage 4) ---------------------------------------------------
+  C('ENG-A01', 'Fitting Fabrication', 'fabricate', {}, fix(1), A(1, {tag: 'Harness maker'})),
+  C('ENG-A02', 'Precision Fabrication', 'fabricate', {}, std(1, 1), A(2, {level: 3})),
+  C('ENG-A03', 'Masterwork Fabrication', 'project', {out: 'fitting'}, pre(1), {level: 5, cycles: 2}),
+  C('ENG-A04', 'Lightweight Conversion', 'project', {out: 'enhance'}, std(1, 1), {level: 3, cycles: 1}),
+  C('ENG-A05', 'Structural Reinforcement', 'project', {out: 'enhance'}, std(1, 1), {level: 3, cycles: 1, tag: 'Armorer'}),
+  C('ENG-A06', 'Handling Conversion', 'project', {out: 'enhance'}, std(1, 1), {level: 3, cycles: 1}),
+  C('ENG-P01', 'Lightweight Engineering', 'race', {param: 'accel'}, [2, 4, 6]),
+  C('ENG-P02', 'Precision Engineering', 'race', {param: 'steer'}, [2, 4, 6], {tag: 'Harness maker'}),
+  C('ENG-P03', 'Low-Resistance Design', 'race', {param: 'top'}, [2, 4, 6]),
+  C('ENG-P04', 'Traction Engineering', 'race', {param: 'grip'}, [3, 5, 8]),
+  C('ENG-P05', 'Brake Optimization', 'race', {param: 'brake'}, [3, 5, 8]),
+  C('ENG-P06', 'Structural Engineering', 'race', {param: 'wear'}, [3, 6, 10], {tag: 'Armorer'}),
+  C('ENG-P07', 'Harness Optimization', 'race', {param: 'drain'}, [3, 6, 10], {tag: 'Harness maker'}),
+  C('ENG-P08', 'Fitting Optimization', 'fitAmp', {of: 'all'}, [3, 5, 8]),
+  C('ENG-P09', 'Material Efficiency', 'discount', {cat: 'fabricate'}, [5, 10, 15]),
+  C('ENG-P10', 'Production Management', 'wc', {}, fix(1)),
+  C('ENG-P11', 'Engineering Contacts', 'discount', {cat: 'fitting'}, [5, 10, 15]),
+  // ---- Weaponsmith (Workshop, Stage 4) -------------------------------------------------------------
+  C('WPN-A07', 'Offensive Fitting Fabrication', 'fabricate', {}, std(1, 1), A(2, {level: 3, tag: 'Bladesmith'})),
+  C('WPN-A08', 'Masterwork Modification', 'project', {out: 'enhance'}, pre(1), {level: 5, cycles: 2, tag: 'Bladesmith'}),
+  C('WPN-P01', 'Tempered Steel', 'race', {param: 'weapon'}, [3, 5, 8], {tag: 'Bowyer'}),
+  C('WPN-P11', 'Forge Organization', 'wc', {}, fix(1)),
+  C('WPN-P12', 'Offensive Engineering', 'fitAmp', {of: 'offense'}, [3, 5, 8], {tag: 'Bladesmith'}),
+  // ---- Enchanter (Enchanting Chamber, Stage 4) ------------------------------------------------------
+  C('ENC-A01', 'Lesser Protection Rune', 'enhance', {}, fix(1), A(1, {tag: 'Runesmith'})),
+  C('ENC-A02', 'Lesser Performance Rune', 'enhance', {}, fix(1), A(1, {tag: 'Runesmith'})),
+  C('ENC-A03', 'Offensive Enchantment', 'enhance', {}, std(1, 1), A(2, {level: 2})),
+  C('ENC-A04', 'Greater Protection Rune', 'project', {out: 'enhance'}, std(1, 1), {level: 2, cycles: 1}),
+  C('ENC-A05', 'Greater Performance Rune', 'project', {out: 'enhance'}, std(1, 1), {level: 2, cycles: 1}),
+  C('ENC-A06', 'Resource Enchantment', 'project', {out: 'enhance'}, std(1, 1), {level: 2, cycles: 1}),
+  C('ENC-A07', 'Enchantment Removal', 'unenchant', {}, fix(1), A(1)),
+  C('ENC-A08', 'Enchantment Transference', 'project', {out: 'transfer'}, pre(1), {level: 3, gold: 100, cycles: 1}),
+  C('ENC-A09', 'Masterwork Enchantment', 'project', {out: 'enhance'}, pre(1), {level: 3, cycles: 2, tag: 'Runesmith'}),
+  C('ENC-A10', 'Arcane Reforging', 'project', {out: 'reforge'}, pre(1), {level: 3, cycles: 1}),
+  C('ENC-P01', 'Arcane Warding', 'fitAmp', {of: 'protective'}, [3, 5, 8]),
+  C('ENC-P02', 'Performance Artifice', 'fitAmp', {of: 'performance'}, [3, 5, 8], {tag: 'Runesmith'}),
+  C('ENC-P03', 'Offensive Artifice', 'fitAmp', {of: 'offensive'}, [3, 5, 8]),
+  C('ENC-P04', 'Efficient Runes', 'fitAmp', {of: 'resource'}, [5, 10, 15]),
+  C('ENC-P05', 'Arcane Reinforcement', 'race', {param: 'collision'}, [3, 5, 8]),
+  C('ENC-P06', 'Preservation Magic', 'race', {param: 'wearRate'}, [3, 6, 10]),
+  C('ENC-P07', 'Windbinding', 'race', {param: 'accel'}, [2, 4, 6]),
+  C('ENC-P08', 'Binding Stability', 'race', {param: 'stability'}, [2, 4, 6]),
+  C('ENC-P09', 'Reagent Conservation', 'discount', {cat: 'enchant'}, [5, 10, 15], {tag: 'Runesmith'}),
+  C('ENC-P11', 'Chamber Organization', 'wc', {}, fix(1)),
+  // ---- Mage (Enchanting Chamber, Stage 4) -------------------------------------------------------------
+  C('MAG-A01', 'Haste Preparation', 'prep', {params: ['accel']}, [3, 5, 8], A(1, {gold: 20})),
+  C('MAG-A02', 'Arcane Protection', 'prep', {params: ['taken']}, [3, 5, 8], A(1, {gold: 20, tag: 'Ward-caster'})),
+  C('MAG-A03', 'Mental Clarity', 'prep', {params: ['strain']}, [5, 8, 12], A(1, {gold: 20})),
+  C('MAG-P01', 'Arcane Momentum', 'race', {param: 'surge'}, [3, 5, 8]),
+  C('MAG-P02', 'Mystical Focus', 'race', {param: 'strain'}, [3, 5, 8]),
+  C('MAG-P03', 'Arcane Resistance', 'race', {param: 'taken'}, [3, 5, 8], {tag: 'Ward-caster'}),
+  C('MAG-P06', 'Arcane Stability', 'race', {param: 'disrupt'}, [5, 10, 15]),
+  C('MAG-P10', 'Magical Preservation', 'race', {param: 'wearHealthy'}, [5, 8, 12]),
+  C('MAG-P12', 'Arcane Organization', 'wc', {}, fix(1)),
+  C('MAG-P13', 'Protective Manifestation', 'race', {param: 'absorb'}, [3, 5, 8], {tag: 'Ward-caster'}),
   // ---- Logistics Specialist (Field-Based) ---------------------------------------------------------
   C('LOG-A02', 'Negotiate Beast Purchase', 'voucher', {cat: 'beast'}, [10, 15, 20], A(1, {tag: 'Trader'})),
   C('LOG-A03', 'Negotiate Chariot Purchase', 'voucher', {cat: 'chariot'}, [10, 15, 20], A(1, {tag: 'Trader'})),
@@ -271,16 +335,25 @@ export const strength = (cap, quality) => cap.v[QUALITIES.indexOf(quality)] ?? n
 export function capabilityText(cap, quality) {
   const v = strength(cap, quality), s = cap.spec, pct = `${v}%`;
   const RACE = {top: 'top speed', accel: 'acceleration', grip: 'grip and handling', drain: 'less Endurance used', strain: 'less Nerve lost', wear: 'less chariot Wear', taken: 'less damage taken', dealt: 'more damage dealt', strategy: 'stronger Strategies', reputation: 'more Series Reputation'};
+  for (const [k, c] of Object.entries(CHANNELS)) RACE[k] ??= (c.kind === 'cut' ? 'less ' : '') + c.label.toLowerCase();
   const FIELD = {wear: 'Wear', integrity: 'Integrity', condition: 'Condition', fatigue: 'Fatigue', strain: 'Strain'};
-  const CAT = {repair: 'chariot repairs in Town', care: 'beast care in Town', treatBeast: 'beast treatment in Town', treatDriver: 'driver treatment in Town', market: 'Market purchases', beast: 'beast purchases', chariot: 'chariot purchases', service: 'Town Services', signing: 'signing costs', entry: 'Series entry fees'};
+  const CAT = {repair: 'chariot repairs in Town', care: 'beast care in Town', treatBeast: 'beast treatment in Town', treatDriver: 'driver treatment in Town', market: 'Market purchases', beast: 'beast purchases', chariot: 'chariot purchases', service: 'Town Services', signing: 'signing costs', entry: 'Series entry fees', fitting: 'chariot fitting purchases', fabricate: 'fitting fabrication costs', enchant: 'enchantment costs'};
   switch (cap.hook) {
-    case 'race': return `+${pct} ${RACE[s.param]} in races`;
+    case 'race': return s.param === 'absorb' ? `Once per race: absorbs the first ${v} points of collision damage` : `+${pct} ${RACE[s.param]} in races`;
     case 'prep': return `Next Series: ${s.params.map(p => `+${pct} ${RACE[p]}`).join(', ')}`;
     case 'care': case 'team': return `${cap.hook === 'team' ? 'Both Turnout beasts' : 'One ' + s.kind}: ${Object.entries(s.fields).map(([k, d]) => `${d > 0 ? '+' : '-'}${v} ${FIELD[k]}`).join(', ')}`;
     case 'heal': return `One ${s.kind}: ${s.from} injury eases one step`;
     case 'train': return `+${v} ${s.attrs.length > 1 ? 'to a chosen rating' : 'to ' + s.attrs[0]} (${s.kind})`;
     case 'balanced': return `+${v} to the three lowest ratings (${s.kind})`;
-    case 'project': return s.out === 'heal' ? `${cap.cycles} Cycles: ${s.kind} from ${s.from} to ${s.to}` : s.out === 'train' ? `${cap.cycles} Cycles: +${v} to a chosen ${s.kind} rating` : `${cap.cycles} Cycle${cap.cycles > 1 ? 's' : ''}: builds a Master Builder improvement`;
+    case 'fabricate': return 'Makes a fitting in the Workshop (75/70/65% of its Market price)';
+    case 'enhance': return 'Applies an enhancement to an owned fitting';
+    case 'unenchant': return 'Removes an enchantment, keeping the fitting';
+    case 'fitAmp': return `+${pct} ${s.of === 'all' ? '' : s.of === 'offense' ? 'offensive ' : s.of + ' enchantment '}fitting effects`.replace('  ', ' ');
+    case 'project': if (s.out === 'fitting') return `${cap.cycles} Cycles: makes a Premium fitting (65% of its Market price)`;
+      if (s.out === 'enhance') return `${cap.cycles} Cycle${cap.cycles > 1 ? 's' : ''}: applies an enhancement to an owned fitting`;
+      if (s.out === 'transfer') return `${cap.cycles} Cycle: moves an enchantment to another compatible fitting (+${cap.gold} Gold)`;
+      if (s.out === 'reforge') return `${cap.cycles} Cycle: replaces an enchantment with another compatible one`;
+      return s.out === 'heal' ? `${cap.cycles} Cycles: ${s.kind} from ${s.from} to ${s.to}` : s.out === 'train' ? `${cap.cycles} Cycles: +${v} to a chosen ${s.kind} rating` : `${cap.cycles} Cycle${cap.cycles > 1 ? 's' : ''}: builds a Master Builder improvement`;
     case 'speedup': return 'One Cycle off a project in progress';
     case 'voucher': return `-${pct} on the next ${CAT[s.cat]}`;
     case 'upkeepCut': return `-${pct} on the next ${s.facility === 'all' ? 'facility upkeep' : 'upkeep of one facility'}`;

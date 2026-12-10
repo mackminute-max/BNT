@@ -19,14 +19,14 @@ const turnoutId=s=>Object.keys(s.management.registries.assignments)[0];
 const firstBeast=s=>Object.values(s.management.registries.beasts)[0];
 const firstChariot=s=>Object.values(s.management.registries.chariots)[0];
 
-test('catalog: 25 professions, first wave of 15 with working rows only, every row has text',()=>{
- assert.equal(PROFESSIONS.length,25);assert.equal(WAVE.length,15);assert.ok(!WAVE.includes('Scout')&&!WAVE.includes('Alchemist'));
+test('catalog: 25 professions, 19 working (15 at Stage 3, Chariot Engineer, Weaponsmith, Enchanter and Mage at Stage 4) with working rows only, every row has text',()=>{
+ assert.equal(PROFESSIONS.length,25);assert.equal(WAVE.length,19);assert.ok(!WAVE.includes('Scout')&&!WAVE.includes('Alchemist'));
  assert.ok(CAPABILITY_IDS.length>=140);for(const p of WAVE){assert.ok(capabilitiesOf(p).some(c=>c.min==='Budget'&&c.hook!=='wc'),p);}
  for(const id of CAPABILITY_IDS){const c=CAPABILITIES[id];for(const q of QUALITIES)if(c.v[QUALITIES.indexOf(q)]!==null)assert.ok(capabilityText(c,q).length>3,id);}
 });
 test('generation: 10,000 offers per quality give no empty profiles, counts near 45/35/15/5, every first-wave profession',()=>{
  for(const q of QUALITIES){const count=[0,0,0,0,0],prof=new Set();for(let i=0;i<10000;i++){const p=generateProfile('seed-'+q+i,q);count[p.capabilities.length]++;prof.add(p.profession);assert.ok(p.capabilities.length>=1&&p.capabilities.length<=4);assert.ok(p.capabilities.some(k=>CAPABILITIES[k].hook!=='wc'));assert.ok(p.capabilities.every(k=>CAPABILITIES[k].profession===p.profession&&CAPABILITIES[k].v[QUALITIES.indexOf(q)]!==null));}
-  assert.equal(count[0],0);assert.equal(prof.size,15);assert.ok(count[1]>3800&&count[1]<5200,String(count));assert.ok(count[4]<800,String(count));}
+  assert.equal(count[0],0);assert.equal(prof.size,19);assert.ok(count[1]>3800&&count[1]<5200,String(count));assert.ok(count[4]<800,String(count));}
  assert.deepEqual(generateProfile('same','Standard'),generateProfile('same','Standard'));
 });
 test('new career: 3 Specialist offers with first-wave professions; signing keeps the profile shown on the offer',()=>{
