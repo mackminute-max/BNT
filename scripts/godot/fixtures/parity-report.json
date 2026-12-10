@@ -1,5 +1,5 @@
 {
- "at": "2026-12-10T09:27:08.620Z",
+ "at": "2026-12-10T09:59:00.827Z",
  "fixtures": {
   "oval-finish": {
    "what": "Honors oval to the flag",
@@ -7,7 +7,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 22,
-   "nodeMs": 835,
+   "nodeMs": 768,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -73,7 +73,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 18,
-   "nodeMs": 764,
+   "nodeMs": 720,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -146,7 +146,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 16,
-   "nodeMs": 567,
+   "nodeMs": 529,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -218,7 +218,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 22,
-   "nodeMs": 739,
+   "nodeMs": 681,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -290,7 +290,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 21,
-   "nodeMs": 743,
+   "nodeMs": 700,
    "log": [
     {
      "at": 1000,
@@ -432,7 +432,7 @@
    "state": "withdrawn",
    "status": "withdrawn",
    "checkpoints": 7,
-   "nodeMs": 144,
+   "nodeMs": 129,
    "log": [
     {
      "at": 1500,
@@ -483,7 +483,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 94,
-   "nodeMs": 1064,
+   "nodeMs": 1020,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -543,7 +543,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 50,
-   "nodeMs": 1499,
+   "nodeMs": 1424,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -616,7 +616,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 17,
-   "nodeMs": 267,
+   "nodeMs": 247,
    "log": [
     {
      "at": 4000,
@@ -680,7 +680,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 20,
-   "nodeMs": 464,
+   "nodeMs": 397,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
