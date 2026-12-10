@@ -18,8 +18,10 @@ import {championshipStatus, invitationalStatus, accessible} from '../../career/r
 import {TALENTS, TALENT_BY_ID, BRANCHES, BRANCH_NAMES, rankCost, isShared, isCapstone} from '../../career/mastery/catalog.js';
 import {review, available, buildCost, branchInvested, buildProblems, EXCHANGE, exchangeExcess, exchangeUnlocked, PRESET_LIMIT} from '../../career/mastery/build.js';
 import {FACILITIES, FACILITY_IDS, buildPrice, levelOf, facilityLevels, upkeepFor, maxLevel, isSuspended} from '../../career/m6/facilities.js';
+import {CAPABILITIES} from '../../career/m6/staff-catalog.js';
 import {confirmAction} from '../startup/dialogs.js';
 import {facilityStatus, facilitiesSummary, facilityDetail} from './facilities-ui.js';
+import {hasStaff, staffRoster, formPayload} from './staff-ui.js';
 
 export const HQ_TABS = Object.freeze([['overview', 'Overview'], ['daytoday', 'Day to Day'], ['goals', 'Goals'], ['mastery', 'Mastery'], ['renown', 'Renown'], ['treasury', 'Treasury'], ['facilities', 'Facilities']]);
 export const BOOKMARKS = Object.freeze({daytoday: ['Agenda', 'Maintenance', 'Events'], goals: ['Active Goals', 'Long Term', 'Short Term'], renown: ['Overview', 'Factions', 'Upgrades', 'Goals'], treasury: ['Overview', 'Expenses', 'Ledger']});
@@ -308,9 +310,11 @@ export function createHeadquarters({port, run, navigate, render}) {
 
   // ---------------------------------------------------------------- Facilities (GF-002.01.07)
   function facilities(s) {
+    if (hasStaff(s) && ui.sel.facility === 'staff') return staffRoster(s, ui, between(s), page);
     const sel = STAFF_FACILITIES.find(f => f.id === ui.sel.facility) ?? STAFF_FACILITIES[0]; ui.sel.facility = sel.id;
-    const left = page('Facilities', `<div class="hq-list">${STAFF_FACILITIES.map(f => `<button type="button" class="hq-item ${f === sel ? 'hq-sel' : ''}" data-hq-sel="facility:${f.id}"><span><b>${esc(f.name)}</b><br><small>${esc(f.job)}</small></span><small>${esc(facilityStatus(s, f))}</small></button>`).join('')}</div>${facilitiesSummary(s)}`, 'hq-scroll');
+    let left = page('Facilities', `<div class="hq-list">${STAFF_FACILITIES.map(f => `<button type="button" class="hq-item ${f === sel ? 'hq-sel' : ''}" data-hq-sel="facility:${f.id}"><span><b>${esc(f.name)}</b><br><small>${esc(f.job)}</small></span><small>${esc(facilityStatus(s, f))}</small></button>`).join('')}</div>${facilitiesSummary(s)}`, 'hq-scroll');
     let body;
+    if (hasStaff(s)) left = left.replace('</div>', `<button type="button" class="hq-item" data-hq-sel="facility:staff"><span><b>Staff Roster</b><br><small>Specialists, posts, Work Capacity and projects.</small></span><small>${Object.keys(s.m6.staff.people).length} on staff</small></button></div>`);
     if (sel.build) body = facilityDetail(s, sel, between(s));
     else { const pic = {hq: 'ov-hq', rock: 'ov-rock'}[sel.id]; body = `<p class="hq-feature">${esc(sel.job)}</p>${pic ? `<img class="hq-fac-art" src="${art(pic)}" alt="">` : ''}<p class="hq-muted">No improvements are available yet.</p>`; }
     if (sel.page) body += stamp('Visit Facility', 'nav', `data-go="${sel.page}"`);
@@ -352,6 +356,15 @@ export function createHeadquarters({port, run, navigate, render}) {
     q('[data-hq-buy]', el => { const u = UPGRADES[el.dataset.hqBuy]; e5('m6.renownBuy', {upgradeId: u.id}, 'Upgrade purchased.'); });
     q('[data-hq-build]', el => e5('m6.buildFacility', {facilityId: el.dataset.hqBuild}, 'Facility improved.'));
     q('[data-hq-imp]', el => e5('m6.buildImprovement', {improvementId: el.dataset.hqImp}, 'Improvement built.'));
+    q('[data-hq-post]', el => { const [id, fac] = el.dataset.hqPost.split(':'); e5('m6.staffAssign', {specialistId: id, facilityId: fac}, 'Posted.'); });
+    q('[data-hq-unpost]', el => e5('m6.staffAssign', {specialistId: el.dataset.hqUnpost, facilityId: ''}, 'Taken off post.'));
+    q('[data-hq-staff-cancel]', async el => { if (await confirmAction('Cancel this project? Gold and Work Capacity already spent are not refunded.')) e5('m6.staffCancel', {specialistId: el.dataset.hqStaffCancel}, 'Project cancelled.'); });
+    q('[data-hq-staff-act]', async el => {
+      const [sid, capId] = el.dataset.hqStaffAct.split(':'), p = formPayload(s, ui, sid, capId), cap = CAPABILITIES[capId];
+      const option = el.dataset.replace ? 'replace' : p.option;
+      if (cap.hook === 'project' && !await confirmAction(`Begin “${cap.name}”? It runs for ${cap.cycles} Cycles, the person’s passive abilities are off meanwhile, and Gold spent is not refunded.`)) return;
+      e5('m6.staffAct', {specialistId: sid, capabilityId: capId, targetId: p.targetId, option}, 'Done.');
+    });
     q('[data-hq-recommission]', el => e5('m6.recommissionFacility', {facilityId: el.dataset.hqRecommission}, 'Facility recommissioned.'));
     // Mastery tree
     const m = s.m6.mastery, draft = () => (ui.draft ??= structuredClone(m.owned));

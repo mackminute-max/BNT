@@ -2,6 +2,8 @@
 // existing market offers and employment terms (market.acquire with a short, standard or long contract).
 import {esc, stamp, art, kv, gold, empty, item, list, filters, sortBy, stats, picture, overlay} from './common.js';
 import {recruitIdentity} from '../../presentation/content/m3-bc.js';
+import {staffOf, offerProfile} from '../../career/m6/staff.js';
+import {CAPABILITIES, capabilityText} from '../../career/m6/staff-catalog.js';
 import {scoutHtml} from '../../career/m6/scouting.js';
 import {NATION_NAME} from '../hq/text.js';
 
@@ -11,6 +13,13 @@ export const STAFF_ROLES = Object.freeze({
   'Beast Handler': 'Makes beast care and beast treatment cheaper.',
   Mechanic: 'Makes chariot repair and refurbishment cheaper. Works with the Workshop.',
 });
+// Stage 3: a candidate's fixed abilities, shown before signing (new careers only).
+export function abilityHtml(s, x) {
+  if (!staffOf(s)) return '';
+  const p = offerProfile(s.career.id, x.id, x.offer?.tier ?? x.tier);
+  const rows = p.capabilities.map(k => CAPABILITIES[k]).filter(Boolean).map(c => `<div class="hq-row"><span><b>${esc(c.name)}</b> <small>${c.kind === 'active' ? 'Directed work' : 'Passive'}</small><br><small>${esc(capabilityText(c, p.quality))}</small></span></div>`).join('');
+  return `<h3>Abilities</h3><p class="hq-muted">${esc(p.profession)} · ${esc(p.quality)} · strong in ${esc(p.expertise)}</p>${rows}<p class="hq-muted">Facility staff only work while posted to their building (Headquarters, Facilities). Each has limited Work Capacity per Cycle.</p>`;
+}
 const TERMS = [['short', 'Short contract'], ['standard', 'Standard contract'], ['long', 'Long contract']];
 const FLAVOR = 'Behind every great racing establishment stand the people who make it work.';
 
@@ -57,7 +66,7 @@ function profile(c, tab, x) {
     ${x.condition != null ? kv('Condition', `${Math.round(x.condition)} / 100`) : ''}${x.injury ? kv('Fitness', x.injury === 'Healthy' ? 'Healthy' : `<span class="hq-neg">${esc(x.injury)}</span>`) : ''}</div></div>`;
   const body = tab === 'drivers'
     ? `<h3>Racing attributes</h3><div class="tw-stats">${stats(x.attrs)}</div>${scoutHtml('driver', x.attrs, s.m6?.identities?.[x.id]?.personality ?? null, esc)}`
-    : `<h3>Qualifications</h3><p>${esc(STAFF_ROLES[x.role] ?? 'Supports the Stable’s work.')}</p><p class="hq-muted">Staff draw a salary every Cycle whether or not there is work for them, and need a staff room in the Bunk House.</p>
+    : `<h3>Qualifications</h3>${staffOf(s) ? abilityHtml(s, x) : `<p>${esc(STAFF_ROLES[x.role] ?? 'Supports the Stable’s work.')}</p>`}<p class="hq-muted">Staff draw a salary every Cycle whether or not there is work for them, and need a staff room in the Bunk House.</p>
        <h3>Existing coverage</h3>${(cov => cov.length ? cov.map(p => kv(recruitIdentity(p, c.pres, s).name, gold(wageOf(c, p)) + '/Cycle')).join('') : '<p class="hq-muted">Your Stable does not currently employ a Staff member in this role.</p>')(employed(c, 'specialists').filter(p => p.role === x.role))}`;
   const terms = `<h3>Employment terms</h3><label class="hq-select"><span>Contract</span><select data-tw-term="${esc(x.id)}">${TERMS.map(([k, n]) => `<option value="${k}" ${k === x.term ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     ${kv('Signing fee', gold(x.fee))}${x.wage != null ? kv('Salary', gold(x.wage) + ' per Cycle') : ''}${x.cycles != null ? kv('Length', `${x.cycles} Cycle${x.cycles === 1 ? "" : "s"}`) : ''}
@@ -69,7 +78,7 @@ function review(c, tab, x) {
   const id = x.ident;
   return overlay(tab === 'drivers' ? 'Candidate' : 'Qualifications', `<div class="tw-confirm">${picture(c.s, x.id, tab === 'drivers' ? 'driver' : 'staff', 'tw-art', x.name)}<div><h3>${esc(x.name)}</h3>
     ${kv('Ancestry', esc(x.ancestry))}${id.nationalOrigin ? kv('Origin', esc(id.nationalOrigin)) : ''}${id.bio ? kv('Background', esc(id.bio)) : ''}${id.characterization ? kv('Racing style', esc(id.characterization)) : ''}
-    ${tab === 'staff' ? kv('Role', esc(x.role)) + `<p>${esc(STAFF_ROLES[x.role] ?? '')}</p>` : ''}
+    ${tab === 'staff' ? kv('Role', esc(x.role)) + (staffOf(c.s) ? abilityHtml(c.s, x) : `<p>${esc(STAFF_ROLES[x.role] ?? '')}</p>`) : ''}
     ${x.condition != null ? kv('Condition', String(Math.round(x.condition))) : ''}${kv('Injury', esc(x.injury ?? 'Healthy'))}
     <p class="hq-muted">No prior career record has been kept for this candidate.</p></div></div>`);
 }
