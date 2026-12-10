@@ -1,0 +1,20 @@
+// The thirteen ancestries' body proportions and palettes, as data (no 3D), so the race
+// rules and Arcade Mode setup can use them without the model code (people.js draws them).
+import {EMBLEM_SHAPES} from '../presentation/frame/emblems.js';
+export const ANCESTRIES = {
+  A01: { label: 'Human', h: 1, w: 1, t: 1, head: 1, skin: ['#e9c29c', '#d4a47a', '#b07a52', '#8a5a38', '#5e3a24'], hair: ['#24160f', '#3a2416', '#5a3a1e', '#8a5a2a', '#b08a4a'], style: ['curls', 'tail', 'short'], fstyle: ['long', 'braid', 'tail'], ears: 'round', under: '#e8dcb8', legs: '#5a3a24', kilt: true },
+  A02: { label: 'Orc', h: 1.1, w: 1.28, t: 1.3, head: 1.05, skin: ['#7d8a4a', '#6b7a3e', '#8a9a5a', '#5e6e3a'], hair: ['#151010', '#24160f'], style: ['topknot', 'braid'], fstyle: ['braid', 'topknot'], ears: 'orc', tusks: true, brow: 1.4, jaw: 1.25, under: '#6b4426', legs: '#4a2e1c' },
+  A03: { label: 'Goliath', h: 1.24, w: 1.32, t: 1.32, head: 0.95, skin: ['#9a9ea2', '#8a8e94', '#a8aaa8', '#7e8288'], hair: ['#24201e', '#3a3430'], style: ['mohawk', 'bald'], fstyle: ['mohawk', 'braid'], ears: 'round', stripes: true, fur: true, under: '#3e5a3a', legs: '#5a3a24' },
+  A04: { label: 'Hill Dwarf', h: 0.72, w: 1.32, t: 1.35, head: 1.12, skin: ['#e8b48a', '#d8a078', '#c48a64'], hair: ['#a8481e', '#c8642a', '#7a3a1a', '#d8904a'], style: ['bun'], fstyle: ['braids'], ears: 'round', beard: 'big', under: '#e0d0a8', legs: '#4a3020', nose: 1.3 },
+  A05: { label: 'Mountain Dwarf', h: 0.74, w: 1.38, t: 1.4, head: 1.1, skin: ['#d8a078', '#b8805a', '#9a6a48'], hair: ['#1e1612', '#2e2018', '#3e2a1e'], style: ['topknot'], fstyle: ['braids'], ears: 'round', beard: 'long', fbeard: 'sideburns', tattoo: true, under: '#5a2a20', legs: '#3a2a20', nose: 1.3 },
+  A06: { label: 'Halfling', h: 0.6, w: 0.98, t: 1.05, head: 1.15, skin: ['#f0c8a0', '#e0b088', '#c8946a', '#9a6a48'], hair: ['#4a2e1a', '#6a4424', '#2e1e14', '#a87a40'], style: ['curls'], fstyle: ['curls', 'long'], ears: 'small', barefoot: true, under: '#e8dcb8', vest: '#3e6a32', legs: '#5a3a24' },
+  A07: { label: 'Forest Elf', h: 1.03, w: 0.9, t: 0.88, head: 0.96, skin: ['#e8c4a0', '#d0a882', '#b0845e', '#8a6040'], hair: ['#5a3a1e', '#3a2416', '#8a5a2a', '#2e1e14'], style: ['long'], fstyle: ['long', 'braid'], ears: 'elf', under: '#e8dcb8', vest: '#3e6a32', legs: '#4a3020' },
+  A08: { label: 'High Elf', h: 1.05, w: 0.92, t: 0.9, head: 0.95, skin: ['#6b4428', '#5a3820', '#7a4e30', '#4e3018'], hair: ['#e8c870', '#f0d890', '#d8b058'], style: ['long', 'tail'], fstyle: ['long'], ears: 'elf', under: '#efe2c0', legs: '#efe2c0', mantle: '#efe2c0', gold: true },
+  A09: { label: 'Sea Elf', h: 1.03, w: 0.95, t: 0.92, head: 0.96, skin: ['#7fb0b0', '#6a9ea8', '#8ab8b4', '#5e8e9a'], hair: ['#1e2a4a', '#24305a', '#2a1e3e', '#16243a'], style: ['long', 'tail'], fstyle: ['long'], ears: 'fin', under: '#2a3e6a', legs: '#24345a', sandals: true },
+  A10: { label: 'Gnome', h: 0.55, w: 0.92, t: 1, head: 1.3, skin: ['#f0c8a0', '#e0b088', '#c8946a'], hair: ['#5a3a1e', '#8a6a4a', '#d8d0c0', '#3a2a1e'], style: ['wild'], fstyle: ['wild', 'bun'], ears: 'gnome', nose: 1.9, goggles: true, beard: 'moustache', under: '#e8dcb8', vest: '#2a2420', legs: '#4a3020' },
+  A11: { label: 'Goblin', h: 0.6, w: 0.88, t: 0.9, head: 1.28, skin: ['#8a9a3a', '#9aa848', '#7a8a34', '#a0a050'], hair: ['#24160f', '#3a2416'], style: ['wild'], fstyle: ['wild', 'tail'], ears: 'goblin', nose: 2, hook: true, goggles: true, fur: true, under: '#6a4426', legs: '#4a3020' },
+  A12: { label: 'Dragonkin', h: 1.08, w: 1.15, t: 1.15, head: 1.05, skin: ['#b0401e', '#a85a20', '#3e6a3a', '#3a5a7a', '#8a7a2a'], belly: '#e8d0a0', style: ['none'], fstyle: ['none'], ears: 'none', snout: true, scales: true, tail: true, under: '#e8dcb8', legs: '#e0d0a8', scarf: '#efe2c0' },
+  A13: { label: 'Tortle', h: 0.95, w: 1.32, t: 1.3, head: 1, skin: ['#7a8a3a', '#6a7a34', '#8a9a48'], belly: '#c8c08a', style: ['none'], fstyle: ['none'], ears: 'none', beak: true, shell: '#6a4428', under: '#2a3e6a', legs: '#d8c8a0' },
+};
+export const ANCESTRY_IDS = Object.keys(ANCESTRIES);
+export const EMBLEM_IDS = Object.keys(EMBLEM_SHAPES);

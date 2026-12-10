@@ -51,4 +51,4 @@ export function strategyMods(name, {drafting = false} = {}) {
 const NONE = Object.freeze({top: 1, accel: 1, handle: 1, drain: 1, regen: 1, draft: 1, blockDraft: false, taken: 1, dealt: 1, wear: 1, slide: 1, strain: 1});
 export const TENDENCIES = ['aggression', 'caution', 'patience', 'opportunism', 'staminaManagement', 'tacticalDiscipline'];
 // a random temperament for rivals that come without one (the test page)
-export const randomPersonality = () => Object.fromEntries(TENDENCIES.map((k) => [k, Math.round(20 + Math.random() * 65)]));
+export const randomPersonality = (rng = Math.random) => Object.fromEntries(TENDENCIES.map((k) => [k, Math.round(20 + rng() * 65)]));

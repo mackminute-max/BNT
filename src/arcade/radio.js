@@ -13,7 +13,7 @@ function fill(t, tokens) {
   const out = t.replace(/\{(\w+)\}/g, (_, k) => { const v = tokens[k]; if (v === undefined || v === null || v === '') ok = false; return v ?? ''; });
   return ok ? out : null;
 }
-export function makeRadio(show) {
+export function makeRadio(show, rng = Math.random) {
   const recent = new Map();
   let until = 0, current = 0, lastLine = -99, on = true;
   return {
@@ -25,12 +25,12 @@ export function makeRadio(show) {
       if (now < until && priority <= current) return false;
       const list = ALL[key];
       if (!list) return false;
-      const sponsor = SPONSORS[Math.floor(Math.random() * SPONSORS.length)];
+      const sponsor = SPONSORS[Math.floor(rng() * SPONSORS.length)];
       const used = recent.get(key) ?? [];
       const options = list.map((t, i) => [i, fill(t, {sponsor, ...tokens})]).filter(([i, t]) => t && !used.includes(i));
       const pool = options.length ? options : list.map((t, i) => [i, fill(t, {sponsor, ...tokens})]).filter(([, t]) => t);
       if (!pool.length) return false;
-      const [i, text] = pool[Math.floor(Math.random() * pool.length)];
+      const [i, text] = pool[Math.floor(rng() * pool.length)];
       recent.set(key, [...used.slice(-Math.max(1, Math.floor(list.length / 2))), i]);
       const who = COLOR.has(key) ? ANNOUNCERS.color.short : ANNOUNCERS.pbp.short;
       show({who, text});

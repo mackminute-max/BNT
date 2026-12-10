@@ -1,13 +1,13 @@
 // Arcade Mode (Stage 1b): one-off races from the main menu. The menu (management layer) picks a
 // config; this module turns it into the entrants and race options for the arcade viewer. Nothing is
 // saved to any career. The menu lists live in ARCADE_PICKS so both layers read one table.
-import {ANCESTRIES,ANCESTRY_IDS,EMBLEM_IDS} from './people.js';
+import {ANCESTRIES,ANCESTRY_IDS,EMBLEM_IDS} from './ancestries.js';
 import {ABILITIES,ABILITY_IDS} from './abilities.js';
 import {arcadeHandling,fieldMean} from './handling.js';
 import {fight} from './field.js';
 import {randomPersonality} from './strategies.js';
 import {buildPath,shapeFromSetup,testSetup,arcadeLapsFor,TEST_SHAPES,VENUES} from './tracks.js';
-import {settingFor} from './venues.js';
+import {settingFor} from './venue-settings.js';
 
 export const SPECIES=[['B01','Horse','Horse'],['B02','Storm Elk','StormElk'],['B03','Crown Boar','CrownBoar'],['B04','Meadowstrider','Meadowstrider'],['B05','Racing Ram','RacingRam'],['B06',"Grun'Jho",'GrunJho'],['B07','Dire Wolf','DireWolf'],['B08','Wingless Drake','WinglessDrake'],['B09','Sunhorn','Sunhorn']];
 export const WEAPONS=[['mace','Flail-mace','A flail-mace swung to either side. The default close weapon.'],['sword','Sword','Driver and beasts can be struck at close range.'],['lance','Combat Lance','Couched on either side; hits hard at speed.'],['javelin','Javelins','Five throwing javelins. Hold to aim, release to throw.'],['crossbow','Crossbow','Ten bolts at long range. Hold to aim, release to loose.']];
@@ -24,31 +24,35 @@ export const DEFAULT_PICKS={driver:0,beast:0,chariot:0,weapon:0,item:0,track:0,v
 const COLOURS=[['#5e2b82','#f0b030'],['#7a1f1f','#d8c070'],['#1f3f7a','#e6dcc4'],['#2f5a2a','#c08a45'],['#16756e','#eadfc8'],['#c8781e','#1b1b1b'],['#2a2a2a','#c0241e'],['#3c6a8a','#f0d070']];
 const HOUSES=['Ironwatch','Stormriders','Wayfarers','Red Lantern','Ashgate','Grey Wardens','Sunreach','Hollow Crown'];
 const NAMES=['Drik Thornfell','Halgar Ironwood','Gren Greyvale','Mara Coldbrook','Oskar Vane','Tilde Rook','Bram Ashby','Yselle Marr'];
-const rnd=(a,b)=>a+Math.random()*(b-a),pick=l=>l[Math.floor(Math.random()*l.length)];
+// R: the random source (Math.random, or a seeded one so a headless race can rebuild the same field)
+let R=Math.random;
+const rnd=(a,b)=>a+R()*(b-a),pick=l=>l[Math.floor(R()*l.length)];
 const clampN=(v,a,b)=>Math.max(a,Math.min(b,v));
 function makeRu(id,level,spread){
  const v=()=>Math.round(clampN(level+rnd(-spread,spread),15,95)),c=v();
- return {id,driver:{driving:v(),beastHandling:v(),combat:v(),awareness:v(),nerve:v(),condition:100,strain:0,personality:randomPersonality()},
+ return {id,driver:{driving:v(),beastHandling:v(),combat:v(),awareness:v(),nerve:v(),condition:100,strain:0,personality:randomPersonality(R)},
   beasts:[0,1].map(()=>({speed:v(),power:v(),agility:v(),endurance:v(),discipline:v(),toughness:v(),condition:100,fatigue:0})),
   chariot:{stability:c,durability:c,protection:c,rollingEfficiency:c,maneuverability:c,condition:100},equipment:{mass:0,combat:0}};
 }
 // cfg: {ancestry,sex,species,chariot,weapon,item,ability,track,venue,setting,format,difficulty}
-export function arcadeModeField(cfg){
+export function arcadeModeField(cfg,rng=Math.random){
+ R=rng;
  const pru=makeRu('P',60,5),rrus=Array.from({length:5},(_,i)=>makeRu('R'+i,55,12)),mean=fieldMean([pru,...rrus]);
- const pc=pick(COLOURS),list=[{id:'P',player:true,hand:'right',house:'Your stable',name:'Your driver',colors:{p:pc[0],s:pc[1]},species:cfg.species,coat:Math.floor(Math.random()*3),chariot:cfg.chariot,weapon:cfg.format==='Pure'?'mace':cfg.weapon,item:cfg.item||null,ancestry:cfg.ancestry,sex:cfg.sex,emblem:pick(EMBLEM_IDS),
+ const pc=pick(COLOURS),list=[{id:'P',player:true,hand:'right',house:'Your stable',name:'Your driver',colors:{p:pc[0],s:pc[1]},species:cfg.species,coat:Math.floor(R()*3),chariot:cfg.chariot,weapon:cfg.format==='Pure'?'mace':cfg.weapon,item:cfg.item||null,ancestry:cfg.ancestry,sex:cfg.sex,emblem:pick(EMBLEM_IDS),
   handling:arcadeHandling(pru,mean),...fight(pru),personality:null,abilities:cfg.ability?[{id:cfg.ability,tier:3,uses:1}]:[],boons:[]}];
- const cols=COLOURS.filter(c=>c!==pc).sort(()=>Math.random()-0.5);
- rrus.forEach((ru,i)=>{const c=cols[i%cols.length],ids=ABILITY_IDS.slice().sort(()=>Math.random()-0.5).slice(0,1);
-  list.push({id:ru.id,player:false,hand:Math.random()<0.125?'left':'right',weapon:cfg.format==='Pure'?'mace':pick(WEAPONS)[0],house:HOUSES[i],name:NAMES[i],colors:{p:c[0],s:c[1]},species:pick(SPECIES)[0],ancestry:pick(ANCESTRY_IDS),sex:Math.random()<0.5?'male':'female',emblem:pick(EMBLEM_IDS),coat:Math.floor(Math.random()*3),chariot:pick(CHARIOTS)[0],
+ const cols=COLOURS.filter(c=>c!==pc).sort(()=>R()-0.5);
+ rrus.forEach((ru,i)=>{const c=cols[i%cols.length],ids=ABILITY_IDS.slice().sort(()=>R()-0.5).slice(0,1);
+  list.push({id:ru.id,player:false,hand:R()<0.125?'left':'right',weapon:cfg.format==='Pure'?'mace':pick(WEAPONS)[0],house:HOUSES[i],name:NAMES[i],colors:{p:c[0],s:c[1]},species:pick(SPECIES)[0],ancestry:pick(ANCESTRY_IDS),sex:R()<0.5?'male':'female',emblem:pick(EMBLEM_IDS),coat:Math.floor(R()*3),chariot:pick(CHARIOTS)[0],
    handling:arcadeHandling(ru,mean),...fight(ru),abilities:cfg.format==='Pure'?[]:ids.map(id=>({id,tier:2,uses:1})),boons:[]});});
- for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}
+ for(let i=list.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[list[i],list[j]]=[list[j],list[i]];}
  return list;
 }
 export const WEATHER=['Clear','Clear','Clear','Rain','Dust/Wind','Heavy Rain/Mud'];
 // the full startArcade options for a config; the viewer adds its callbacks
-export function arcadeModeOptions(cfg){
+export function arcadeModeOptions(cfg,rng=Math.random){
+ R=rng;
  const shape=shapeFromSetup(testSetup(cfg.track,null)),path=buildPath(shape);
- return {entrants:arcadeModeField(cfg),laps:path.closed?arcadeLapsFor({},shape,path):1,format:cfg.format,difficulty:cfg.difficulty,weather:pick(WEATHER),path,venue:VENUES[cfg.venue]?cfg.venue:'classic',setting:cfg.setting,tod:'random',
+ return {entrants:arcadeModeField(cfg,rng),laps:path.closed?arcadeLapsFor({},shape,path):1,format:cfg.format,difficulty:cfg.difficulty,weather:pick(WEATHER),path,venue:VENUES[cfg.venue]?cfg.venue:'classic',setting:cfg.setting,tod:'random',
   title:cfg.format==='Pure'?'Honors Racing':'Combat race',trackName:path.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:path.name,savedLabel:'Arcade Mode: nothing is saved.'};
 }
 export {ANCESTRIES,ANCESTRY_IDS};
