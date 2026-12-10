@@ -10,6 +10,7 @@ import {ANCESTRIES,ANCESTRY_IDS,EMBLEM_IDS} from './people.js';
 import {settingFor} from './venues.js';
 import {arcadeHandling,fieldMean} from './handling.js';
 import {fight} from './field.js';
+import {NO_MASTERY,withStaff,fitRatings} from './mastery.js';
 import {BOONS,BOON_IDS,boonLabel,randomBoons} from './boons.js';
 import {randomPersonality} from './strategies.js';
 import {buildPath,shapeFromSetup,testSetup,TEST_SHAPES,TERRAIN,VENUES} from './tracks.js';
@@ -90,13 +91,16 @@ function practiceField(){
 function entrants(){
  const [,lvl,spread]=SKILL[cfg.skill]??SKILL[1],[,plvl,pspread]=PLAYER_LEVEL[cfg.level]??PLAYER_LEVEL[0],list=[];
  const pc=COLOURS[cfg.colour]??COLOURS[0],cond=cfg.condition;
- const pru=makeRu('P',plvl,pspread,cond);pru.driver.nerve=cfg.nerve;
+ // optional chariot fittings under test (Stage 4 check): signed race channels, as a Series freezes them
+ let fitIn=null;try{fitIn=JSON.parse(localStorage.getItem('bnt-arcade-test-fit')||'null');}catch{}
+ const fmast=fitIn?withStaff(NO_MASTERY,fitIn):null;
+ const pru0=makeRu('P',plvl,pspread,cond);pru0.driver.nerve=cfg.nerve;const pru=fmast?fitRatings(pru0,fmast.fit):pru0;
  const rrus=Array.from({length:cfg.rivals},(_,i)=>makeRu('R'+i,lvl,spread));
  const mean=fieldMean([pru,...rrus]);
  const abil=[cfg.ability,cfg.ability2,cfg.ability3].filter((id,i,a)=>id&&ABILITIES[id]&&a.indexOf(id)===i).map(id=>({id,tier:cfg.abTier,uses:cfg.abUses}));
  const boons=[cfg.boon1,cfg.boon2,cfg.boon3].filter((id,i,a)=>id&&BOONS[id]&&a.indexOf(id)===i).map(id=>({id,level:cfg.boonLv,rarity:cfg.boonRarity}));
  list.push({id:'P',player:true,hand:cfg.hand,house:'Your stable',name:'Your driver',colors:{p:pc[1],s:pc[2]},species:cfg.species,coat:+cfg.coat,chariot:cfg.chariot,weapon:cfg.weapon,item:cfg.item||null,ancestry:cfg.ancestry,sex:cfg.sex,emblem:cfg.emblem,
-  handling:arcadeHandling(pru,mean),...fight(pru),personality:null,abilities:abil,boons});
+  handling:(h=>fmast&&fmast.active?{...h,top:+(h.top*fmast.top).toFixed(2),accel:+(h.accel*fmast.accel).toFixed(2),grip:+(h.grip*fmast.grip).toFixed(2),steer:+(h.steer*fmast.steer).toFixed(3)}:h)(arcadeHandling(pru,mean)),...fight(pru),mast:fmast&&fmast.active?fmast:null,personality:null,abilities:abil,boons});
  const colours=COLOURS.filter((_,i)=>i!==cfg.colour);
  rrus.forEach((ru,i)=>{
   const c=colours[i%colours.length],rb=+cfg.rivalBoons;

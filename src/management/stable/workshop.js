@@ -12,8 +12,10 @@ import {compare as compareAssets, renameRow, draftOf} from './barn.js';
 import {GEAR} from '../../career/gear.js';
 import {gearOf} from '../../career/m6/gear-state.js';
 import {statLabel} from '../help-tips.js';
+import {fittingIds, fittingsOf, itemsOn, fittingView} from '../../career/m6/fittings.js';
+import {hasFit, fitChariotId, fitChariotPage, fitStorePage, fitSellSpec} from './fit.js';
 
-export const WORKSHOP_TABS = Object.freeze([['overview', 'Overview'], ['chariots', 'Chariots'], ['gear', 'Gear'], ['weapons', 'Weapons']]);
+export const WORKSHOP_TABS = Object.freeze([['overview', 'Overview'], ['chariots', 'Chariots'], ['fittings', 'Fittings'], ['gear', 'Gear'], ['weapons', 'Weapons']]);
 const FLAVOR = 'Sawdust, hot iron and the ring of the anvil. Every Chariot, fitting and weapon the Stable owns passes through the Workshop to be inspected, mended and improved.';
 // Arcade race engine weapon figures (src/arcade/race.js WEAPONS; tests/stable-pages.test.js keeps them in step).
 // Damage is before the blow's rating, protection and Endowment scaling.
@@ -28,6 +30,7 @@ export const WEAPON_STATS = Object.freeze({
 export function workshopPage(c) {
   const t = c.ui.tab;
   if (t === 'chariots') return chariots(c);
+  if (t === 'fittings') { const cid = fitChariotId(c, turnout(c).team.chariotId); return {left: fitChariotPage(c, cid), right: fitStorePage(c, cid)}; }
   if (t === 'gear') return gearTab(c);
   if (t === 'weapons') return weapons(c);
   return overview(c);
@@ -53,6 +56,7 @@ function overview(c) {
   const left = `<h2 class="hq-title">The Workshop</h2><img class="tw-scene" src="${art('ov-workshop')}" alt="The Workshop"><p class="hq-feature">${esc(FLAVOR)}</p>
     <h3>Workshop Inventory</h3>${capacity('Chariot places', ch.length, cap)}
     ${summary('Chariots', ch.length, `${ch.filter(x => x.fit).length} raceworthy · ${ch.filter(x => !x.fit).length} damaged`, 'chariots')}
+    ${hasFit(s) ? summary('Fittings', fittingIds(s).length, `${fittingIds(s).filter(id => fittingsOf(s).items[id].chariot).length} fitted · ${fittingIds(s).filter(id => !fittingsOf(s).items[id].chariot).length} in store`, 'fittings') : ''}
     ${summary('Gear', gr.length, `${gr.filter(x => x.equipped).length} equipped · ${gr.filter(x => !x.equipped).length} unassigned`, 'gear')}
     ${summary('Weapons', wp.length, `${wp.filter(x => x.equipped).length} carried · ${wp.filter(x => !x.equipped).length} on the rack`, 'weapons')}
     ${stamp('Visit Marketplace', 'nav', 'data-tw-goto="markets|overview"')}`;
@@ -89,14 +93,14 @@ function chariots(c) {
   return {left, right, overlay: ov};
 }
 function chariotProfile(c, x) {
-  const {s} = c, r = c.v.registries ?? {}, a = x.a, fits = (a.references?.equipment ?? []).map(id => r.equipment?.[id]?.name).filter(Boolean);
+  const {s} = c, r = c.v.registries ?? {}, a = x.a, fits = [...(a.references?.equipment ?? []).map(id => r.equipment?.[id]?.name), ...(hasFit(s) ? itemsOn(s, x.id).map(id => fittingView(s, id).name) : [])].filter(Boolean);
   const damaged = (a.integrity ?? 100) < 100, worn = (a.wear ?? 0) > 0;
   const state = a.status !== 'Functional' ? `${a.status}.` : damaged || worn ? [damaged && `Integrity ${Math.round(a.integrity)} of 100`, worn && `Wear ${meterText(a.wear)}`].filter(Boolean).join(', ') + ': repairs required.' : 'No repairs required.';
   return `<h2 class="hq-title">${esc(x.name)}</h2><div class="tw-prof">${picture(s, x.id, 'chariot', 'tw-art', x.name)}<div>
     <p><b>${esc(x.sub)}</b></p>${s.m6?.identities?.[x.id]?.manufacturer ? kv('Manufacturer', esc(s.m6.identities[x.id].manufacturer)) : ''}${kv('Weight', String(a.weight ?? '—'))}${kv('Load capacity', String(a.capacity ?? '—'))}${kv('Crew', 'Driver and two Beasts')}
     ${kv('Turnout', x.assigned ? esc(turnout(c).name) : 'Unassigned')}</div></div>
     <div class="hq-scroll"><h3>Chariot Attributes</h3><div class="tw-stats">${stats(x.attrs)}</div>
-    <h3>Equipment and Assignment</h3>${kv('Fittings', esc(fits.join(', ') || 'None'))}<p class="hq-muted">Fittings and the carried weapon are set in Barn Assembly.</p>
+    <h3>Equipment and Assignment</h3>${kv('Fittings', esc(fits.join(', ') || 'None'))}<p class="hq-muted">Fittings are changed on the Fittings tab or in Barn Assembly; the carried weapon is set in Barn Assembly.</p>${hasFit(s) ? stamp('Open Fittings', 'nav', `data-tw-goto="workshop|fittings"`) : ''}
     ${x.assigned ? stamp('View Turnout', 'nav', 'data-tw-goto="roster|turnouts||roster"') : stamp('View Turnouts', 'nav', 'data-tw-goto="roster|turnouts||roster"')}
     ${conditionBlock(x).replace('<h3>Condition</h3>', '<h3>Condition and Development</h3>')}<p>${esc(state)}</p>
     <div>${stamp('Repair', damaged || worn ? 'cond' : 'off', 'data-tw-ov="repair"', !(damaged || worn))}${stamp('View Upgrades', 'nav', 'data-tw-ov="upgrade"')}${stamp('Find Repair Service', 'nav', `data-tw-goto="services|repairs|repairs-chariots:${esc(x.id)}"`)}</div>
@@ -182,6 +186,7 @@ export function workshopDo(c, name, arg) {
 }
 
 export function workshopConfirm(c, kind, arg) {
+  if (kind === 'fitsell') return fitSellSpec(c, arg);
   const r = c.v.registries ?? {};
   if (kind === 'repair') {
     const [id, i] = arg.split('|'), rec = recipients(c, 'chariots').find(y => y.id === id), o = rec?.offers?.[Number(i)];

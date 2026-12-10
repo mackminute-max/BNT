@@ -9,6 +9,8 @@ import {GEAR, GEAR_PRICE} from '../../career/gear.js';
 import {gearOf} from '../../career/m6/gear-state.js';
 import {NATION_NAME} from '../hq/text.js';
 import {supplyImg} from '../stable/parts.js';
+import {fittingIds} from '../../career/m6/fittings.js';
+import {hasFit, marketFitRows, marketFitProfile, fitSellSpec} from '../stable/fit.js';
 
 export const MARKET_TABS = Object.freeze([['overview', 'Overview'], ['beasts', 'Beasts'], ['chariots', 'Chariots'], ['gear', 'Gear'], ['weapons', 'Weapons']]);
 export const BUY_SELL = Object.freeze([['buy', 'Buy'], ['sell', 'Sell']]);
@@ -34,10 +36,12 @@ export function marketRows(c, kind, mode) {
   if (kind === 'gear') {
     const g = gearOf(s);
     if (mode === 'buy') return [
+      ...(hasFit(s) ? marketFitRows(c, 'buy') : []),
       ...Object.values(r.marketOffers ?? {}).filter(o => o.category === 'equipment' && o.available).map(o => { const q = c.quote('market.acquire', {offerId: o.id, term: null}); return {id: o.id, offer: o, name: o.name, category: 'Chariot equipment', price: o.price, tier: o.tier, regional: regional.has(o.id), reason: q.reason, quote: q}; }),
       ...Object.entries(GEAR).filter(([, d]) => d.kind === 'consumable').map(([id, d]) => ({id: 'gear:' + id, gearId: id, name: d.name, category: 'Race supplies', price: GEAR_PRICE[id], text: d.text, stock: g.items[id] ?? 0, reason: c.gearReason(id)})),
     ];
     return [
+      ...(hasFit(s) ? marketFitRows(c, 'sell') : []),
       ...Object.values(r.equipment ?? {}).map(a => { const q = c.quote('asset.sell', {assetId: a.id}), on = a.references?.installedOn?.[0], ch = on && r.chariots?.[on]; return {id: a.id, asset: a, name: a.name, category: 'Chariot equipment', price: q.p?.quote?.delta ?? null, status: ch ? 'Fitted to ' + recruitIdentity(ch, c.pres, s).name : 'Unassigned', assigned: !!ch, reason: q.reason && ch ? 'It is fitted to a chariot. Remove it in the Workshop first, then it can be sold.' : q.reason, quote: q}; }),
       ...Object.entries(g.items).filter(([, n]) => n > 0).map(([id, n]) => ({id: 'gear:' + id, gearId: id, name: GEAR[id].name, category: 'Race supplies', price: null, text: GEAR[id].text, stock: n, status: g.equipped.item === id ? 'Carried into races' : 'In store', assigned: g.equipped.item === id, reason: 'The merchants do not buy race supplies back.'})),
     ];
@@ -80,7 +84,7 @@ export function marketPage(c) {
     ? (rowsAll.length ? 'No matching ' + (tab === 'gear' ? 'equipment' : noun) + '.' : {beasts: 'The Beast pens are empty.', chariots: 'The merchants have no Chariots to offer.', gear: 'The equipment racks are empty.', weapons: 'The weapon racks are empty.'}[tab])
     : (rowsAll.length ? 'No matching ' + noun + '.' : `No ${noun} to sell.`);
   const lines = rows.map(x => item(listKey, x.id, x.id === selId, {thumb: thumbOf(c, x), name: x.name, sub: [x.species ?? x.category, x.tier, x.regional ? 'Regional stock' : '', x.status, x.stock != null && mode === 'buy' ? `${x.stock} in store` : x.stock != null ? `×${x.stock}` : ''].filter(Boolean).join(' · '), note: x.price != null ? (mode === 'sell' ? 'Sells for ' + gold(x.price) : gold(x.price)) : x.owned ? 'Owned' : mode === 'sell' ? 'Not bought here' : '', off: !!x.reason}));
-  const owned = tab === 'weapons' ? `${gearOf(s).weapons.length + 1} owned (standard flail-mace included)` : tab === 'gear' ? `${Object.keys(c.v.registries?.equipment ?? {}).length} equipment · ${Object.values(gearOf(s).items).reduce((n, k) => n + k, 0)} race supplies` : '';
+  const owned = tab === 'weapons' ? `${gearOf(s).weapons.length + 1} owned (standard flail-mace included)` : tab === 'gear' ? `${Object.keys(c.v.registries?.equipment ?? {}).length + (hasFit(s) ? fittingIds(s).length : 0)} fittings · ${Object.values(gearOf(s).items).reduce((n, k) => n + k, 0)} race supplies` : '';
   const left = `<h2 class="hq-title">${esc(noun)} · ${mode === 'buy' ? 'Buy' : 'Sell'}</h2>
     ${tab === 'beasts' ? capacityLine(c, 'beasts', 'Beast capacity') : tab === 'chariots' ? capacityLine(c, 'chariots', 'Chariot capacity') : owned ? kv('Owned', esc(owned)) : ''}
     ${fl}${list(lines, none)}
@@ -99,7 +103,7 @@ function profile(c, tab, mode, x) {
     ${id.manufacturer ? kv('Manufacturer', esc(id.manufacturer)) : ''}
     ${x.condition != null ? kv('Condition', `${Math.round(x.condition)} / 100`) : ''}${x.integrity != null ? kv('Integrity', `${Math.round(x.integrity)} / 100`) : ''}${x.injury && x.injury !== 'Healthy' ? kv('Injury', `<span class="hq-neg">${esc(x.injury)}</span>`) : x.injury ? kv('Fitness', 'Healthy') : ''}
     ${x.status ? kv('Status', esc(x.status)) : ''}${x.stock != null ? kv('In store', String(x.stock)) : ''}</div></div>`;
-  const effects = x.gearId ? `<h3>${GEAR[x.gearId].kind === 'weapon' ? 'Combat characteristics' : 'Effect'}</h3><p>${esc(x.text)}</p>${GEAR[x.gearId].kind === 'weapon' ? '<p class="hq-muted">Used by your driver in live races. One weapon is carried at a time.</p>' : '<p class="hq-muted">One supply is carried into each Series race and is used up by that race.</p>'}`
+  const effects = x.def ? marketFitProfile(x) : x.gearId ? `<h3>${GEAR[x.gearId].kind === 'weapon' ? 'Combat characteristics' : 'Effect'}</h3><p>${esc(x.text)}</p>${GEAR[x.gearId].kind === 'weapon' ? '<p class="hq-muted">Used by your driver in live races. One weapon is carried at a time.</p>' : '<p class="hq-muted">One supply is carried into each Series race and is used up by that race.</p>'}`
     : tab === 'gear' ? `<h3>Effect</h3><p>Chariot fittings: rigging, harness and spares fitted to a chariot. No measured race effect is recorded for this item.</p>`
     : `<h3>${tab === 'beasts' ? 'Racing attributes' : 'Chariot attributes'}</h3><div class="tw-stats">${stats(x.attrs)}</div>`;
   const compat = x.kind === 'beast' ? (() => { try { return compatibilityText(s, x.id, c.pres); } catch { return ''; } })() : '';
@@ -157,6 +161,8 @@ export function marketConfirm(c, act, id) {
   const tab = c.ui.tab, rows = marketRows(c, tab, act === 'buy' ? 'buy' : 'sell'), x = rows.find(r => r.id === id);
   if (!x) return null;
   const thumb = bigArt(c, x);
+  if (x.fitOffer) return act !== 'buy' ? null : {title: 'Confirm Purchase', art: thumb, name: x.name, sub: `${x.def.slotName} · ${x.tier}`, delta: -x.price, lines: x.def.text, label: 'Confirm Purchase', reason: x.reason, act: {t: 'fit', type: 'm6.fittingBuy', payload: {offerId: x.fitOffer}}, receipt: {title: 'Fitting Purchased', text: `${x.name} is in your store. Fit it in the Workshop or Barn Assembly.`, link: ['View in Workshop', 'data-tw-goto="workshop|fittings"']}};
+  if (x.fitItem) return act !== 'sell' ? null : fitSellSpec(c, x.fitItem);
   if (x.gearId) {
     if (act !== 'buy') return null;
     const kind = GEAR[x.gearId].kind;

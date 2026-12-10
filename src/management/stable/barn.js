@@ -10,6 +10,8 @@ import {compatibilityText} from '../m5-d2.js';
 import {recruitIdentity} from '../../presentation/content/m3-bc.js';
 import {GEAR} from '../../career/gear.js';
 import {gearOf} from '../../career/m6/gear-state.js';
+import {hasFit, fitStorePage, fitSellSpec} from './fit.js';
+import {itemsOn, fittingView} from '../../career/m6/fittings.js';
 
 export const BARN_TABS = Object.freeze([['overview', 'Overview'], ['beasts', 'Beasts'], ['turnouts', 'Turnouts']]);
 export const TURNOUT_MARKS = Object.freeze([['roster', 'Roster'], ['assembly', 'Assembly']]);
@@ -153,7 +155,7 @@ function assembly(c) {
   let proposed = {eligible: false, reasons: []}; try { proposed = teamReadiness(s, {driverId: d.driverId, beastIds: d.beastIds, chariotId: d.chariotId}); } catch (e) { proposed = {eligible: false, reasons: [e.message]}; }
   const missing = [!d.driverId && 'a Driver', !d.chariotId && 'a Chariot', d.beastIds.filter(Boolean).length < 2 && 'two Beasts'].filter(Boolean);
   const equipTile = (k, label, value, img, tip = '') => `<button type="button" class="st-slot ${slot === k ? 'hq-sel' : ''}" data-tw-do="slot:${k}" aria-pressed="${slot === k}" ${tip ? `title="${esc(tip)}"` : ''}>${img}<span><small>${esc(label)}</small><br><b>${esc(value)}</b></span></button>`;
-  const fitNames = d.fittings.map(id => r.equipment?.[id]?.name).filter(Boolean);
+  const fitNames = hasFit(s) ? (d.chariotId ? itemsOn(s, d.chariotId).map(id => fittingView(s, id).name) : []) : d.fittings.map(id => r.equipment?.[id]?.name).filter(Boolean);
   const left = `<h2 class="hq-title">Assembly · ${esc(turnout(c).name)}</h2>${changed ? '<p class="hq-cond">Unsaved changes.</p>' : '<p class="hq-muted">Choose a position, then assign from the right-hand page.</p>'}
     ${quad(c, d, {active: slot, assembly: true})}
     <div class="st-quad">${equipTile('weapon', 'Weapon', GEAR[d.weapon]?.name ?? 'Flail-mace', `<img class="st-quad-art" src="${art(WEAPON_ART[d.weapon ?? 'mace'])}" alt="">`)}${equipTile('item', 'Race supply', d.item ? GEAR[d.item].name : 'None', d.item ? supplyImg(d.item, 'st-quad-art') : `<span class="st-quad-art st-empty tw-glyph" aria-hidden="true">&#8709;</span>`)}${equipTile('fit', 'Chariot fittings', fitNames.length ? (fitNames.length === 1 ? fitNames[0] : `${fitNames.length} fitted`) : 'None', '<span class="st-quad-art st-empty tw-glyph" aria-hidden="true">&#9881;</span>', fitNames.join(', '))}</div>
@@ -174,6 +176,7 @@ function assembly(c) {
     ${slot === 'weapon' ? '<p class="hq-muted">One weapon is carried. The flail-mace is always on the rack.</p>' : slot === 'item' ? '<p class="hq-muted">One race supply is carried into each Series race and used up by it.</p>' : slot === 'fit' ? '<p class="hq-muted">Fittings go on the Turnout’s Chariot.</p>' : ''}</div>`;
   let ov = '';
   if (ui.overlay?.kind === 'perf') ov = perfOverlay(c, d, proposed);
+  if (slot === 'fit' && hasFit(s)) return {left, right: fitStorePage(c, d.chariotId) + '<p class="hq-muted">Fittings are changed at once and cost nothing. The Workshop’s Fittings tab shows every slot of the chariot.</p>', overlay: ov, marks: TURNOUT_MARKS, mark: 'assembly'};
   return {left, right, overlay: ov, marks: TURNOUT_MARKS, mark: 'assembly'};
 }
 
@@ -209,7 +212,8 @@ export function barnDo(c, name, arg) {
 }
 
 // Save Turnout: a parchment summary of what will change, then the existing commands in order.
-export function barnConfirm(c, kind) {
+export function barnConfirm(c, kind, arg) {
+  if (kind === 'fitsell') return fitSellSpec(c, arg);
   if (kind !== 'assemble') return null;
   const d = draftOf(c), cur = currentDraft(c), r = c.v.registries ?? {}, nm = (k, id) => id ? c.name(r[k]?.[id]) : 'Empty', lines = [];
   if (d.driverId !== cur.driverId) lines.push(`Driver: ${nm('personnel', cur.driverId)} → ${nm('personnel', d.driverId)}`);
