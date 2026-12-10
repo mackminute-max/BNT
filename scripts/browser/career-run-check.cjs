@@ -87,7 +87,8 @@ fs.mkdirSync(out, {recursive: true});
       await collect.click(); await p.waitForTimeout(1500);
       if (await p.locator('#m1-confirm-accept').waitFor({state: 'visible', timeout: 4000}).then(() => true, () => false)) await click('#m1-confirm-accept', 3000);
       await p.waitForTimeout(2000); await shot('31-series-reward');
-      const gold = p.locator('button[data-m4-reward]:enabled:visible', {hasText: /bonus Gold/i}).first();
+      // the button itself only says CHOOSE: find the card whose text names the bonus Gold
+      const gold = p.locator('*:has(> button[data-m4-reward])', {hasText: /bonus Gold/i}).locator('button[data-m4-reward]:enabled:visible').first();
       if (await gold.count()) { await gold.click(); await p.waitForTimeout(1200); if (await p.locator('#m1-confirm-accept').waitFor({state: 'visible', timeout: 4000}).then(() => true, () => false)) await click('#m1-confirm-accept', 4000); await p.waitForTimeout(2000); await shot('32-series-settled'); }
       else if (!summary.withdrawnAtRace) errors.push('no bonus Gold choice on the completion card');
       summary.afterCollect = await info();
@@ -96,6 +97,9 @@ fs.mkdirSync(out, {recursive: true});
     summary.raceDayText = (await p.locator('#hs-content').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400);
     if (await p.locator('[data-tw-raceday-exit]:visible').count()) await click('[data-tw-raceday-exit]', 800);
     summary.after = await info();
+    // Next-series screen: the Racing Grounds must offer a new Series again (also after a withdrawn Series)
+    try { await click('.bt-travel-right', 800).catch(() => {}); } catch {}
+    if (await p.locator('.bt-bld-racing:visible').count()) { await click('.bt-bld-racing'); await click('[data-tw-tab="competitions"]'); summary.nextSeriesOffers = await p.locator('[data-tw-buy]').count(); if (!summary.nextSeriesOffers) errors.push('no new Series on offer after the Series ended'); }
   } catch (e) { errors.push('script: ' + e.message.split('\n')[0]); await shot('99-failure'); }
   if (process.env.BNT_TUNE) summary.workerTune = await p.evaluate(() => window.__workerTune).catch(() => null);
   console.log(JSON.stringify({summary, errors}, null, 1));
