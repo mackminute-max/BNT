@@ -66,7 +66,7 @@ test('arcade tracks: every course shape closes, keeps bends raceable and carries
     if (path.closed) { const a = path.tp(0), b = path.tp(path.LEN - 1e-6); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 0.01, id + ' closes'); }
     for (const g of path.segs) if (g.k) assert.ok(1 / Math.abs(g.k) >= (shape.kind === 'Joust' ? 30 : shape.compress === false || !shape.compress ? 28 : 49), id + ' bend radius');
     const laps = arcadeLapsFor({}, shape, path);
-    assert.ok(laps >= 1 && laps <= 5 && (path.closed || laps === 1), id + ' laps');
+    assert.ok(laps >= 1 && laps <= (/^C\d\d$/.test(id) ? 8 : 40) && (path.closed || laps === 1), id + ' laps');
     // arcade circuits are squeezed well below the sim's length and never cross themselves
     if (shape.kind === 'Circuit' && shape.compress) { assert.ok(path.LEN < 3200, id + ' length ' + path.LEN); assert.ok(path.squeeze > 0, id + ' squeezed'); }
   }
@@ -142,8 +142,10 @@ test('arcade heights: rallies get seeded hills, flat tracks stay flat, the figur
   assert.equal(rally.tp(rally.START_S).y, 0, 'level start grid');
   assert.ok(!buildPath(shapeFromSetup(testSetup('oval'))).hilly);
   const f8 = buildPath(shapeFromSetup(testSetup('st-crossed-bridges')));
-  const deck = f8.segs.find((g) => g.bridge), mid = f8.tp(deck.s0 + deck.len / 2), low = f8.tp(0);
-  assert.ok(Math.hypot(mid.x - low.x, mid.z - low.z) < 0.5, 'the bridge crosses the start straight');
+  // track rebuild (2026-12-10): unequal loops, so the crossing is found rather than assumed at the start
+  const cross = f8.crossings[0], deck = f8.segs.find((g) => g.bridge), mid = f8.tp(cross.s2), low = f8.tp(cross.s1);
+  assert.ok(deck.s0 <= cross.s2 && cross.s2 <= deck.s0 + deck.len && cross.s1 < 60, 'the bridge crosses the start straight');
+  assert.ok(Math.hypot(mid.x - low.x, mid.z - low.z) < 0.5);
   assert.ok(mid.y - low.y >= 7, 'clearance under the bridge');
   const bowl = buildPath(shapeFromSetup(testSetup('st-sunken-bowl'))), q = bowl.tp(20);
   assert.ok(q.k > 0 && q.b < 0 && bowl.yAt(20, -13) > bowl.yAt(20, 13) + 5, 'the bowl banks up on the outside');

@@ -1,6 +1,6 @@
 // Arcade Mode menu (Stage 1b): a full-screen page of pickers (mock-up by Mack), then a one-off race in the
 // arcade viewer. Nothing is saved. Hover or focus an image to see its name; arrows flip options.
-import {ANCESTRIES,ANCESTRY_IDS,SPECIES,WEAPONS,CONSUMABLES,CHARIOTS,TRACK_IDS,VENUE_PICKS,ABILITY_PICKS,RACE_TYPES,DEFAULT_PICKS} from '../../arcade/arcade-mode.js';
+import {ANCESTRIES,ANCESTRY_IDS,SPECIES,WEAPONS,CONSUMABLES,CHARIOTS,TRACK_IDS,VENUE_PICKS,ABILITY_PICKS,RACE_TYPES,RACE_PICKS,DEFAULT_PICKS} from '../../arcade/arcade-mode.js';
 import {ABILITIES} from '../../arcade/abilities.js';
 import {DIFFICULTY,DIFFICULTY_IDS} from '../../config/difficulty.js';
 import {readDifficulty,saveDifficulty} from '../../presentation/difficulty-pref.js';
@@ -25,7 +25,7 @@ const CSS=`#bt-arcade{position:fixed;inset:0;z-index:2147482000;background:#2a1a
 #bt-arcade .am-arrows{display:flex;justify-content:space-between;background:#4a0f18;border-radius:.6vw;padding:.1vw .5vw}
 #bt-arcade .am-arr{appearance:none;border:0;background:none;color:#f2b72f;font-size:clamp(16px,2.4vw,44px);line-height:1;cursor:pointer;padding:0 .6vw;font-family:inherit}
 #bt-arcade .am-arr:hover{color:#fff1b8}
-#bt-arcade .am-mid{display:grid;grid-template-columns:repeat(3,1fr);gap:2vw;width:min(90vw,calc(90vh * 1.9));margin-top:1vh}
+#bt-arcade .am-mid{display:grid;grid-template-columns:repeat(4,1fr);gap:1.6vw;width:min(90vw,calc(90vh * 1.9));margin-top:1vh}
 #bt-arcade .am-pick{position:relative;background:#6b1a24;border:.3vw solid #e9b53a;border-radius:1vw;padding:2vh .5vw .5vw;margin-top:1.5vh}
 #bt-arcade .am-pick .am-head{position:absolute;top:-2.2vh;left:12%;right:12%;border:.2vw solid #e9b53a;border-radius:.8vw .8vw 0 0}
 #bt-arcade .am-row{display:flex;align-items:center;gap:.4vw}
@@ -60,10 +60,10 @@ export function openArcadeMode({onClose}={}){
  const bgs=Object.keys(globalThis.__BNT_SHELL_ART__??{}).filter(k=>k.startsWith('arcadebg-')),bg=bgs.length?shell(bgs[Math.floor(Math.random()*bgs.length)]):'';
  if(bg)root.style.backgroundImage='url('+bg+')';
  const tip=document.createElement('div');tip.className='am-tip';tip.hidden=true;
- const lower=[['ability','Active Ability',abil.map(([id,n])=>n)],['type','Race Type',RACE_TYPES.map(r=>r[1])],['difficulty','Difficulty',DIFFICULTY_IDS.map(k=>DIFFICULTY[k].name)]];
+ const lower=[['ability','Active Ability',abil.map(([id,n])=>n)],['type','Race Type',RACE_TYPES.map(r=>r[1])],['race','Race Length',RACE_PICKS.map(r=>r.label)],['difficulty','Difficulty',DIFFICULTY_IDS.map(k=>DIFFICULTY[k].name)]];
  const honors=()=>RACE_TYPES[picks.type][0]==='Pure';
- // focus order: the 7 cards, the 3 lower pickers, Launch, Return
- const stops=[...top.map(t=>t[0]),'ability','type','difficulty','go','back'];let focus=stops.indexOf('go');
+ // focus order: the 7 cards, the 4 lower pickers, Launch, Return
+ const stops=[...top.map(t=>t[0]),'ability','type','race','difficulty','go','back'];let focus=stops.indexOf('go');
  const skip=k=>k==='weapon'&&honors();
  const draw=()=>{
   root.innerHTML=`<div class="am-top">${top.map(([k,head,opts])=>{const o=opts[picks[k]%opts.length],off=k==='weapon'&&honors();return `<div class="am-card${stops[focus]===k?' focus':''}" data-k="${k}"><div class="am-head">${head}</div><div class="am-img${off?' off':''}" data-tip="${esc(off?'Weapons are not used in Honors Racing.':o.tip)}" data-name="${esc(o.name)}" tabindex="0" aria-label="${esc(head+': '+o.name)}">${o.img}${off?'<span class="am-off">Honors Racing</span>':''}</div><div class="am-arrows"><button class="am-arr" data-k="${k}" data-d="-1" aria-label="Previous ${esc(head)}"${off?' disabled':''}>◀</button><button class="am-arr" data-k="${k}" data-d="1" aria-label="Next ${esc(head)}"${off?' disabled':''}>▶</button></div></div>`;}).join('')}</div>
@@ -72,10 +72,10 @@ export function openArcadeMode({onClose}={}){
   <button class="am-dev" data-dev="1">Dev Tools</button><button class="am-back${stops[focus]==='back'?' focus':''}" data-back="1" aria-label="Return to the title menu" title="Return">↩</button>`;
   root.append(tip);};
  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(picks));}catch{}};
- const flip=(k,d)=>{if(skip(k))return;const n=top.find(t=>t[0]===k)?.[2].length??({ability:abil.length,type:RACE_TYPES.length,difficulty:DIFFICULTY_IDS.length}[k]);picks[k]=(picks[k]+d+n)%n;if(k==='difficulty')saveDifficulty(DIFFICULTY_IDS[picks[k]]);save();draw();};
+ const flip=(k,d)=>{if(skip(k))return;const n=top.find(t=>t[0]===k)?.[2].length??({ability:abil.length,type:RACE_TYPES.length,race:RACE_PICKS.length,difficulty:DIFFICULTY_IDS.length}[k]);picks[k]=(picks[k]+d+n)%n;if(k==='difficulty')saveDifficulty(DIFFICULTY_IDS[picks[k]]);save();draw();};
  const move=d=>{let i=focus;do{i=(i+d+stops.length)%stops.length;}while(skip(stops[i]));focus=i;draw();};
  const close=()=>{stop=true;removeEventListener('keydown',key,true);root.remove();onClose?.();};
- const cfg=()=>{const g=k=>top.find(t=>t[0]===k)[2][picks[k]%top.find(t=>t[0]===k)[2].length],d=g('driver'),v=g('venue');return {ancestry:d.ancestry,sex:d.sex,species:g('beast').species,chariot:g('chariot').chariot,weapon:g('weapon').weapon,item:g('item').item,track:g('track').track,venue:v.venue,setting:v.setting,ability:abil[picks.ability%abil.length][0],format:RACE_TYPES[picks.type][0],difficulty:DIFFICULTY_IDS[picks.difficulty]};};
+ const cfg=()=>{const g=k=>top.find(t=>t[0]===k)[2][picks[k]%top.find(t=>t[0]===k)[2].length],d=g('driver'),v=g('venue');return {ancestry:d.ancestry,sex:d.sex,species:g('beast').species,chariot:g('chariot').chariot,weapon:g('weapon').weapon,item:g('item').item,track:g('track').track,venue:v.venue,setting:v.setting,ability:abil[picks.ability%abil.length][0],format:RACE_TYPES[picks.type][0],difficulty:DIFFICULTY_IDS[picks.difficulty],length:RACE_PICKS[(picks.race??0)%RACE_PICKS.length].length,reverse:RACE_PICKS[(picks.race??0)%RACE_PICKS.length].reverse};};
  let raceBox=null,lastCfg=null;
  const launch=(again=false)=>{stop=true;const c=lastCfg=again&&lastCfg?lastCfg:cfg();raceBox?.remove();raceBox=document.createElement('div');raceBox.id='bt-arcade-race';const f=document.createElement('iframe');f.title='Arcade race';f.dataset.padOwner='frame';f.setAttribute('allow','autoplay;gamepad');
   f.srcdoc=globalThis.__BNT_ARCADE_VIEWER_HTML__.replace('<!-- CAREER TOKEN -->','<script>globalThis.__BNT_ARCADE_MODE__='+JSON.stringify(c)+';<\/script>');raceBox.append(f);document.body.append(raceBox);root.hidden=true;

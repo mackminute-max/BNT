@@ -8,6 +8,7 @@ import {fight} from './field.js';
 import {randomPersonality} from './strategies.js';
 import {buildPath,shapeFromSetup,testSetup,arcadeLapsFor,TEST_SHAPES,VENUES} from './tracks.js';
 import {settingFor} from './venue-settings.js';
+import {RACE_LENGTHS,RACE_LENGTH_IDS} from './race-length.js';
 
 export const SPECIES=[['B01','Horse','Horse'],['B02','Storm Elk','StormElk'],['B03','Crown Boar','CrownBoar'],['B04','Meadowstrider','Meadowstrider'],['B05','Racing Ram','RacingRam'],['B06',"Grun'Jho",'GrunJho'],['B07','Dire Wolf','DireWolf'],['B08','Wingless Drake','WinglessDrake'],['B09','Sunhorn','Sunhorn']];
 export const WEAPONS=[['mace','Flail-mace','A flail-mace swung to either side. The default close weapon.'],['sword','Sword','Driver and beasts can be struck at close range.'],['lance','Combat Lance','Couched on either side; hits hard at speed.'],['javelin','Javelins','Five throwing javelins. Hold to aim, release to throw.'],['crossbow','Crossbow','Ten bolts at long range. Hold to aim, release to loose.']];
@@ -19,7 +20,9 @@ export const TRACK_IDS=()=>TEST_SHAPES.filter(t=>!/^(joust|practice|mixed-rally|
 export const VENUE_PICKS=[['classic','wild','Imperial Circus','classic'],['N1','wild','Northreach highlands','n1'],['N2','wild','Frosthall wilds','n2'],['N3','wild','Greenvale woods','n3'],['N4','wild','Ironhold mountains','n4'],['N5','wild','Sundaran coast','n5'],['N6','wild','Karthen steppe','n6'],['N7','wild','Velmora plains','n7'],['N8','wild','Zarashi desert','n8'],['N4','cwild','Ironhold caverns','n4caverns'],['N5','pwild','Sundaran prestige course','n5prestige']];
 export const ABILITY_PICKS=()=>ABILITY_IDS.map(id=>[id,ABILITIES[id].name]);
 export const RACE_TYPES=[['Pure','Honors Racing'],['Combat','Combat']];
-export const DEFAULT_PICKS={driver:0,beast:0,chariot:0,weapon:0,item:0,track:0,venue:0,ability:0,type:1,difficulty:0};
+// race length and direction (Mack 2026-12-10): Short/Medium/Long/Epic, each forwards or in reverse
+export const RACE_PICKS=RACE_LENGTH_IDS.flatMap(length=>[false,true].map(reverse=>({length,reverse,label:RACE_LENGTHS[length].label+(reverse?' · Reverse':'')})));
+export const DEFAULT_PICKS={driver:0,beast:0,chariot:0,weapon:0,item:0,track:0,venue:0,ability:0,type:1,race:0,difficulty:0};
 
 const COLOURS=[['#5e2b82','#f0b030'],['#7a1f1f','#d8c070'],['#1f3f7a','#e6dcc4'],['#2f5a2a','#c08a45'],['#16756e','#eadfc8'],['#c8781e','#1b1b1b'],['#2a2a2a','#c0241e'],['#3c6a8a','#f0d070']];
 const HOUSES=['Ironwatch','Stormriders','Wayfarers','Red Lantern','Ashgate','Grey Wardens','Sunreach','Hollow Crown'];
@@ -34,7 +37,7 @@ function makeRu(id,level,spread){
   beasts:[0,1].map(()=>({speed:v(),power:v(),agility:v(),endurance:v(),discipline:v(),toughness:v(),condition:100,fatigue:0})),
   chariot:{stability:c,durability:c,protection:c,rollingEfficiency:c,maneuverability:c,condition:100},equipment:{mass:0,combat:0}};
 }
-// cfg: {ancestry,sex,species,chariot,weapon,item,ability,track,venue,setting,format,difficulty}
+// cfg: {ancestry,sex,species,chariot,weapon,item,ability,track,venue,setting,format,difficulty,length,reverse}
 // a fair shuffle with the draw's RNG (a random sort comparator differs between JS engines, so the
 // same seed would give Node and Chrome different fields)
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
@@ -54,8 +57,8 @@ export const WEATHER=['Clear','Clear','Clear','Rain','Dust/Wind','Heavy Rain/Mud
 // the full startArcade options for a config; the viewer adds its callbacks
 export function arcadeModeOptions(cfg,rng=Math.random){
  R=rng;
- const shape=shapeFromSetup(testSetup(cfg.track,null)),path=buildPath(shape);
- return {entrants:arcadeModeField(cfg,rng),laps:path.closed?arcadeLapsFor({},shape,path):1,format:cfg.format,difficulty:cfg.difficulty,weather:pick(WEATHER),path,venue:VENUES[cfg.venue]?cfg.venue:'classic',setting:cfg.setting,tod:'random',
+ const setup={...testSetup(cfg.track,null),...(cfg.reverse?{reverse:true}:{})},shape=shapeFromSetup(setup),path=buildPath(shape);
+ return {entrants:arcadeModeField(cfg,rng),laps:path.closed?arcadeLapsFor({length:RACE_LENGTHS[cfg.length]?cfg.length:'short'},shape,path):1,format:cfg.format,difficulty:cfg.difficulty,weather:pick(WEATHER),path,venue:VENUES[cfg.venue]?cfg.venue:'classic',setting:cfg.setting,tod:'random',
   title:cfg.format==='Pure'?'Honors Racing':'Combat race',trackName:path.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:path.name,savedLabel:'Arcade Mode: nothing is saved.'};
 }
 export {ANCESTRIES,ANCESTRY_IDS};

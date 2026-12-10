@@ -27,12 +27,12 @@ export function raceOptions(config, seed) {
     // track or arena. 'joust' keeps two turnouts; 'practice' turns the rivals into sparring partners.
     const o = config.opts || {}, track = o.track ?? 'oval';
     const base = arcadeModeOptions({ ...FIXTURE_PICK, ...(o.pick || {}) }, makeRng(subSeed(seed, 3)));
-    const path = String(track).startsWith('arena-') ? buildArena(track.slice(6), o.surface || 'dirt') : buildPath(shapeFromSetup(testSetup(track, o.surface || null)));
+    const path = String(track).startsWith('arena-') ? buildArena(track.slice(6), o.surface || 'dirt') : buildPath(shapeFromSetup({ ...testSetup(track, o.surface || null), ...(o.reverse ? { reverse: true } : {}) }));
     let entrants = o.entrants ?? base.entrants;
     if (track === 'joust') entrants = entrants.filter((e) => e.player).concat(entrants.filter((e) => !e.player).slice(0, 1));
     const practice = path.kind === 'Practice' ? o.practice ?? 'honors' : null;
     if (practice && !o.entrants) entrants = entrants.filter((e) => e.player).concat(entrants.filter((e) => !e.player).slice(0, 2).map((e) => ({ ...e, sparring: true })));
-    const { pick, entrants: _e, track: _t, surface: _s, ...rest } = o;
+    const { pick, entrants: _e, track: _t, surface: _s, reverse: _r, ...rest } = o;
     return { opts: { ...base, title: 'Fixture', ...rest, entrants, path, laps: path.closed ? o.laps ?? 1 : 1, practice }, practice, source: { fixture: track } };
   }
   throw Error('Unknown race config kind: ' + config.kind);
