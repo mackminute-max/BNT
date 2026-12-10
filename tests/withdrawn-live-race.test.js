@@ -24,3 +24,9 @@ test('arcade result screen offers a way back when saving fails', () => {
   const r = fs.readFileSync(new URL('../src/arcade/race.js', import.meta.url), 'utf8');
   assert.match(r, /Back to the stable/);
 });
+
+test('test-only tune key blocks the player at a chosen race and is otherwise inert', () => {
+  const f = fs.readFileSync(new URL('../src/career/championships/progression.js', import.meta.url), 'utf8');
+  assert.match(f, /testBlockPlayerAtRace===x\.raceIndex/);
+  assert.equal(JSON.stringify(globalThis.__BNT_TUNE__ ?? null).includes('testBlockPlayerAtRace'), false);
+});

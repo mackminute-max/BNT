@@ -22,7 +22,10 @@ function freezeNativeProfiles(x){const normalized=createRace({seed:hash(['m2e-re
 export function initializeE3Instance(s,x){freezeNativeProfiles(x);x.conditionMapping={version:CONDITION_MAPPING,status:'ACTIVE',historicalFieldsPreserved:true};x.conditionState=Object.fromEntries(x.entrants.map(e=>[e.id,initialCondition(e,s)]));x.eligibility=eligibility(s,x);x.officialFinal=null;x.recoveryLog=[];x.raceAnchor=null;}
 export function eligibility(s,x){return x.entrants.map(e=>{
  const r=e.player?previewRU4(s,x.lockedSelection,{assignmentId:x.lockedSelection.assignmentId}):nativeEligibility(e.native,x.conditionState[e.id]);
- const withdrawn=e.player&&!!x.withdrawal;return {entrantId:e.id,mayStart:!withdrawn&&r.eligible,reason:withdrawn?'Player withdrew':r.eligible?'Eligible':r.reasons.join('; ')};
+ const withdrawn=e.player&&!!x.withdrawal;
+ // Test-only fixture (never set by the game): a tune file with testBlockPlayerAtRace:N (0-based) makes the player unfit for race N, so browser checks can reach the withdrawn path on demand.
+ if(e.player&&!withdrawn&&globalThis.__BNT_TUNE__?.testBlockPlayerAtRace===x.raceIndex)return {entrantId:e.id,mayStart:false,reason:'Test fixture: turnout unfit to race'};
+ return {entrantId:e.id,mayStart:!withdrawn&&r.eligible,reason:withdrawn?'Player withdrew':r.eligible?'Eligible':r.reasons.join('; ')};
 });}
 export function noStarterCandidate(s,x){
  if(x.phase!=='NO_STARTERS_PENDING'||!x.eligibility||x.eligibility.some(r=>r.mayStart))throw Error('No-starter event requires authoritative ineligibility');
