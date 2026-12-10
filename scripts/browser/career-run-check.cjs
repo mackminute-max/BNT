@@ -56,6 +56,8 @@ fs.mkdirSync(out, {recursive: true});
       if (!(await p.locator('#hs-career-continue:visible').count())) { summary.stopAt = race; break; }
       const label = (await p.locator('#hs-career-continue').textContent()).trim();
       if (!/race|starting line/i.test(label)) { summary.lastButton = label; break; }
+      // A turnout that cannot start is withdrawn: Race Day must offer finishing the rivals' races, never a live race for the player.
+      if (/finish rivals/i.test(label)) { summary.withdrawnAtRace = race; await click('#hs-career-continue', 2000); await p.waitForTimeout(15000); if (await p.locator('#careerRaceFrame').count()) errors.push(`race ${race}: live race opened for a withdrawn player`); break; }
       await click('#hs-career-continue', 2000);
       await p.setViewportSize({width: 480, height: 270}); await p.waitForTimeout(3000);   // software WebGL: a small window keeps the race near real time
       if (!(await p.locator('#careerRaceFrame[data-pad-owner=frame]').count())) { errors.push(`race ${race}: arcade frame missing`); break; }
@@ -87,7 +89,7 @@ fs.mkdirSync(out, {recursive: true});
       await p.waitForTimeout(2000); await shot('31-series-reward');
       const gold = p.locator('button[data-m4-reward]:enabled:visible', {hasText: /bonus Gold/i}).first();
       if (await gold.count()) { await gold.click(); await p.waitForTimeout(1200); if (await p.locator('#m1-confirm-accept').waitFor({state: 'visible', timeout: 4000}).then(() => true, () => false)) await click('#m1-confirm-accept', 4000); await p.waitForTimeout(2000); await shot('32-series-settled'); }
-      else errors.push('no bonus Gold choice on the completion card');
+      else if (!summary.withdrawnAtRace) errors.push('no bonus Gold choice on the completion card');
       summary.afterCollect = await info();
       summary.rewardText = (await p.locator('#hs-content').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 500);
     } else errors.push('no Collect Reward button at Series end');
