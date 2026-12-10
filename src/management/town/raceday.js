@@ -4,6 +4,7 @@
 // recovery and the Legacy choice stay in the older Race Day layout.
 import {ledger, stamp, esc, kv} from './common.js';
 import {trackMap, trackCatalog, turnoutLine} from './grounds.js';
+import {frozenStaffLines} from '../hq/staff-ui.js';
 import {formatLabel} from '../format-label.js';
 import {trackLabel, distanceLabel} from '../../presentation/content/copy.js';
 import {venueText} from '../m5-d2.js';
@@ -105,6 +106,7 @@ function prep(c, x, who) {
     <p class="hq-muted">Your Turnout is sealed for the whole Series: no substitutions, care or repairs between races.</p>
     ${blocked ? `<p class="hq-reason">${esc(pe.reason)}. Take a Treatment or withdraw. If you do neither, your Series ends when the next race begins.</p>` : '<p class="hq-ok">Your Turnout may start.</p>'}
     ${loadoutLines(s, x, e).map(([k, v]) => kv(k, esc(v))).join('')}
+    ${(l => l.length ? `<h3>Staff effects (fixed for this Series)</h3>${l.map(([k, v]) => kv(k, esc(v))).join('')}` : '')(frozenStaffLines(x))}
     <p class="hq-muted">Race ${Math.min(x.raceIndex + 1, n)} of ${n}.</p><div>${stamp(step.label === 'Go Race' ? 'To the Starting Line' : step.label, 'go', 'id="hs-career-continue"')}${blocked ? stamp('Take a Treatment', 'nav', 'data-tw-go="services"') + stamp('Withdraw from Series', 'cond', 'id="hs-career-withdraw"') : ''}</div>${blocked ? '' : ownRaceBetting(s)}</div>`;
   return {left, right};
 }

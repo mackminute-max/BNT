@@ -1,10 +1,11 @@
 // Headquarters > Facilities ledger (Stage 2b). Overview list of the buildings, and a detail page per building:
 // what it does now and next, price after discounts, upkeep change, suspension and recommissioning, staff posts
-// (filled by Staff in Stage 3), Bunk House beds and rooms, and the improvements catalog. Presentation only:
+// (Stage 3: assign and unassign Staff here), Bunk House beds and rooms, and the improvements catalog. Presentation only:
 // every action goes through m6.buildFacility, m6.buildImprovement and m6.recommissionFacility.
 import {FACILITIES, maxLevel, levelOf, levelInfo, facilityLevels, buildPrice, improvementsFor, improvementBlock, improvementPrice, hasImprovement, isSuspended, facilityUpkeep, upkeepFor, owedTotal, facilitiesOf, assignmentSlots, assignedTo, bunkHouse, hallBonus} from '../../career/m6/facilities.js';
 import {esc, stamp} from './text.js';
 import {art} from './shell.js';
+import {postsBlock} from './staff-ui.js';
 
 const kv = (k, v) => `<div class="hq-kv"><span>${esc(k)}</span><b>${v}</b></div>`;
 const PIC = {hq: 'ov-hq', barn: 'ov-barn', workshop: 'ov-workshop', bunkhouse: 'ov-bunk', rock: 'ov-rock', yard: null, infirmary: 'ov-service', hall: null};
@@ -42,8 +43,8 @@ export function facilityDetail(s, f, between) {
   if (id === 'hall' && now) { const hb = hallBonus(s); h += kv('Extra offers each renewal', `${hb.specialists} Specialist${hb.drivers ? `, ${hb.drivers} driver` : ''}`); }
   const slots = assignmentSlots(s, id);
   if (d.posts.length && slots) {
-    const who = assignedTo(s, id);
-    h += kv('Staff posts', `${who.length} of ${slots} filled`) + `<p class="hq-muted">Suited to: ${esc(d.posts.join(', '))}. Staff arrive in a later update.</p>`;
+    h += kv('Staff posts', `${assignedTo(s, id).length} of ${slots} filled`) + `<p class="hq-muted">Suited to: ${esc(d.posts.join(', '))}.</p>`;
+    h += postsBlock(s, id, between) || '';
   }
   if (now < top) {
     const next = d.levels[now], price = buildPrice(s, id, now), why = !between ? 'Improve between Series.' : suspended ? 'Recommission it first.' : s.career.treasury < price ? `Needs ${price} Gold.` : '';
