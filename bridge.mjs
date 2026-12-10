@@ -14,6 +14,7 @@ const project = fileURLToPath(new URL('./', import.meta.url));
 const reference = new URL('./reference-viewer.txt', import.meta.url);
 const expectedHash = '5b9f5774c2c75cf46f801fd208cf1b65ab4e05177692e5bab441dd2cf02eafc9';
 const frostgatePreview = process.argv.includes('--frostgate');
+const assetInspect = process.argv.includes('--asset-inspect');
 const config = {
   ancestry: 'A01', sex: 'male', species: 'B01', chariot: 'basic', weapon: 'mace',
   track: frostgatePreview ? 'st-sunken-bowl' : 'short-oval',
@@ -75,6 +76,7 @@ async function makeViewer(field, { headless = false, audit = false, fixture = nu
     + (audit ? 'if(__proofFixture){t.entrants=__proofFixture.entrants;__proofRestoreRandom(__proofFixture.random)}'
       + 'globalThis.__proofField={entrants:JSON.parse(JSON.stringify(t.entrants)),random:__proofRandomState()};' : '')
     + 'globalThis.__proofPath=t.path;let ');
+  replace('if(Lq=r,Ad++,m2(h),vw()', 'if(globalThis.__proofPaused){Lq=r;requestAnimationFrame(Wq);return}if(Lq=r,Ad++,m2(h),vw()');
   replace('m2(h),vw()', 'm2(h),Object.assign(pn,globalThis.__proofControl),'
     + '(pn.ability=ln==="race"&&__proofControl.abilityPress>(globalThis.__proofAbilitySeen||0)),vw()');
   replace('M.lastSteer=y.steer,Aq(M,y,Tn)', 'M.lastSteer=y.steer,Aq(M,y,Tn),'
@@ -276,9 +278,14 @@ async function verify(cdp) {
 async function drive(cdp, game, smokeMode, careerScreen, nextRace, seriesAction) {
   const readCourse = async viewer => ({
     ...await viewer.evaluate(courseExpression), venueStyle: careerScreen?.().venueStyle ?? (frostgatePreview ? 'frostgate' : ''),
+    importedGate: frostgatePreview && process.argv.includes('--imported-gate'),
+    paintedGate: frostgatePreview && process.argv.includes('--gate-repaint'),
+    paintedModelGate: frostgatePreview && process.argv.includes('--painted-model-gate'),
+    authoredScenery: frostgatePreview && !careerScreen,
   });
   let course = cdp ? await readCourse(cdp) : null;
   let nextRequested;
+  let pauseRequested;
   let seriesRequested;
   let lastResultError;
   let client, lastInput = 0, startRequested = false, started = false, command = neutral;
@@ -299,6 +306,7 @@ async function drive(cdp, game, smokeMode, careerScreen, nextRace, seriesAction)
         if (line.length > 8192) { socket.destroy(); return; }
         let packet;
         try { packet = JSON.parse(line); } catch { continue; }
+        if (packet?.type === 'pause' && typeof packet.paused === 'boolean') pauseRequested = packet.paused;
         if (packet?.type === 'start') startRequested = true;
         if (packet?.type === 'next') nextRequested = packet.rewardId ?? '';
         if (packet?.type === 'series-action') seriesRequested = packet;
@@ -317,11 +325,17 @@ async function drive(cdp, game, smokeMode, careerScreen, nextRace, seriesAction)
     socket.on('close', () => { if (client === socket) client = undefined; });
   });
   const port = await listen(bus);
-  const headless = ['--smoke', '--lap-smoke', '--career-full-smoke', '--career-continue-smoke',
+  const headless = ['--pause-smoke', '--smoke', '--lap-smoke', '--career-full-smoke', '--career-continue-smoke',
     '--career-settlement-smoke', '--career-legacy-smoke', '--career-rivals-smoke', '--career-repair-smoke'].includes(smokeMode);
   const options = headless ? ['--headless'] : smokeMode ? ['--resolution', '1920x1080'] : [];
   const projectArgs = packaged ? [] : ['--path', project];
   const godot = spawn(game, [...options, ...projectArgs, '--', '--bridge-port=' + port,
+    ...(assetInspect ? ['--asset-inspect'] : []),
+    ...(process.argv.includes('--scenery-editor') ? ['--scenery-editor'] : []),
+    ...(process.argv.includes('--no-outlines') ? ['--no-outlines'] : []),
+    ...(process.argv.includes('--rigged-turnout-field') ? ['--rigged-turnout-field'] : []),
+    ...(process.argv.includes('--team-driver-field') ? ['--team-driver-field'] : []),
+    ...(process.argv.includes('--t-pose-driver') ? ['--t-pose-driver'] : []),
     ...(process.argv.includes('--gate-detail') ? ['--gate-detail'] : []),
     ...(smokeMode ? [smokeMode] : []), ...(fullField ? ['--field'] : []),
     ...(nodeOnly ? ['--node-only'] : []), ...(careerScreen ? ['--career', '--field'] : [])],
@@ -377,12 +391,20 @@ async function drive(cdp, game, smokeMode, careerScreen, nextRace, seriesAction)
         client.write(JSON.stringify(nextCareer) + '\n');
         lastCareer = nextCareer;
       }
-      if (cdp && startRequested && !started) {
+      if (!assetInspect && cdp && startRequested && !started) {
         await cdp.evaluate('__bntArcade.startRace()');
         started = true;
         if (smokeMode === '--career-continue-smoke') console.log('Started next race.');
       }
-      if (cdp) {
+      if (!assetInspect && cdp) {
+        if (pauseRequested !== undefined) {
+          const paused = pauseRequested;
+          pauseRequested = undefined;
+          command = neutral;
+          lastInput = 0;
+          const time = await cdp.evaluate('globalThis.__proofPaused=' + paused + ';globalThis.__proofControl=' + JSON.stringify(neutral) + ';__bntArcade.raceTime');
+          client?.write(JSON.stringify({ type: 'pause-state', paused, time }) + '\n');
+        }
         const controls = Date.now() - lastInput < 500 ? command : neutral;
         const state = await cdp.evaluate('globalThis.__proofControl=' + JSON.stringify(controls) + ';' + stateExpression);
         if (state.resultStatus?.startsWith('Result not saved:') && state.resultStatus !== lastResultError) {
@@ -481,7 +503,7 @@ async function waitForRace(race) {
 async function runRace(race) {
   if (process.argv.includes('--verify')) await verify(race);
   else {
-    const smokeMode = ['--smoke', '--lap-smoke', '--visual-smoke', '--field-smoke', '--career-venue-capture']
+    const smokeMode = ['--pause-smoke', '--smoke', '--lap-smoke', '--visual-smoke', '--field-smoke', '--career-venue-capture']
       .find(flag => process.argv.includes(flag));
     const runtime = packaged
       ? fileURLToPath(new URL('../Game/BNT-Arcade.exe', import.meta.url))

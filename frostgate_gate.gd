@@ -1,19 +1,41 @@
 extends Node3D
 ## Render-only gate. Dimensions are supplied by the course presentation.
 
+const PAINTED_OUTLINE_WIDTH := 0.088
 const WOOD_RADIUS := 0.70
 const BEAM_RADIUS := 0.62
+const BANNER_HEIGHT := 3.75
+const BANNER_WIDTH_SCALE := 1.28
+const FOOTING_CLEARANCE := 1.55
+const MIN_BANNER_POST_FRACTION := 0.50
 var ink: Dictionary = {}
+var sign_outlines: Array[MeshInstance3D] = []
+var footing_outline: MeshInstance3D
+var footing_shell: SurfaceTool
 var rng := RandomNumberGenerator.new()
 var bark := preload("res://gate_surface.gdshader")
 var materials: Dictionary = {}
 var batches: Dictionary = {}
+var painted_sheet: Texture2D
+
+
+func use_painted_materials() -> bool:
+	painted_sheet = load("res://assets/gate-painted-materials.png") as Texture2D
+	if painted_sheet == null:
+		push_error("The painted Frostgate material sheet could not be loaded.")
+		return false
+	return true
 
 
 func build(half_width: float, clearance: float, foot_heights: Vector2, foot_slopes: Vector2, title: String) -> void:
 	rng.seed = 69723
+	if painted_sheet:
+		footing_shell = SurfaceTool.new()
+		footing_shell.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var span := half_width + 2.20
 	var beam := clearance + 0.45
+	var banner_mount := beam - 1.29
+	var reference_banner_space := banner_mount - minf(foot_heights.x, foot_heights.y) - FOOTING_CLEARANCE
 	var end := span + 1.03
 	log_piece(Vector3(-end, beam, 0), Vector3(end, beam, 0), BEAM_RADIUS, 0.37)
 	snow_beam(end, beam)
@@ -36,11 +58,24 @@ func build(half_width: float, clearance: float, foot_heights: Vector2, foot_slop
 				WOOD_RADIUS + 0.046, 0.086, 0.09, band * 2.2)
 		rope_loop(brace_a.lerp(brace_b, 0.24), (brace_b - brace_a).normalized(), 0.385, 0.079, 0.09, 0.8)
 		build_footing(x, foot, foot_slopes.x if side < 0 else foot_slopes.y, side)
-		for face: float in [-1.0, 1.0]:
-			build_banner(Vector3(x, beam - 1.29, face * 0.84), face)
+		var banner_space := banner_mount - foot - FOOTING_CLEARANCE
+		if banner_space >= reference_banner_space * MIN_BANNER_POST_FRACTION and banner_space >= BANNER_HEIGHT:
+			for face: float in [-1.0, 1.0]:
+				build_banner(Vector3(x, banner_mount, face * 0.84), face)
 	var sign_half := maxf(4.0, minf(span - 2.9, title.length() * 0.25))
 	for face: float in [-1.0, 1.0]:
 		build_sign(beam, sign_half, face, title)
+	if footing_shell:
+		footing_shell.index()
+		footing_outline = MeshInstance3D.new()
+		footing_outline.mesh = footing_shell.commit()
+		footing_outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		footing_outline.hide()
+		add_child(footing_outline)
+	finish_batches()
+
+
+func finish_batches() -> void:
 	for key in batches:
 		var part := MeshInstance3D.new()
 		part.mesh = batches[key].commit()
@@ -56,6 +91,9 @@ func material(kind: int) -> ShaderMaterial:
 		var result := ShaderMaterial.new()
 		result.shader = bark
 		result.set_shader_parameter("surface_kind", kind)
+		if painted_sheet:
+			result.set_shader_parameter("use_painted_sheet", true)
+			result.set_shader_parameter("painted_sheet", painted_sheet)
 		materials[kind] = result
 	return materials[kind]
 
@@ -84,7 +122,16 @@ func frame(axis: Vector3) -> Basis:
 
 
 func log_profile(angle: float, height: float, seed: float) -> float:
-	return 1.0 + sin(angle * 5 + height * 0.48 + seed) * 0.036 +		+ sin(angle * 11 - height * 0.31 + seed) * 0.026 +		+ sin(angle * 19 + height * 0.65) * 0.014
+	return 1.0 + sin(angle * 5 + height * 0.48 + seed) * 0.036 \
+		+ sin(angle * 11 - height * 0.31 + seed) * 0.026 \
+		+ sin(angle * 19 + height * 0.65) * 0.014
+
+
+func cut_rim(angle: float, seed: float) -> Vector2:
+	var chip := pow(maxf(0.0, sin(angle * 7.0 + seed)), 5.0)
+	var split := pow(maxf(0.0, sin(angle * 3.0 - seed)), 9.0)
+	return Vector2(0.065 * sin(angle * 4.0 + seed) - 0.12 * chip - 0.09 * split,
+		0.15 * sin(angle * 2.0 + seed) + 0.055 * cos(angle * 9.0) - 0.26 * chip)
 
 
 func log_piece(start: Vector3, finish: Vector3, radius: float, seed: float) -> void:
@@ -108,7 +155,14 @@ func log_piece(start: Vector3, finish: Vector3, radius: float, seed: float) -> v
 				var axial := t * span
 				var bevel := 0.09 * (1.0 - smoothstep(0.0, 0.15, minf(axial, span - axial)))
 				var sag := sin(t * PI) * radius * 0.085
-				points.append(start + axis * axial + radial * radius * (log_profile(angle, axial, seed) - bevel - 0.055 * t)
+				var near_cut := 1.0 - smoothstep(0.0, 0.35, axial)
+				var far_cut := 1.0 - smoothstep(0.0, 0.35, span - axial)
+				var near_rim := cut_rim(angle, seed)
+				var far_rim := cut_rim(angle, seed + 2.6)
+				var edge_radius := near_rim.x * near_cut + far_rim.x * far_cut
+				var edge_shift := -near_rim.y * near_cut + far_rim.y * far_cut
+				points.append(start + axis * (axial + radius * edge_shift)
+					+ radial * radius * (log_profile(angle, axial, seed) - bevel - 0.055 * t + edge_radius)
 					- Vector3.UP * sag)
 				normals.append(radial)
 				coords.append(Vector2(u, axial + seed))
@@ -122,18 +176,30 @@ func log_piece(start: Vector3, finish: Vector3, radius: float, seed: float) -> v
 		slices.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var center := start if end == 0 else finish
 		var normal := axis * (1.0 if end == 1 else -1.0)
-		for side in sides:
-			var a := TAU * side / sides
-			var b := TAU * (side + 1) / sides
-			var p := Vector2(cos(a), sin(a))
-			var q := Vector2(cos(b), sin(b))
-			var r := radius * (0.91 - 0.055 * end)
-			var at := center + normal * 0.006
-			var left := at + (axes.x * p.x + axes.z * p.y) * radius * (log_profile(a, end * span, seed) - 0.09 - 0.055 * end)
-			var right := at + (axes.x * q.x + axes.z * q.y) * radius * (log_profile(b, end * span, seed) - 0.09 - 0.055 * end)
-			triangle(slices, [at, left, right] if end == 1 else [at, right, left],
-				[Vector2.ZERO, p * r / radius, q * r / radius] if end == 1 else [Vector2.ZERO, q * r / radius, p * r / radius],
-				[normal, normal, normal])
+		var bands := [0.0, 0.42, 0.76, 1.0]
+		for ring in range(bands.size() - 1):
+			for side in sides:
+				var points: Array[Vector3] = []
+				var coords: Array[Vector2] = []
+				for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+					var angle := TAU * (side + corner.x) / sides
+					var distance: float = bands[ring + corner.y]
+					var uv := Vector2(cos(angle), sin(angle))
+					var rim := cut_rim(angle, seed + end * 2.6)
+					var reach := log_profile(angle, end * span, seed) - 0.09 - 0.055 * end + rim.x
+					var depth := rim.y * distance - 0.13 * (1.0 - distance * distance)
+					points.append(center + (axes.x * uv.x + axes.z * uv.y) * radius * reach * distance
+						+ normal * radius * depth)
+					coords.append(uv * reach * distance)
+				var faces := [[0, 2, 3]] if ring == 0 else [[0, 2, 3], [0, 3, 1]]
+				for indexes: Array in faces:
+					var a: int = indexes[0]
+					var b: int = indexes[1 if end == 1 else 2]
+					var c: int = indexes[2 if end == 1 else 1]
+					var facet := (points[c] - points[a]).cross(points[b] - points[a]).normalized()
+					var cut_normal := normal.lerp(facet, 0.65).normalized()
+					triangle(slices, [points[a], points[b], points[c]], [coords[a], coords[b], coords[c]],
+						[cut_normal, cut_normal, cut_normal])
 		draw(slices, 1)
 
 
@@ -220,6 +286,7 @@ func stone(at: Vector3, radius: float, height: float, snow: bool) -> void:
 			ring.append(Vector3(cos(angle) * reach, height * [0.0, 0.42, 0.94][row] + rng.randf_range(-0.11, 0.09),
 				sin(angle) * reach))
 		layers.append(ring)
+	var lift := Vector3.UP * (0.041 if snow else 0.0)
 	for row in range(2):
 		for side in faces:
 			var next := (side + 1) % faces
@@ -232,21 +299,35 @@ func stone(at: Vector3, radius: float, height: float, snow: bool) -> void:
 				triangle(stone_skin, [at + a, at + b, at + c],
 					[Vector2(a.x + a.z, a.y + seed), Vector2(b.x + b.z, b.y + seed), Vector2(c.x + c.z, c.y + seed)],
 					[face, face, face])
+				if footing_shell:
+					var top := lift if row == 1 else Vector3.ZERO
+					footing_ink_triangle(at, height, [a, b + top * float(order[1] >= 2),
+						c + top * float(order[2] >= 2)])
 	for side in faces:
 		var a: Vector3 = layers[2][side]
 		var b: Vector3 = layers[2][(side + 1) % faces]
 		var center := Vector3(0.0, height * 1.06, 0.0)
-		var lift := Vector3.UP * (0.041 if snow else 0.0)
 		triangle(peak, [at + a + lift, at + b + lift, at + center + lift],
 			[Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2.ZERO], [Vector3.UP, Vector3.UP, Vector3.UP])
-	draw(stone_skin, 3, 1.45)
+		if footing_shell:
+			footing_ink_triangle(at, height, [a + lift, b + lift, center + lift])
+			footing_ink_triangle(at, height, [layers[0][side], Vector3.ZERO, layers[0][(side + 1) % faces]])
+	draw(stone_skin, 3, 0.0 if footing_shell else 1.45)
 	draw(peak, 4 if snow else 3)
 
 
+func footing_ink_triangle(at: Vector3, height: float, points: Array) -> void:
+	var center := Vector3.UP * height * 0.46
+	for point: Vector3 in points:
+		footing_shell.set_normal((point - center).normalized())
+		footing_shell.add_vertex(at + point)
+
+
 func build_banner(at: Vector3, face: float) -> void:
-	log_piece(at - Vector3.RIGHT * 0.91, at + Vector3.RIGHT * 0.91, 0.103, 1.3)
+	var rod_end := Vector3.RIGHT * (0.91 * BANNER_WIDTH_SCALE)
+	log_piece(at - rod_end, at + rod_end, 0.103, 1.3)
 	for x: float in [-0.77, -0.59, 0.59, 0.77]:
-		rope_loop(at + Vector3.RIGHT * x, Vector3.RIGHT, 0.108, 0.026, 0.0, 0.0)
+		rope_loop(at + Vector3.RIGHT * x * BANNER_WIDTH_SCALE, Vector3.RIGHT, 0.108, 0.026, 0.0, 0.0)
 	var cloth := SurfaceTool.new()
 	cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in range(12):
@@ -257,9 +338,10 @@ func build_banner(at: Vector3, face: float) -> void:
 				var u := float(column + corner.x) / 16.0
 				var v := float(row + corner.y) / 12.0
 				var x := u * 2.0 - 1.0
-				var length := 2.92 - 0.54 * (1.0 - absf(x))
+				var length := BANNER_HEIGHT - 0.54 * (1.0 - absf(x))
 				var fold := (cos(x * 9.4 + v * 2.1) * 0.067 + sin(x * 16.0 - v * 6.0) * 0.028) * sin(v * 1.6)
-				points.append(at + Vector3(x * (0.68 - 0.075 * v), -v * length, face * (0.10 + fold)))
+				points.append(at + Vector3(x * (0.68 - 0.075 * v) * BANNER_WIDTH_SCALE,
+					-v * length, face * (0.10 + fold)))
 				coords.append(Vector2(u, v))
 			for order: Array in [[0, 1, 2], [1, 3, 2]]:
 				var front := Vector3(0, 0, face)
@@ -276,6 +358,24 @@ func build_sign(beam: float, half: float, face: float, title: String) -> void:
 		Vector2(-half * 0.27, 1.03), Vector2(-half * 0.57, 0.92), Vector2(-half * 0.83, 0.55),
 		Vector2(-half, 0.34)])
 	var center := Vector3(0.0, beam + 0.05, face * 0.72)
+	if painted_sheet:
+		var stroke_material := StandardMaterial3D.new()
+		stroke_material.albedo_color = Color("#110e13")
+		stroke_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		stroke_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		for contour in Geometry2D.offset_polygon(outer, PAINTED_OUTLINE_WIDTH, Geometry2D.JOIN_MITER):
+			var stroke := SurfaceTool.new()
+			stroke.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for index in Geometry2D.triangulate_polygon(contour):
+				var p: Vector2 = contour[index]
+				stroke.add_vertex(center + Vector3(p.x, p.y, face * 0.005))
+			var outline := MeshInstance3D.new()
+			outline.mesh = stroke.commit()
+			outline.material_override = stroke_material
+			outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			outline.hide()
+			add_child(outline)
+			sign_outlines.append(outline)
 	var escutcheon := SurfaceTool.new()
 	escutcheon.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bevel := SurfaceTool.new()

@@ -5,6 +5,7 @@ var incoming := ""
 var course_ready := false
 var race_requested := false
 const PRESENTATION_BUFFER := 0.080
+const RIVAL_HORSE_COATS := [-1, 1, 2, 3, -1]
 const FIELD_PALETTES := [
 	["#244b91", "#a3c0d3"], ["#346844", "#f0c76c"], ["#693583", "#ded0aa"],
 	["#ad582b", "#eadf9a"], ["#226d77", "#c5dbd5"],
@@ -43,6 +44,15 @@ var series_smoke := ""
 var career_continue_smoke := false
 var venue_capture := false
 var gate_detail := false
+var asset_inspect := false
+var race_paused := false
+var pause_smoke := false
+var pause_smoke_time := -1.0
+var pause_smoke_started := 0.0
+var pause_pending := false
+var free_camera := false
+var chase_transform := Transform3D.IDENTITY
+var inspection_speed := 8.0
 var frostgate_course := false
 var comic_outlines := true
 var controller_start_held := false
@@ -69,12 +79,16 @@ var straight_pose := Vector3.ZERO
 var straight_pose_us := 0
 var buffer_underruns := 0
 const ArenaArt = preload("res://arena_art.gd")
+const SceneryEditor = preload("res://scenery_editor.gd")
 
 var art := ArenaArt.new()
 var camera := Camera3D.new()
 var hud_layer := CanvasLayer.new()
 var meters := Label.new()
 var instructions := Label.new()
+var atmosphere := Environment.new()
+var sky_paint := ProceduralSkyMaterial.new()
+var sun := DirectionalLight3D.new()
 
 
 func _ready() -> void:
@@ -83,6 +97,9 @@ func _ready() -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--bridge-port="):
 			port = int(argument.get_slice("=", 1))
+		if argument == "--pause-smoke":
+			pause_smoke = true
+			smoke = true
 		if argument == "--smoke":
 			smoke = true
 		if argument == "--visual-smoke":
@@ -91,6 +108,17 @@ func _ready() -> void:
 		if argument == "--lap-smoke":
 			smoke = true
 			lap_smoke = true
+		if argument in ["--team-driver-field", "--rigged-turnout-field"]:
+			art.use_t_pose_driver = true
+			art.use_driver_team_colors = true
+			art.use_rigged_horses = argument == "--rigged-turnout-field"
+			art.use_zarashi_driver = art.use_rigged_horses
+			if art.use_rigged_horses:
+				art.horse_coat = 0
+		if argument == "--t-pose-driver":
+			art.use_t_pose_driver = true
+		if argument == "--no-outlines":
+			comic_outlines = false
 		if argument == "--field":
 			field_mode = true
 		if argument == "--career":
@@ -116,6 +144,8 @@ func _ready() -> void:
 			venue_capture = true
 		if argument == "--gate-detail":
 			gate_detail = true
+		if argument == "--asset-inspect":
+			asset_inspect = true
 		if argument == "--career-repair-smoke":
 			series_smoke = "repair"
 			smoke = true
@@ -126,34 +156,21 @@ func _ready() -> void:
 		if argument == "--node-only":
 			node_companion = true
 	var world := WorldEnvironment.new()
-	var atmosphere := Environment.new()
 	var sky := Sky.new()
-	var sky_paint := ProceduralSkyMaterial.new()
-	sky_paint.sky_top_color = Color("#34466a")
-	sky_paint.sky_horizon_color = Color("#e2a489")
-	sky_paint.ground_horizon_color = Color("#e2a489")
 	sky_paint.ground_bottom_color = Color("#60566c")
 	sky_paint.sun_angle_max = 14.0
 	sky.sky_material = sky_paint
 	atmosphere.sky = sky
 	atmosphere.background_mode = Environment.BG_SKY
 	atmosphere.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	atmosphere.ambient_light_color = Color("#b9c4e9")
-	atmosphere.ambient_light_energy = 0.65
 	atmosphere.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	atmosphere.fog_enabled = true
-	atmosphere.fog_light_color = Color("#b88f89")
-	atmosphere.fog_light_energy = 0.65
-	atmosphere.fog_density = 0.0017
 	world.environment = atmosphere
 	add_child(world)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-29, -48, 0)
-	sun.light_color = Color("#ffcb9f")
-	sun.light_energy = 1.45
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 120.0
 	add_child(sun)
+	apply_venue_lighting(false)
 	add_child(art)
 	camera.fov = 57
 	camera.far = 950
@@ -167,6 +184,20 @@ func _ready() -> void:
 		fail("Launch this proof with Play Arcade Proof.cmd.")
 	else:
 		bridge.set_no_delay(true)
+
+
+func apply_venue_lighting(dusk: bool) -> void:
+	sky_paint.sky_top_color = Color("#48405e" if dusk else "#34466a")
+	sky_paint.sky_horizon_color = Color("#df9677" if dusk else "#e2a489")
+	sky_paint.ground_horizon_color = sky_paint.sky_horizon_color
+	atmosphere.ambient_light_color = Color("#c7b5c4" if dusk else "#b9c4e9")
+	atmosphere.ambient_light_energy = 0.66 if dusk else 0.65
+	atmosphere.fog_light_color = Color("#c9a093" if dusk else "#b88f89")
+	atmosphere.fog_light_energy = 0.75 if dusk else 0.65
+	atmosphere.fog_density = 0.0031 if dusk else 0.0017
+	sun.rotation_degrees = Vector3(-17 if dusk else -29, -48, 0)
+	sun.light_color = Color("#ffc18d" if dusk else "#ffcb9f")
+	sun.light_energy = 1.22 if dusk else 1.45
 
 
 func _process(delta: float) -> void:
@@ -184,6 +215,36 @@ func _process(delta: float) -> void:
 			instructions.text = "Arcade companion disconnected."
 		return
 	read_packets()
+	if race_paused or pause_pending:
+		if pause_smoke and race_paused and elapsed - pause_smoke_started > .5 and not pause_pending:
+			if not is_equal_approx(float(snapshot.time), pause_smoke_time):
+				fail("Race clock advanced during pause.")
+				return
+			pause_pending = true
+			send_packet({"type": "pause", "paused": false})
+		if free_camera:
+			move_inspection_camera(delta)
+		return
+	if asset_inspect:
+		if course_ready:
+			move_inspection_camera(delta)
+			if venue_capture:
+				venue_capture = false
+				var inspector_path := "res://frostgate-inspector.png"
+				if gate_detail and art.frostgate_mount:
+					var mount: Node3D = art.frostgate_mount
+					camera.position = mount.to_global(Vector3(-6.0, 7.8, 24.0))
+					camera.look_at(mount.to_global(Vector3(-4.5, 5.4, 0.0)))
+					hud_layer.hide()
+					inspector_path = "res://frostgate-wrap-detail.png"
+				if art.uses_painted_model_gate:
+					inspector_path = "res://frostgate-painted-model-detail.png" if gate_detail else "res://frostgate-painted-model.png"
+				if "--scenery-editor" in OS.get_cmdline_user_args():
+					inspector_path = "res://frostgate-scenery-editor-preview.png"
+				await RenderingServer.frame_post_draw
+				var view := get_viewport().get_texture().get_image()
+				get_tree().quit.call_deferred(int(view.save_png(inspector_path) != OK))
+		return
 	if venue_capture and not snapshot.is_empty() and snapshot.phase == "race" and float(snapshot.time) > 0.4:
 		venue_capture = false
 		var grid_position := Vector3(float(snapshot.x), float(snapshot.y), float(snapshot.z))
@@ -197,6 +258,12 @@ func _process(delta: float) -> void:
 			camera.position = mount.to_global(Vector3(15.5, 5.6, approach * 14.5))
 			camera.look_at(mount.to_global(Vector3(9.0, 3.9, 0.0)))
 			path = "res://frostgate-detail.png"
+		if art.uses_imported_gate:
+			path = "res://frostgate-imported-detail.png" if gate_detail else "res://frostgate-imported-preview.png"
+		if art.uses_painted_gate:
+			path = "res://frostgate-repaint-detail.png" if gate_detail else "res://frostgate-repaint-preview.png"
+		if art.uses_painted_model_gate:
+			path = "res://frostgate-painted-race-detail.png" if gate_detail else "res://frostgate-painted-race.png"
 		hud_layer.hide()
 		await RenderingServer.frame_post_draw
 		var venue_image := get_viewport().get_texture().get_image()
@@ -223,6 +290,16 @@ func _process(delta: float) -> void:
 	if snapshot.is_empty():
 		return
 	present_race(delta)
+	if pause_smoke and float(snapshot.time) > .75:
+		if pause_smoke_time < 0.0:
+			pause_pending = true
+			send_packet({"type": "pause", "paused": true})
+		elif float(snapshot.time) > pause_smoke_time + .10:
+			print("Pause smoke passed: clock held at ", pause_smoke_time, " and resumed to ", snapshot.time)
+			get_tree().quit()
+		if elapsed > 15.0:
+			fail("Pause smoke timed out.")
+		return
 	if visual_smoke and not gate_preview_saved and snapshot.phase == "countdown":
 		var gate_image := get_viewport().get_texture().get_image()
 		var gate_path := "res://field-grid.png" if field_smoke else "res://gate-preview.png"
@@ -275,7 +352,34 @@ func _process(delta: float) -> void:
 					" acknowledgements=", ack_times.size())
 			var field_failed := field_smoke and (rivals.size() != 5 or turn_samples < 16
 				or int(snapshot.contacts) == 0 or ack_times.is_empty())
-			get_tree().quit(int(saved != OK or field_failed))
+			if field_smoke and frostgate_course:
+				var building_count := get_tree().get_node_count_in_group("northreach_buildings")
+				var banner_count := get_tree().get_node_count_in_group("northreach_banner_stands")
+				var pine_count := get_tree().get_node_count_in_group("northreach_pines")
+				var rock_count := get_tree().get_node_count_in_group("northreach_rocks")
+				print("Northreach buildings: ", building_count)
+				print("Northreach banner stands: ", banner_count)
+				print("Northreach pines: ", pine_count, ", boulders: ", rock_count)
+				var matches_export: bool = art.frostgate_layout_matches_export()
+				print("Frostgate scenery matches exported transforms: ", matches_export)
+				field_failed = field_failed or not matches_export
+			if field_smoke and art.use_rigged_horses:
+				var horse_count := art.race_horses.size()
+				var orc_count := int(art.rigged_driver.use_orc)
+				var zarashi_count := int(art.rigged_driver.use_zarashi)
+				for rival in rivals.values():
+					horse_count += rival.race_horses.size()
+					orc_count += int(rival.rigged_driver.use_orc)
+					zarashi_count += int(rival.rigged_driver.use_zarashi)
+				print("Rigged horses in field: ", horse_count)
+				print("Orc drivers in field: ", orc_count)
+				print("Zarashi drivers in field: ", zarashi_count)
+				field_failed = field_failed or horse_count != 12 or orc_count != 2 or zarashi_count != 2 or not art.rigged_driver.use_zarashi
+			if field_smoke and frostgate_course and not field_failed and saved == OK:
+				set_process(false)
+				capture_frostgate_yard()
+			else:
+				get_tree().quit(int(saved != OK or field_failed))
 	elif career_full_smoke:
 		if elapsed > 210.0:
 			fail("The live career playtest did not return a published result.")
@@ -286,7 +390,32 @@ func _process(delta: float) -> void:
 		fail("Godot bridge smoke timed out.")
 
 
+func capture_frostgate_yard() -> void:
+	var buildings := get_tree().get_nodes_in_group("northreach_buildings")
+	var stable := buildings[0] as Node3D
+	var hut := buildings[1] as Node3D
+	var center := stable.global_position.lerp(hut.global_position, 0.45) + Vector3.UP * 2.5
+	var preview := SubViewport.new()
+	preview.size = Vector2i(1400, 850)
+	preview.world_3d = get_viewport().world_3d
+	preview.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(preview)
+	var view := Camera3D.new()
+	preview.add_child(view)
+	view.global_position = center + stable.global_basis.z * 38.0 - stable.global_basis.x * 12.0 + Vector3.UP * 19.0
+	view.look_at(center)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var status := preview.get_texture().get_image().save_png("res://frostgate-stable-yard.png")
+	preview.queue_free()
+	get_tree().quit(int(status != OK))
+
+
 func capture_path(resource_path: String) -> String:
+	if not comic_outlines:
+		resource_path = "res://no-outlines-" + resource_path.get_file()
+	if art.use_rigged_horses:
+		resource_path = "res://rigged-turnouts-" + resource_path.get_file()
 	var folder := OS.get_environment("BNT_PROOF_CAPTURES")
 	return folder.path_join(resource_path.get_file()) if not folder.is_empty() else resource_path
 
@@ -307,13 +436,30 @@ func read_packets() -> void:
 			if packet.get("type") == "course" and not course_ready:
 				art.course(packet)
 				frostgate_course = packet.get("venueStyle", "") == "frostgate" and bool(packet.get("closed", true))
+				apply_venue_lighting(frostgate_course)
 				art.set_outlines(frostgate_course and comic_outlines)
 				track_label = String(packet.name)
 				track_laps = int(packet.laps)
 				course_ready = true
 				if career_mode:
 					career_action.disabled = false
-				if smoke:
+				if asset_inspect:
+					art.turnout.hide()
+					frame_inspected_gate()
+					meters.text = "Frostgate · Asset Inspector"
+					instructions.text = "WASD  Fly    Q/E  Down/Up    Hold right mouse  Look    Wheel  Speed    Shift  Boost\nF  Frame gate    O  Outlines    Esc  Exit"
+				if "--scenery-editor" in OS.get_cmdline_user_args():
+					meters.text = "Frostgate · Scenery Editor"
+					var editor := SceneryEditor.new()
+					add_child(editor)
+					editor.open(camera, art, packet)
+					if smoke:
+						get_tree().quit(int(not editor.check_round_trip()))
+						return
+					if smoke:
+						print("Asset inspector loaded ", track_label, " · race idle, free camera framed")
+						get_tree().quit()
+				elif smoke:
 					if career_continue_smoke:
 						print("Loaded next course: ", track_label)
 					start_race()
@@ -326,6 +472,8 @@ func read_packets() -> void:
 				career_action.disabled = false
 				endowment_detail.text = String(packet.message)
 				endowment_detail.show()
+			elif packet.get("type") == "pause-state":
+				apply_race_pause(bool(packet.paused), float(packet.time))
 			elif packet.get("type") == "state":
 				snapshot = packet
 				if field_mode:
@@ -335,6 +483,13 @@ func read_packets() -> void:
 							var outfit := ArenaArt.new()
 							outfit.team_color = palette[0]
 							outfit.trim_color = palette[1]
+							outfit.use_t_pose_driver = art.use_driver_team_colors
+							outfit.use_driver_team_colors = art.use_driver_team_colors
+							outfit.use_rigged_horses = art.use_rigged_horses
+							if outfit.use_rigged_horses:
+								outfit.horse_coat = RIVAL_HORSE_COATS[rivals.size() % RIVAL_HORSE_COATS.size()]
+								outfit.use_zarashi_driver = rivals.is_empty()
+								outfit.use_orc_driver = rivals.size() % 2 == 1
 							outfit.turnout.visible = false
 							rivals[rival.id] = outfit
 							add_child(outfit)
@@ -358,6 +513,25 @@ func read_packets() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_P and race_requested and not asset_inspect:
+			if not pause_pending:
+				pause_pending = true
+				send_packet({"type": "pause", "paused": not race_paused})
+			get_viewport().set_input_as_handled()
+			return
+		if event.physical_keycode == KEY_F and race_paused:
+			free_camera = not free_camera
+			if not free_camera:
+				camera.global_transform = chase_transform
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			update_pause_hint()
+			get_viewport().set_input_as_handled()
+			return
+	if asset_inspect and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F:
+		frame_inspected_gate()
+		get_viewport().set_input_as_handled()
+		return
 	if frostgate_course and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_O:
 		comic_outlines = not comic_outlines
 		art.set_outlines(comic_outlines)
@@ -374,8 +548,77 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_tree().quit()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not (asset_inspect or free_camera) or not course_ready:
+		return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if event.pressed else Input.MOUSE_MODE_VISIBLE
+		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var factor := 1.28 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.28
+			inspection_speed = clampf(inspection_speed * factor, 0.75, 65.0)
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		camera.rotation.y -= event.relative.x * 0.0028
+		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.0028, -1.54, 1.54)
+
+
+func _notification(what: int) -> void:
+	if (asset_inspect or free_camera) and what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func apply_race_pause(paused: bool, authority_time: float) -> void:
+	pause_pending = false
+	race_paused = paused
+	if paused:
+		if pause_smoke:
+			pause_smoke_time = authority_time
+			pause_smoke_started = elapsed
+		chase_transform = camera.global_transform
+		update_pause_hint()
+	else:
+		free_camera = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		camera.global_transform = chase_transform
+		poses.clear()
+		snapshot.clear()
+		sample_clock_offset = INF
+		last_display_time = -INF
+		keyboard_steer = 0.0
+	var mode := Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
+	art.turnout.process_mode = mode
+	art.dust.speed_scale = 0.0 if paused else 1.0
+	for outfit in rivals.values():
+		outfit.turnout.process_mode = mode
+		outfit.dust.speed_scale = 0.0 if paused else 1.0
+
+
+func update_pause_hint() -> void:
+	instructions.text = "Paused   •   P  Resume     F  Free camera"
+	if free_camera:
+		instructions.text = "Paused   •   P  Resume     F  Chase view
+WASD  Fly     Q/E  Down/Up     Right-drag  Look     Wheel  Speed     Shift  Boost"
+
+
+func frame_inspected_gate() -> void:
+	if not art.frostgate_mount:
+		return
+	var mount: Node3D = art.frostgate_mount
+	camera.position = mount.to_global(Vector3(4.5, 7.7, -30.0))
+	camera.look_at(mount.to_global(Vector3(0.0, 4.6, 0.0)))
+
+
+func move_inspection_camera(delta: float) -> void:
+	var strafe := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
+	var forward := float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
+	var rise := float(Input.is_physical_key_pressed(KEY_E)) - float(Input.is_physical_key_pressed(KEY_Q))
+	var movement := camera.global_basis.x * strafe - camera.global_basis.z * forward + Vector3.UP * rise
+	var boost := 3.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0
+	camera.global_position += movement.limit_length() * inspection_speed * boost * delta
+
+
 func start_race() -> void:
-	if course_ready and not race_requested:
+	if not asset_inspect and course_ready and not race_requested:
 		race_requested = true
 		if career_mode:
 			career_overlay.hide()
@@ -485,7 +728,9 @@ func present_race(delta: float) -> void:
 	var phase: String = snapshot.phase
 	meters.text = "%s    •    LAP %d / %d    •    %.2f s    •    PACE %d" % [
 		track_label.to_upper(), mini(track_laps, int(snapshot.lap) + 1), track_laps,
-		float(snapshot.time), roundi(speed * 2.4)]
+		float(snapshot.time), ArenaArt.pace_percent(speed) if art.use_rigged_horses else roundi(speed * 2.4)]
+	if art.use_rigged_horses:
+		meters.text += "%    •    " + str(art.race_horses[0].player.assigned_animation).to_upper()
 	if field_mode:
 		meters.text += "    •    %d TURNOUTS" % (rivals.size() + 1)
 	var result_status := String(snapshot.get("resultStatus", ""))
@@ -498,9 +743,9 @@ func present_race(delta: float) -> void:
 	elif phase == "intro":
 		instructions.text = "Enter or controller Start  •  To the gate"
 	elif phase == "countdown":
-		instructions.text = "At the gate"
+		instructions.text = "At the gate  •  P   Pause"
 	else:
-		instructions.text = "W/S or RT/LT   Drive / brake     A/D or left stick   Steer     Esc   Exit"
+		instructions.text = "W/S or RT/LT   Drive / brake     A/D or left stick   Steer     P   Pause     Esc   Exit"
 		if frostgate_course:
 			instructions.text += "     O   Outlines"
 		if career_mode and bool(snapshot.get("powerReady", false)):

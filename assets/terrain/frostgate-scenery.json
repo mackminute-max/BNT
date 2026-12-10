@@ -1,0 +1,766 @@
+{
+	"format": "bnt-frostgate-scenery",
+	"props": [
+		{
+			"asset": "northreach_stable",
+			"position": [
+				34.6014747619629,
+				-0.125,
+				-33.7996788024902
+			],
+			"scale": 1.0,
+			"yaw_degrees": 44.3010025024414
+		},
+		{
+			"asset": "northreach_small_building",
+			"position": [
+				56.6500854492188,
+				-0.125,
+				-56.1504364013672
+			],
+			"scale": 1.0,
+			"yaw_degrees": 44.255126953125
+		},
+		{
+			"asset": "northreach_small_building",
+			"position": [
+				-1.22044944763184,
+				-0.125,
+				-139.180389404297
+			],
+			"scale": 1.0,
+			"yaw_degrees": 135.0
+		},
+		{
+			"asset": "northreach_small_building",
+			"position": [
+				-40.359016418457,
+				-0.125,
+				-34.5816497802734
+			],
+			"scale": 1.0,
+			"yaw_degrees": -86.9060745239258
+		},
+		{
+			"asset": "northreach_banner_stand",
+			"position": [
+				36.4896087646484,
+				-0.125,
+				-26.0234069824219
+			],
+			"scale": 1.0,
+			"yaw_degrees": 1.99999988079071
+		},
+		{
+			"asset": "northreach_banner_stand",
+			"position": [
+				59.7483024597168,
+				-0.125,
+				-56.4421195983887
+			],
+			"scale": 1.0,
+			"yaw_degrees": 55.7295722961426
+		},
+		{
+			"asset": "northreach_banner_stand",
+			"position": [
+				-1.73163795471191,
+				-0.125,
+				-142.859878540039
+			],
+			"scale": 1.0,
+			"yaw_degrees": 160.015289306641
+		},
+		{
+			"asset": "northreach_banner_stand",
+			"position": [
+				-40.5585517883301,
+				-0.125,
+				-31.5148468017578
+			],
+			"scale": 1.0,
+			"yaw_degrees": -72.9999923706055
+		},
+		{
+			"asset": "leaning_monolith_dry",
+			"position": [
+				9.73126602172852,
+				-0.125,
+				-25.3319492340088
+			],
+			"scale": 1.0,
+			"yaw_degrees": 0.0
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				-0.338512420654297,
+				-0.125,
+				-21.6870994567871
+			],
+			"scale": 1.55999994277954,
+			"yaw_degrees": 147.999984741211
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				13.5407953262329,
+				-0.125,
+				-23.1213912963867
+			],
+			"scale": 1.0,
+			"yaw_degrees": 159.534332275391
+		},
+		{
+			"asset": "northreach_pine_tiered",
+			"position": [
+				-9.93941879272461,
+				-0.125,
+				-22.4349174499512
+			],
+			"scale": 1.0,
+			"yaw_degrees": -7.14285755157471
+		},
+		{
+			"asset": "northreach_pine_spire",
+			"position": [
+				53.1220474243164,
+				-0.125,
+				-46.503776550293
+			],
+			"scale": 1.0,
+			"yaw_degrees": 75.638069152832
+		},
+		{
+			"asset": "northreach_pine_full",
+			"position": [
+				19.7369270324707,
+				-0.125,
+				-29.1550636291504
+			],
+			"scale": 1.0,
+			"yaw_degrees": 242.628494262695
+		},
+		{
+			"asset": "northreach_pine_leaning",
+			"position": [
+				52.2185974121094,
+				-0.125,
+				-43.3736381530762
+			],
+			"scale": 1.0,
+			"yaw_degrees": 408.190368652344
+		},
+		{
+			"asset": "northreach_pine_tiered",
+			"position": [
+				15.57506275177,
+				-0.125,
+				-18.6046600341797
+			],
+			"scale": 1.0,
+			"yaw_degrees": 490.971282958984
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				59.5667724609375,
+				-0.125,
+				-97.8528366088867
+			],
+			"scale": 1.0,
+			"yaw_degrees": 113.25447845459
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				62.7767601013184,
+				-0.125,
+				-79.4972915649414
+			],
+			"scale": 1.0,
+			"yaw_degrees": 193.735931396484
+		},
+		{
+			"asset": "leaning_monolith_dry",
+			"position": [
+				58.483699798584,
+				-0.125,
+				-101.624755859375
+			],
+			"scale": 1.57000005245209,
+			"yaw_degrees": -85.9999923706055
+		},
+		{
+			"asset": "northreach_pine_spire",
+			"position": [
+				61.3451957702637,
+				-0.125,
+				-82.9854202270508
+			],
+			"scale": 1.6599999666214,
+			"yaw_degrees": 122.999992370605
+		},
+		{
+			"asset": "northreach_pine_spreading",
+			"position": [
+				63.3244247436523,
+				-0.125,
+				-86.3516616821289
+			],
+			"scale": 1.0,
+			"yaw_degrees": 205.790985107422
+		},
+		{
+			"asset": "northreach_pine_compact",
+			"position": [
+				61.6571083068848,
+				-0.125,
+				-67.6202545166016
+			],
+			"scale": 1.0,
+			"yaw_degrees": 371.352844238281
+		},
+		{
+			"asset": "northreach_pine_leaning",
+			"position": [
+				62.1666717529297,
+				-0.125,
+				-90.1369094848633
+			],
+			"scale": 1.0,
+			"yaw_degrees": 454.133758544922
+		},
+		{
+			"asset": "northreach_pine_tiered",
+			"position": [
+				60.7586441040039,
+				-0.125,
+				-71.135383605957
+			],
+			"scale": 1.0,
+			"yaw_degrees": 536.914672851563
+		},
+		{
+			"asset": "northreach_pine_spire",
+			"position": [
+				57.0035400390625,
+				-0.125,
+				-104.316314697266
+			],
+			"scale": 1.0,
+			"yaw_degrees": 619.695678710938
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				31.0591506958008,
+				-0.125,
+				-134.87939453125
+			],
+			"scale": 0.810000002384186,
+			"yaw_degrees": -164.999984741211
+		},
+		{
+			"asset": "leaning_monolith_dry",
+			"position": [
+				26.6364593505859,
+				-0.125,
+				-132.079849243164
+			],
+			"scale": 1.0,
+			"yaw_degrees": 275.561859130859
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				20.5596771240234,
+				-0.125,
+				-138.490341186523
+			],
+			"scale": 1.0,
+			"yaw_degrees": 354.614715576172
+		},
+		{
+			"asset": "northreach_pine_spreading",
+			"position": [
+				35.9250106811523,
+				-0.125,
+				-130.2568359375
+			],
+			"scale": 1.0,
+			"yaw_degrees": 220.30583190918
+		},
+		{
+			"asset": "northreach_pine_full",
+			"position": [
+				33.0773010253906,
+				-0.125,
+				-126.156280517578
+			],
+			"scale": 1.25,
+			"yaw_degrees": -56.9999961853027
+		},
+		{
+			"asset": "northreach_pine_compact",
+			"position": [
+				40.6962051391602,
+				-0.125,
+				-126.240570068359
+			],
+			"scale": 1.0,
+			"yaw_degrees": 385.86767578125
+		},
+		{
+			"asset": "northreach_pine_leaning",
+			"position": [
+				7.55081939697266,
+				-0.125,
+				-140.6396484375
+			],
+			"scale": 1.0,
+			"yaw_degrees": 468.648651123047
+		},
+		{
+			"asset": "northreach_pine_tiered",
+			"position": [
+				59.6971397399902,
+				-0.125,
+				-74.9059829711914
+			],
+			"scale": 1.0,
+			"yaw_degrees": 551.429565429688
+		},
+		{
+			"asset": "northreach_pine_spire",
+			"position": [
+				44.922119140625,
+				-0.125,
+				-124.829978942871
+			],
+			"scale": 1.0,
+			"yaw_degrees": 634.210510253906
+		},
+		{
+			"asset": "northreach_pine_spreading",
+			"position": [
+				14.143440246582,
+				-0.125,
+				-137.53678894043
+			],
+			"scale": 1.0,
+			"yaw_degrees": 716.991394042969
+		},
+		{
+			"asset": "leaning_monolith_dry",
+			"position": [
+				-33.3521270751953,
+				-0.125,
+				-132.200622558594
+			],
+			"scale": 1.0,
+			"yaw_degrees": 305.477722167969
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				-34.6769065856934,
+				-0.125,
+				-126.488891601563
+			],
+			"scale": 1.0,
+			"yaw_degrees": 25.9592132568359
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				-45.6169204711914,
+				-0.125,
+				-121.28108215332
+			],
+			"scale": 1.0,
+			"yaw_degrees": 105.012092590332
+		},
+		{
+			"asset": "northreach_pine_full",
+			"position": [
+				-39.057071685791,
+				-0.125,
+				-122.55167388916
+			],
+			"scale": 1.50999999046326,
+			"yaw_degrees": -15.0
+		},
+		{
+			"asset": "northreach_pine_compact",
+			"position": [
+				-23.0344104766846,
+				-0.125,
+				-129.437789916992
+			],
+			"scale": 1.0,
+			"yaw_degrees": 427.525390625
+		},
+		{
+			"asset": "northreach_pine_leaning",
+			"position": [
+				-29.2683353424072,
+				-0.125,
+				-134.877944946289
+			],
+			"scale": 1.0,
+			"yaw_degrees": 151.734893798828
+		},
+		{
+			"asset": "northreach_pine_spire",
+			"position": [
+				-26.5420227050781,
+				-0.125,
+				-135.868576049805
+			],
+			"scale": 1.0,
+			"yaw_degrees": 317.296752929688
+		},
+		{
+			"asset": "northreach_pine_spreading",
+			"position": [
+				-43.2013092041016,
+				-0.125,
+				-125.549545288086
+			],
+			"scale": 1.0,
+			"yaw_degrees": 400.077697753906
+		},
+		{
+			"asset": "northreach_pine_full",
+			"position": [
+				-46.8535652160645,
+				-0.125,
+				-115.202026367188
+			],
+			"scale": 1.0,
+			"yaw_degrees": 482.858612060547
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				-56.7693977355957,
+				-0.125,
+				-100.97826385498
+			],
+			"scale": 1.0,
+			"yaw_degrees": 44.446533203125
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				-59.0579109191895,
+				-0.125,
+				-83.1969375610352
+			],
+			"scale": 1.0,
+			"yaw_degrees": 124.927963256836
+		},
+		{
+			"asset": "leaning_monolith_dry",
+			"position": [
+				-58.7897644042969,
+				-0.125,
+				-61.1771011352539
+			],
+			"scale": 1.0,
+			"yaw_degrees": 205.409423828125
+		},
+		{
+			"asset": "northreach_pine_compact",
+			"position": [
+				-56.955207824707,
+				-0.125,
+				-108.079216003418
+			],
+			"scale": 1.0,
+			"yaw_degrees": 100.611686706543
+		},
+		{
+			"asset": "northreach_pine_leaning",
+			"position": [
+				-60.3806266784668,
+				-0.125,
+				-91.3392486572266
+			],
+			"scale": 1.0,
+			"yaw_degrees": 183.392608642578
+		},
+		{
+			"asset": "northreach_pine_tiered",
+			"position": [
+				-52.1524505615234,
+				-0.125,
+				-113.992866516113
+			],
+			"scale": 1.0,
+			"yaw_degrees": 266.173522949219
+		},
+		{
+			"asset": "northreach_pine_spire",
+			"position": [
+				-59.0583648681641,
+				-0.125,
+				-68.6707611083984
+			],
+			"scale": 1.0,
+			"yaw_degrees": 348.954467773438
+		},
+		{
+			"asset": "northreach_pine_spreading",
+			"position": [
+				-54.0755386352539,
+				-0.125,
+				-56.7919960021973
+			],
+			"scale": 1.0,
+			"yaw_degrees": 431.7353515625
+		},
+		{
+			"asset": "northreach_pine_full",
+			"position": [
+				-51.6896286010742,
+				-0.125,
+				-49.8302803039551
+			],
+			"scale": 1.0,
+			"yaw_degrees": 514.516296386719
+		},
+		{
+			"asset": "northreach_pine_compact",
+			"position": [
+				-48.1764488220215,
+				-0.125,
+				-49.5812225341797
+			],
+			"scale": 1.0,
+			"yaw_degrees": 597.297302246094
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				-29.4084243774414,
+				-0.125,
+				-26.0004005432129
+			],
+			"scale": 1.0,
+			"yaw_degrees": 166.272445678711
+		},
+		{
+			"asset": "leaning_monolith_dry",
+			"position": [
+				-4.61884307861328,
+				-0.125,
+				-22.091495513916
+			],
+			"scale": 1.0,
+			"yaw_degrees": 245.325302124023
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				-16.6040172576904,
+				-0.125,
+				-19.9653625488281
+			],
+			"scale": 1.0,
+			"yaw_degrees": 325.806793212891
+		},
+		{
+			"asset": "northreach_pine_leaning",
+			"position": [
+				-48.2732734680176,
+				-0.125,
+				-40.4287414550781
+			],
+			"scale": 1.0,
+			"yaw_degrees": 236.478897094727
+		},
+		{
+			"asset": "northreach_pine_tiered",
+			"position": [
+				-32.463809967041,
+				-0.125,
+				-28.3498973846436
+			],
+			"scale": 1.0,
+			"yaw_degrees": 319.259796142578
+		},
+		{
+			"asset": "northreach_pine_spire",
+			"position": [
+				54.5685806274414,
+				-0.125,
+				-49.1835594177246
+			],
+			"scale": 1.0,
+			"yaw_degrees": 402.040740966797
+		},
+		{
+			"asset": "northreach_pine_spreading",
+			"position": [
+				-22.7134742736816,
+				-0.125,
+				-28.4177131652832
+			],
+			"scale": 1.0,
+			"yaw_degrees": 484.821655273438
+		},
+		{
+			"asset": "northreach_pine_full",
+			"position": [
+				47.5866088867188,
+				-0.125,
+				-39.0334281921387
+			],
+			"scale": 1.0,
+			"yaw_degrees": 567.6025390625
+		},
+		{
+			"asset": "northreach_pine_compact",
+			"position": [
+				-10.5191497802734,
+				-0.125,
+				-18.4275970458984
+			],
+			"scale": 1.0,
+			"yaw_degrees": 650.383544921875
+		},
+		{
+			"asset": "northreach_pine_leaning",
+			"position": [
+				-34.0518112182617,
+				-0.125,
+				-30.6520557403564
+			],
+			"scale": 1.0,
+			"yaw_degrees": 733.164489746094
+		},
+		{
+			"asset": "northreach_banner_stand",
+			"position": [
+				3.03046226501465,
+				-0.125,
+				-139.218597412109
+			],
+			"scale": 1.0,
+			"yaw_degrees": 160.015274047852
+		},
+		{
+			"asset": "northreach_stable",
+			"position": [
+				-12.4615116119385,
+				-0.125,
+				-134.640228271484
+			],
+			"scale": 1.0,
+			"yaw_degrees": 65.0
+		},
+		{
+			"asset": "northreach_pine_spire",
+			"position": [
+				16.6511459350586,
+				-0.125,
+				-24.5000343322754
+			],
+			"scale": 1.4099999666214,
+			"yaw_degrees": -85.9999923706055
+		},
+		{
+			"asset": "northreach_pine_leaning",
+			"position": [
+				7.69536733627319,
+				-0.125,
+				-18.9509162902832
+			],
+			"scale": 1.25,
+			"yaw_degrees": -176.999984741211
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				-1.57489395141602,
+				-0.125,
+				-17.0344944000244
+			],
+			"scale": 1.0,
+			"yaw_degrees": 159.534317016602
+		},
+		{
+			"asset": "split_block_dry",
+			"position": [
+				2.60290718078613,
+				-0.125,
+				-17.3285732269287
+			],
+			"scale": 1.0,
+			"yaw_degrees": 159.534301757813
+		},
+		{
+			"asset": "northreach_pine_tiered",
+			"position": [
+				-19.8649940490723,
+				-0.125,
+				-20.077241897583
+			],
+			"scale": 1.0,
+			"yaw_degrees": -7.14285707473755
+		},
+		{
+			"asset": "northreach_pine_tiered",
+			"position": [
+				-16.6935348510742,
+				-0.125,
+				-23.9617748260498
+			],
+			"scale": 1.17999994754791,
+			"yaw_degrees": -6.99999952316284
+		},
+		{
+			"asset": "northreach_pine_leaning",
+			"position": [
+				-13.1952991485596,
+				-0.125,
+				-21.7620944976807
+			],
+			"scale": 1.0,
+			"yaw_degrees": 733.164428710938
+		},
+		{
+			"asset": "northreach_pine_leaning",
+			"position": [
+				-4.2114143371582,
+				-0.125,
+				-19.1025676727295
+			],
+			"scale": 1.0,
+			"yaw_degrees": 733.164367675781
+		},
+		{
+			"asset": "northreach_pine_leaning",
+			"position": [
+				-26.645881652832,
+				-0.125,
+				-26.4200305938721
+			],
+			"scale": 1.0,
+			"yaw_degrees": 236.478897094727
+		},
+		{
+			"asset": "northreach_pine_spire",
+			"position": [
+				-52.1446304321289,
+				-0.125,
+				-47.8117904663086
+			],
+			"scale": 1.6599999666214,
+			"yaw_degrees": 122.999977111816
+		}
+	],
+	"version": 1
+}

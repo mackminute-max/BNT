@@ -8,7 +8,24 @@ const SLATE := "#3b3d4b"
 
 var turnout := Node3D.new()
 var car := Node3D.new()
+const ChariotFit := preload("res://chariot_fit.gd")
+const HorseRig := preload("res://horse_rig.gd")
+const DriverModel := preload("res://driver_model.gd")
+const DriverAppearance := preload("res://generated_driver.gd")
+
 var driver := Node3D.new()
+var use_t_pose_driver := false
+var use_driver_team_colors := false
+var use_rigged_horses := false
+var horse_coat := -1
+var use_orc_driver := false
+var use_zarashi_driver := false
+var race_horses: Array[HorseRig] = []
+var rigged_driver: DriverModel
+var imported_chariot: ChariotFit
+static var shaft_material: StandardMaterial3D
+var driver_terrain := Vector2.ZERO
+var driver_terrain_ready := false
 var wheels: Array[Node3D] = []
 var horse_rigs: Array[Dictionary] = []
 var reins: Array[MeshInstance3D] = []
@@ -17,12 +34,34 @@ var gait_phase := 0.0
 var team_color := BURGUNDY
 var trim_color := GOLD
 static var paints: Dictionary = {}
+static var terrain_tiles: Dictionary = {}
+const FROSTGATE_TERRAIN := preload("res://frostgate_terrain.gdshader")
 static var meshes: Dictionary = {}
 static var outline_shader: Shader
 static var outline_materials: Dictionary = {}
 var outline_meshes: Dictionary = {}
+var painted_gate_ink: Array[MeshInstance3D] = []
 var outline_proxies: Array[MeshInstance3D] = []
 var frostgate_mount: Node3D
+var uses_imported_gate := false
+var uses_painted_gate := false
+var uses_painted_model_gate := false
+const ImportedGate := preload("res://imported_frostgate.gd")
+const ModeledGate := preload("res://frostgate_gate.gd")
+const NorthreachSmallBuilding := preload("res://assets/terrain/northreach_small_building.tscn")
+const NorthreachBannerStand := preload("res://assets/terrain/northreach_banner_stand.tscn")
+const NorthreachStable := preload("res://assets/terrain/northreach_stable.tscn")
+const LeaningMonolith := preload("res://assets/terrain/leaning_monolith_dry.tscn")
+const SplitBlock := preload("res://assets/terrain/split_block_dry.tscn")
+const FROSTGATE_LAYOUT := "res://assets/terrain/frostgate-scenery.json"
+const NorthreachPines := [
+	preload("res://assets/terrain/northreach_pine_tiered.tscn"),
+	preload("res://assets/terrain/northreach_pine_spire.tscn"),
+	preload("res://assets/terrain/northreach_pine_spreading.tscn"),
+	preload("res://assets/terrain/northreach_pine_full.tscn"),
+	preload("res://assets/terrain/northreach_pine_compact.tscn"),
+	preload("res://assets/terrain/northreach_pine_leaning.tscn"),
+]
 
 
 func _ready() -> void:
@@ -42,22 +81,25 @@ func _ready() -> void:
 func set_outlines(enabled: bool) -> void:
 	for mesh_instance in outline_meshes:
 		mesh_instance.material_overlay = comic_outline(outline_meshes[mesh_instance]) if enabled else null
+	for mesh_instance in painted_gate_ink:
+		mesh_instance.material_overlay = comic_outline(3.0, ModeledGate.PAINTED_OUTLINE_WIDTH) if enabled else null
 	for proxy in outline_proxies:
 		proxy.visible = enabled
 
 
-func comic_outline(pixels: float) -> ShaderMaterial:
+func comic_outline(pixels: float, width := 0.038) -> ShaderMaterial:
 	if not outline_shader:
 		outline_shader = Shader.new()
 		outline_shader.code = """
 shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_never, world_vertex_coords, shadows_disabled;
 uniform float pixels = 1.5;
+uniform float width = 0.038;
 
 void vertex() {
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(VERTEX, 1.0);
 	if (clip.w > 0.05) {
-		vec4 shell = PROJECTION_MATRIX * VIEW_MATRIX * vec4(VERTEX + normalize(NORMAL) * 0.038, 1.0);
+		vec4 shell = PROJECTION_MATRIX * VIEW_MATRIX * vec4(VERTEX + normalize(NORMAL) * width, 1.0);
 		vec2 delta = (shell.xy / max(shell.w, 0.01) - clip.xy / clip.w) * VIEWPORT_SIZE * 0.5;
 		float projected_width = length(delta);
 		// Preserve the close outline and increase the width when the mesh recedes.
@@ -70,12 +112,14 @@ void fragment() {
 	ALBEDO = vec3(0.009, 0.007, 0.010);
 }
 """
-	if not outline_materials.has(pixels):
+	var key := Vector2(pixels, width)
+	if not outline_materials.has(key):
 		var material := ShaderMaterial.new()
 		material.shader = outline_shader
 		material.set_shader_parameter("pixels", pixels)
-		outline_materials[pixels] = material
-	return outline_materials[pixels]
+		material.set_shader_parameter("width", width)
+		outline_materials[key] = material
+	return outline_materials[key]
 
 
 func paint(hex: String) -> StandardMaterial3D:
@@ -154,6 +198,68 @@ func gilded_box(parent: Node3D, size: Vector3, at: Vector3, color: String) -> Me
 func build_turnout() -> void:
 	var wood := "#513042"
 	var leather := "#3a2929"
+	if use_rigged_horses:
+		imported_chariot = ChariotFit.new()
+		imported_chariot.position.z = -.92
+		car.add_child(imported_chariot)
+		if not imported_chariot.assemble():
+			imported_chariot.queue_free()
+			imported_chariot = null
+	if imported_chariot == null:
+		build_placeholder_chariot(wood)
+	else:
+		build_draft_gear(leather)
+	for side: float in [-1.0, 1.0]:
+		var root := Node3D.new()
+		root.position.x = side * 0.92
+		root.position.z = 2.67
+		turnout.add_child(root)
+		if use_rigged_horses:
+			var horse := HorseRig.new()
+			horse.scale = Vector3.ONE * 1.44
+			root.add_child(horse)
+			if horse_coat >= 0:
+				horse.set_coat_color(Color(HorseRig.COAT_COLORS[horse_coat]))
+			horse.player.advance(0.0)
+			horse.player.seek(0.6 if side < 0.0 else 1.35, true)
+			race_horses.append(horse)
+		else:
+			horse_rigs.append(build_horse(root, side))
+		if imported_chariot == null:
+			link(turnout, Vector3(side * 0.96, 0.98, -0.20), Vector3(side * 1.18, 1.37, 3.28), 0.048, leather, 1.0)
+		reins.append(link(turnout, Vector3(0, 2, 0), Vector3(side, 2, 4), 0.026, "#594035", 1.0))
+		reins.append(link(turnout, Vector3(side, 2, 4), Vector3(side, 2, 4.1), 0.022, "#594035", 1.0))
+	car.add_child(driver)
+	driver.position = Vector3(0, 0.94, -1.03)
+	if imported_chariot != null:
+		driver.position = imported_chariot.position + imported_chariot.standing_point()
+	if use_t_pose_driver:
+		rigged_driver = DriverModel.new()
+		rigged_driver.use_generated_mesh = true
+		rigged_driver.use_t_pose = true
+		rigged_driver.use_orc = use_orc_driver
+		rigged_driver.use_zarashi = use_zarashi_driver
+		driver.add_child(rigged_driver)
+		if not rigged_driver.player.has_animation("Ready"):
+			return
+		if use_driver_team_colors:
+			var mesh := rigged_driver.rig.get_node("GeneratedSkin") as MeshInstance3D
+			var atlas: Texture2D
+			if use_orc_driver or use_zarashi_driver:
+				var material := mesh.mesh.surface_get_material(0) as StandardMaterial3D
+				atlas = material.albedo_texture
+			if use_zarashi_driver:
+				mesh.material_override = DriverAppearance.zarashi_team_material(Color(team_color), Color(trim_color), atlas)
+			else:
+				mesh.material_override = DriverAppearance.team_material(Color(team_color), Color(trim_color), atlas)
+		rigged_driver.player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		rigged_driver.play_clip("Ready", 0.0)
+		rigged_driver.player.advance(0.0)
+		return
+	build_placeholder_driver(wood, leather)
+
+
+func build_placeholder_chariot(wood: String) -> void:
 	gilded_box(car, Vector3(2.48, 0.21, 2.00), Vector3(0, 0.79, -1.12), wood)
 	gilded_box(car, Vector3(2.53, 0.10, 2.04), Vector3(0, 0.90, -1.12), BRASS)
 	gilded_box(car, Vector3(2.34, 0.66, 0.18), Vector3(0, 1.23, -2.08), team_color)
@@ -186,22 +292,38 @@ func build_turnout() -> void:
 			var tip := Vector3(0, cos(angle), sin(angle)) * 0.76
 			link(wheel, tip * 0.18, tip, 0.065, BRASS, 0.70)
 		cylinder(wheel, 0.18, 0.24, Vector3(side * 0.13, 0, 0), 0.36, trim_color, 8).rotation.z = TAU * 0.25
-		var root := Node3D.new()
-		root.position.x = side * 0.92
-		root.position.z = 2.67
-		turnout.add_child(root)
-		horse_rigs.append(build_horse(root, side))
-		link(turnout, Vector3(side * 0.96, 0.98, -0.20), Vector3(side * 1.18, 1.37, 3.28), 0.048, leather, 1.0)
-		reins.append(link(turnout, Vector3(0, 2, 0), Vector3(side, 2, 4), 0.026, "#594035", 1.0))
-		reins.append(link(turnout, Vector3(side, 2, 4), Vector3(side, 2, 4.1), 0.022, "#594035", 1.0))
 	cylinder(car, 0.34, 0.34, Vector3(0, 1.26, -2.19), 0.10, BRASS, 8).rotation.x = TAU * 0.25
 	cylinder(car, 0.26, 0.26, Vector3(0, 1.26, -2.25), 0.07, INK, 8).rotation.x = TAU * 0.25
 	bolt(car, Vector3(0, 1.26, -2.295), 0.25, trim_color)
 	link(turnout, Vector3(0, 0.94, -0.32), Vector3(0, 1.34, 3.48), 0.085, wood)
 	link(turnout, Vector3(-1.22, 1.39, 3.35), Vector3(1.22, 1.39, 3.35), 0.077, BRASS, 1.0)
 
-	car.add_child(driver)
-	driver.position = Vector3(0, 0.94, -1.03)
+func build_draft_gear(leather: String) -> void:
+	var shaft := link(turnout, Vector3(0, .78, -.69), Vector3(0, 1.42, 3.43), .081, "#795033", .72)
+	var yoke := link(turnout, Vector3(-1.12, 1.42, 3.43), Vector3(1.12, 1.42, 3.43), .071, "#795033", 1.0)
+	if shaft_material == null:
+		shaft_material = paint("#795033").duplicate() as StandardMaterial3D
+		shaft_material.albedo_color = Color.WHITE
+		var grain := FastNoiseLite.new()
+		grain.seed = 928
+		grain.frequency = .16
+		var image := Image.create_empty(64, 128, true, Image.FORMAT_RGB8)
+		for y in image.get_height():
+			for x in image.get_width():
+				var shade := grain.get_noise_2d(x, y * .12) * .5 + .5
+				image.set_pixel(x, y, Color("#49301c").lerp(Color("#bc8752"), shade))
+		image.generate_mipmaps()
+		shaft_material.albedo_texture = ImageTexture.create_from_image(image)
+	shaft.material_override = shaft_material
+	yoke.material_override = shaft_material
+	for side: float in [-1.0, 1.0]:
+		link(turnout, Vector3(side * 1.09, 1.42, 3.43), Vector3(side * 1.02, 1.52, 3.23),
+			.045, leather, 1.0)
+		link(turnout, Vector3(side * .77, 1.42, 3.43), Vector3(side * .81, 1.53, 3.21),
+			.045, leather, 1.0)
+
+
+func build_placeholder_driver(wood: String, leather: String) -> void:
 	for side in [-1.0, 1.0]:
 		link(driver, Vector3(side * 0.19, 0.86, 0), Vector3(side * 0.30, 0.41, 0.13), 0.135, "#6e4352")
 		link(driver, Vector3(side * 0.30, 0.41, 0.13), Vector3(side * 0.34, 0.10, -0.13), 0.115, leather)
@@ -283,6 +405,9 @@ func animate(delta: float, speed: float, steer: float, active: bool) -> void:
 	var moving := smoothstep(0.15, 4.0, speed)
 	var canter := smoothstep(7.0, 20.0, speed)
 	gait_phase = fmod(gait_phase + delta * (4.9 + speed * 0.47) * moving, TAU)
+	car.rotation.z = lerpf(car.rotation.z, steer * travel * 0.07, minf(delta * 9.0, 1))
+	if rigged_driver != null:
+		animate_rigged_driver(delta, travel, moving, steer)
 	for i in horse_rigs.size():
 		var rig := horse_rigs[i]
 		var phase := gait_phase + float(i) * 0.71
@@ -306,17 +431,61 @@ func animate(delta: float, speed: float, steer: float, active: bool) -> void:
 			set_link(leg.lower, knee, foot, 0.115)
 			leg.hoof.position = foot
 			leg.hoof.rotation.x = clampf(-reach * 0.30, -0.38, 0.38)
-		var hand := turnout.to_local(driver.to_global(Vector3(float(rig.side) * 0.25, 1.18, 0.72)))
-		var bit := turnout.to_local(rig.head.to_global(Vector3(-float(rig.side) * 0.24, -0.26, 0.29)))
-		var sag := (hand + bit) * 0.5 - Vector3.UP * lerpf(0.26, 0.09, travel)
-		set_link(reins[i * 2], hand, sag, 0.029)
-		set_link(reins[i * 2 + 1], sag, bit, 0.026)
-	driver.rotation.x = -0.12 * travel + sin(gait_phase * 2.0) * travel * 0.045
-	driver.rotation.z = -steer * travel * 0.12
-	car.rotation.z = lerpf(car.rotation.z, steer * travel * 0.07, minf(delta * 9.0, 1))
+		var side := float(rig.side)
+		update_rein(i, side, rig.head.to_global(Vector3(-side * 0.24, -0.26, 0.29)), travel)
+	for i in race_horses.size():
+		var horse := race_horses[i]
+		var side := -1.0 if i == 0 else 1.0
+		horse.follow_pace(speed * 2.4)
+		update_rein(i, side, horse.bit_position(-side), travel)
+	if rigged_driver == null:
+		driver.rotation.x = -0.12 * travel + sin(gait_phase * 2.0) * travel * 0.045
+		driver.rotation.z = -steer * travel * 0.12
 	for wheel in wheels:
-		wheel.rotate_x(-speed * delta / 0.89)
+		wheel.rotate_x(speed * delta / 0.89)
+	if imported_chariot != null:
+		imported_chariot.roll_forward(speed * delta)
 	dust.emitting = active and speed > 7.0
+
+
+func animate_rigged_driver(delta: float, travel: float, moving: float, steer: float) -> void:
+	rigged_driver.player.advance(delta)
+	if rigged_driver.player.assigned_animation != "Ready":
+		return
+	var terrain := Vector2(turnout.basis.z.y, turnout.basis.x.y)
+	if not driver_terrain_ready:
+		driver_terrain = terrain
+		driver_terrain_ready = true
+	driver_terrain = driver_terrain.lerp(terrain, 1.0 - exp(-7.0 * delta))
+	var change := (terrain - driver_terrain).limit_length(.18)
+	var ripple := sin(gait_phase) + .24 * sin(gait_phase * 2.0 - .8)
+	var bounce := moving * ripple * lerpf(.012, .037, travel)
+	var compression := minf(change.length() * .19, .026) * moving
+	var shift := Vector3(-steer * .015 * travel + change.y * .11 * moving,
+		bounce - .013 * travel - compression, -absf(bounce) * .33)
+	var upper := Vector3(-.56 * bounce - change.x * .42 * moving, 0,
+		steer * .053 * travel + change.y * .5 * moving)
+	rigged_driver.apply_driving_motion(shift, upper)
+
+
+static func pace_percent(speed: float) -> int:
+	return clampi(roundi(speed * 2.4), 0, 100)
+
+
+func update_rein(index: int, side: float, bit_position: Vector3, travel: float) -> void:
+	var hand := turnout.to_local(driver_hand_position(side))
+	var bit := turnout.to_local(bit_position)
+	var sag := (hand + bit) * 0.5 - Vector3.UP * lerpf(0.26, 0.09, travel)
+	set_link(reins[index * 2], hand, sag, 0.029)
+	set_link(reins[index * 2 + 1], sag, bit, 0.026)
+
+
+func driver_hand_position(side: float) -> Vector3:
+	if rigged_driver != null:
+		var bone := "Hand.L" if side < 0.0 else "Hand.R"
+		var grip: BoneAttachment3D = rigged_driver.sockets[bone]
+		return grip.to_global(Vector3(side * 0.08, 0.0, 0.02))
+	return driver.to_global(Vector3(side * 0.25, 1.18, 0.72))
 
 
 func build_dust() -> void:
@@ -379,20 +548,26 @@ func edge(sample: Array, offset: float, height: float) -> Vector3:
 
 
 func ribbon(samples: Array, left: Vector2, right: Vector2, material: Material, closed: bool,
-		verge := Vector3.ZERO) -> MeshInstance3D:
+		verge := Vector3.ZERO, timber_uv := false) -> MeshInstance3D:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segment_count := samples.size() if closed else samples.size() - 1
+	var run := 0.0
 	for i in segment_count:
 		var a: Array = samples[i]
 		var b: Array = samples[(i + 1) % samples.size()]
 		var corners := [verge_edge(a, left, verge), verge_edge(b, left, verge),
 			verge_edge(a, right, verge), verge_edge(b, right, verge)]
 		var normal: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
+		var length := point(a).distance_to(point(b)) if timber_uv else 0.0
 		for corner in [0, 1, 2, 2, 1, 3]:
 			surface.set_normal(normal)
-			surface.set_uv(Vector2(left.x if corner < 2 else right.x, (i + corner % 2) * 2.0))
+			if timber_uv:
+				surface.set_uv(Vector2(run + (corner % 2) * length, 1.0 if corner >= 2 else 0.0))
+			else:
+				surface.set_uv(Vector2(left.x if corner < 2 else right.x, (i + corner % 2) * 2.0))
 			surface.add_vertex(corners[corner])
+		run += length
 	surface.set_material(material)
 	return model(self, surface.commit(), Vector3.ZERO)
 
@@ -450,6 +625,33 @@ void fragment() {
 	return material
 
 
+func terrain_tile(name: String, map: String) -> Texture2D:
+	var key := name + "_" + map
+	if not terrain_tiles.has(key):
+		var texture := load("res://assets/terrain/terrain_" + key + ".png") as Texture2D
+		if texture == null:
+			return null
+		terrain_tiles[key] = texture
+	return terrain_tiles[key]
+
+
+func frostgate_terrain(road: bool, half_width: float) -> ShaderMaterial:
+	var base := "packed_dirt_01" if road else "cold_grass_soil_01"
+	var blend := "loose_gravel_01" if road else "thin_snow_01"
+	var material := ShaderMaterial.new()
+	material.shader = FROSTGATE_TERRAIN
+	material.set_shader_parameter("track_surface", road)
+	material.set_shader_parameter("half_width", half_width)
+	for layer in [["base", base], ["blend", blend]]:
+		var color_tile := terrain_tile(layer[1], "basecolor")
+		var roughness := terrain_tile(layer[1], "roughness")
+		if color_tile == null or roughness == null:
+			return earthen_material(not road, true)
+		material.set_shader_parameter(layer[0] + "_tile", color_tile)
+		material.set_shader_parameter(layer[0] + "_roughness", roughness)
+	return material
+
+
 func two_sided(color: String) -> StandardMaterial3D:
 	var material := paint(color).duplicate() as StandardMaterial3D
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -473,17 +675,34 @@ func course(course_data: Dictionary) -> void:
 	ground.y = low.y
 	ground_size.x = maxf(1200, high.x - low.x + 240)
 	ground_size.z = maxf(1200, high.z - low.z + 240)
-	var grass := earthen_material(true, frostgate)
+	var grass := frostgate_terrain(false, half) if frostgate else earthen_material(true)
+	var road := frostgate_terrain(true, half) if frostgate else earthen_material(false)
 	box(self, ground_size, ground + Vector3.DOWN * 0.24, grass)
-	ribbon(samples, Vector2(-half, 0.015), Vector2(half, 0.015), earthen_material(false), closed)
+	ribbon(samples, Vector2(-half, 0.015), Vector2(half, 0.015), road, closed)
+	var wall_logs: Node3D
+	var wall_boards: ShaderMaterial
+	if frostgate:
+		wall_logs = ModeledGate.new()
+		wall_logs.name = "FrostgateWallPosts"
+		add_child(wall_logs)
+		wall_logs.use_painted_materials()
+		wall_boards = wall_logs.material(6)
+		wall_boards.set_shader_parameter("wall_boards", true)
+		wall_boards.set_shader_parameter("muted_timber", true)
+		for surface_kind in [0, 1]:
+			wall_logs.material(surface_kind).set_shader_parameter("muted_timber", true)
 	for side in [-1.0, 1.0]:
 		var inside: float = side * (half - 0.65)
 		var rail: float = side * (half + 0.30)
 		var outside: float = side * (half + 0.76)
-		ribbon(samples, Vector2(inside, 0.04), Vector2(rail, 0.05), two_sided("#b88658"), closed)
-		ribbon(samples, Vector2(rail, 0.01), Vector2(rail, 0.87), two_sided(SLATE), closed)
-		ribbon(samples, Vector2(outside, 0.87), Vector2(outside, 0.01), two_sided("#30303c"), closed)
-		ribbon(samples, Vector2(rail, 0.87), Vector2(outside, 0.87), two_sided("#98755c"), closed)
+		ribbon(samples, Vector2(inside, 0.04), Vector2(rail, 0.05),
+			wall_boards if frostgate else two_sided("#b88658"), closed, Vector3.ZERO, frostgate)
+		ribbon(samples, Vector2(rail, 0.01), Vector2(rail, 0.87),
+			wall_boards if frostgate else two_sided(SLATE), closed, Vector3.ZERO, frostgate)
+		ribbon(samples, Vector2(outside, 0.87), Vector2(outside, 0.01),
+			wall_boards if frostgate else two_sided("#30303c"), closed, Vector3.ZERO, frostgate)
+		ribbon(samples, Vector2(rail, 0.87), Vector2(outside, 0.87),
+			wall_boards if frostgate else two_sided("#98755c"), closed, Vector3.ZERO, frostgate)
 		if frostgate:
 			var ink := two_sided("#161218")
 			ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -494,41 +713,66 @@ func course(course_data: Dictionary) -> void:
 				outline_proxies.append(edge_line)
 		for i in range(0, samples.size(), 9):
 			var sample: Array = samples[i]
-			var marker := box(self, Vector3(0.65, 1.18, 0.67),
-				edge(sample, side * (half + 0.48), 0.58), paint("#58535c"))
-			marker.rotation.y = atan2(float(sample[3]), float(sample[4]))
-			var cap := box(self, Vector3(0.72, 0.09, 0.72), marker.position + Vector3.UP * 0.59, paint(BRASS))
 			if frostgate:
-				outline_meshes[marker] = 2.0
-				outline_meshes[cap] = 1.5
+				var base := edge(sample, side * (half + 0.48), -0.075)
+				wall_logs.log_piece(base, base + Vector3.UP * (1.29 + 0.045 * sin(i * 0.53 + side)),
+					0.33, float(i) * 0.27 + side * 2.0)
+			else:
+				var marker := box(self, Vector3(0.65, 1.18, 0.67),
+					edge(sample, side * (half + 0.48), 0.58), paint("#58535c"))
+				marker.rotation.y = atan2(float(sample[3]), float(sample[4]))
+				box(self, Vector3(0.72, 0.09, 0.72), marker.position + Vector3.UP * 0.59, paint(BRASS))
 	if frostgate:
+		wall_logs.finish_batches()
+		outline_meshes.merge(wall_logs.ink)
 		var verge := Vector3(half + 0.78, half + 16.0, ground.y - 0.10)
 		for side in [-1.0, 1.0]:
 			for strip in range(4):
 				var a: float = side * lerpf(half, verge.y, strip / 4.0)
 				var b: float = side * lerpf(half, verge.y, (strip + 1) / 4.0)
 				ribbon(samples, Vector2(minf(a, b), -0.035), Vector2(maxf(a, b), -0.035), grass, closed, verge)
-		build_frostgate(samples, start, half, verge)
+		build_frostgate(samples, start, half, verge, course_data)
 	else:
 		build_gate(start, half)
 		build_landscape(samples, start, half)
 
 
-func build_frostgate(samples: Array, start: Array, half: float, verge: Vector3) -> void:
-	var timber := paint("#684632")
-	var stone := paint("#616970")
+func build_frostgate(samples: Array, start: Array, half: float, verge: Vector3, course_data: Dictionary) -> void:
+	var imported := bool(course_data.get("importedGate", false))
+	var repaint := bool(course_data.get("paintedGate", false))
+	var painted_model := bool(course_data.get("paintedModelGate", false))
 	var mount := anchor(start, 0, 0, 0)
 	frostgate_mount = mount
-	var gate := preload("res://frostgate_gate.gd").new()
-	mount.add_child(gate)
-	var width := half + 2.2
+	var width := half + (ImportedGate.POST_SETBACK if imported else 2.2)
 	var feet := Vector2(verge_edge(start, Vector2(-width, 0), verge).y,
 		verge_edge(start, Vector2(width, 0), verge).y) - Vector2.ONE * mount.position.y
-	var slopes := Vector2(
-		verge_edge(start, Vector2(-width + 0.5, 0), verge).y - verge_edge(start, Vector2(-width - 0.5, 0), verge).y,
-		verge_edge(start, Vector2(width + 0.5, 0), verge).y - verge_edge(start, Vector2(width - 0.5, 0), verge).y)
-	gate.build(half, 5.1 + absf(float(start[5])) * half, feet, slopes, "Frostgate Arena")
-	outline_meshes.merge(gate.ink)
+	var clearance := 5.1 + absf(float(start[5])) * half
+	var imported_mesh: MeshInstance3D = null
+	if imported:
+		imported_mesh = ImportedGate.build(mount, half, clearance, feet, repaint)
+	uses_imported_gate = imported_mesh != null
+	uses_painted_gate = uses_imported_gate and repaint
+	if uses_imported_gate:
+		outline_meshes[imported_mesh] = 3.5
+		for wrap in imported_mesh.get_children():
+			outline_meshes[wrap] = 1.35
+	else:
+		var gate := ModeledGate.new()
+		mount.add_child(gate)
+		if painted_model:
+			uses_painted_model_gate = gate.use_painted_materials()
+		var slopes := Vector2(
+			verge_edge(start, Vector2(-width + 0.5, 0), verge).y - verge_edge(start, Vector2(-width - 0.5, 0), verge).y,
+			verge_edge(start, Vector2(width + 0.5, 0), verge).y - verge_edge(start, Vector2(width - 0.5, 0), verge).y)
+		gate.build(half, clearance, feet, slopes, "Frostgate Arena")
+		if uses_painted_model_gate:
+			painted_gate_ink.assign(gate.ink.keys())
+			if gate.footing_outline:
+				gate.footing_outline.material_override = comic_outline(3.0, ModeledGate.PAINTED_OUTLINE_WIDTH)
+				outline_proxies.append(gate.footing_outline)
+		else:
+			outline_meshes.merge(gate.ink)
+		outline_proxies.append_array(gate.sign_outlines)
 	var center := Vector3.ZERO
 	for sample in samples:
 		center += point(sample)
@@ -536,22 +780,184 @@ func build_frostgate(samples: Array, start: Array, half: float, verge: Vector3) 
 	center.y = verge.z
 	build_ridge(center, 470, 52, "#667480", 0.8)
 	build_ridge(center, 360, 29, "#777d79", 2.6)
-	for i in range(0, samples.size(), 10):
-		var sample: Array = samples[i]
-		var normal := Vector3(float(sample[3]), 0, float(sample[4]))
-		var side := 1.0 if normal.dot(point(sample) - center) > 0 else -1.0
-		var offset := side * (half + 6.4)
-		var at := verge_edge(sample, Vector2(offset, 0), verge)
-		var post := box(self, Vector3(0.32, 1.14, 0.32), at + Vector3.UP * 0.52, timber)
-		post.rotation.y = atan2(normal.x, normal.z)
-		if i % 30 == 0:
-			var stand := anchor(sample, offset, 0, 0)
-			stand.position = at
-			for tier in range(3):
-				var x := float(tier) * side * 1.03
-				var height := 0.70 + tier * 0.48
-				box(stand, Vector3(1.15, height + 0.9, 8.5), Vector3(x, (height - 0.9) * 0.5, 0), stone)
-				box(stand, Vector3(1.23, 0.15, 8.7), Vector3(x, height, 0), timber)
+	build_frostgate_foothills(samples, center, half)
+	if not bool(course_data.get("authoredScenery", false)) or not load_frostgate_layout():
+		dress_frostgate_infield(samples, center, verge)
+
+
+func load_frostgate_layout() -> bool:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(FROSTGATE_LAYOUT))
+	if not data is Dictionary or data.get("format") != "bnt-frostgate-scenery" \
+			or data.get("version") != 1 or not data.get("props") is Array:
+		push_error("Could not read the authored Frostgate scenery layout.")
+		return false
+	var catalog := {}
+	for scene: PackedScene in [NorthreachStable, NorthreachSmallBuilding, NorthreachBannerStand,
+			LeaningMonolith, SplitBlock] + NorthreachPines:
+		catalog[scene.resource_path.get_file().get_basename()] = scene
+	for row: Variant in data.props:
+		if not row is Dictionary or not catalog.has(row.get("asset")):
+			push_error("The Frostgate layout references an unknown scenery asset.")
+			return false
+		var position: Variant = row.get("position")
+		if not position is Array or position.size() != 3:
+			return false
+		for value: Variant in position + [row.get("yaw_degrees"), row.get("scale")]:
+			if not (value is float or value is int) or not is_finite(float(value)):
+				return false
+		if row.scale < 0.25 or row.scale > 4.0:
+			return false
+	var layout := Node3D.new()
+	layout.name = "FrostgateAuthoredScenery"
+	add_child(layout)
+	for row: Dictionary in data.props:
+		var prop := (catalog[row.asset] as PackedScene).instantiate() as Node3D
+		prop.position = Vector3(row.position[0], row.position[1], row.position[2])
+		prop.rotation_degrees.y = row.yaw_degrees
+		prop.scale = Vector3.ONE * row.scale
+		layout.add_child(prop)
+		prop.add_to_group("frostgate_scenery")
+		if row.asset == "northreach_stable":
+			prop.add_to_group("northreach_buildings")
+		elif row.asset.begins_with("northreach_pine_"):
+			prop.add_to_group("northreach_pines")
+		elif row.asset in ["leaning_monolith_dry", "split_block_dry"]:
+			prop.add_to_group("northreach_rocks")
+	return true
+
+
+func frostgate_layout_matches_export() -> bool:
+	var layout := get_node_or_null("FrostgateAuthoredScenery")
+	if layout == null:
+		return false
+	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(FROSTGATE_LAYOUT)).props
+	if layout.get_child_count() != rows.size():
+		return false
+	for i in rows.size():
+		var prop := layout.get_child(i) as Node3D
+		var row: Dictionary = rows[i]
+		var position := Vector3(row.position[0], row.position[1], row.position[2])
+		if prop.scene_file_path.get_file().get_basename() != row.asset or not prop.position.is_equal_approx(position) \
+				or not prop.scale.is_equal_approx(Vector3.ONE * row.scale) \
+				or absf(angle_difference(prop.rotation.y, deg_to_rad(row.yaw_degrees))) > 0.0001:
+			return false
+	return true
+
+
+func build_frostgate_foothills(samples: Array, center: Vector3, half: float) -> void:
+	var track_radius := 0.0
+	for sample: Array in samples:
+		var at := point(sample)
+		track_radius = maxf(track_radius, Vector2(at.x - center.x, at.z - center.z).length())
+	# Start beyond the whole bank and verge. This mesh is scenery and has no physics body.
+	var start_radius := track_radius + half + 23.0
+	const SPOKES := 144
+	const ROWS := 22
+	var hills := SurfaceTool.new()
+	hills.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var vertices := PackedVector3Array()
+	for row in ROWS + 1:
+		var progress := float(row) / ROWS
+		for spoke in SPOKES:
+			var azimuth := float(spoke) * TAU / SPOKES
+			var headland := pow(0.5 + 0.5 * sin(azimuth * 3.0 + 0.73), 1.5)
+			var roll := 0.5 + 0.5 * cos(azimuth * 7.0 - 0.83)
+			var crest := 0.40 + 0.09 * sin(azimuth * 4.0 + 1.7)
+			var near_hill := exp(-pow((progress - crest) / 0.18, 2.0)) * (6.0 + 28.0 * headland + 8.0 * roll)
+			var rear_hill := exp(-pow((progress - 0.70) / 0.19, 2.0)) * (11.0 + 17.0 * (1.0 - headland))
+			var edge_fade := smoothstep(0.0, 0.22, progress) * (1.0 - smoothstep(0.82, 1.0, progress))
+			var height := (near_hill + rear_hill) * edge_fade - 0.35
+			var radius := start_radius + progress * 153.0 + 4.5 * sin(azimuth * 5.0) * edge_fade
+			vertices.append(center + Vector3(cos(azimuth) * radius, height, sin(azimuth) * radius))
+	for vertex in vertices:
+		hills.add_vertex(vertex)
+	for row in ROWS:
+		for spoke in SPOKES:
+			var next := (spoke + 1) % SPOKES
+			var inner := row * SPOKES
+			var outer := inner + SPOKES
+			for index in [inner + spoke, outer + spoke, inner + next, inner + next, outer + spoke, outer + next]:
+				hills.add_index(index)
+	hills.generate_normals()
+	var terrain := frostgate_terrain(false, half)
+	if terrain.shader == FROSTGATE_TERRAIN:
+		terrain.set_shader_parameter("foothills", true)
+	var scenery := model(self, hills.commit(), Vector3.ZERO, terrain)
+	scenery.name = "FrostgateFoothills"
+
+
+func dress_frostgate_infield(samples: Array, center: Vector3, verge: Vector3) -> void:
+	var buildings := [
+		[NorthreachStable, [0.11, 0.10, 0.12], Vector3(5.7, 9.0, 0.10)],
+		[NorthreachSmallBuilding, [0.155, 0.17, 0.18], Vector3(2.9, 4.0, -0.20)],
+		[NorthreachSmallBuilding, [0.445, 0.46, 0.43], Vector3(2.9, 4.0, 0.23)],
+		[NorthreachSmallBuilding, [0.81, 0.82, 0.79], Vector3(2.9, 4.0, -0.32)],
+	]
+	var footprints: Array[Vector3] = []
+	var building_samples: Array[int] = []
+	for entry: Array in buildings:
+		for sector: float in entry[1]:
+			var index := int(sector * samples.size())
+			var building := place_northreach_scenery(entry[0], samples, samples[index], center, verge,
+				entry[2], footprints, 4.0)
+			if building == null:
+				continue
+			if entry[0] == NorthreachStable:
+				building.add_to_group("northreach_buildings")
+			building_samples.append(index)
+			break
+	# Pair each banner with a building. The offset leaves the entrance itself clear.
+	for i in building_samples.size():
+		var steps := 7 if i == 0 else 4
+		for offset: int in [-steps, steps, -(steps + 2), steps + 2]:
+			var sample: Array = samples[posmod(building_samples[i] + offset, samples.size())]
+			if place_northreach_scenery(NorthreachBannerStand, samples, sample, center, verge,
+					Vector3(1.7, 1.0, 0.10), footprints, 4.0) != null:
+				break
+	# Stagger deeper stands of trees behind irregular pockets of rock, away from the doors.
+	var groves := [0.02, 0.22, 0.33, 0.52, 0.68, 0.9]
+	for grove in groves.size():
+		for rock in 3:
+			var sector := fposmod(float(groves[grove]) + (rock - 1.0) * 0.019, 1.0)
+			var sample: Array = samples[int(sector * samples.size())]
+			var asset := LeaningMonolith if (rock + grove) % 3 == 0 else SplitBlock
+			var boulder := place_northreach_scenery(asset, samples, sample, center, verge,
+				Vector3(4.0 + (rock * 7 + grove * 3) % 13, 2.0, rock * 1.28 + grove * 0.73), footprints)
+			if boulder != null:
+				boulder.add_to_group("northreach_rocks")
+		for tree in 7:
+			var sector := fposmod(float(groves[grove]) + (tree - 3) * 0.012, 1.0)
+			var sample: Array = samples[int(sector * samples.size())]
+			var setback := 6.0 + (tree * 11 + grove * 3) % 21
+			for depth: float in [0.0, 5.0, 10.0]:
+				var pine := place_northreach_scenery(NorthreachPines[(tree + grove) % NorthreachPines.size()],
+					samples, sample, center, verge, Vector3(setback + depth, 2.55, tree * 1.37 + grove), footprints)
+				if pine != null:
+					pine.add_to_group("northreach_pines")
+					break
+
+
+func place_northreach_scenery(asset: PackedScene, samples: Array, sample: Array, center: Vector3,
+		verge: Vector3, placement: Vector3, footprints: Array[Vector3], verge_allowance := 0.0) -> Node3D:
+	var normal := Vector3(float(sample[3]), 0, float(sample[4]))
+	var outward := normal if normal.dot(point(sample) - center) >= 0 else -normal
+	var site := point(sample) - outward * (verge.y + placement.x)
+	var flat_site := Vector2(site.x, site.z)
+	# Keep the full footprint beyond the bank, including at nearby turns.
+	for neighbor in samples:
+		var track := point(neighbor)
+		if Vector2(track.x, track.z).distance_to(flat_site) < verge.y + placement.y - verge_allowance:
+			return null
+	for footprint in footprints:
+		if Vector2(footprint.x, footprint.z).distance_to(flat_site) < footprint.y + placement.y:
+			return null
+	var prop := asset.instantiate() as Node3D
+	prop.position = Vector3(site.x, verge.z - 0.025, site.z)
+	prop.rotation.y = atan2(outward.x, outward.z) + placement.z
+	add_child(prop)
+	prop.add_to_group("frostgate_scenery")
+	footprints.append(Vector3(site.x, placement.y, site.z))
+	return prop
 
 
 func anchor(sample: Array, x: float, y: float, z: float) -> Node3D:

@@ -1,7 +1,36 @@
 Frostgate gate asset test
 
 This isolated checkout contains the standalone Frostgate race preview.
+For the current three-lap race with six rigged turnouts, run
+Play Frostgate Without Outlines.cmd. Press Enter or controller Start to race.
+Press P to pause and F to toggle the free camera while paused.
+Use Edit Frostgate Scenery.cmd to edit the infield and export a JSON layout.
+The checked-in race layout lives in assets/terrain/frostgate-scenery.json.
+
+For a fresh Windows checkout, install Node.js and put the Godot 4.7.2
+Windows executables in runtime/ as Godot_v4.7.2-stable_win64.exe and
+Godot_v4.7.2-stable_win64_console.exe. Open project.godot in that editor
+once to import the assets before running a launcher.
+
 Start it with Play Frostgate Preview.cmd. Press O to toggle outlines.
+Play Imported Frostgate Gate.cmd runs the same course with the supplied
+GLB fitted to the verge and a matte material override.
+Play Repainted Frostgate Gate.cmd uses the same fitted GLB and applies
+the replacement 2048px albedo and roughness maps in assets/. Run
+python paint_gate_atlas.py to regenerate those maps from the supplied GLB.
+Inspect Frostgate Gate.cmd loads the repainted gate with free flight and
+no race. Hold the right mouse button to look, use WASD to fly and Q/E to
+move vertically. The mouse wheel changes speed, Shift boosts, F reframes
+the gate, O toggles outlines, and Esc exits.
+Inspect Painted Model Gate.cmd uses the originally modeled gate with the
+separate nine-material paint sheet at assets/gate-painted-materials.png.
+The same free-camera controls apply.
+Play Painted Model Gate.cmd runs that gate in a three-lap, six-turnout race.
+
+Inspect Frostgate Driver.cmd opens a separate 3D stage for the driver rig.
+Use the dropdown or 1–9 to select poses and clips, Space to pause, and
+right-drag and the wheel to orbit and zoom. This scene has no race bridge.
+The model, bone hierarchy and animation clips are in driver_model.gd.
 The gate asset is in frostgate_gate.gd and gate_surface.gdshader. Its
 build parameters are track half-width, beam clearance, independent
 footing elevations and slopes, and optional sign text (empty for blank).

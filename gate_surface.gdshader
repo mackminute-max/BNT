@@ -2,6 +2,10 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform int surface_kind = 0;
+uniform bool use_painted_sheet = false;
+uniform bool wall_boards = false;
+uniform bool muted_timber = false;
+uniform sampler2D painted_sheet : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 varying vec3 asset_position;
 
 void vertex() {
@@ -37,11 +41,57 @@ float antler(vec2 p) {
 	return max(crown, face);
 }
 
+vec2 mirror_tile(vec2 uv) {
+	return 1.0 - abs(mod(uv, 2.0) - 1.0);
+}
+
+vec3 painted_color(int kind, vec2 uv) {
+	vec2 tile = vec2(float(kind % 3), float(kind / 3));
+	return texture(painted_sheet, (tile + mix(vec2(0.055), vec2(0.945), uv)) / 3.0).rgb;
+}
+
+vec3 painted_surface(int kind, vec2 p) {
+	if (kind == 0) {
+		return painted_color(kind, mirror_tile(vec2(p.x * 2.0, p.y * 0.55)));
+	}
+	if (kind == 1) {
+		return painted_color(kind, clamp(p * 0.44 + 0.5, 0.0, 1.0));
+	}
+	if (kind == 2) {
+		return painted_color(kind, mirror_tile(vec2(p.x * 8.0, p.y * 2.0)));
+	}
+	if (kind == 3 || kind == 4) {
+		return painted_color(kind, mirror_tile(p * (kind == 3 ? 0.75 : 0.33)));
+	}
+	if (kind == 5) {
+		vec2 insignia = vec2(p.x - 0.5, p.y);
+		float diamond = abs(abs(insignia.x) + abs(p.y - 0.70) * 1.5 - 0.131);
+		float stitch = 1.0 - smoothstep(0.014, 0.022, diamond);
+		float edge = min(min(p.x, 1.0 - p.x), (1.0 - p.y) * 1.2);
+		float hem = 1.0 - smoothstep(0.032, 0.053, edge);
+		return mix(painted_color(kind, p), vec3(0.60, 0.39, 0.135), max(max(antler(insignia), stitch), hem));
+	}
+	if (kind == 6 || kind == 7) {
+		vec3 wood = painted_color(kind, mirror_tile(vec2(p.x * 0.22 + 0.5, p.y * 0.56 + 0.5)));
+		return kind == 6 ? wood * vec3(0.48, 0.51, 0.57) : mix(wood, vec3(0.92, 0.61, 0.29), 0.32);
+	}
+	return painted_color(kind, mirror_tile(asset_position.xy * 2.0 + asset_position.z * 0.3));
+}
+
 void fragment() {
 	vec2 p = UV;
 	float relief = 0.0;
 	ROUGHNESS = 0.91;
-	if (surface_kind == 0) {
+	if (wall_boards && use_painted_sheet) {
+		vec2 board = mirror_tile(vec2(p.x * 0.56, p.y * 0.91 + 0.04));
+		float joint = 1.0 - smoothstep(0.010, 0.028, abs(fract(p.y * 3.0 + 0.5) - 0.5));
+		ALBEDO = painted_color(6, board) * vec3(0.55, 0.59, 0.61) * (1.0 - 0.34 * joint);
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+	} else if (use_painted_sheet) {
+		ALBEDO = painted_surface(surface_kind, p);
+		ROUGHNESS = surface_kind == 8 ? 0.78 : 0.92;
+	} else if (surface_kind == 0) {
 		// Axis-aligned grain with broad ridges and interrupted split lines.
 		float bend = sin(p.y * 1.8 + sin(p.x * TAU * 3.0)) * 0.028;
 		vec2 fiber = vec2(p.x + bend, p.y);
@@ -107,7 +157,16 @@ void fragment() {
 		METALLIC = 0.69;
 		ROUGHNESS = 0.59;
 	}
-	if (surface_kind < 8) {
+	if (muted_timber) {
+		float grain = dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722));
+		float tone = smoothstep(wall_boards ? 0.018 : 0.035, wall_boards ? 0.19 : 0.49, grain);
+		vec3 shadow = vec3(0.071, 0.055, 0.043);
+		vec3 highlight = wall_boards ? vec3(0.30, 0.224, 0.156) : vec3(0.37, 0.276, 0.192);
+		ALBEDO = mix(shadow, highlight, tone);
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+	}
+	if (!use_painted_sheet && surface_kind < 8) {
 		vec2 delta = clamp(vec2(dFdx(relief), dFdy(relief)), vec2(-0.24), vec2(0.24));
 		NORMAL = normalize(NORMAL - delta.x * normalize(dFdx(VERTEX)) * 0.25
 			- delta.y * normalize(dFdy(VERTEX)) * 0.25);

@@ -1,4 +1,6 @@
 .godot/
 runtime/
-*.png
+__pycache__/
+/*.png
+/*.png.import
 *.uid

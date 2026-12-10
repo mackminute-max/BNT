@@ -1,0 +1,18 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/terrain/Banner.stand.glb" id="1_model"]
+[ext_resource type="Script" path="res://assets/terrain/matte_scenery.gd" id="2_paint"]
+[ext_resource type="Texture2D" path="res://assets/terrain/northreach_banner_stand_albedo.png" id="3_albedo"]
+
+[sub_resource type="StandardMaterial3D" id="Material_banner"]
+albedo_texture = ExtResource("3_albedo")
+roughness = 1.0
+metallic_specular = 0.0
+
+[node name="NorthreachBannerStand" type="Node3D" groups=["northreach_banner_stands"]]
+script = ExtResource("2_paint")
+painted_material = SubResource("Material_banner")
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+position = Vector3(0.032, 1.597, 0.032)
+scale = Vector3(1.6, 1.6, 1.6)
