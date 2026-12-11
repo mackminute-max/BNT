@@ -1,3 +1,4 @@
+import './support/levels-open.js';
 // Mastery wired into the career (Step 1, 2026-12-03): replaces Legacy purchases and the Major Boon loadout.
 import test from 'node:test';import assert from 'node:assert/strict';
 import {fixture} from '../scripts/e5-d/m4/fixture.mjs';

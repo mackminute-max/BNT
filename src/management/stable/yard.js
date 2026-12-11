@@ -5,6 +5,7 @@
 import {esc, stamp, art, kv, picture, turnout, rowsOf, fitness} from './parts.js';
 import {empty, item, list, filters, sortBy, stats, gold} from '../town/common.js';
 import {trainingQuote} from '../../career/m6/stable-care.js';
+import {opened, lockText} from '../../career/renown/levels.js';
 import {trainingDiscount} from '../../career/renown/effects.js';
 import {wallet} from '../../career/m6/factions.js';
 import {statLabel, statHelp} from '../help-tips.js';
@@ -15,6 +16,7 @@ const KIND = {drivers: 'personnel', beasts: 'beasts'};
 
 // Training eligibility: between Series, owned, and at least one attribute below 100.
 export function trainable(c, x) {
+  if (!opened(c.s, 'training')) return lockText('training');
   if (c.v.active) return 'Training waits until the current Series is over.';
   if (c.v.blocked) return c.v.restriction || 'Unavailable right now.';
   if (!Object.values(x.attrs).some(n => n < 100)) return 'Every attribute is already at 100.';

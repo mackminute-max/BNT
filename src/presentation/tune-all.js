@@ -22,6 +22,7 @@ import '../career/m6/markets.js';
 import '../career/m6/rewards.js';
 import '../career/renown/ledger.js';
 import '../career/renown/career.js';
+import '../career/renown/levels.js';
 import '../career/renown/upgrades.js';
 import '../career/m6/parlor.js';
 import '../career/m6/bookmaker.js';

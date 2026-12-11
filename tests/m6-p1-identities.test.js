@@ -1,3 +1,4 @@
+import './support/levels-open.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {prepareCreation} from '../src/management/creation/model.js';
 import {M6CareerStore} from '../src/persistence/m6/store.js';import {validateM6} from '../src/career/m6/schema.js';

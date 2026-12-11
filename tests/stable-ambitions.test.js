@@ -1,3 +1,4 @@
+import './support/levels-open.js';
 // Step 2 phase 1: Cycle clock, manual Advance Cycle and the Long/Short Term Goals (Game Flow Bible v1.0 sections 7-8).
 import test from 'node:test';import assert from 'node:assert/strict';
 import {fixture} from '../scripts/e5-d/m4/fixture.mjs';
@@ -62,7 +63,7 @@ test('Back in the Saddle completes when an injury is healed by Advance Cycle',()
  const d=Object.values(s.management.registries.personnel)[0];
  s=structuredClone(s);s.management.registries.personnel[d.id].injury='Minor';
  const mp=s.m6.mastery.earned;s=run(s,'m6.advanceCycle');
- assert.equal(s.m6.stable.ambitions.short,null);assert.equal(s.m6.mastery.earned,mp+1);
+ assert.equal(s.m6.stable.ambitions.short,null);assert.equal(s.m6.mastery.earned,mp);// Renown Levels: Short Term Goals pay Gold only
 });
 test('Gold journal records each command that moves Gold, with the Cycle',()=>{
  let s=initial();s=run(s,'m6.advanceCycle');const j=s.m6.stable.journal.at(-1);

@@ -2,7 +2,10 @@
 // The first time the player lands on a page its broadcast script opens once, dismissed with the round X (bottom left).
 // It can be played again from the page guide. Presentation only: it never reads or changes game state, and what has
 // been heard is remembered per career in localStorage.
-import {WBNT_SCRIPTS} from './wbnt-scripts.generated.js';
+import {WBNT_SCRIPTS as FIRST_VISIT} from './wbnt-scripts.generated.js';
+import {LEVEL_SCRIPTS, REPLACES} from './wbnt-levels.js';
+import {UNLOCK} from '../../career/renown/levels.js';
+const WBNT_SCRIPTS = {...FIRST_VISIT, ...LEVEL_SCRIPTS};
 
 const LANDINGS = {stable: 'WBNT-ST-001', town: 'WBNT-TOWN-001', vaern: 'WBNT-WORLD-001', training: 'WBNT-TRAININGGROUNDS-001'};
 const HQ = {overview: 'WBNT-HQ-001', daytoday: 'WBNT-HQ-002', goals: 'WBNT-HQ-003', mastery: 'WBNT-HQ-004', renown: 'WBNT-HQ-006', treasury: 'WBNT-HQ-007', facilities: 'WBNT-HQ-008'};
@@ -77,6 +80,16 @@ export function installWbnt(doc = document) {
     doc.body.append(box); open = id; if (!script) markHeard(id); box.querySelector('.wbnt-close').focus();
     return true;
   }
+  // The career's Renown Level from the Stable information bar (shell.js): {level, base, series}. null outside a career.
+  const levelInfo = () => { const el = doc.querySelector('.bt-info[data-rl]'); return el ? {level: +el.dataset.rl, base: +el.dataset.rlBase, series: el.dataset.rlSeries === '1'} : null; };
+  // A first-visit broadcast whose system a Renown Level opens is replaced by that level's broadcast; before the
+  // level it plays nothing. Careers that already held the level when this update arrived keep the first-visit one.
+  const pageScript = (v, lv) => {
+    const id = scriptFor(v), rep = REPLACES[id];
+    if (!rep || !lv) return id;
+    const at = UNLOCK[LEVEL_SCRIPTS[rep].key];
+    return at <= lv.base ? id : lv.level >= at ? rep : null;
+  };
   let timer = null, lastId = null;
   const check = () => {
     timer = null;
@@ -88,7 +101,14 @@ export function installWbnt(doc = document) {
       if (!wrapHeard(key)) { try { markWrap(key); play(key, JSON.parse(wrap.dataset.wrapup)); } catch {} }
       return;
     }
-    const id = v ? scriptFor(v) : null;
+    // Renown Level broadcasts (2026-12-11): on a management screen outside a Series, every level reached since the
+    // career began (or since this update, for older careers) plays its broadcast once, lowest level first.
+    const lv = v && !v.creation && !v.racing ? levelInfo() : null;
+    if (lv && !lv.series) {
+      const due = Object.entries(LEVEL_SCRIPTS).map(([id, sc]) => [id, UNLOCK[sc.key]]).filter(([id, at]) => at > lv.base && at <= lv.level && !heard(id)).sort((a, b) => a[1] - b[1]);
+      if (due.length) { lastId = due[0][0]; play(due[0][0]); return; }
+    }
+    const id = v ? pageScript(v, lv) : null;
     if (id !== lastId) { lastId = id; if (id && !heard(id) && WBNT_SCRIPTS[id]) play(id); }
   };
   new MutationObserver(() => { if (!timer) timer = setTimeout(check, 400); }).observe(doc.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-current', 'class']});
@@ -96,7 +116,7 @@ export function installWbnt(doc = document) {
   doc.addEventListener('click', e => {
     if (!e.target.closest?.('#bt-guide-btn')) return;
     setTimeout(() => {
-      const dlg = doc.getElementById('bt-guide-dlg'), v = view(), id = v ? scriptFor(v) : null;
+      const dlg = doc.getElementById('bt-guide-dlg'), v = view(), id = v ? pageScript(v, levelInfo()) : null;
       if (!dlg?.open || !id || !WBNT_SCRIPTS[id] || dlg.querySelector('.bt-wbnt-replay')) return;
       const b = doc.createElement('button'); b.type = 'button'; b.className = 'bt-wbnt-replay'; b.textContent = 'Hear the WBNT broadcast again';
       b.onclick = () => { dlg.close(); play(id); };

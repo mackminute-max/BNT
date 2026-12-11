@@ -1,3 +1,4 @@
+import './support/levels-open.js';
 // Pre-balance M4a: race telemetry for faction Goals, the quest template format and the events `quest` effect hook.
 import test from 'node:test';import assert from 'node:assert/strict';
 import {FIXTURES} from '../scripts/godot/fixtures.js';

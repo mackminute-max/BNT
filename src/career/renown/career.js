@@ -12,6 +12,7 @@ import {initialUpgrades, validateUpgrades, buy, UPGRADES} from './upgrades.js';
 import {applyService} from './effects.js';
 import {initialGoals, validateGoals, refreshOffers, accept, drop, progress, grantGoal, lapseGoals, GOALS} from './goals.js';
 import {seriesMetrics} from './telemetry.js';
+import {initialLevel, validateLevel, requireLevel, opened, levelFor} from './levels.js';
 
 export const RENOWN_STATE_VERSION = 1;
 export const NEMESIS_CAP = 6;
@@ -26,14 +27,15 @@ const goalFactions = s => [...NEUTRAL_IDS, ...accessibleRegions(s.m6.renown.regi
 const currentRegion = s => s.m6.world?.currentNation ?? s.m6.owner.startingNation;
 
 export function initialRenownState(s) {
-  const r = {version: RENOWN_STATE_VERSION, ledger: initialRenown(), regions: initialRegions(startRegion(s)), upgrades: initialUpgrades(), goals: initialGoals()};
+  const r = {version: RENOWN_STATE_VERSION, ledger: initialRenown(), regions: initialRegions(startRegion(s)), upgrades: initialUpgrades(), goals: initialGoals(), level: initialLevel()};
   s.m6.renown = r;
   refreshOffers(r.goals, s.career.id, 0, r.ledger, goalFactions(s));
   return r;
 }
 export function validateRenownState(s) {
   const r = s.m6.renown;
-  if (!r || keys(r) !== 'goals,ledger,regions,upgrades,version' || r.version !== RENOWN_STATE_VERSION) throw Error('Unsupported Renown save section');
+  if (!r || !['goals,ledger,regions,upgrades,version', 'goals,ledger,level,regions,upgrades,version'].includes(keys(r)) || r.version !== RENOWN_STATE_VERSION) throw Error('Unsupported Renown save section');
+  validateLevel(r);
   validateRenown(r.ledger); validateRegions(r.regions); validateUpgrades(r.upgrades); validateGoals(r.goals);
   if (r.regions.start !== startRegion(s)) throw Error('Renown start region changed');
   if (s.championshipFoundation.facts.reputation !== overall(r.ledger)) throw Error('Reputation must equal Overall Renown');
@@ -110,6 +112,7 @@ export function renownBuy(s, {upgradeId}) {
 }
 export function goalAccept(s, {goalId}) {
   between(s);
+  requireLevel(s, 'renownGoals');
   const r = s.m6.renown, tier = s.m6.world?.nations[currentRegion(s)]?.tier ?? 1;
   accept(r.goals, goalId, {renown: r.ledger, region: currentRegion(s), cycle: r.regions.cycle, goldFactor: GOLD_TIER_FACTOR[Math.min(5, tier) - 1] ?? 1});
   return {goalId};
@@ -121,6 +124,7 @@ export function questEffect(s, goalId, {rival = null} = {}) {
   if (!r) return null;
   const d = GOALS[goalId];
   if (!d) throw Error('Unknown quest Goal ' + goalId);
+  if (!opened(s, 'renownGoals')) return null;   // Renown Levels: no faction Goals before they open
   const tier = s.m6.world?.nations[currentRegion(s)]?.tier ?? 1, target = rival ? s.m6.rivalry?.faces?.[rival]?.team ?? null : null;
   const out = grantGoal(r.goals, goalId, {renown: r.ledger, region: currentRegion(s), cycle: r.regions.cycle, goldFactor: GOLD_TIER_FACTOR[Math.min(5, tier) - 1] ?? 1, target});
   return out.started ? `Goal taken: ${d.name}` : out.offered ? `${d.name} added to the Goal offers (no free slot)` : `${d.name} declined (${out.reason})`;
@@ -142,6 +146,7 @@ export function rebuildRenownFromSummaries(s) {
   }
   refreshOffers(r.goals, s.career.id, r.regions.cycle, r.ledger, goalFactions(s));
   sync(s);
+  r.level.base = levelFor(overall(r.ledger));   // no level broadcasts for levels the rebuilt career already holds
   if (s.m6.world) for (const [id, n] of Object.entries(s.m6.world.nations)) if (n.entered) n.prestigeOpen = prestigeOpen(s, id);
   return r;
 }

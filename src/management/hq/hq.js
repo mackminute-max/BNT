@@ -22,6 +22,7 @@ import {CAPABILITIES} from '../../career/m6/staff-catalog.js';
 import {confirmAction} from '../startup/dialogs.js';
 import {facilityStatus, facilitiesSummary, facilityDetail} from './facilities-ui.js';
 import {hasStaff, staffRoster, formPayload} from './staff-ui.js';
+import {opened, lockText, levelProgress, UNLOCK_NAMES} from '../../career/renown/levels.js';
 
 export const HQ_TABS = Object.freeze([['overview', 'Overview'], ['daytoday', 'Day to Day'], ['goals', 'Goals'], ['mastery', 'Mastery'], ['renown', 'Renown'], ['treasury', 'Treasury'], ['facilities', 'Facilities']]);
 export const BOOKMARKS = Object.freeze({daytoday: ['Agenda', 'Maintenance', 'Events'], goals: ['Active Goals', 'Long Term', 'Short Term'], renown: ['Overview', 'Factions', 'Upgrades', 'Goals'], treasury: ['Overview', 'Expenses', 'Ledger']});
@@ -36,6 +37,7 @@ const STAFF_FACILITIES = Object.freeze([
   {id: 'infirmary', name: 'Infirmary', job: 'Care for the injured and better odds in a deadly wreck.', page: 'services', build: 'infirmary'},
 ]);
 const between = s => !s.championshipFoundation.activeId;
+const rewardText = r => r.mp > 0 ? `${r.gold} Gold and ${r.mp} Mastery Point${r.mp === 1 ? '' : 's'}` : `${r.gold} Gold`;
 const region = s => s.m6.world?.currentNation ?? s.m6.owner.startingNation;
 const active = s => { const id = s.championshipFoundation.activeId; return id ? s.championshipFoundation.instances[id] : null; };
 const page = (title, body, cls = '') => `<div class="hq-page-inner ${cls}"><h2 class="hq-title">${esc(title)}</h2>${body}</div>`;
@@ -55,7 +57,7 @@ export function createHeadquarters({port, run, navigate, render}) {
     if (!slot) return `<div class="hq-slot hq-slot-empty"><div class="hq-slot-h">${esc(label)}</div><p class="hq-muted">No goal selected.</p>${find}</div>`;
     return `<div class="hq-slot"><div class="hq-slot-h">${esc(label)}</div><b>${esc(slot.name)}</b><p>${esc(slot.text)}</p>${bar(slot.have, slot.need)}${slot.reward ? `<p class="hq-reward">Reward: ${esc(slot.reward)}</p>` : ''}${slot.status ? `<p class="hq-status">${esc(slot.status)}</p>` : ''}${slot.action ?? ''}</div>`;
   }
-  const amb = (s, key) => { const a = s.m6.stable?.ambitions?.[key]; if (!a) return null; const d = AMBITION_BY_ID[a.id], p = ambitionProgress(a); return {name: d.name, text: d.text, have: p.have, need: p.need, reward: `${REWARDS[key].gold} Gold, ${REWARDS[key].mp} Mastery Points`, id: a.id}; };
+  const amb = (s, key) => { const a = s.m6.stable?.ambitions?.[key]; if (!a) return null; const d = AMBITION_BY_ID[a.id], p = ambitionProgress(a); return {name: d.name, text: d.text, have: p.have, need: p.need, reward: rewardText(REWARDS[key]), id: a.id}; };
   const renownSlots = s => { const r = s.m6.renown; return [0, 1, 2].map(i => { const a = r.goals.active[i]; if (!a) return null; const g = GOALS[a.id], p = renownProgress(a), t = TIERS[g.tier]; return {name: g.name, text: goalText(a.id, a), have: p.have, need: p.need, id: a.id, reward: `${t.renown} Renown, ${t.bonus} Reputation, ${Math.round(t.gold * (a.goldFactor ?? 1))} Gold`, status: suspended(a, region(s)) ? `Suspended: progresses only in ${NATION_NAME[a.faction.slice(6)]}` : `${factionName(a.faction)}`}; }); };
   function overview(s, v) {
     const p = v.presentation ?? port.durableView?.runtime?.presentation ?? {}, o = s.m6.owner, r = s.management.registries, cap = Object.values(r.properties)[0]?.capacities ?? {};
@@ -139,15 +141,15 @@ export function createHeadquarters({port, run, navigate, render}) {
     const left = page(slot === 'long' ? 'Long Term Goals' : 'Short Term Goals', `<p class="hq-muted">Slot: ${a[slot] ? '1 / 1 in use' : '0 / 1 in use'}</p><div class="hq-list" role="listbox">${list.map(d => `<button type="button" role="option" class="hq-item ${d.id === sel.id ? 'hq-sel' : ''}" aria-selected="${d.id === sel.id}" data-hq-sel="amb${slot}:${d.id}"><span class="hq-ico" aria-hidden="true">${slot === 'long' ? '&#9733;' : '&#9873;'}</span><span>${esc(d.name)}</span><small class="hq-state hq-state-${state(d).toLowerCase()}">${state(d)}</small></button>`).join('')}</div>`, 'hq-scroll');
     const c = availability(a, sel.id, {inSeries: !between(s)}), cur = a[slot]?.id === sel.id ? a[slot] : null, r = REWARDS[slot];
     const action = cur ? `${bar(ambitionProgress(cur).have, ambitionProgress(cur).need)}${stamp('Active Goal', 'done')} ${between(s) ? stamp('Drop Goal', 'urgent', `data-hq-amb-drop="${sel.id}"`) : ''}`
-      : c.ok ? stamp('Accept Goal', 'go', `data-hq-amb-accept="${sel.id}"`) : `${stamp('Accept Goal', 'off', '', true)}<p class="hq-reason">${esc(c.reason)}</p>`;
-    const right = page(sel.name, `<div class="hq-bigicon" aria-hidden="true">${slot === 'long' ? '&#9733;' : '&#9873;'}</div><p class="hq-feature">${esc(sel.story)}</p><h3>Objective</h3><p>${esc(sel.text)}</p><h3>Reward</h3><p>${r.gold} Gold and ${r.mp} Mastery Points.</p><p class="hq-muted">${slot === 'long' ? 'Achievable once per career.' : 'May be taken again after it is achieved.'} No time limit.</p>${action}`, 'hq-scroll hq-center');
+      : !opened(s, 'goals') ? `${stamp('Accept Goal', 'off', '', true)}<p class="hq-reason">${esc(lockText('goals'))}</p>` : c.ok ? stamp('Accept Goal', 'go', `data-hq-amb-accept="${sel.id}"`) : `${stamp('Accept Goal', 'off', '', true)}<p class="hq-reason">${esc(c.reason)}</p>`;
+    const right = page(sel.name, `<div class="hq-bigicon" aria-hidden="true">${slot === 'long' ? '&#9733;' : '&#9873;'}</div><p class="hq-feature">${esc(sel.story)}</p><h3>Objective</h3><p>${esc(sel.text)}</p><h3>Reward</h3><p>${rewardText(r)}.</p><p class="hq-muted">${slot === 'long' ? 'Achievable once per career.' : 'May be taken again after it is achieved.'} No time limit.</p>${action}`, 'hq-scroll hq-center');
     return [left, right];
   }
 
   // ---------------------------------------------------------------- Mastery (GF-002.01.04)
   function masteryLanding(s) {
     const m = s.m6.mastery, inv = buildCost(m.owned), shared = Object.keys(m.owned).find(id => isShared(TALENT_BY_ID[id])), cap = Object.keys(m.owned).find(id => isCapstone(TALENT_BY_ID[id]));
-    const left = page('Mastery', `${kv('Available MP', available(m))}${kv('Invested MP', inv)}${kv('Earned MP', m.earned)}<div class="hq-branches">${BRANCHES.map(b => `<div class="hq-branch hq-branch-${b}"><span class="hq-branch-emblem" aria-hidden="true">${BRANCH_GLYPH[b]}</span><b>${esc(BRANCH_NAMES[b])}</b><span>${branchInvested(m.owned, b)} MP</span></div>`).join('')}</div>${stamp('Open Mastery Tree', 'nav', 'data-hq-tree')}${between(s) ? '' : '<p class="hq-reason">Read-only while a Series is under way.</p>'}`);
+    const left = page('Mastery', `${opened(s, 'mastery') ? '' : `<p class="hq-reason">${esc(lockText('mastery'))} Mastery Points you earn before then are kept.</p>`}${kv('Available MP', available(m))}${kv('Invested MP', inv)}${kv('Earned MP', m.earned)}<div class="hq-branches">${BRANCHES.map(b => `<div class="hq-branch hq-branch-${b}"><span class="hq-branch-emblem" aria-hidden="true">${BRANCH_GLYPH[b]}</span><b>${esc(BRANCH_NAMES[b])}</b><span>${branchInvested(m.owned, b)} MP</span></div>`).join('')}</div>${stamp('Open Mastery Tree', 'nav', 'data-hq-tree')}${between(s) ? '' : '<p class="hq-reason">Read-only while a Series is under way.</p>'}`);
     const desc = id => id ? `<b>${esc(TALENT_BY_ID[id].name)}</b><p>${esc(TALENT_BY_ID[id].text)}</p>` : '<p class="hq-muted">None chosen.</p>';
     const right = page('Shared Mastery and Capstone', `<h3>Shared Mastery</h3>${desc(shared)}<p class="hq-muted">One Shared Mastery may be owned; it opens advanced talents in every branch.</p><h3>Capstone</h3>${desc(cap)}<p class="hq-muted">Only one Capstone may be owned in the whole tree.</p>${stamp('Mastery Exchange', 'nav', 'data-hq-overlay="exchange"')}`);
     return [left, right];
@@ -160,7 +162,7 @@ export function createHeadquarters({port, run, navigate, render}) {
     return buildCost(next) > m.earned - m.spent ? 'insufficient' : 'available';
   }
   function treeHtml(s) {
-    const m = s.m6.mastery, d = ui.draft ?? m.owned, rv = review(m, d), ro = !between(s), changed = JSON.stringify(Object.entries(d).sort()) !== JSON.stringify(Object.entries(m.owned).sort());
+    const m = s.m6.mastery, d = ui.draft ?? m.owned, rv = review(m, d), ro = !between(s) || !opened(s, 'mastery'), changed = JSON.stringify(Object.entries(d).sort()) !== JSON.stringify(Object.entries(m.owned).sort());
     const node = t => { const st = nodeState(m, d, t), have = d[t.id] ?? 0; return `<button type="button" class="mt-node mt-b-${t.branch} mt-${st} ${have ? 'mt-has' : ''} ${ui.node === t.id ? 'mt-sel' : ''}" data-mt-node="${t.id}" aria-label="${esc(t.name)}: ${st}, rank ${have} of ${t.ranks}"><span class="mt-glyph" aria-hidden="true">${t.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2)}</span><span class="mt-rank">${have}/${t.ranks}</span><span class="mt-name">${esc(t.name)}</span></button>`; };
     const col = (b, tiers) => `<div class="mt-cell">${TALENTS.filter(t => t.branch === b && tiers.includes(t.tier)).map(node).join('')}</div>`;
     const sel = TALENT_BY_ID[ui.node] ?? null;
@@ -169,7 +171,7 @@ export function createHeadquarters({port, run, navigate, render}) {
       const have = d[sel.id] ?? 0, st = nodeState(m, d, sel), next = {...d, [sel.id]: have + 1}, probs = have < sel.ranks ? buildProblems(next) : [];
       const refundable = have > 0 && !buildProblems((() => { const x = {...d}; if (have > 1) x[sel.id] = have - 1; else delete x[sel.id]; return x; })()).length;
       detail = `<div class="mt-detail-main"><b class="mt-detail-name">${esc(sel.name)}</b> <span class="hq-muted">${esc(BRANCH_NAMES[sel.branch] ?? 'Shared Mastery')} · ${sel.tier === 'shared' ? 'Shared' : sel.tier === 'capstone' ? 'Capstone' : 'Tier ' + sel.tier} · rank ${have}/${sel.ranks} · ${rankCost(sel)} MP per rank</span><p>${esc(sel.text)}</p>${probs.length ? `<p class="hq-reason">${esc(probs[0])}</p>` : ''}</div>
-       <div class="mt-detail-act">${kv('Available MP', rv.remaining)}${kv('Invested MP', rv.cost)}${ro ? '<p class="hq-reason">Read-only during a Series.</p>' : stamp('Invest', st === 'available' ? 'go' : 'off', `data-mt-invest="${sel.id}"`, st !== 'available') + stamp('Refund', refundable ? 'cond' : 'off', `data-mt-refund="${sel.id}"`, !refundable)}</div>`;
+       <div class="mt-detail-act">${kv('Available MP', rv.remaining)}${kv('Invested MP', rv.cost)}${ro ? `<p class="hq-reason">${opened(s, 'mastery') ? 'Read-only during a Series.' : esc(lockText('mastery'))}</p>` : stamp('Invest', st === 'available' ? 'go' : 'off', `data-mt-invest="${sel.id}"`, st !== 'available') + stamp('Refund', refundable ? 'cond' : 'off', `data-mt-refund="${sel.id}"`, !refundable)}</div>`;
     }
     const draftNote = changed ? `<div class="mt-draft">${rv.ok ? 'Unconfirmed changes.' : esc(rv.problems[0])} ${stamp('Confirm Build', rv.ok ? 'go' : 'off', 'data-mt-commit', !rv.ok || ro)}</div>` : '';
     return `<section class="mt" aria-label="Mastery Tree"><div class="mt-stage" style="background-image:url(${art('mastery-tree')})">
@@ -181,14 +183,14 @@ export function createHeadquarters({port, run, navigate, render}) {
       <div class="mt-detail">${draftNote}<div class="mt-detail-row">${detail}</div></div></div></section>`;
   }
   function presetsOverlay(s) {
-    const m = s.m6.mastery, ro = !between(s), sel = m.presets.find(p => p.name === ui.preset) ?? m.presets[0] ?? null;
+    const m = s.m6.mastery, ro = !between(s) || !opened(s, 'mastery'), sel = m.presets.find(p => p.name === ui.preset) ?? m.presets[0] ?? null;
     if (sel) ui.preset = sel.name;
     const slots = Array.from({length: PRESET_LIMIT}, (_, i) => m.presets[i]).map((p, i) => p ? `<button type="button" class="hq-item ${p === sel ? 'hq-sel' : ''}" data-mt-preset="${esc(p.name)}"><span>${esc(p.name)}</span><small>${buildCost(p.build)} MP</small></button>` : `<div class="hq-item hq-item-empty">Empty slot ${i + 1}</div>`).join('');
     let right = '<p class="hq-muted">Save your current build to keep it as a preset.</p>';
     if (sel) {
       const rv = review(m, sel.build), sh = Object.keys(sel.build).find(id => isShared(TALENT_BY_ID[id])), cp = Object.keys(sel.build).find(id => isCapstone(TALENT_BY_ID[id]));
       right = `<h3>${esc(sel.name)}</h3>${BRANCHES.map(b => `<div class="hq-kv"><span>${esc(BRANCH_NAMES[b])}</span><b>${branchInvested(sel.build, b)} MP</b></div>`).join('')}${kv('Shared Mastery', esc(sh ? TALENT_BY_ID[sh].name : 'None'))}${kv('Capstone', esc(cp ? TALENT_BY_ID[cp].name : 'None'))}
-       <p class="${rv.ok ? '' : 'hq-reason'}">${rv.ok ? `Eligible: costs ${rv.cost} MP of your ${rv.pool}.` : esc(rv.problems[0])}</p>${ro ? '<p class="hq-reason">Read-only during a Series.</p>' : stamp('Load Build', rv.ok ? 'cond' : 'off', 'data-mt-load', !rv.ok) + stamp('Rename', 'nav', 'data-mt-rename') + stamp('Delete', 'urgent', 'data-mt-delete')}`;
+       <p class="${rv.ok ? '' : 'hq-reason'}">${rv.ok ? `Eligible: costs ${rv.cost} MP of your ${rv.pool}.` : esc(rv.problems[0])}</p>${ro ? `<p class="hq-reason">${opened(s, 'mastery') ? 'Read-only during a Series.' : esc(lockText('mastery'))}</p>` : stamp('Load Build', rv.ok ? 'cond' : 'off', 'data-mt-load', !rv.ok) + stamp('Rename', 'nav', 'data-mt-rename') + stamp('Delete', 'urgent', 'data-mt-delete')}`;
     }
     const name = `<label class="hq-select">Preset name <input id="mt-preset-name" maxlength="30" value="${esc(sel?.name ?? 'Build ' + (m.presets.length + 1))}"></label>`;
     return overlay('Mastery Presets', `<div class="hq-ov-cols"><div><div class="hq-list">${slots}</div>${ro ? '' : name + stamp('Save Build', m.presets.length < PRESET_LIMIT || sel ? 'go' : 'off', 'data-mt-save') + '<p class="hq-muted">Saving under an existing name replaces that preset.</p>'}</div><div>${right}</div></div>`);
@@ -209,7 +211,8 @@ export function createHeadquarters({port, run, navigate, render}) {
   const access = (s, id) => { if (!isNational(id)) return 'Continental'; const r = s.m6.renown, n = id.slice(6); if (!accessible(r.regions, n)) return 'Region locked'; return championshipStatus(r.regions, r.ledger, n).ok ? 'Championship open' : 'Access open'; };
   function renownOverview(s) {
     const r = s.m6.renown, l = r.ledger, rs = renownSlots(s);
-    const left = page('Renown', `<div class="hq-pair">${kv('Renown earned', overall(l))}${kv('Reputation to spend', wallet(l))}</div>
+    const lp = levelProgress(s);
+    const left = page('Renown', `<div class="hq-pair">${kv('Renown Level', lp.level)}${kv('Renown earned', overall(l))}${kv('Reputation to spend', wallet(l))}</div>${bar(lp.renown - lp.from, lp.to - lp.from)}<p class="hq-muted">${lp.need} more Renown to Level ${lp.level + 1}${lp.next.length ? ': opens ' + esc(lp.next.map(k => UNLOCK_NAMES[k]).join(', ')) : ''}.</p>
       <h3>Continental Associations</h3>${NEUTRAL_IDS.map(id => `<button type="button" class="hq-item" data-hq-open="renown:Factions" data-hq-sel="faction:${id}"><span>${esc(factionName(id))}</span><small>${factionTotal(l, id)} · ${esc(standing(factionTotal(l, id)))}</small></button>`).join('')}
       <h3>Renown Goals</h3>${rs.map((g, i) => g ? `<div class="hq-row"><span><b>${esc(g.name)}</b> ${g.have}/${g.need}<br><small>${esc(g.status)}</small></span></div>` : `<div class="hq-row hq-muted">Renown Goal ${['I', 'II', 'III'][i]}: empty</div>`).join('')}${stamp('View Goals', 'nav', 'data-hq-open="renown:Goals"')}`, 'hq-scroll');
     const right = page('National Associations', FACTION_IDS.filter(isNational).map(id => `<button type="button" class="hq-item" data-hq-open="renown:Factions" data-hq-sel="faction:${id}"><span><b>${esc(factionName(id))}</b><br><small>${esc(NATION_NAME[id.slice(6)])}</small></span><small>Total ${factionTotal(l, id)} · race ${raceEarned(l, id)}<br>${esc(access(s, id))}</small></button>`).join(''), 'hq-scroll');
@@ -261,7 +264,7 @@ export function createHeadquarters({port, run, navigate, render}) {
     const a = act.find(x => x.id === sel.id), t = TIERS[sel.tier], tier = s.m6.world?.nations[region(s)]?.tier ?? 1;
     let action;
     if (a) action = `${bar(renownProgress(a).have, renownProgress(a).need)}<p class="${suspended(a, region(s)) ? 'hq-cond' : 'hq-ok'}">${suspended(a, region(s)) ? `Suspended: progresses only in ${esc(NATION_NAME[a.faction.slice(6)])}. Your progress is kept.` : 'Active.'}</p>${between(s) ? stamp('Drop Goal', 'urgent', `data-hq-rdrop="${esc(sel.id)}"`) : ''}`;
-    else { const c = acceptCheck(r.goals, sel.id, {renown: l, region: region(s), cycle: r.regions.cycle, inChampionship: !between(s)}); action = c.ok ? stamp('Accept Goal', 'go', `data-hq-raccept="${esc(sel.id)}"`) : `${stamp('Accept Goal', 'off', '', true)}<p class="hq-reason">${esc(c.reason)}</p>`; }
+    else { const c = acceptCheck(r.goals, sel.id, {renown: l, region: region(s), cycle: r.regions.cycle, inChampionship: !between(s)}); action = !opened(s, 'renownGoals') ? `${stamp('Accept Goal', 'off', '', true)}<p class="hq-reason">${esc(lockText('renownGoals'))}</p>` : c.ok ? stamp('Accept Goal', 'go', `data-hq-raccept="${esc(sel.id)}"`) : `${stamp('Accept Goal', 'off', '', true)}<p class="hq-reason">${esc(c.reason)}</p>`; }
     const right = page(sel.name, `<p class="hq-muted">${esc(factionName(sel.faction))} · Tier ${sel.tier}</p><h3>Objective</h3><p>${esc(goalText(sel.id, a))}</p>${a?.left ? `<p class="hq-muted">Lapses after ${a.left === 1 ? 'your next Series' : a.left + ' more Series'} if not done (no penalty).</p>` : ''}<h3>Rewards</h3><p>${t.renown} Renown with ${esc(factionName(sel.faction))}, ${t.bonus} Reputation, ${a ? Math.round(t.gold * (a.goldFactor ?? 1)) : t.gold}${a ? '' : '+'} Gold</p>${isNational(sel.faction) ? `<p class="hq-muted">Regional Goal: accept and progress it in ${esc(NATION_NAME[sel.faction.slice(6)])}.</p>` : ''}<p class="hq-muted">Slots in use: ${act.length} / ${ACTIVE_LIMIT}. Dropping a Goal costs no Renown.</p>${action}`, 'hq-scroll');
     void tier;
     return [left, right];
