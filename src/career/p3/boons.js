@@ -31,6 +31,8 @@ export function boonText(def, level, rarity) {
     .replaceAll('{handling}', pct(amount)).replaceAll('{shield}', pct(amount));
 }
 
+// Blood Pact price for this Series: Calculated Risk (Mastery) cuts it, frozen at entry.
+export const pactCost = x => Math.max(1, Math.round(PACT_COST * (1 - (x?.m4?.terms?.endowment?.pact ?? 0))));
 export function boonDefinition(x, boonId, rarity, pact) {
   const def = BOONS[boonId];
   if (!def || !Object.hasOwn(RARITY, rarity)) throw Error('Unknown Boon');
@@ -43,21 +45,23 @@ export function boonDefinition(x, boonId, rarity, pact) {
     id: 'p3-boon-' + boonId, kind: 'boon', boonId, rarity, level, pact: !!pact, style: def.style,
     name: (pact ? 'Blood Pact: ' : '') + def.name + roman,
     category: def.style === 'Faction' ? `Faction signature Boon${owned ? ' · upgrade' : ''}` : `${def.style} Boon · ${shown}${owned ? ' · upgrade' : ''}`,
-    description: boonText(def, level, shown) + (pact ? ` Costs ${PACT_COST} condition from your driver and both beasts now.` : ''),
+    description: boonText(def, level, shown) + (pact ? ` Costs ${pactCost(x)} condition from your driver and both beasts now.` : ''),
     weight: 10,
   };
 }
 
 // Deterministic draw: `roll(i)` returns a big non-negative integer for draw i.
 // factionTiers: [{boonId, tier}] from the faction unlocks you bought (Phase 4c).
-export function drawBoon(x, roll, factionTiers = []) {
+// opts (Mastery, M1): styleWeight raises the pull of styles you already hold (Build Specialist), rarity is the
+// chance a card is drawn one rarity step higher (Reward Architect), noPact draws a plain card (free Boon).
+export function drawBoon(x, roll, factionTiers = [], {styleWeight = 0, rarity: rarityUp = 0, noPact = false} = {}) {
   const counts = styleCounts(x), pool = [], cap = {};
   for (const f of factionTiers) cap[f.boonId] = f.tier;
   for (const def of Object.values(BOONS)) {
     const owned = ownedBoons(x).find(b => b.boonId === def.id);
     if (def.style === 'Faction') { if (cap[def.id] && (owned?.level ?? 0) < cap[def.id]) pool.push({def, weight: 12}); continue; }
     if (owned && owned.level >= LEVEL.length) continue;
-    pool.push({def, weight: (counts[def.style] ? 20 : 10) + (owned ? 5 : 0)});
+    pool.push({def, weight: (counts[def.style] ? Math.round(20 * (1 + styleWeight * 2)) : 10) + (owned ? 5 : 0)});
   }
   if (!pool.length) return null;
   const total = pool.reduce((n, p) => n + p.weight, 0);
@@ -66,8 +70,9 @@ export function drawBoon(x, roll, factionTiers = []) {
   const r = Number(roll(1) % 100n);
   let rarity = r < RARITY_WEIGHTS.Common ? 'Common' : r < RARITY_WEIGHTS.Common + RARITY_WEIGHTS.Rare ? 'Rare' : 'Epic';
   const faction = pool[j].def.style === 'Faction';
+  if (!faction && rarityUp > 0 && Number(roll(3) % 1000n) < Math.round(rarityUp * 1000)) rarity = NEXT_RARITY[rarity];
   if (faction) rarity = 'Common';
-  const pact = !faction && roll(2) % BigInt(PACT_CHANCE) === 0n;
+  const pact = !noPact && !faction && roll(2) % BigInt(PACT_CHANCE) === 0n;
   if (pact) rarity = NEXT_RARITY[rarity];
   return boonDefinition(x, pool[j].def.id, rarity, pact);
 }
@@ -76,7 +81,7 @@ export function drawBoon(x, roll, factionTiers = []) {
 export function boonPreviewDefinition(x, d, {driver, beasts}) {
   const c = boonDefinition(x, d.boonId, d.rarity, d.pact);
   if (c.id !== d.id || c.level !== d.level) throw Error('Boon terms changed');
-  if (c.pact && [driver, ...beasts].some(a => a.condition <= PACT_COST + 5)) throw Error('Your team is too hurt to pay this Blood Pact');
+  if (c.pact && [driver, ...beasts].some(a => a.condition <= pactCost(x) + 5)) throw Error('Your team is too hurt to pay this Blood Pact');
   return c;
 }
 
@@ -85,8 +90,9 @@ export function applyBoon(x, d, {driver, beasts}) {
   const prior = i >= 0 ? run[i] : null;
   const entry = {kind: 'boon', boonId: d.boonId, level: d.level, rarity: prior && RANK[prior.rarity] > RANK[d.rarity] ? prior.rarity : d.rarity};
   if (i >= 0) run[i] = entry; else run.push(entry);
-  if (d.pact) for (const a of [driver, ...beasts]) a.condition = Math.max(1, a.condition - PACT_COST);
-  return {boon: entry, pactCost: d.pact ? PACT_COST : 0};
+  const cost = pactCost(x);
+  if (d.pact) for (const a of [driver, ...beasts]) a.condition = Math.max(1, a.condition - cost);
+  return {boon: entry, pactCost: d.pact ? cost : 0};
 }
 
 // Rivals earn Endowments the way the player does (Mack, 2026-11-27): one per

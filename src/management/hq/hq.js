@@ -9,7 +9,7 @@ import {FACTIONS, factionName} from './factions-content.js';
 import {portraitImg, ownerFacts, personFacts} from '../../presentation/media/portraits.js';
 import {emblemSvg} from '../../presentation/frame/emblems.js';
 import {AMBITIONS, AMBITION_BY_ID, availability, progressOf as ambitionProgress, REWARDS} from '../../career/stable/ambitions.js';
-import {currentCycle, advanceCycleCheck, cycleSalaries} from '../../career/stable/career.js';
+import {currentCycle, advanceCycleCheck, cycleWages} from '../../career/stable/career.js';
 import {tabInner} from './tabglyph.js';
 import {FACTION_IDS, NEUTRAL_IDS, factionTotal, raceEarned, wallet, overall, standing} from '../../career/renown/ledger.js';
 import {UPGRADES, upgradesOf, purchaseCheck, superseded, isRepeatable} from '../../career/renown/upgrades.js';
@@ -96,7 +96,7 @@ export function createHeadquarters({port, run, navigate, render}) {
     for (const id of FACILITY_IDS) if (isSuspended(s, id)) add('Needs attention', `${FACILITIES[id].name} is suspended: upkeep unpaid.`, 'Recommission', `data-hq-open="facilities" data-hq-sel="facility:${id}"`, 'urgent');
     const lv = facilityLevels(s), next = FACILITY_IDS.find(id => levelOf(lv, id) < maxLevel(id) && buildPrice(s, id, levelOf(lv, id)) <= s.career.treasury);
     if (next && between(s)) add('Assignments', `${FACILITIES[next].name} can be improved.`, 'Upgrade Facility', `data-hq-open="facilities" data-hq-sel="facility:${next === 'bunkhouse' ? 'bunkhouse' : next}"`, 'go');
-    const wages = Math.ceil(cycleSalaries(s)), upkeep = upkeepFor(s);
+    const wages = cycleWages(s), upkeep = upkeepFor(s);
     add('Finances', `Salaries ${wages} Gold per Cycle${upkeep ? `, upkeep ${upkeep} Gold` : ''}.`, 'View Expenses', 'data-hq-open="treasury:Expenses"', 'nav');
     const groups = [...new Set(items.map(i => i.group))];
     const list = g => items.filter(i => i.group === g).map(i => `<div class="hq-row"><span>${esc(i.text)}</span>${i.action}</div>`).join('');
@@ -277,7 +277,7 @@ export function createHeadquarters({port, run, navigate, render}) {
     return j;
   }
   function treasuryOverview(s) {
-    const wages = Math.ceil(cycleSalaries(s)), upkeep = upkeepFor(s), owed = Math.ceil(Object.values(s.cycles?.obligations ?? {}).reduce((n, o) => n + Number(o.balance || 0), 0)), total = wages + upkeep + owed, after = s.career.treasury - total;
+    const wages = cycleWages(s), upkeep = upkeepFor(s), owed = Math.ceil(Object.values(s.cycles?.obligations ?? {}).reduce((n, o) => n + Number(o.balance || 0), 0)), total = wages + upkeep + owed, after = s.career.treasury - total;
     const left = page('Stable Treasury', `<div class="hq-coin" aria-hidden="true">&#9678;</div>${kv('Available Funds', `<span class="hq-big">${s.career.treasury} Gold</span>`)}${kv('Personnel salaries (per Cycle)', wages)}${kv('Facility upkeep (per Series)', upkeep)}${kv('Outstanding payments', owed)}${kv('Total commitments', total)}${kv('Projected remaining', `<span class="${after < 0 ? 'hq-neg' : 'hq-pos'}">${after}</span>`)}
       <p class="${owed > 0 || after < 0 ? 'hq-reason' : 'hq-ok'}">${owed > 0 ? 'Wages are overdue.' : after < 0 ? 'Funds fall short of your commitments.' : 'Funds cover your commitments.'}</p>${stamp('View Expenses', 'nav', 'data-hq-open="treasury:Expenses"')}`);
     const rows = periodRows(s), sum = pred => rows.filter(pred).reduce((n, e) => n + e.d, 0), cat = name => rows.filter(e => CATEGORY(e.t)[0] === name).reduce((n, e) => n + e.d, 0);
@@ -289,7 +289,7 @@ export function createHeadquarters({port, run, navigate, render}) {
   const periodPicker = s => `<label class="hq-select">Period <select data-hq-pick="period">${[['current', 'Current Series', !!active(s)], ['last', 'Last Completed Series', s.m6.summaries.length > 0], ['career', 'Career Total', true]].filter(p => p[2]).map(([k, n]) => `<option value="${k}" ${ui.period === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
   function treasuryExpenses(s) {
     const r = s.management.registries, people = Object.values(r.contracts).filter(c => c.lifecycle === 'active').map(c => { const id = c.references.employee[0], p = r.personnel[id] ?? r.specialists[id]; return p ? `<div class="hq-row">${portraitImg(personFacts(s, id, p.role === 'driver' ? 'driver' : 'staff'), 'hq-thumb')}<span><b>${esc(p.name)}</b><br><small>${esc(p.role ?? 'staff')}</small></span><b>${c.wage} Gold</b></div>` : ''; }).join('');
-    const wages = Math.ceil(cycleSalaries(s)), upkeep = upkeepFor(s);
+    const wages = cycleWages(s), upkeep = upkeepFor(s);
     const left = page('Personnel', `${people || empty('No salaried personnel.')}${upkeep ? `<h3>Facility upkeep</h3>${kv('Per Series close', upkeep + ' Gold')}` : ''}${kv('Salaries per Cycle', wages + ' Gold')}${stamp('View Personnel', 'nav', 'data-go="facilities"')}`, 'hq-scroll');
     const owed = Object.values(s.cycles?.obligations ?? {}).filter(o => o.balance > 0), exp = Object.values(r.contracts).filter(c => c.lifecycle === 'expired-pending-decision');
     const list = owed.map(o => `<div class="hq-row"><span><b>${esc(o.creditor.name)}</b><br><small class="hq-reason">Overdue wages from Cycle ${o.cycle}</small></span><b>${o.balance} Gold</b>${stamp('Review', 'nav', 'data-go="facilities"')}</div>`).join('') + exp.map(c => `<div class="hq-row"><span><b>${esc(c.name)}</b><br><small>Contract expired: renew or release</small></span>${stamp('Review', 'nav', 'data-go="facilities"')}</div>`).join('');

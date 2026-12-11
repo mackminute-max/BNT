@@ -33,7 +33,7 @@ test('Mastery cannot change during a championship',()=>{
 test('Talents freeze onto the Legacy effect hooks',()=>{
  const m={...profile(200),owned:{'shrewd-negotiator':3,'purse-collector':1,'lucrative-contracts':2,'fortune-favors':1,'influential-patron':1,'renowned-patron':1}};
  assert.deepEqual(legacyFreeze(m),{permanent:[],loadout:['patron',null,null]});
- const e=masteryEffects(m);assert.ok(Math.abs(e['career.discount.purchase']-.06)<1e-9);assert.ok(Math.abs(e['career.prize.pct']-.23)<1e-9);
+ const e=masteryEffects(m);assert.ok(Math.abs(e['career.discount.purchase']-.06)<1e-9);assert.ok(Math.abs(e['career.prize.pct']-.03)<1e-9);assert.ok(Math.abs(e['career.prize.patron']-.2)<1e-9);
  assert.deepEqual(legacyFreeze({owned:{'racing-dynasty':1,'battle-proven':1,'master-strategist':1,'elite-coaching':1}}),{permanent:['distinguished','dynasty'],loadout:['ironhide','strategist',null]});
 });
 test('Completion points become Mastery Points; Legacy purchases are refused',()=>{

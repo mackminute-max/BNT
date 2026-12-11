@@ -86,16 +86,33 @@ const pct = v => Math.max(0, -v);   // mastery stores reductions as negative per
 export function purchaseDiscount(s, offer, {origin = 0, tree = 0, staff = 0} = {}) {
   const cat = offer.category === 'equipment' ? (offer.template?.combat > 0 ? 'equipment-combat' : 'equipment-noncombat') : offer.category;
   const m = masteryEffects(s?.m6?.mastery), personnel = ['driver', 'specialist'].includes(offer.category);
-  const mastery = personnel ? (offer.category === 'driver' ? m['career.discount.recruit'] ?? 0 : 0) : m['career.discount.purchase'] ?? 0;
+  const mastery = personnel ? (offer.category === 'driver' ? m['career.discount.recruit'] ?? 0 : 0) : (m['career.discount.purchase'] ?? 0) + (offer.category === 'beast' ? m['career.discount.beast'] ?? 0 : 0);
   // Staff (Logistics, Recruiter, Business Manager) are their own source group (R1).
   return combineDiscounts([[origin / 100], [tree / 100, ...factionValues(s, 'buy', f => f.cat.includes(cat))], [mastery], [staff / 100]]);
 }
 export const purchasePrice = (base, discount) => discount > 0 ? priced(base, discount) : base;
 export function trainingDiscount(s, kind, attribute) {
   const m = masteryEffects(s?.m6?.mastery);
-  return combineDiscounts([factionValues(s, 'train', f => f.kind === kind && (!f.attrs || f.attrs.includes(attribute))), [pct(m['career.training.pct'] ?? 0)]]);
+  return combineDiscounts([factionValues(s, 'train', f => f.kind === kind && (!f.attrs || f.attrs.includes(attribute))), [pct(m['career.training.pct'] ?? 0) + (m['career.training.progress.pct'] ?? 0)]]);
 }
 export const entryDiscount = s => combineDiscounts([factionValues(s, 'entry')]);
+// Mastery entry-fee cut (Financial Reserve), for every Series type; a share (0.15 = 15%).
+export const masteryEntryCut = s => pct(masteryEffects(s?.m6?.mastery)['career.entry.pct'] ?? 0);
+// Mastery wage cut (Professional Organization): Cycle salaries and the per-race Series wage rebate.
+export const masteryWageCut = s => Math.min(0.4, pct(masteryEffects(s?.m6?.mastery)['career.wages.pct'] ?? 0));
+// Endowment-shaping keys (Strategist), frozen into the Series. Missing on Series registered before M1 = all off.
+export const ENDOWMENT_LIMITS = Object.freeze({choices: 2, rerolls: 2, rarity: 0.5, styleWeight: 1, pact: 0.75});
+export function endowmentTerms(m) {
+  const n = k => Math.max(0, m['career.endowment.' + k] ?? 0), L = ENDOWMENT_LIMITS;
+  return {choices: Math.min(L.choices, Math.floor(n('choices'))), rerolls: Math.min(L.rerolls, Math.floor(n('rerolls'))), preview: n('preview') > 0,
+    rarity: Math.min(L.rarity, n('rarity')), styleWeight: Math.min(L.styleWeight, n('styleWeight')), free: n('free') > 0,
+    pact: Math.min(L.pact, pct(m['career.pact.cost.pct'] ?? 0))};
+}
+// Between-race recovery in a Series (condition points), applied when an Endowment is chosen.
+export function recoveryTerms(m) {
+  const pts = k => Math.round((m[k] ?? 0) * 100), all = pts('career.recovery.pct');
+  return {driver: pts('career.recovery.driver.pct') + all, beast: pts('career.recovery.beast.pct') + all, chariot: Math.round(m['career.recovery.chariot'] ?? 0) + all};
+}
 // Frozen into each championship at registration: what between-race services and prizes are worth.
 export const ABILITY_SLOTS_FREE = 1;
 export const abilitySlotsFor = m => Math.min(3, ABILITY_SLOTS_FREE + Math.max(0, m['career.ability.slots'] ?? 0));
@@ -109,6 +126,10 @@ export function championshipTerms(s) {
     treatDriver: combineDiscounts([factionValues(s, 'treatDriver'), [pct(m['career.treatment.pct'] ?? 0)]]),
     // Active Ability slots for this Series: one free, plus the Tactician unlocks (item 52)
     abilitySlots: abilitySlotsFor(m),
+    // M1 (D5): Strategist Endowment keys, between-race recovery and the race-win purse bonus.
+    endowment: endowmentTerms(m),
+    recovery: recoveryTerms(m),
+    wins: m['career.prize.wins.pct'] ?? 0,
     // Mastery race modifiers, frozen for the arcade race packet (Step 2 reads x.m4.terms.race).
     race: Object.fromEntries(Object.entries(m).filter(([k]) => k.startsWith('race.')).sort(([a], [b]) => a.localeCompare(b))),
   };
@@ -130,16 +151,43 @@ export function applyService(s, upgradeId) {
 }
 
 // ---- report -------------------------------------------------------------------------------------
+// Where every Mastery effect key is applied. Race keys are read by the arcade (src/arcade/mastery.js) from the
+// championship's frozen terms; the few race keys the arcade does not read yet are listed in MASTERY_WAITING.
 const MASTERY_WIRED = {
   'career.grant.gold': 'one-time Gold on first commit', 'career.discount.purchase': 'market purchases', 'career.discount.recruit': 'driver signings',
-  'career.upkeep.pct': 'facility upkeep', 'career.prize.pct': 'championship Gold (frozen at registration)', 'career.placement.pct': 'placement Gold (frozen at registration)',
-  'career.market.grade': 'market grade', 'career.repair.pct': 'facility building and between-race repairs', 'career.training.pct': 'training cost',
-  'career.treatment.pct': 'between-race driver treatment', 'career.stat.chariot.stability': 'Legacy stat hook', 'career.stat.chariot.maneuverability': 'Legacy stat hook',
+  'career.discount.beast': 'beast purchases', 'career.upkeep.pct': 'facility upkeep', 'career.prize.pct': 'championship Gold (frozen at registration)',
+  'career.prize.patron': 'Legacy patron hook: +20% championship Gold, capped at 2,000', 'career.placement.pct': 'placement Gold (frozen at registration)',
+  'career.prize.wins.pct': 'purse Gold of races won (frozen at registration)', 'career.entry.pct': 'Series entry fee refund at registration',
+  'career.wages.pct': 'Cycle salaries and per-race Series wage rebate', 'career.market.grade': 'market grade', 'career.repair.pct': 'facility building and between-race repairs',
+  'career.training.pct': 'training cost', 'career.training.progress.pct': 'training cost', 'career.treatment.pct': 'between-race driver treatment',
+  'career.recovery.beast.pct': 'between-race recovery (on Endowment choice)', 'career.recovery.driver.pct': 'between-race recovery (on Endowment choice)',
+  'career.recovery.chariot': 'between-race recovery (on Endowment choice)', 'career.recovery.pct': 'between-race recovery (on Endowment choice)',
+  'career.scout.rivals': 'rival scout notes on the Race Day Series tab',
+  'career.endowment.choices': 'extra Endowment cards', 'career.endowment.rerolls': 'Endowment offer rerolls (m6.endowmentReroll)',
+  'career.endowment.preview': 'next Boon shown on Race Preparation', 'career.endowment.rarity': 'Boon rarity step-up', 'career.endowment.styleWeight': 'Boon style weighting',
+  'career.endowment.free': 'free Boon at Series entry', 'career.pact.cost.pct': 'Blood Pact condition cost',
+  'career.stat.chariot.stability': 'Legacy stat hook', 'career.stat.chariot.maneuverability': 'Legacy stat hook',
   'career.stat.beasts.discipline': 'Legacy stat hook', 'career.stat.beasts.endurance': 'Legacy stat hook', 'career.stat.driver.awareness': 'Legacy stat hook',
   'career.stat.driver.nerve': 'Legacy stat hook', 'career.stat.driver.driving': 'Legacy stat hook', 'career.stat.beasts.speed': 'Legacy stat hook',
-  'career.deathRisk.pct': 'Legacy Iron Constitution hook', 'race.strategy.uses': 'Legacy Master Strategist hook', 'career.market.extraDriver': 'Veteran Recruiters market hook',
-  'career.reputation.pct': 'Renown Series award bonus',
+  'career.deathRisk.pct': 'Legacy Iron Constitution hook', 'career.market.extraDriver': 'Veteran Recruiters market hook',
+  'career.reputation.pct': 'Renown Series award bonus', 'career.ability.slots': 'Active Ability slots (frozen at registration)',
 };
+// Race keys the arcade reads (src/arcade/mastery.js masteryEffects, and race.equipment.effect.pct in m6/fittings.js).
+export const ARCADE_RACE_KEYS = Object.freeze(['race.beast.topSpeed.pct', 'race.chariot.topSpeed.pct', 'race.team.best.pct', 'race.beast.accel.pct', 'race.chariot.accel.pct',
+  'race.team.start.pct', 'race.beast.handling.pct', 'race.chariot.handling.pct', 'race.beast.pairing.pct', 'race.team.cohesion.pct', 'race.honors.handling.pct',
+  'race.driver.consistency.pct', 'race.damageDealt.pct', 'race.combat.damageDealt.pct', 'race.damageTaken.pct', 'race.beast.damageTaken.pct', 'race.chariot.durability.pct',
+  'race.driver.strain.pct', 'race.beast.stamina.pct', 'race.team.lateLap.pct', 'race.strategy.effect.pct', 'race.tactics.bonus.pct', 'race.ability.effect.pct', 'race.equipment.effect.pct']);
+// Not read by the arcade yet: pre-balance plan item R2 wires the four race keys; Strategy uses come with F3/R1.
+export const MASTERY_WAITING = Object.freeze({
+  'race.ability.cooldown.pct': 'arcade race key, plan item R2', 'race.response.pct': 'arcade race key, plan item R2',
+  'race.beast.fatigueOnset.pct': 'arcade race key, plan item R2', 'race.team.strategy.pct': 'arcade race key, plan item R2',
+  'race.strategy.uses': 'sim-only Legacy hook; the arcade has no Strategy use limit (decide with F3/R1)',
+});
+export function masteryKeyStatus(k) {
+  if (MASTERY_WIRED[k]) return {status: 'wired', where: MASTERY_WIRED[k]};
+  if (ARCADE_RACE_KEYS.includes(k)) return {status: 'wired', where: 'arcade race (frozen terms.race)'};
+  return {status: 'waiting', where: MASTERY_WAITING[k] ?? 'not placed: ' + k};
+}
 export function effectReport() {
   const upgrades = UPGRADE_CATALOG.map(u => {
     const s = slug(u.id), e = FACTION_EFFECTS[u.id];
@@ -148,10 +196,9 @@ export function effectReport() {
     return {id: u.id, name: u.name, status, where};
   });
   const talents = TALENTS.map(t => {
-    const keys = t.effect.map(([k]) => k), wired = keys.filter(k => MASTERY_WIRED[k]);
-    const status = wired.length === keys.length ? 'wired' : wired.length ? 'partial' : 'waiting';
-    const where = keys.map(k => MASTERY_WIRED[k] ?? (k.startsWith('race.') ? 'frozen for the arcade race packet (Step 2 reads it)' : 'Step 2: ' + k)).join('; ');
-    return {id: t.id, name: t.name, status, where};
+    const keys = t.effect.map(([k]) => masteryKeyStatus(k)), wired = keys.filter(k => k.status === 'wired').length;
+    const status = wired === keys.length ? 'wired' : wired ? 'partial' : 'waiting';
+    return {id: t.id, name: t.name, status, where: keys.map(k => k.where).join('; ')};
   });
   return {upgrades, talents};
 }

@@ -44,6 +44,7 @@ export function m4RewardCards(s,offer,scope){const x=s.championshipFoundation.in
 export function bindM4(root,s,port,run,navigate){if(!isM4(s))return;for(const b of root.querySelectorAll('[data-p3-must-close]'))b.onclick=()=>b.closest('.p3-must').hidden=true;const execute=(type,payload)=>port.e5(type,payload);for(const b of root.querySelectorAll('[data-m4-major]'))b.onclick=()=>run(()=>execute('m4.equipLegacy',{slots:[b.dataset.m4Major,null,null],confirmed:true}),'Major Boon equipped.');
  root.querySelector('#m4-unequip')?.addEventListener('click',()=>run(()=>execute('m4.equipLegacy',{slots:[null,null,null],confirmed:true}),'Major Boon unequipped.'));
  for(const b of root.querySelectorAll('[data-m4-buy]'))b.onclick=()=>run(async()=>{const d=upgrade(b.dataset.m4Buy,s);return execute('m4.buyLegacy',{upgradeId:d.id,confirmed:true});},'Legacy Boon bought.');
+ for(const b of root.querySelectorAll('[data-m4-reroll]'))b.onclick=()=>run(()=>execute('m6.endowmentReroll',{offerId:b.dataset.m4Reroll,confirmed:true}),'Endowment offer rerolled.');
  for(const b of root.querySelectorAll('[data-m4-reward]'))b.onclick=()=>run(async()=>{const scope=b.dataset.m4Scope;return execute(scope==='run'?'e5.selectRun':'e5.selectLegacy',{offerId:b.dataset.m4Offer,rewardId:b.dataset.m4Reward,confirmed:true,...(scope==='run'?{quoteFingerprint:b.dataset.m4Quote}:{})});},b.dataset.m4Scope==='run'?'Endowment applied.':'Completion bonus applied.');
 }
 
