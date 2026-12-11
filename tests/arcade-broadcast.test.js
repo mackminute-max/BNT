@@ -34,10 +34,15 @@ test('stations: beside the road, clear of other road, deterministic', () => {
   for (const s of a) assert.ok(P.clearance(s.x, s.z) >= P.width / 2 + 3, 'camera stands off the road');
 });
 
-test('director: static cameras, chase and aerial shots all appear in an ordinary race, with cuts', () => {
+test('director: fixed trackside cameras and aerial shots, never a chase camera, with cuts', () => {
   const shots = [303, 101, 7].flatMap((seed) => run({ track: 'oval', laps: 2, format: 'Combat' }, seed, { secs: 120 }).shots);
   const kinds = new Set(shots.map((s) => s.kind)), cuts = shots.filter((s) => s.cut);
-  assert.ok(kinds.has('static') && kinds.has('follow') && kinds.has('aerial'), [...kinds].join());
+  assert.ok(kinds.has('static') && kinds.has('aerial') && !kinds.has('follow'), [...kinds].join());
+  // only the aerial may move with the field: every other race shot holds its camera still
+  for (let i = 1; i < shots.length; i++) {
+    const s = shots[i], p = shots[i - 1];
+    if (!s.cut && ['static', 'finish', 'incident'].includes(s.kind) && s.rate.pos === Infinity) assert.deepEqual(s.pos, p.pos);
+  }
   assert.ok(cuts.length >= 24 && cuts.length < shots.length / 40, 'cuts: ' + cuts.length + ' of ' + shots.length);
   assert.ok(shots.every((s) => s.pos.every(Number.isFinite) && s.look.every(Number.isFinite) && s.fov >= 10 && s.fov <= 70));
   assert.ok(shots.some((s) => s.kind === 'finish'), 'finish line camera used');
