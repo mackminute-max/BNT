@@ -176,11 +176,11 @@ const MASTERY_WIRED = {
 export const ARCADE_RACE_KEYS = Object.freeze(['race.beast.topSpeed.pct', 'race.chariot.topSpeed.pct', 'race.team.best.pct', 'race.beast.accel.pct', 'race.chariot.accel.pct',
   'race.team.start.pct', 'race.beast.handling.pct', 'race.chariot.handling.pct', 'race.beast.pairing.pct', 'race.team.cohesion.pct', 'race.honors.handling.pct',
   'race.driver.consistency.pct', 'race.damageDealt.pct', 'race.combat.damageDealt.pct', 'race.damageTaken.pct', 'race.beast.damageTaken.pct', 'race.chariot.durability.pct',
-  'race.driver.strain.pct', 'race.beast.stamina.pct', 'race.team.lateLap.pct', 'race.strategy.effect.pct', 'race.tactics.bonus.pct', 'race.ability.effect.pct', 'race.equipment.effect.pct']);
-// Not read by the arcade yet: pre-balance plan item R2 wires the four race keys; Strategy uses come with F3/R1.
+  'race.driver.strain.pct', 'race.beast.stamina.pct', 'race.team.lateLap.pct', 'race.strategy.effect.pct', 'race.tactics.bonus.pct', 'race.ability.effect.pct', 'race.equipment.effect.pct',
+  // wired in pre-balance R2 (src/arcade/mastery.js and race-core.js)
+  'race.ability.cooldown.pct', 'race.response.pct', 'race.beast.fatigueOnset.pct', 'race.team.strategy.pct']);
+// Not read by the arcade: the arcade has no Strategy use limit (the player's driver calls Strategies itself since F3).
 export const MASTERY_WAITING = Object.freeze({
-  'race.ability.cooldown.pct': 'arcade race key, plan item R2', 'race.response.pct': 'arcade race key, plan item R2',
-  'race.beast.fatigueOnset.pct': 'arcade race key, plan item R2', 'race.team.strategy.pct': 'arcade race key, plan item R2',
   'race.strategy.uses': 'sim-only Legacy hook; the arcade has no Strategy use limit (decide with F3/R1)',
 });
 export function masteryKeyStatus(k) {
