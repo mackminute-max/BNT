@@ -9,10 +9,13 @@ import {randomPersonality} from './strategies.js';
 import {buildPath,shapeFromSetup,testSetup,arcadeLapsFor,TEST_SHAPES,VENUES} from './tracks.js';
 import {settingFor} from './venue-settings.js';
 import {RACE_LENGTHS,RACE_LENGTH_IDS} from './race-length.js';
+import {SUPPLIES,SUPPLY_IDS} from './consumables.js';
 
 export const SPECIES=[['B01','Horse','Horse'],['B02','Storm Elk','StormElk'],['B03','Crown Boar','CrownBoar'],['B04','Meadowstrider','Meadowstrider'],['B05','Racing Ram','RacingRam'],['B06',"Grun'Jho",'GrunJho'],['B07','Dire Wolf','DireWolf'],['B08','Wingless Drake','WinglessDrake'],['B09','Sunhorn','Sunhorn']];
 export const WEAPONS=[['mace','Flail-mace','A flail-mace swung to either side. The default close weapon.'],['sword','Sword','Driver and beasts can be struck at close range.'],['lance','Combat Lance','Couched on either side; hits hard at speed.'],['javelin','Javelins','Five throwing javelins. Hold to aim, release to throw.'],['crossbow','Crossbow','Ten bolts at long range. Hold to aim, release to loose.']];
-export const CONSUMABLES=[['potion','Healing Potion','Restores half of the driver’s health. One use (D-pad right).'],['salve','Animal Salve','Restores half of the worst-hurt beast’s health.'],['stimulant','Stimulant','+20% speed for four seconds.'],['repair','Repair Kit','Restores half of the chariot’s health.']];
+export const CONSUMABLES=[['potion','Healing Potion','Restores half of the driver’s health. One use (D-pad right).'],['salve','Animal Salve','Restores half of the worst-hurt beast’s health.'],['stimulant','Stimulant','+20% speed for four seconds.'],['repair','Repair Kit','Restores half of the chariot’s health.'],
+ // wave-1 race supplies that answer incidents (consumables.js)
+ ...SUPPLY_IDS.map(id=>[id,SUPPLIES[id].name,SUPPLIES[id].answers+': '+SUPPLIES[id].text+'.'])];
 export const CHARIOTS=[['basic','Basic Chariot','Balanced and sturdy enough for any course.'],['speed','Speed Chariot','Light and quick, easily broken.'],['combat','Combat Chariot','Heavy and armoured, slower on the straights.']];
 // 30 circuit tracks: the 3 ovals, 12 circuits and 15 short circuits (no rally, arena, joust, practice or drag)
 export const TRACK_IDS=()=>TEST_SHAPES.filter(t=>!/^(joust|practice|mixed-rally|technical-rally|hill-rally|drag)$/.test(t.id)).map(t=>t.id);

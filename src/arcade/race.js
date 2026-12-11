@@ -1562,9 +1562,11 @@ function onCoreEvent(type, e) {
       const r = e.r;
       animEvent(r.anim, e.use); r.model.flaskM.color.set(e.color); r.anim.itemCol = e.color; r.anim.itemBeast = e.beast;
       if (e.use === 'drink') itemGlow(r, 'driver', e.color, 0.6);
-      if (r === player) { toast(ITEMS[e.item].name.toUpperCase() + ': ' + ITEMS[e.item].text); Sound.pickup(); }
+      if (r === player) { toast(ITEMS[e.item].name.toUpperCase() + ': ' + (e.cured ? 'settled!' : ITEMS[e.item].text)); if (e.item === 'horn') Sound.horn(); else Sound.pickup(); }
       break;
     }
+    // a wave-1 supply that could do nothing now (consumables.js): the use is kept
+    case 'item.refused': if (e.r === player) toast(ITEMS[e.item].name.toUpperCase() + ': nothing to answer yet'); break;
     case 'lap': if (e.r === player) { sync(); onPlayerLap(e.time); } break;
     case 'finish':
       if (e.r !== player) break;
@@ -2251,8 +2253,10 @@ function updatePips() {
   pipMax.wpn = Math.max(pipMax.wpn, p.wpnCd);
   const can = lance ? p.stamina >= 1 : p.wpnCd <= 0.05 && p.stamina >= wOf(p).cost && (!ranged(p) || p.javs > 0);
   pipSet('wpn', show, lance ? 1 : 1 - p.wpnCd / pipMax.wpn, can && !p.wrecked, ranged(p) && !JOUST ? p.javs : null);
-  const has = !!p.item && (!p.itemUsed || p.stimT > 0);
-  pipSet('item', has, p.itemUsed ? p.stimT / 6 : 1, has && !p.itemUsed);
+  // a wave-1 supply's ward or brace keeps the pip up while it runs (consumables.js)
+  const ward = p.sup && p.sup.t > 0 ? p.sup.t : 0, has = !!p.item && (!p.itemUsed || p.stimT > 0 || ward > 0);
+  if (ward > 0) p._wardMax = Math.max(p._wardMax || 0, ward);
+  pipSet('item', has, p.itemUsed ? (p.stimT > 0 ? p.stimT / 6 : ward / (p._wardMax || 1)) : 1, has && !p.itemUsed);
 }
 function updateAbilityHud() {
   const box = $('ability'), list = player.abs;

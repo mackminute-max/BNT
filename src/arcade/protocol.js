@@ -9,7 +9,10 @@ export const SUPPORTED_VERSIONS = [1];
 // phase and timing, lance hold time, the finish order in frames and the result
 // 1.2 (additive again): race incidents and track hazards (incidents.js), debris kinds, set pieces
 // (R2), the incident log in the result; stratUp/stratDown presses are accepted and ignored (F3)
-export const PROTOCOL_MINOR = 2;
+// 1.3 (additive): race supplies, wave 1 (consumables.js): frame racers[].supply {kind, left} and
+// itemUsed, the item event's cured/restored/scattered/ward fields, item.refused, item.end,
+// incident.warded, hazard.scatter, incident outcome "cured" and "warded", the result's supplies log
+export const PROTOCOL_MINOR = 3;
 export const MAX_LINE = 65536; // a line longer than this is refused (track snapshots go out, never in)
 
 // client -> companion

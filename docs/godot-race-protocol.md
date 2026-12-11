@@ -1,4 +1,4 @@
-# Godot race protocol (bnt-race, version 1.2)
+# Godot race protocol (bnt-race, version 1.3)
 
 The arcade race rules run in Node: `src/arcade/race-core.js` behind the companion
 `scripts/godot/race-companion.mjs`. Godot draws the race and reads the controller. Node is the race
@@ -139,6 +139,45 @@ None of these are part of `outcome` or the result digest, so the career sees the
 Fixture configs (`kind: "fixture"`) leave incidents and set pieces off unless `opts.incidents` / `opts.setPieces`
 are true; `opts.meters {wear, strain, fatigue}`, `opts.grudge` and `opts.prestige` set up a test race.
 
+## Version 1.3 (additive): race supplies, wave 1
+
+Still `version: 1`; `welcome.minor: 3`. Rules: `src/arcade/consumables.js` (pre-balance C1), called from
+`race-core.js`. No random numbers, so a race where nobody carries a wave-1 supply is unchanged.
+
+The item slot is unchanged: one item per turnout, one activation per race on `presses.item`
+(D-pad Right / H). Eight new item ids join `potion`, `salve`, `stimulant`, `repair` in `field[].item`:
+
+| id | name | answers (cures) | otherwise | `use` anim |
+|---|---|---|---|---|
+| `calming` | Calming Draught | `bolt` | no bolting for 25 s (ward) | throw |
+| `grease` | Axle Grease | `wobble` | 15 Wear back, Wear gain x0.5 and no wobble for 20 s | hammer |
+| `salts` | Smelling Salts | `fumble` | 30 Nerve back | drink |
+| `draught` | Endurance Draught | `stumble` | 25 Endurance back | throw |
+| `harness` | Harness Oil | `tangle` | full whip stamina, no tangle for 20 s | hammer |
+| `horn` | Warding Horn | animals and spectators up to 100 m ahead | refused when there are none | drink (raise a horn) |
+| `straps` | Bracing Straps | debris, rubble, hazards | 8 s: x0.3 damage and half the speed loss from them | hammer |
+| `charm` | Ward Charm | any incident still in its warning | 40 s: the next incident fizzles at the tell | drink (raise the charm) |
+
+Restores give back only what this race spent (never above the starting meter). Fittings `itemStr`/`itemDur`
+scale strength and length by at most +25%. Numbers above are defaults; Dev Tools > Combat > "Race supplies".
+
+| where | field | meaning |
+|---|---|---|
+| `frame.racers[]` | `supply` | `{kind, left}` while a ward or brace runs (`calming`, `grease`, `harness`, `horn`, `straps`, `charm`), else null |
+| | `itemUsed` | the race's one activation is spent (`item` already goes null then) |
+| events | `item` | as before, plus `cured` (incident kind or null), `restored` (points), `scattered` (count), `ward` (kind or null), `wardFor` (s) |
+| | `item.refused {r, item}` | the press could do nothing; the activation is kept (toast "nothing to answer yet") |
+| | `item.end {r, kind}` | a ward or brace ran out |
+| | `incident.warded {r, kind}` | a Ward Charm took an incident at the tell (no `incident.warn` follows) |
+| | `hazard.scatter {r, hazard}` | the horn sent an animal or spectator off the track; `hazard.clear` follows |
+| | `incident.end` | new outcome `cured` (ended by its answer) |
+| `result` | `supplies[]` | `{t, id, item, cured, scattered}` per activation; `incidents[]` gains outcomes `cured`, `warded`, `scattered` |
+
+Godot: play the existing drink/throw/hammer animation by `use`; a horn blast sound for `horn`; a short
+glow on the turnout for each `supply.kind` while it runs (blue calm, amber grease, violet charm, grey
+straps); when `cured` is set, end the incident visual at once. Fixture `supplies` (scripts/godot/fixtures.js)
+exercises them; fixture option `supply` (an id, or a list that goes round the field) arms every turnout.
+
 ## Messages: client to companion
 
 | t | fields | reply |
@@ -257,6 +296,7 @@ built per venue.
   withdrawal, joust, arena, practice, combat lance, crossroads, incidents, a lost wheel, the cave collapse,
   and a career packet with Fittings).
 - `src/arcade/incidents.js`, `setpieces.js`, `opportunities.js`: the 1.2 rules.
+- `src/arcade/consumables.js`: the 1.3 race supplies (catalog, Dev Tools numbers, AI use).
 - `scripts/godot/parity.mjs`: the Chrome-vs-Node check (`--node-only` for no browser). It writes
   `scripts/godot/fixtures/parity-report.json`.
 - `tests/arcade-headless.test.js`: Node tests.

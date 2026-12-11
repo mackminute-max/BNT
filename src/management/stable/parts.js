@@ -14,9 +14,12 @@ export const PIC = {personnel: 'driver', beasts: 'beast', chariots: 'chariot', s
 const REG = {personnel: 'personnel', beasts: 'beasts', chariots: 'chariots'};
 export const WEAPON_ART = {mace: 'wg-mace', sword: 'wg-sword', lance: 'wg-lance', javelin: 'wg-javelin', crossbow: 'wg-crossbow'};
 // Consumable art (Stage 1): the four race supplies, with the old glyphs as a fallback when no art is embedded.
-const SUPPLY_FILE = {potion: 'Healing_Potion', salve: 'Animal_Salve', stimulant: 'Stimulant', repair: 'Repair_Kit'};
+const SUPPLY_FILE = {potion: 'Healing_Potion', salve: 'Animal_Salve', stimulant: 'Stimulant', repair: 'Repair_Kit',
+  calming: 'Calming_Draught', grease: 'Axle_Grease', salts: 'Smelling_Salts', draught: 'Endurance_Draught', harness: 'Harness_Oil', horn: 'Warding_Horn', straps: 'Bracing_Straps', charm: 'Ward_Charm'};
 export const supplyImg = (id, cls = 'hq-thumb') => { const src = globalThis.__BNT_MEDIA__?.art?.['BNT_ART_Consumable_' + SUPPLY_FILE[id]]; return src ? `<img class="${cls}" src="${src}" alt="">` : `<span class="${cls} tw-glyph" aria-hidden="true">${SUPPLY_ICON[id] ?? ''}</span>`; };
-export const SUPPLY_ICON = {potion: '&#9877;', salve: '&#10047;', stimulant: '&#9889;', repair: '&#9874;'};
+export const SUPPLY_ICON = {potion: '&#9877;', salve: '&#10047;', stimulant: '&#9889;', repair: '&#9874;',
+  // wave-1 race supplies (glyphs until Mack's art: BNT_ART_Consumable_<Name_With_Underscores>)
+  calming: '&#9729;', grease: '&#9881;', salts: '&#9832;', draught: '&#9749;', harness: '&#10070;', horn: '&#9835;', straps: '&#9939;', charm: '&#10022;'};
 export const WEAPON_CLASS = {mace: 'Blunt melee weapon', sword: 'Bladed melee weapon', lance: 'Polearm', javelin: 'Thrown weapon', crossbow: 'Ranged weapon'};
 
 export const turnoutName = s => `${s.career.name} Turnout`;

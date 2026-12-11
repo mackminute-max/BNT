@@ -20,7 +20,8 @@
 // this rule has no x.m6.shadow and races as before.
 import {fingerprint} from '../cycles/contracts.js';
 import {difficultyRules} from '../../config/difficulty.js';
-import {tuneGroup} from '../../config/tuning.js';
+import {tuneGroup,tuneValue} from '../../config/tuning.js';
+import {isSupply} from '../../arcade/consumables.js';
 export const SHADOW_RULES = 'm6-rival-shadow-v1';
 // Budgets at 100% (Hard), fractions: mastery = the main Mastery gain, staff = the main Staff/Fittings gain.
 // The intro Cup is the player's first Series: nobody has invested yet.
@@ -58,6 +59,17 @@ export const SHADOW_FOCUS = Object.freeze({
     staff: {top: 0.8, accel: 0.6, grip: 0.7, drain: 1.3, wear: 1.3, strain: 1, wearRate: 1}},
 });
 const FOCUS_IDS = Object.keys(SHADOW_FOCUS);
+// Race supplies (pre-balance C1): from this tier up a rival carries the supply its program would
+// stock (consumables.js), and uses it under the same rules as the player. Signature (regular) teams
+// at Crownfire and above carry a Ward Charm instead. 0 = never; 1 Dustroad ... 5 Thunder Crown.
+const TIER_RANK = {intro: 0, dustroad: 1, ironwheel: 2, bannerfall: 3, crownfire: 4, 'thunder-crown': 5};
+export const SHADOW_SUPPLY = {speed: 'harness', handling: 'salts', combat: 'straps', endurance: 'grease'};
+export const SUPPLY_FROM = tuneValue('racing', 'shadow-supply', 'Rival race supplies', 'fromTier', 2, 'Rivals carry a race supply from Series tier (1 Dustroad to 5 Thunder Crown; 6 = never)', 1, 6, 1);
+const supplyFor = (tier, focus, kind) => {
+  const n = TIER_RANK[tier] ?? 0;
+  if (n < SUPPLY_FROM) return null;
+  return kind === 'signature' && n >= 4 ? 'charm' : SHADOW_SUPPLY[focus] ?? null;
+};
 // a signature rival's racing style (m6/rivalry.js STYLES) picks its program
 const STYLE_FOCUS = {brutal: 'combat', precise: 'handling', rich: 'speed', dirty: 'endurance'};
 const round = (v) => Math.round(v * 1000) / 1000;
@@ -74,7 +86,8 @@ export function shadowPackage({tier, intro = false, difficulty = 'easy', focus, 
   const mods = {}, staff = {};
   if (b.mastery > 0 && scale > 0) for (const [k, w] of Object.entries(f.mastery)) { const v = round(b.mastery * w * scale); if (v) mods['race.' + k] = v; }
   if (b.staff > 0 && scale > 0) for (const [k, w] of Object.entries(f.staff)) { const v = round(b.staff * w * scale); if (v) staff[k] = v; }
-  return {version: 1, rules: SHADOW_RULES, focus: FOCUS_IDS.includes(focus) ? focus : 'speed', tier: t, scale, mods, staff};
+  const fid = FOCUS_IDS.includes(focus) ? focus : 'speed', item = supplyFor(t, fid, kind);
+  return {version: 1, rules: SHADOW_RULES, focus: fid, tier: t, scale, mods, staff, ...(item ? {item} : {})};
 }
 // Freeze one rival entrant's package into the Series.
 export function freezeShadow(x, entrantId, {tier, intro, kind, style = null}) {
@@ -97,6 +110,7 @@ export function validateShadow(x) {
   if (!sh || typeof sh !== 'object' || Array.isArray(sh)) throw Error('Invalid rival shadow packages');
   for (const [id, p] of Object.entries(sh)) {
     if (!p || p.version !== 1 || !FOCUS_IDS.includes(p.focus) || !Object.hasOwn(BUDGET, p.tier) || !Number.isFinite(p.scale)) throw Error('Invalid rival shadow package ' + id);
+    if (p.item !== undefined && !isSupply(p.item)) throw Error('Invalid rival shadow package ' + id);
     for (const o of [p.mods, p.staff]) if (!o || typeof o !== 'object' || Object.values(o).some((v) => !Number.isFinite(v) || Math.abs(v) > 1)) throw Error('Invalid rival shadow package ' + id);
   }
 }
