@@ -34,6 +34,11 @@ export const CORE_VERSION = 1;
 export function createRaceCore(opts, host = {}) {
 const SEED = (opts.seed >>> 0) || freshSeed();
 const AUTOPILOT = !!opts.autopilot; // see autopilot()
+// All-AI races (plan B1, betting on the arcade engine). spectator: a Gambling Den race with no player's turnout:
+// the 'player' slot is only the turnout the view follows, raced as a rival like the rest. allAi: the bookmaker's
+// samples of your own race, your turnout driven by the AI at playerPace (it keeps your Mastery, Staff and Fittings).
+// Both end once every turnout has finished or wrecked (or at maxTime), so every place is raced, not estimated.
+const SPECTATOR = !!opts.spectator, ALL_AI = SPECTATOR || !!opts.allAi, AI_CAP = Number(opts.maxTime) > 0 ? Number(opts.maxTime) : 900;
 const RNG = makeRng(SEED); // every roll the rules make
 const W = makeRng(subSeed(SEED, 7)); // the radio's choice of words, kept apart so words never change the race
 const SRNG = makeRng(subSeed(SEED, 13)), ORNG = makeRng(subSeed(SEED, 17)), CRNG = makeRng(subSeed(SEED, 19)); // set pieces, opportunities, the player's own coach
@@ -204,9 +209,11 @@ function setupRace() {
   const SP = ARENA ? ARENA.spawns(opts.entrants.length) : null;
   opts.entrants.forEach((e, i) => {
     const row = Math.floor(i / 2), side = i % 2 ? 4.5 : -4.5;
-    const r = ARENA ? makeRacer({ ...e, ai: !e.player, s: SP[i].u, d: SP[i].v, a: SP[i].a }) : JOUST ? makeRacer({ ...e, ai: !e.player, s: i ? LAP / 2 : 0, d: HALF - 2.5 }) : makeRacer({ ...e, ai: !e.player, s: -8 - row * 11, d: side });
-    if (e.player) { r.lane = 0; r.aggro = 0.5; player = r; if (AUTOPILOT) { r.pace = 1; if (!e.personality) r.pers = { ag: 0.2, ca: 0, pa: 0.2, op: 0.2, sm: 0.5, td: 0.8 }; } }
-    r.dk = e.player || e.sparring ? DIFFICULTY.easy : DK; // difficulty sharpens rivals only, never the player's turnout
+    const ai = !e.player || ALL_AI, o = SPECTATOR && e.player ? { ...e, player: false } : e;
+    const r = ARENA ? makeRacer({ ...o, ai, s: SP[i].u, d: SP[i].v, a: SP[i].a }) : JOUST ? makeRacer({ ...o, ai, s: i ? LAP / 2 : 0, d: HALF - 2.5 }) : makeRacer({ ...o, ai, s: -8 - row * 11, d: side });
+    if (e.player && SPECTATOR) player = r; // followed only
+    else if (e.player) { r.lane = 0; r.aggro = 0.5; player = r; if (AUTOPILOT || ALL_AI) { r.pace = ALL_AI ? Number(opts.playerPace) || 1 : 1; if (!e.personality) r.pers = { ag: 0.2, ca: 0, pa: 0.2, op: 0.2, sm: 0.5, td: 0.8 }; } }
+    r.dk = (e.player && !SPECTATOR) || e.sparring ? DIFFICULTY.easy : DK; // difficulty sharpens rivals only, never the player's turnout
     if (r.dk.top !== 1) { r.top *= r.dk.top; r.accel *= r.dk.accel; r.grip *= r.dk.grip; } // and gives their turnouts a little more go
     racers.push(r);
   });
@@ -1519,7 +1526,7 @@ function autopilot(r, inp) {
 }
 // the player's own commands that are not driving: the next Active Power, and the Strategy ladder
 function playerCommands(inp) {
-  if (!player || !inp) return;
+  if (!player || !inp || ALL_AI) return;
   if (inp.abCycle && player.abs.length > 1) { const n = player.abs.length; for (let k = 1; k <= n; k++) { const i = (player.abSel + k) % n; if (player.abs[i].uses > 0 || k === n) { player.abSel = i; break; } } emit('abilitySelect', { r: player, index: player.abSel }); }
   // the Strategy ladder is no longer the player's to change in a race (Mack 2026-12-10, F3): stratUp and
   // stratDown presses are ignored (the protocol keeps the fields); rival coaches still call Strategies
@@ -1555,7 +1562,8 @@ function step(inp = NO_INPUT) {
   watchOrder(STEP); radio.tick(raceTime); crowdExcite = Math.max(0, crowdExcite - STEP * 0.25);
   if (JOUST) joustCheck();
   if (ARENA) arenaCheck();
-  if (player && (player.finished || (player.wrecked && !RESPAWN))) { endTimer += STEP; if (endTimer > 6 || (finishOrder.length + wrecks.length === racers.length && endTimer > 2.5)) finish(); }
+  if (ALL_AI) { if (racers.every((x) => x.finished || x.wrecked)) { endTimer += STEP; if (endTimer > 2.5) finish(); } else if (raceTime >= AI_CAP) finish(); }
+  else if (player && (player.finished || (player.wrecked && !RESPAWN))) { endTimer += STEP; if (endTimer > 6 || (finishOrder.length + wrecks.length === racers.length && endTimer > 2.5)) finish(); }
   return true;
 }
 const COUNTDOWN = 3.999;

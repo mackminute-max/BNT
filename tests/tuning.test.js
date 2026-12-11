@@ -51,13 +51,8 @@ test('export, import and clean keep only changed, known values', () => {
   assert.deepEqual(autoRange(4), [0, 12, 1]);
 });
 
-test('Gambling Den simulation tune becomes valid spectator race overrides', () => {
-  const o = withTune({'den.sim.draftBonus': 0.15, 'den.sim.tuning.impairment': 0.7}, `const m=await import('./src/career/m6/den-sim-tune.js');console.log(JSON.stringify(m.denSimOverrides()))`);
-  assert.deepEqual(o, {draftBonus: 0.15, tuning: {impairment: 0.7}});
-  assert.doesNotThrow(() => config(o));
-  // every sim slider's whole range is a valid configuration
-  for (const e of tuneEntries().filter((e) => e.id.startsWith('den.sim.'))) for (const v of [e.min, e.max]) {
-    const [k, sub] = e.path.split('.');
-    assert.doesNotThrow(() => config(sub ? {tuning: {[sub]: v}} : {[k]: v}), e.id + '=' + v);
-  }
+test('Gambling Den bookmaker samples are tunable (arcade engine, plan B1)', () => {
+  const o = withTune({'den.arcade.samples': 5, 'den.arcade.formWeight': 1}, `const m=await import('./src/career/m6/arcade-odds.js');console.log(JSON.stringify(m.ODDS_TUNE))`);
+  assert.equal(o.samples, 5); assert.equal(o.formWeight, 1);
+  assert.ok(!tuneEntries().some((e) => e.id.startsWith('den.sim.')), 'the old sim spectator tune is retired');
 });

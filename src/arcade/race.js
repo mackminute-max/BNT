@@ -42,7 +42,9 @@ const {COMBAT, beastHp, standings, liveEnd, liveNerve, liveWear, rel, javTarget,
 const LANCE_LEN = LANCE.length, COMBAT_LANCE_LEN = LANCE.combatLength, WPN_SWING = SWING.time;
 // the race's live state, mirrored from the core after every step (sync below)
 let racers = [], player = null, wrecks = [], debris = [], state = 'intro', raceTime = 0, countdown = 0, finishOrder = [], totalLaps = 3;
-function sync() { racers = core.racers; player = core.player; wrecks = core.wrecks; debris = core.debris; state = core.state; raceTime = core.raceTime; countdown = core.countdown; finishOrder = core.finishOrder; totalLaps = core.totalLaps; }
+// opts.follow (a Den spectator race): the camera and HUD follow that turnout; the race itself never changes
+const followed = () => (opts.follow && core.racers.find((r) => r.id === opts.follow)) || core.player;
+function sync() { racers = core.racers; player = followed(); wrecks = core.wrecks; debris = core.debris; state = core.state; raceTime = core.raceTime; countdown = core.countdown; finishOrder = core.finishOrder; totalLaps = core.totalLaps; }
 document.head.insertAdjacentHTML('beforeend', '<style>' + ARCADE_CSS + ARCADE_THEME_CSS + '</style>');
 document.body.insertAdjacentHTML('beforeend', ARCADE_HTML);
 const $ = (id) => document.getElementById(id);
@@ -2263,7 +2265,7 @@ function updateAbilityHud() {
   box.classList.toggle('hidden', !list.length);
   if (!list.length) return;
   // keep the highlight on one that can still be used
-  if (list[player.abSel].uses <= 0 && !list[player.abSel].t) { const i = list.findIndex((a) => a.uses > 0); if (i >= 0) player.abSel = i; }
+  if (!opts.spectator && list[player.abSel].uses <= 0 && !list[player.abSel].t) { const i = list.findIndex((a) => a.uses > 0); if (i >= 0) player.abSel = i; }
   const a = list[player.abSel], combatOnly = (x) => ABILITIES[x.id].combat && !(COMBAT() || JOUST);
   const key = list.map((x) => x.id).join(',');
   if (box.dataset.ids !== key) { box.dataset.ids = key; $('abSlots').innerHTML = list.map((x, i) => `<div class="abSlot" data-i="${i}" style="--c:${ABILITIES[x.id].color}">${ABILITIES[x.id].icon}<b></b></div>`).join(''); }
@@ -2615,6 +2617,8 @@ function updateWeather(dt, time) {
 
 // ---------------------------------------------------------------- loop
 let last = performance.now(), acc = 0, frame = 0, camHook = null; // camHook: a test-only camera override
+// playback speed (a Den spectator race): more rules steps per frame; the race is the same at any speed
+let speed = 1;
 function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; frame++;
   pollInput(dt);
@@ -2622,7 +2626,7 @@ function tick(now) {
   // the rules run in whole steps of 1/120 s; a frame runs as many as its time covers. A test
   // harness (opts.clock === 'manual') runs them itself through advance(), one input per step.
   if ((state === 'countdown' || state === 'race') && opts.clock !== 'manual') {
-    acc = Math.min(acc + dt, 0.25);
+    acc = Math.min(acc + dt * speed, 0.25 * speed);
     let first = true;
     while (acc >= STEP - 1e-9 && (state === 'countdown' || state === 'race')) { acc -= STEP; core.stepOnce(first ? input : held(input)); first = false; sync(); }
   }
@@ -2671,6 +2675,8 @@ resizeAll();
 openIntro();
 updateCamera(0, true);
 requestAnimationFrame(tick);
+// a spectator race starts by itself once the field has been shown
+if (opts.autoStart) setTimeout(() => { if (state === 'intro') startRace(); }, Math.max(0, Number(opts.autoStart) || 0));
 // Balance testing: run a race to the end without drawing it (see the core's simulate).
 function simulate(o = {}) {
   $('intro').classList.add('hidden');
@@ -2683,5 +2689,5 @@ function advance(n, inputFor = () => input) {
   for (let i = 0; i < n && (state === 'countdown' || state === 'race'); i++) { core.stepOnce(inputFor(core.step)); sync(); }
   return { state, step: core.step, time: raceTime };
 }
-return { simulate, core, get difficulty() { return core.difficulty; }, get state() { return core.state; }, get racers() { return core.racers; }, get debris() { return core.debris; }, get raceTime() { return core.raceTime; }, advance, pause: (on) => setPause(on), withdraw: () => { const ok = core.withdraw(); sync(); return ok; }, endPractice, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, drawnTris: (() => { const fr = new T.Frustum(), pm = new T.Matrix4(); camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); let n = 0; scene.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const sp = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (o.isInstancedMesh || fr.intersectsSphere(sp)) n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return Math.round(n); })(), sceneryTris: (() => { let n = 0, d = 0; const fr = new T.Frustum(), pm = new T.Matrix4(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); scene.traverse((o) => { if (!o.userData.scenery) return; const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3; n += t; if (fr.intersectsSphere(g.boundingSphere.clone().applyMatrix4(o.matrixWorld))) d += t; }); return [Math.round(n), Math.round(d)]; })(), sceneTris: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh && o.visible) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return Math.round(n); })(), ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog: core.radioLog, snapCam: () => updateCamera(0, true), set camHook(f) { camHook = f; }, animEvent: (r, k, o) => animEvent(r.anim, k, o), sound: Sound, useItem: (r) => core.useItem(r), pow: (n, c) => powAlert(n, c), alert: (t, c, s) => alertMsg(t, c, s) };
+return { setSpeed: (v) => { speed = Math.max(0.25, Math.min(8, Number(v) || 1)); }, get speed() { return speed; }, simulate, core, get difficulty() { return core.difficulty; }, get state() { return core.state; }, get racers() { return core.racers; }, get debris() { return core.debris; }, get raceTime() { return core.raceTime; }, advance, pause: (on) => setPause(on), withdraw: () => { const ok = core.withdraw(); sync(); return ok; }, endPractice, setLook: (id) => { applyLook(id); }, introCam, post, showcase, info: () => ({ tod: TOD, drawnTris: (() => { const fr = new T.Frustum(), pm = new T.Matrix4(); camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); let n = 0; scene.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const sp = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (o.isInstancedMesh || fr.intersectsSphere(sp)) n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return Math.round(n); })(), sceneryTris: (() => { let n = 0, d = 0; const fr = new T.Frustum(), pm = new T.Matrix4(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); scene.traverse((o) => { if (!o.userData.scenery) return; const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3; n += t; if (fr.intersectsSphere(g.boundingSphere.clone().applyMatrix4(o.matrixWorld))) d += t; }); return [Math.round(n), Math.round(d)]; })(), sceneTris: (() => { let n = 0; scene.traverse((o) => { if (o.isMesh && o.visible) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return Math.round(n); })(), ...renderer.info.render, crowd: crowd.reduce((t, c) => t + c.spots.length, 0) }), startRace, input, radioLog: core.radioLog, snapCam: () => updateCamera(0, true), set camHook(f) { camHook = f; }, animEvent: (r, k, o) => animEvent(r.anim, k, o), sound: Sound, useItem: (r) => core.useItem(r), pow: (n, c) => powAlert(n, c), alert: (t, c, s) => alertMsg(t, c, s) };
 }

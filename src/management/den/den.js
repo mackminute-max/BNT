@@ -1,8 +1,8 @@
 // Gambling Den (Game Flow Bible v1.0 GF-004.06, restyled to the Simple SMC ledger): an open crimson ledger with
 // right-edge tabs Overview, Race Book, My Wagers and Parlor (the two parlor games, Bones and Beast Pit, kept from the
 // systems phase). Wagering mechanics are unchanged: prices, slips, in-race bets and settlement all come from
-// src/career/m6/parlor.js and the career commands. Den races run on the sim engine and play in the full sim race
-// display as a spectator view (Mack 2026-12-04, overriding the bible's Den section): see race-host.js.
+// src/career/m6/parlor.js and the career commands. Den races run on the arcade engine (plan B1) and play in the arcade race
+// viewer as a spectator race (Mack 2026-12-04, overriding the bible's Den section): see race-host.js.
 import {esc, stamp, NATION_NAME} from '../hq/text.js';
 import {art} from '../hq/shell.js';
 import {scoutNotes} from '../../career/m6/scout-notes.js';
@@ -149,7 +149,7 @@ export function createDen(port, {run, navigate, render, openHq = () => navigate(
       <p>The Race Book quotes <b>decimal odds</b>: the total a winning ticket returns for each Gold staked, your stake included. A 5.00 price is the same as 4/1.</p>
       <div class="hq-kv"><span>Stake</span><b>50 Gold</b></div><div class="hq-kv"><span>Odds</span><b>5.00 (4/1)</b></div><div class="hq-kv"><span>Net winnings</span><b>200 Gold</b></div><div class="hq-kv"><span>Total return</span><b>250 Gold</b></div>
       <p>Your stake leaves the Treasury when the bet is placed. A winning ticket is paid when the race is settled; a losing ticket returns nothing.</p><h3>Bet types</h3>${Object.values(BET_TYPES).map(t => `<p><b>${esc(t.name)}:</b> ${esc(t.help)}</p>`).join('')}
-      <p>Fixed odds: the price on your ticket is the price you are paid. Prices come from the teams’ known form and the house’s own trial runs, with the house margin built in. If no one finishes, every bet is refunded; a dead heat for first splits a Win bet.</p></div></div>`;
+      <p>Fixed odds: the price on your ticket is the price you are paid. Prices come from the house’s own trial runs of the race, with every turnout’s gear, crew and supplies on board, and the house margin built in. Prices on your own Turnout also lean on your recent results. If no one finishes, every bet is refunded; a dead heat for first splits a Win bet.</p></div></div>`;
   }
 
   // ---------------------------------------------------------------- My Wagers (GF-004.06.03)

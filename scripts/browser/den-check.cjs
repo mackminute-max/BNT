@@ -1,12 +1,12 @@
-// Reusable browser check for the Gambling Den (Step 2 phase 2).
-// Usage: node scripts/browser/den-check.cjs [dist/blood-and-thunder.html] [out-dir]
+// Reusable browser check for the Gambling Den (Step 2 phase 2; arcade engine since plan B1).
+// Usage: node scripts/browser/den-check.cjs [dist/blood-and-thunder-arcade.html] [out-dir]
 // Creates a fresh career, opens the Den from Town, visits every ledger tab, publishes the odds, builds a two-bet slip,
-// places it, watches the spectator race in the full sim race display, places the in-race bet, runs the race to the
-// end at top speed, checks settlement, then reviews My Wagers and plays both parlor games. Prints page errors and a
+// places it, watches the spectator race in the arcade race viewer, places the in-race bet, runs the race to the
+// end at top speed, checks settlement (and that it matches the race the viewer showed), then reviews My Wagers and plays both parlor games. Prints page errors and a
 // summary; writes screenshots to out-dir.
 const {chromium} = require('playwright');
 const path = require('path'), fs = require('fs');
-const file = path.resolve(process.argv[2] ?? 'dist/blood-and-thunder.html'), out = process.argv[3] ?? '/tmp/den-check';
+const file = path.resolve(process.argv[2] ?? 'dist/blood-and-thunder-arcade.html'), out = process.argv[3] ?? '/tmp/den-check';
 fs.mkdirSync(out, {recursive: true});
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({viewport: {width: 1600, height: 900}}), errors = [], summary = {};
@@ -38,17 +38,20 @@ fs.mkdirSync(out, {recursive: true});
   await click('[data-den-place]'); await p.waitForTimeout(600);
   await p.waitForSelector('#careerRace.den-race', {timeout: 20000}); await p.waitForTimeout(4000); await shot('07-race-open');
   const frame = p.frameLocator('#careerRaceFrame');
-  // Start playback at top speed.
-  await frame.locator('#start').click({timeout: 20000}).catch(() => {});
+  // The race starts by itself after the field is shown.
   await p.waitForTimeout(6000); await shot('08-race-running');
   await p.waitForSelector('#denLiveBet:enabled', {timeout: 30000});
   await click('#denLiveBet', 300); await p.waitForFunction(() => /In-race bet placed/.test(document.querySelector('#denRail')?.innerText ?? ''), null, {timeout: 20000}).catch(() => {}); await shot('09-live-bet');
   summary.liveBet = await p.locator('#denRail').innerText().then(t => /In-race bet placed/.test(t));
   // Top speed from the toolbar (the spectator's one control), then check the viewer took it.
   await click('#denSpeed [data-den-speed] >> nth=-1', 300);
-  summary.speed = await frame.locator('#speed').inputValue();
-  await p.waitForSelector('#denRaceDone', {timeout: 240000}); await p.waitForTimeout(500); await shot('10-settled');
+  summary.speed = await p.evaluate(() => document.querySelector('#careerRaceFrame').contentWindow.__bntArcade.speed);
+  await p.waitForSelector('#denRaceDone', {timeout: 400000}); await p.waitForTimeout(500); await shot('10-settled');
   summary.settled = await p.locator('#denRail').innerText().then(t => t.replace(/\s+/g, ' ').slice(0, 300));
+  // the settled order is the order the viewer raced (the worker ran the same race headless)
+  summary.viewerOrder = await p.evaluate(() => document.querySelector('#careerRaceFrame').contentWindow.__bntArcade.core.result.order.filter(r => r.finished && !r.wrecked).map(r => r.house));
+  summary.settledOrder = await p.locator('.den-result li').allInnerTexts();
+  summary.sameOrder = JSON.stringify(summary.viewerOrder) === JSON.stringify(summary.settledOrder);
   await click('#denRaceDone', 800); await shot('11-my-wagers-settled');
   await click('[data-den-sub="Outstanding"]'); await shot('12-my-wagers-outstanding');
   await click('[data-den-tab="overview"]'); await shot('13-overview-after');
