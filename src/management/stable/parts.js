@@ -78,7 +78,10 @@ import {fittingsOf, itemsOn, fittingView} from '../../career/m6/fittings.js';
 export function gearLines(c, chariotId) {
   const {s} = c, r = c.v.registries ?? {}, g = gearOf(s), ch = r.chariots?.[chariotId];
   const fits = [...(ch?.references?.equipment ?? []).map(id => r.equipment?.[id]?.name), ...(fittingsOf(s) && chariotId ? itemsOn(s, chariotId).map(id => fittingView(s, id).name) : [])].filter(Boolean);
-  return {fittings: fits, weapon: GEAR[g.equipped.weapon]?.name ?? 'Flail-mace', item: g.equipped.item ? `${GEAR[g.equipped.item].name} (${g.items[g.equipped.item] ?? 0} in store)` : 'None carried'};
+  const supply = GEAR[g.equipped.item];
+  return {fittings: fits, weapon: GEAR[g.equipped.weapon]?.name ?? 'Flail-mace',
+    item: supply ? `${supply.name} (${g.items[g.equipped.item] ?? 0} in store)` : 'None carried',
+    itemPurpose: supply?.answers ?? supply?.text};
 }
 
 // Derived Turnout performance (the race model's own numbers). 0-100 values are bars; the rest are plain figures.

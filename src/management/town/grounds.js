@@ -17,6 +17,7 @@ import {championshipStatus, invitationalStatus} from '../../career/renown/region
 import {FACTIONS} from '../hq/factions-content.js';
 import {entryBlock} from '../../career/m6/fittings.js';
 import {masteryEntryCut} from '../../career/renown/effects.js';
+import {supplyPreview} from './race-supplies.js';
 
 export const GROUNDS_TABS = Object.freeze([['overview', 'Overview'], ['competitions', 'Competitions'], ['current', 'Current Series'], ['tracks', 'Tracks']]);
 const PHASE = {INTERMISSION_READY: 'Ready for the next race', RACE_START_PENDING: 'Race about to start', RACE_ACTIVE: 'Race under way', RESULT_PENDING: 'Result being recorded', AI_CONTINUATION: 'Rivals racing on', SETTLEMENT_PENDING: 'Series complete: settlement waiting', COMPLETED_ARCHIVED: 'Series complete'};
@@ -130,7 +131,7 @@ function compPage(c) {
       ${sel.special ? `<p class="hq-feature">${esc(sel.special.blurb ?? sel.special.short ?? '')}</p>` : ''}
       ${kv('Entry fee', gold(sel.fee))}${masteryEntryCut(c.s) > 0 ? kv('Financial Reserve', `${Math.round(masteryEntryCut(c.s) * 100)}% of the fee refunded at entry`) : ''}${kv('Races', String(sel.races))}${kv('Format', esc(sel.formats.join(' and ')))}${kv('Field', `${val.fieldSize} Turnouts`)}${kv('Requirement', esc(sel.qual))}${kv('Status', `<span class="${sel.open ? 'hq-ok' : 'hq-cond'}">${esc(sel.status)}</span>`)}
       <div>${stamp('Race Schedule', 'nav', 'data-tw-ov="schedule"')}${stamp('Entry Requirements', 'nav', 'data-tw-ov="requirements"')}</div>
-      <h3>Your Turnout</h3><p>${esc(turnoutLine(c, a))}</p>
+      <h3>Your Turnout</h3><p>${esc(turnoutLine(c, a))}</p>${supplyPreview(s, sel.races)}
       ${reasons.length ? reasons.map(r => `<p class="hq-reason">${esc(r)}</p>`).join('') : ''}
       ${c.v.active?.offer?.value?.templateId === sel.id ? stamp('Entered', 'done') + stamp('Open Current Series', 'nav', 'data-tw-tab="current"') : stamp('Enter Series', reasons.length ? 'off' : 'go', `data-tw-buy="${esc(sel.id)}"`, !!reasons.length)}
       ${reasons.some(r => /Barn|Turnout/.test(r)) ? stamp('Go to the Barn', 'nav', 'data-tw-goto="roster|turnouts||roster"') : ''}</div>`;

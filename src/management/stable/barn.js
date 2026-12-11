@@ -119,7 +119,7 @@ function roster(c) {
   if (!t.exists) return {left, right: `<h2 class="hq-title">Turnout</h2>${empty('Nothing assembled yet.')}`, marks: TURNOUT_MARKS, mark: 'roster'};
   const gl = gearLines(c, t.team.chariotId);
   const right = `<h2 class="hq-title">${esc(t.name)}</h2><p>${readinessTag(t)}</p><div class="hq-scroll">${quad(c, t.team)}
-    <h3>Equipment</h3>${kv('Weapon', esc(gl.weapon))}${kv('Race supply', esc(gl.item))}${kv('Chariot fittings', esc(gl.fittings.join(', ') || 'None'))}
+    <h3>Equipment</h3>${kv('Weapon', esc(gl.weapon))}${kv('Race supply', esc(gl.item))}${gl.itemPurpose ? kv('Purpose', esc(gl.itemPurpose)) : ''}${kv('Chariot fittings', esc(gl.fittings.join(', ') || 'None'))}
     <h3>Performance</h3>${perfBars(t.ready.derived)}
     ${t.ready.eligible ? '<p class="hq-ok">Ready to race. Entry to a Series still depends on its own rules.</p>' : `<h3>Why it cannot race</h3><p class="hq-reason">${esc(plainReasons(t.ready.reasons) || 'The Turnout is incomplete.')}</p>`}
     ${t.committed ? '<p class="hq-muted">Committed to the current Series: changes wait until it is over.</p>' : ''}
@@ -156,9 +156,11 @@ function assembly(c) {
   const missing = [!d.driverId && 'a Driver', !d.chariotId && 'a Chariot', d.beastIds.filter(Boolean).length < 2 && 'two Beasts'].filter(Boolean);
   const equipTile = (k, label, value, img, tip = '') => `<button type="button" class="st-slot ${slot === k ? 'hq-sel' : ''}" data-tw-do="slot:${k}" aria-pressed="${slot === k}" ${tip ? `title="${esc(tip)}"` : ''}>${img}<span><small>${esc(label)}</small><br><b>${esc(value)}</b></span></button>`;
   const fitNames = hasFit(s) ? (d.chariotId ? itemsOn(s, d.chariotId).map(id => fittingView(s, id).name) : []) : d.fittings.map(id => r.equipment?.[id]?.name).filter(Boolean);
+  const supply = GEAR[d.item];
   const left = `<h2 class="hq-title">Assembly · ${esc(turnout(c).name)}</h2>${changed ? '<p class="hq-cond">Unsaved changes.</p>' : '<p class="hq-muted">Choose a position, then assign from the right-hand page.</p>'}
     ${quad(c, d, {active: slot, assembly: true})}
-    <div class="st-quad">${equipTile('weapon', 'Weapon', GEAR[d.weapon]?.name ?? 'Flail-mace', `<img class="st-quad-art" src="${art(WEAPON_ART[d.weapon ?? 'mace'])}" alt="">`)}${equipTile('item', 'Race supply', d.item ? GEAR[d.item].name : 'None', d.item ? supplyImg(d.item, 'st-quad-art') : `<span class="st-quad-art st-empty tw-glyph" aria-hidden="true">&#8709;</span>`)}${equipTile('fit', 'Chariot fittings', fitNames.length ? (fitNames.length === 1 ? fitNames[0] : `${fitNames.length} fitted`) : 'None', '<span class="st-quad-art st-empty tw-glyph" aria-hidden="true">&#9881;</span>', fitNames.join(', '))}</div>
+    <div class="st-quad">${equipTile('weapon', 'Weapon', GEAR[d.weapon]?.name ?? 'Flail-mace', `<img class="st-quad-art" src="${art(WEAPON_ART[d.weapon ?? 'mace'])}" alt="">`)}${equipTile('item', 'Race supply', supply?.name ?? 'None', supply ? supplyImg(d.item, 'st-quad-art') : `<span class="st-quad-art st-empty tw-glyph" aria-hidden="true">&#8709;</span>`)}${equipTile('fit', 'Chariot fittings', fitNames.length ? (fitNames.length === 1 ? fitNames[0] : `${fitNames.length} fitted`) : 'None', '<span class="st-quad-art st-empty tw-glyph" aria-hidden="true">&#9881;</span>', fitNames.join(', '))}</div>
+    ${supply ? kv('Supply purpose', esc(supply.answers ?? supply.text)) : ''}
     ${missing.length ? `<p class="hq-reason">Still needs ${esc(missing.join(', '))}.</p>` : proposed.eligible ? '<p class="hq-ok">This Turnout could race.</p>' : `<p class="hq-reason">${esc(plainReasons(proposed.reasons))}</p>`}
     ${v.blocked ? `<p class="hq-reason">${esc(v.active ? 'Committed to the current Series: changes wait until it is over.' : v.restriction)}</p>` : ''}
     <div>${stamp('Review Performance', 'nav', 'data-tw-ov="perf"')}${stamp('Save Turnout', changed && !v.blocked ? 'go' : 'off', 'data-tw-act="assemble:x"', !changed || !!v.blocked)}${stamp('Cancel', changed ? 'urgent' : 'off', 'data-tw-do="discard"', !changed)}</div>`;
