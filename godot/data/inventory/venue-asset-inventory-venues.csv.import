@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://v6aav4hxidqb"
+
+[deps]
+
+files=["res://data/inventory/venue-asset-inventory-venues.nation.translation", "res://data/inventory/venue-asset-inventory-venues.base.translation", "res://data/inventory/venue-asset-inventory-venues.kind.translation", "res://data/inventory/venue-asset-inventory-venues.biome.translation", "res://data/inventory/venue-asset-inventory-venues.format.translation", "res://data/inventory/venue-asset-inventory-venues.source.translation", "res://data/inventory/venue-asset-inventory-venues.notes.translation"]
+
+source_file="res://data/inventory/venue-asset-inventory-venues.csv"
+dest_files=["res://data/inventory/venue-asset-inventory-venues.nation.translation", "res://data/inventory/venue-asset-inventory-venues.base.translation", "res://data/inventory/venue-asset-inventory-venues.kind.translation", "res://data/inventory/venue-asset-inventory-venues.biome.translation", "res://data/inventory/venue-asset-inventory-venues.format.translation", "res://data/inventory/venue-asset-inventory-venues.source.translation", "res://data/inventory/venue-asset-inventory-venues.notes.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

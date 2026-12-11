@@ -1,0 +1,18 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/terrain/Northreach_small_building.glb" id="1_building"]
+[ext_resource type="Script" path="res://assets/terrain/matte_scenery.gd" id="2_paint"]
+[ext_resource type="Texture2D" path="res://assets/terrain/northreach_small_building_albedo.png" id="3_albedo"]
+
+[sub_resource type="StandardMaterial3D" id="Material_hut"]
+albedo_texture = ExtResource("3_albedo")
+roughness = 1.0
+metallic_specular = 0.0
+
+[node name="NorthreachSmallBuilding" type="Node3D" groups=["northreach_buildings"]]
+script = ExtResource("2_paint")
+painted_material = SubResource("Material_hut")
+
+[node name="Model" parent="." instance=ExtResource("1_building")]
+position = Vector3(0.056, 2.654, 0.050)
+scale = Vector3(3, 3, 3)

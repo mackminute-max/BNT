@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b6i31q4cdi1nw"
+
+[deps]
+
+files=["res://data/inventory/venue-asset-inventory-assets.category.translation", "res://data/inventory/venue-asset-inventory-assets.name.translation", "res://data/inventory/venue-asset-inventory-assets.reuse.translation", "res://data/inventory/venue-asset-inventory-assets.used.translation", "res://data/inventory/venue-asset-inventory-assets.variants.translation", "res://data/inventory/venue-asset-inventory-assets.status.translation", "res://data/inventory/venue-asset-inventory-assets.code.translation", "res://data/inventory/venue-asset-inventory-assets.notes.translation", "res://data/inventory/venue-asset-inventory-assets.turnaround.translation", "res://data/inventory/venue-asset-inventory-assets.glb.translation", "res://data/inventory/venue-asset-inventory-assets.godot.translation", "res://data/inventory/venue-asset-inventory-assets.production.translation"]
+
+source_file="res://data/inventory/venue-asset-inventory-assets.csv"
+dest_files=["res://data/inventory/venue-asset-inventory-assets.category.translation", "res://data/inventory/venue-asset-inventory-assets.name.translation", "res://data/inventory/venue-asset-inventory-assets.reuse.translation", "res://data/inventory/venue-asset-inventory-assets.used.translation", "res://data/inventory/venue-asset-inventory-assets.variants.translation", "res://data/inventory/venue-asset-inventory-assets.status.translation", "res://data/inventory/venue-asset-inventory-assets.code.translation", "res://data/inventory/venue-asset-inventory-assets.notes.translation", "res://data/inventory/venue-asset-inventory-assets.turnaround.translation", "res://data/inventory/venue-asset-inventory-assets.glb.translation", "res://data/inventory/venue-asset-inventory-assets.godot.translation", "res://data/inventory/venue-asset-inventory-assets.production.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

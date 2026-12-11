@@ -1,0 +1,110 @@
+{
+  "key": "N7-urban",
+  "label": "Velmora forum city",
+  "nation": "N7",
+  "setting": "urban",
+  "biome": "plains",
+  "cavern": false,
+  "prestige": false,
+  "density": "urban",
+  "terrain": {
+    "ground": "tm_ground_plains",
+    "verge": "tm_road_edge",
+    "roads": {
+      "dirt": {
+        "id": "tm_road_dirt",
+        "tint": "#a5794a"
+      },
+      "stone": {
+        "id": "tm_road_paved",
+        "tint": "#c8bc9e"
+      },
+      "gravel": {
+        "id": "tm_road_gravel",
+        "tint": "#8d877a"
+      },
+      "sand": {
+        "id": "tm_ground_desert",
+        "tint": "#d9bd84"
+      },
+      "mud": {
+        "id": "tm_road_mud",
+        "tint": "#5e4430"
+      }
+    },
+    "ground_color": "#9b8a52",
+    "verge_color": "#7f8a45"
+  },
+  "lighting": {
+    "sky": "sk_sky_plains",
+    "sun": "sk_sunmoon",
+    "ambient": "#c6d5ee",
+    "sky_colors": [
+      "#3f74c4",
+      "#9cc2ea",
+      "#ead9b4"
+    ],
+    "fog": "#d9c6a0",
+    "sun_color": "#fff0d8",
+    "sun_energy": 1.08,
+    "ambient_energy": 0.66
+  },
+  "colors": {
+    "banners": [
+      "#493e5d",
+      "#c99751",
+      "#527478",
+      "#e6dcc4"
+    ],
+    "stone": "#d6c8a6",
+    "awning": [
+      "#493e5d",
+      "#c99751"
+    ],
+    "hills": [
+      "#8a7d6b",
+      "#7a7060",
+      "#9b8d74"
+    ],
+    "foliage": "#7f8a45",
+    "crops": []
+  },
+  "trackside": {
+    "barrier": "ts_barrier",
+    "post": "ts_vergepost",
+    "banner": "ts_banner_pole",
+    "gate": "ts_gantry",
+    "stand": "ts_stand_frame",
+    "crowd": "cb_crowd",
+    "flags": "ts_banner_pole"
+  },
+  "buildings": [
+    "vm_block",
+    "vm_colonnade",
+    "vm_block",
+    "vm_obelisk",
+    "vm_stall",
+    "vm_gate"
+  ],
+  "vegetation": [
+    "vg_tree_cypress"
+  ],
+  "rocks": [
+    "rk_rocks"
+  ],
+  "props": [
+    "ts_banner_pole",
+    "pr_obelisk",
+    "pr_planter",
+    "pr_obelisk"
+  ],
+  "landmarks": [
+    "vm_ziggurat",
+    "vm_dragon",
+    "vm_forum",
+    "vm_aqueduct"
+  ],
+  "skyline": "rk_hill",
+  "field": "",
+  "tree_density": 0.4
+}

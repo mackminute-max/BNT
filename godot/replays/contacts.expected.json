@@ -1,0 +1,150 @@
+{
+ "raceId": "parity-contacts",
+ "status": "complete",
+ "outcome": {
+  "version": 1,
+  "placings": [
+   {
+    "id": "P",
+    "time": 25.083,
+    "condition": {
+     "driver": 72.03,
+     "chariot": 71.14,
+     "beasts": [
+      {
+       "condition": 69.75,
+       "fatigue": 7.27
+      },
+      {
+       "condition": 86.46,
+       "fatigue": 7.27
+      }
+     ],
+     "strain": 12.07,
+     "wear": 4.91
+    }
+   },
+   {
+    "id": "R0",
+    "time": 25.308,
+    "condition": {
+     "driver": 100,
+     "chariot": 62.63,
+     "beasts": [
+      {
+       "condition": 74.28,
+       "fatigue": 11.58
+      },
+      {
+       "condition": 71.97,
+       "fatigue": 11.58
+      }
+     ],
+     "strain": 10.95,
+     "wear": 6.22
+    }
+   },
+   {
+    "id": "R1",
+    "time": 25.333,
+    "condition": {
+     "driver": 86.65,
+     "chariot": 44.63,
+     "beasts": [
+      {
+       "condition": 54.1,
+       "fatigue": 12.96
+      },
+      {
+       "condition": 46.7,
+       "fatigue": 12.96
+      }
+     ],
+     "strain": 24.55,
+     "wear": 8.93
+    }
+   },
+   {
+    "id": "R4",
+    "time": 25.425,
+    "condition": {
+     "driver": 94.33,
+     "chariot": 68.92,
+     "beasts": [
+      {
+       "condition": 29.18,
+       "fatigue": 9.59
+      },
+      {
+       "condition": 69.52,
+       "fatigue": 9.59
+      }
+     ],
+     "strain": 22.01,
+     "wear": 5.25
+    }
+   },
+   {
+    "id": "R2",
+    "time": 25.717,
+    "condition": {
+     "driver": 100,
+     "chariot": 92.4,
+     "beasts": [
+      {
+       "condition": 95.52,
+       "fatigue": 6.95
+      },
+      {
+       "condition": 91.93,
+       "fatigue": 6.95
+      }
+     ],
+     "strain": 2.41,
+     "wear": 1.76
+    }
+   },
+   {
+    "id": "R3",
+    "time": 25.808,
+    "condition": {
+     "driver": 100,
+     "chariot": 96.6,
+     "beasts": [
+      {
+       "condition": 90.41,
+       "fatigue": 4.87
+      },
+      {
+       "condition": 95.66,
+       "fatigue": 4.87
+      }
+     ],
+     "strain": 2.33,
+     "wear": 1.12
+    }
+   }
+  ]
+ },
+ "digest": "955367bc11ca6082",
+ "steps": 3790,
+ "submits": [
+  {
+   "t": "resultAck",
+   "raceId": "parity-contacts",
+   "digest": "955367bc11ca6082",
+   "accepted": true,
+   "status": "complete",
+   "submitted": true
+  },
+  {
+   "t": "resultAck",
+   "raceId": "parity-contacts",
+   "digest": "955367bc11ca6082",
+   "accepted": true,
+   "duplicate": true,
+   "status": "complete",
+   "submitted": true
+  }
+ ]
+}

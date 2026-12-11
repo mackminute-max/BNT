@@ -1,0 +1,390 @@
+extends Control
+
+const Palette = preload("res://ui/race_theme.gd")
+const Minimap = preload("res://ui/race_minimap.gd")
+const EQUIPMENT = preload("res://ui/equipment.json").data
+const KEY_HINT := "W/S  Drive / brake     A/D  Steer     Space  Whip     Q/E  Ram     P  Pause"
+const PAD_HINT := "RT/LT  Drive / brake     Left stick  Steer     A  Whip     LB/RB  Ram     View  Pause"
+
+var entrants: Dictionary = {}
+var player: Dictionary = {}
+var frame: Dictionary = {}
+var me: Dictionary = {}
+var kind := ""
+var format := ""
+var laps := 1
+var ability_index := 0
+var abilities: Array = []
+var ability_until := 0.0
+var practice_best := INF
+var practice_last := 0.0
+var tags: Dictionary = {}
+var messages: Dictionary = {}
+var impact_id: Variant
+var pad := false
+
+var standing: Label
+var timer: Label
+var pace: Label
+var strategy: Label
+var hint: Label
+var weapon_slot: Label
+var ability_slot: Label
+var item_slot: Label
+var bars: Dictionary = {}
+var meter_values: Dictionary = {}
+var map: Control
+var banner: Label
+var radio: Label
+var alert: Label
+var impact: Label
+var aim: Label
+var _message_root: VBoxContainer
+var _world_labels: Control
+
+
+func _ready() -> void:
+	mouse_filter = MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var timing := _panel(Vector2(28, 24), Vector2(318, 0))
+	standing = _add(timing, "", 32, Palette.GOLD)
+	timer = _add(timing, "", 25)
+	pace = _add(timing, "", 27)
+	strategy = _add(timing, "", 23)
+
+	var route := _panel(Vector2(-320, 24), Vector2(292, 0), Vector2.RIGHT)
+	_add(route, "COURSE", 21, Palette.GOLD)
+	map = Minimap.new()
+	map.custom_minimum_size = Vector2(258, 177)
+	map.mouse_filter = MOUSE_FILTER_IGNORE
+	route.add_child(map)
+
+	var health := _panel(Vector2(28, -288), Vector2(324, 0), Vector2.DOWN)
+	_add(health, "TURNOUT CONDITION", 20, Palette.GOLD)
+	for label in ["Driver", "Chariot", "Beasts", "Endurance", "Nerve", "Wear"]:
+		var row := HBoxContainer.new()
+		health.add_child(row)
+		var title := _add(row, label, 22)
+		title.custom_minimum_size.x = 118
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.mouse_filter = MOUSE_FILTER_IGNORE
+		bar.custom_minimum_size = Vector2(125, 10)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.add_theme_stylebox_override("background", Palette.box(Color("#4d3637"), Palette.BRASS, 0, 0))
+		row.add_child(bar)
+		bars[label] = bar
+		meter_values[label] = _add(row, "", 22)
+
+	var kit := _panel(Vector2(-344, -288), Vector2(316, 0), Vector2.ONE)
+	weapon_slot = _add(kit, "", 22)
+	ability_slot = _add(kit, "", 22)
+	item_slot = _add(kit, "", 22)
+	for slot in [weapon_slot, ability_slot, item_slot]:
+		slot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	var keys := _panel(Vector2(-450, -67), Vector2(900, 0), Vector2(0.5, 1))
+	hint = _add(keys, "", 23)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	_message_root = VBoxContainer.new()
+	_attach(_message_root, Vector2(0.5, 0), Vector2(-488, 40), Vector2(976, 0))
+	banner = _outlined("Banner", 68, Palette.GOLD)
+	radio = _outlined("Radio", 27, Palette.LIGHT)
+	alert = _outlined("Alert", 32, Palette.GOLD)
+	for label in [banner, alert, radio]:
+		_message_root.add_child(label)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.hide()
+
+	_world_labels = Control.new()
+	_world_labels.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_world_labels)
+	aim = _outlined("Aim", 28, Palette.LIGHT)
+	aim.hide()
+	add_child(aim)
+	impact = _outlined("Pow", 51, Palette.GOLD)
+	impact.rotation = -0.12
+	impact.hide()
+	add_child(impact)
+	hide()
+
+
+func setup(ready: Dictionary, course: TrackData) -> void:
+	entrants.clear()
+	for tag: Label in tags.values():
+		tag.queue_free()
+	tags.clear()
+	for entrant: Dictionary in ready.field:
+		entrants[entrant.id] = entrant
+		if entrant.player:
+			player = entrant
+		else:
+			var tag := _outlined("Rival", 23, Palette.LIGHT)
+			tag.text = str(entrant.name).left(36)
+			_world_labels.add_child(tag)
+			tag.hide()
+			tags[entrant.id] = tag
+	abilities = player.get("abilities", []).duplicate(true)
+	ability_index = 0
+	ability_until = 0.0
+	practice_best = INF
+	practice_last = 0.0
+	frame = {}
+	me = {}
+	messages.clear()
+	for label in [banner, alert, radio, impact, aim]:
+		label.hide()
+	kind = str(ready.track.kind)
+	format = str(ready.format)
+	laps = int(ready.laps)
+	map.setup(ready.track, course, entrants, player.id)
+
+
+func bind(next: Dictionary, gait: String) -> void:
+	frame = next
+	map.markers = frame.racers
+	map.queue_redraw()
+	for racer: Dictionary in frame.racers:
+		if racer.id == player.id:
+			me = racer
+			break
+	if me.is_empty():
+		return
+	var active: bool = frame.state in ["race", "countdown"] or String(frame.state).begins_with("paused:")
+	visible = active
+	if not active:
+		return
+
+	var lap := mini(laps, int(me.lap) + 1)
+	match kind:
+		"Practice":
+			standing.text = "PRACTICE  •  LAP %d" % (int(me.lap) + 1)
+		"Arena", "Joust":
+			var standing_count: int = frame.racers.filter(func(r: Dictionary) -> bool: return not r.wrecked).size()
+			standing.text = "%s  •  %d STANDING" % [kind.to_upper(), standing_count]
+		_:
+			var order: Array = frame.get("finishOrder", [])
+			var position := order.find(me.id) + 1
+			if position == 0 and not me.wrecked:
+				position = order.size() + 1
+				for racer: Dictionary in frame.racers:
+					if not racer.finished and not racer.wrecked and racer.s > me.s:
+						position += 1
+			standing.text = "%s  •  LAP %d/%d" % ["%d / %d" % [position, frame.racers.size()] if position > 0 else "WRECKED", lap, laps]
+	timer.text = _time(float(frame.time))
+	if kind == "Practice" and is_finite(practice_best):
+		timer.text += "   Best %s" % _time(practice_best)
+	pace.text = "%s   %.1f m/s" % [gait.capitalize(), float(me.v)]
+	strategy.text = "Strategy   %s" % str(me.strategy if me.strategy != null else "Neutral")
+	for key in ["driver", "chariot"]:
+		_meter(key.capitalize(), float(me.hp[key]))
+	var beasts: Array = me.hp.beasts
+	var pair := PackedStringArray()
+	for hp in beasts:
+		pair.append(str(roundi(float(hp))))
+	_meter("Beasts", float(beasts.min()) if not beasts.is_empty() else 0.0, "/".join(pair))
+	for key in ["endurance", "nerve", "wear"]:
+		_meter(key.capitalize(), float(me[key]))
+	refresh_hints()
+	if String(frame.state).ends_with("countdown"):
+		_message(banner, str(maxi(1, ceili(float(frame.countdown)))), 1.2)
+
+
+func refresh_hints() -> void:
+	hint.text = PAD_HINT if pad else KEY_HINT
+	if me.is_empty():
+		return
+	var weapon := str(player.get("weapon", ""))
+	var armed := format != "Pure" or kind == "Joust"
+	var weapon_name := _name("weapons", weapon)
+	if kind == "Joust":
+		weapon_name = "Lance"
+	var weapon_status := "Ready"
+	if not armed:
+		weapon_status = "Unavailable in this format"
+	elif float(me.get("lance", 0.0)) > 0:
+		weapon_status = "Couched" if me.get("couched", false) else "Lowered"
+	elif float(me.get("swingCooldown", 0.0)) > 0:
+		weapon_status = "%.1fs" % float(me.swingCooldown)
+	if armed and weapon in ["javelin", "crossbow"]:
+		weapon_status += "  •  %d %s" % [int(me.javs), "bolts" if weapon == "crossbow" else "javelins"]
+	weapon_slot.text = "%s   %s\n%s" % ["X / B" if pad else "Z / C", weapon_name, weapon_status]
+	if abilities.is_empty():
+		ability_slot.text = "Ability\nNone equipped"
+	else:
+		var selected: Dictionary = abilities[ability_index]
+		var state := "%d left" % int(selected.uses)
+		if me.ability != null:
+			state += "  •  %.1fs active" % maxf(0.0, ability_until - float(frame.time))
+		ability_slot.text = "%s   %s\n%s%s" % ["Y" if pad else "F", _name("abilities", str(selected.id)),
+			state, ("  •  ← Cycle" if pad else "  •  Tab Cycle") if abilities.size() > 1 else ""]
+	var item: Variant = player.get("item")
+	item_slot.text = "%s   %s\n%s" % ["→" if pad else "X",
+		_name("items", str(item)) if item != null else "Item",
+		"1 use" if me.item != null else ("Spent" if item != null else "None equipped")]
+
+
+func event_received(event: Dictionary) -> void:
+	var own: bool = event.get("r") == player.get("id")
+	match String(event.type):
+		"go":
+			_message(banner, "THUNDER!", 1.25)
+		"banner":
+			_message(banner, str(event.text), float(event.get("ms", 1600)) / 1000.0)
+		"alert":
+			var sub: Variant = event.get("sub")
+			_message(alert, str(event.text) + ("  •  " + str(sub) if sub else ""), 3.5)
+		"radio":
+			_message(radio, "%s  /  %s" % [str(event.get("who", "WBNT")), str(event.text)], 4.8)
+		"abilitySelect":
+			if own and not abilities.is_empty():
+				ability_index = clampi(int(event.index), 0, abilities.size() - 1)
+		"ability":
+			if own:
+				for ability: Dictionary in abilities:
+					if ability.id == event.id:
+						ability.uses = maxi(0, int(ability.uses) - 1)
+						break
+				var durations: Array = EQUIPMENT.abilities.get(event.id, {}).get("duration", [0, 0, 0])
+				var elapsed := float(frame.get("time", 0.0)) - maxf(0.0, float(frame.get("step", event.step)) - float(event.step)) / 120.0
+				ability_until = elapsed + float(durations[clampi(int(event.tier) - 1, 0, 2)])
+				_message(alert, str(event.name), 2.4)
+		"item":
+			if own:
+				_message(alert, "%s used" % _name("items", str(event.item)), 2.5)
+		"boon":
+			if own:
+				var names := PackedStringArray()
+				for boon: Dictionary in event.fired:
+					names.append(str(boon.name))
+				_message(alert, "  •  ".join(names), 2.5)
+		"lap":
+			if own:
+				practice_last = float(event.time)
+				practice_best = minf(practice_best, practice_last)
+				_message(alert, "Lap %d  •  %s" % [int(event.lap), _time(practice_last)], 2.75)
+		"finish":
+			if own:
+				_message(banner, "FINISH  /  PLACE %d" % int(event.place), 2.75)
+		"wreck":
+			if own:
+				_message(banner, "WRECKED", 2.5)
+		"hurt":
+			if own and event.get("src") == "wall":
+				_message(alert, "Wall contact", 1.4)
+		"blow", "ramHit", "beastStrike", "debrisHit":
+			var defender: Variant = event.get("def", event.get("r"))
+			if own or defender == player.id or event.get("att") == player.id:
+				impact_id = defender
+				var word: String = {"blow": "POW!", "ramHit": "CRASH!", "beastStrike": "WHAM!", "debrisHit": "CLATTER!"}[event.type]
+				_message(impact, word, 0.8)
+
+
+func place_world_labels(camera: Camera3D, outfits: Dictionary, player_model: Node3D) -> void:
+	for id in tags:
+		var model: Node3D = outfits[id].turnout if outfits.has(id) else null
+		_project(tags[id], camera, model, 3.4, 72.0)
+	if impact.visible:
+		var model: Node3D = player_model if impact_id == player.id else null
+		if outfits.has(impact_id):
+			model = outfits[impact_id].turnout
+		if not _project(impact, camera, model, 2.4, 72.0):
+			impact.show()
+			impact.position = size * Vector2(0.61, 0.47)
+	if me.is_empty():
+		return
+	var direction := float(me.aim)
+	aim.visible = (direction != 0 and int(me.javs) > 0) or float(me.lance) > 0.1
+	if aim.visible:
+		if direction == 0:
+			direction = float(me.get("lanceSide", 0))
+		var side := "‹  AIM" if direction < 0 else ("AIM  ›" if direction > 0 else "◇  LANCE")
+		aim.text = side
+		aim.position = size * Vector2(0.5 + signf(direction) * 0.105, 0.53) - aim.get_minimum_size() * 0.5
+
+
+func _process(delta: float) -> void:
+	for label: Label in messages.keys():
+		messages[label] -= delta
+		if float(messages[label]) <= 0:
+			label.hide()
+			messages.erase(label)
+
+
+func _message(label: Label, value: String, duration: float) -> void:
+	label.text = value
+	label.show()
+	messages[label] = duration
+
+
+func _project(label: Label, camera: Camera3D, model: Node3D, height: float, distance: float) -> bool:
+	if not is_instance_valid(model) or not model.visible:
+		label.hide()
+		return false
+	var point := model.global_position + Vector3.UP * height
+	if camera.is_position_behind(point) or camera.global_position.distance_squared_to(point) > distance * distance:
+		label.hide()
+		return false
+	var at := camera.unproject_position(point) - Vector2(label.get_minimum_size().x / 2.0, 20.0)
+	label.visible = Rect2(Vector2(24, 20), size - Vector2(180, 65)).has_point(at)
+	label.position = at
+	return label.visible
+
+
+func _meter(key: String, value: float, readout := "") -> void:
+	var bar: ProgressBar = bars[key]
+	bar.value = value
+	var band := 2 if value > 67 else (1 if value > 33 else 0)
+	if bar.get_meta("band", -1) != band:
+		var fills := [Color("#e87954"), Color("#e7be58"), Color("#83bf72")]
+		bar.add_theme_stylebox_override("fill", Palette.box(fills[band], Color.TRANSPARENT, 0, 0))
+		bar.set_meta("band", band)
+	meter_values[key].text = str(roundi(value)) if readout.is_empty() else readout
+
+
+func _panel(offset: Vector2, minimum: Vector2, anchor := Vector2.ZERO) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", Palette.box(Palette.SHADE, Palette.BRASS, 13))
+	_attach(panel, anchor, offset, minimum)
+	var column := VBoxContainer.new()
+	column.mouse_filter = MOUSE_FILTER_IGNORE
+	panel.add_child(column)
+	return column
+
+
+func _attach(control: Control, anchor: Vector2, offset: Vector2, minimum: Vector2) -> void:
+	add_child(control)
+	control.anchor_left = anchor.x
+	control.anchor_right = anchor.x
+	control.anchor_top = anchor.y
+	control.anchor_bottom = anchor.y
+	control.offset_left = offset.x
+	control.offset_top = offset.y
+	control.custom_minimum_size = minimum
+
+
+func _add(parent: Control, value: String, points: int, color := Palette.LIGHT) -> Label:
+	var label := Palette.label(value, points, color)
+	parent.add_child(label)
+	return label
+
+
+func _outlined(id: String, points: int, color: Color) -> Label:
+	var label := Palette.label("", points, color)
+	label.name = id
+	label.add_theme_color_override("font_outline_color", Color("#160c12"))
+	label.add_theme_constant_override("outline_size", 13 if points > 35 else 8)
+	return label
+
+
+func _name(group: String, id: String) -> String:
+	var value: Variant = EQUIPMENT[group].get(id, id.capitalize())
+	return str(value.name) if value is Dictionary else str(value)
+
+
+static func _time(seconds: float) -> String:
+	return "%d:%05.2f" % [floori(seconds / 60.0), fmod(seconds, 60.0)]

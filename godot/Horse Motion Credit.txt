@@ -1,0 +1,9 @@
+Horse gallop motion credit
+
+The gallop's hoof swing is adapted from "The Horse" by aaadragon.
+Source: https://sketchfab.com/3d-models/the-horse-ecfe459c6baa4377b487f89c57569d5c
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+The source animation was sampled, mirrored to a left lead, normalized,
+and retimed to suit the original Frostgate horse and its hoof contacts.

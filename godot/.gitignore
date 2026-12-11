@@ -1,0 +1,26 @@
+# Godot imports, local profiles and logs
+/.godot/
+/.local-user/
+/runtime/
+/export/
+*.translation
+
+# Package and Python caches
+node_modules/
+__pycache__/
+
+# Local review output
+/review/
+/seam/shot-*.png
+/seam/shot-*.png.import
+
+# Heavy art, generated bundles and copies of repository code stay local (see REPO_NOTES.md)
+/bnt/
+*.glb
+*.png
+*.jpg
+*.jpeg
+*.webp
+/replays/*.jsonl
+/seam/web/management.html
+*.log

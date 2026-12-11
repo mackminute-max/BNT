@@ -1,0 +1,110 @@
+{
+ "raceId": "parity-fittings",
+ "status": "complete",
+ "outcome": {
+  "version": 1,
+  "placings": [
+   {
+    "id": "e2-be4c4c25",
+    "time": 32.825,
+    "condition": {
+     "driver": 100,
+     "chariot": 100,
+     "beasts": [
+      {
+       "condition": 100,
+       "fatigue": 5.01
+      },
+      {
+       "condition": 100,
+       "fatigue": 5.01
+      }
+     ],
+     "strain": 0,
+     "wear": 0.73
+    }
+   },
+   {
+    "id": "e2-4f391f6c",
+    "time": 33.95,
+    "condition": {
+     "driver": 100,
+     "chariot": 100,
+     "beasts": [
+      {
+       "condition": 100,
+       "fatigue": 5.51
+      },
+      {
+       "condition": 100,
+       "fatigue": 5.51
+      }
+     ],
+     "strain": 0,
+     "wear": 0.92
+    }
+   },
+   {
+    "id": "e2-e536d082",
+    "time": 34.8,
+    "condition": {
+     "driver": 100,
+     "chariot": 96.46,
+     "beasts": [
+      {
+       "condition": 97.53,
+       "fatigue": 4.81
+      },
+      {
+       "condition": 98.97,
+       "fatigue": 4.81
+      }
+     ],
+     "strain": 0.69,
+     "wear": 1.47
+    }
+   },
+   {
+    "id": "e2-f26212da",
+    "time": 35.083,
+    "condition": {
+     "driver": 100,
+     "chariot": 96.46,
+     "beasts": [
+      {
+       "condition": 98.95,
+       "fatigue": 5.81
+      },
+      {
+       "condition": 97.47,
+       "fatigue": 5.81
+      }
+     ],
+     "strain": 0.73,
+     "wear": 1.47
+    }
+   }
+  ]
+ },
+ "digest": "a1b663f47f740e0a",
+ "steps": 4719,
+ "submits": [
+  {
+   "t": "resultAck",
+   "raceId": "parity-fittings",
+   "digest": "a1b663f47f740e0a",
+   "accepted": true,
+   "status": "complete",
+   "submitted": true
+  },
+  {
+   "t": "resultAck",
+   "raceId": "parity-fittings",
+   "digest": "a1b663f47f740e0a",
+   "accepted": true,
+   "duplicate": true,
+   "status": "complete",
+   "submitted": true
+  }
+ ]
+}

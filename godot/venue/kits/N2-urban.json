@@ -1,0 +1,110 @@
+{
+  "key": "N2-urban",
+  "label": "Frosthall city",
+  "nation": "N2",
+  "setting": "urban",
+  "biome": "frost",
+  "cavern": false,
+  "prestige": false,
+  "density": "urban",
+  "terrain": {
+    "ground": "tm_ground_frost",
+    "verge": "tm_road_edge",
+    "roads": {
+      "dirt": {
+        "id": "tm_road_dirt",
+        "tint": "#9d8c7a"
+      },
+      "stone": {
+        "id": "tm_road_paved",
+        "tint": "#a8acb0"
+      },
+      "gravel": {
+        "id": "tm_road_gravel",
+        "tint": "#8d877a"
+      },
+      "sand": {
+        "id": "tm_ground_desert",
+        "tint": "#d9bd84"
+      },
+      "mud": {
+        "id": "tm_road_mud",
+        "tint": "#5e4430"
+      }
+    },
+    "ground_color": "#dfe5e8",
+    "verge_color": "#c9d2d6"
+  },
+  "lighting": {
+    "sky": "sk_sky_frost",
+    "sun": "sk_sunmoon",
+    "ambient": "#c6d5ee",
+    "sky_colors": [
+      "#5a7896",
+      "#b8c8d6",
+      "#e8eef2"
+    ],
+    "fog": "#dfe6ea",
+    "sun_color": "#fff0d8",
+    "sun_energy": 1.08,
+    "ambient_energy": 0.66
+  },
+  "colors": {
+    "banners": [
+      "#2b4f7a",
+      "#e8eef2",
+      "#9fb8cc",
+      "#7a1f2a"
+    ],
+    "stone": "#c9ced2",
+    "awning": [
+      "#2b4f7a",
+      "#e8eef2"
+    ],
+    "hills": [
+      "#9aa4ac",
+      "#8a949c",
+      "#b4bcc2"
+    ],
+    "foliage": "#c9d2d6",
+    "crops": []
+  },
+  "trackside": {
+    "barrier": "ts_barrier",
+    "post": "ts_vergepost",
+    "banner": "ts_banner_pole",
+    "gate": "ts_gantry",
+    "stand": "ts_stand_frame",
+    "crowd": "cb_crowd",
+    "flags": "ts_banner_pole"
+  },
+  "buildings": [
+    "fh_house",
+    "fh_house",
+    "fh_wall",
+    "fh_hall",
+    "fh_stall",
+    "fh_rotunda"
+  ],
+  "vegetation": [
+    "vg_tree_snowpine"
+  ],
+  "rocks": [
+    "rk_rocks"
+  ],
+  "props": [
+    "vg_snow_cover",
+    "pr_barrel",
+    "ts_banner_pole",
+    "fh_tower",
+    "pr_sled"
+  ],
+  "landmarks": [
+    "fh_keep",
+    "fh_tower",
+    "fh_rotunda"
+  ],
+  "skyline": "rk_hill",
+  "field": "",
+  "tree_density": 0.4
+}

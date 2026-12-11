@@ -1,0 +1,113 @@
+{
+  "key": "N4-curban",
+  "label": "Ironhold deep hall",
+  "nation": "N4",
+  "setting": "curban",
+  "biome": "cavern",
+  "cavern": true,
+  "prestige": false,
+  "density": "urban",
+  "terrain": {
+    "ground": "tm_ground_cavern",
+    "verge": "tm_road_edge",
+    "roads": {
+      "dirt": {
+        "id": "tm_road_dirt",
+        "tint": "#76534a"
+      },
+      "stone": {
+        "id": "tm_road_paved",
+        "tint": "#a59d8c"
+      },
+      "gravel": {
+        "id": "tm_road_gravel",
+        "tint": "#8d877a"
+      },
+      "sand": {
+        "id": "tm_ground_desert",
+        "tint": "#d9bd84"
+      },
+      "mud": {
+        "id": "tm_road_mud",
+        "tint": "#5e4430"
+      }
+    },
+    "ground_color": "#3e3430",
+    "verge_color": "#342c28"
+  },
+  "lighting": {
+    "sky": "sk_sky_cavern",
+    "sun": "sk_cavern_light",
+    "ambient": "#d38776",
+    "sky_colors": [
+      "#080404",
+      "#1a0a06",
+      "#3a1408"
+    ],
+    "fog": "#3a160c",
+    "sun_color": "#ffb176",
+    "sun_energy": 0.85,
+    "ambient_energy": 0.64
+  },
+  "colors": {
+    "banners": [
+      "#274e43",
+      "#d8b865",
+      "#68774b",
+      "#3a3a3a"
+    ],
+    "stone": "#6f6a64",
+    "awning": [
+      "#3a3a3a",
+      "#d8b865"
+    ],
+    "hills": [
+      "#2e2a28",
+      "#3a3430",
+      "#262220"
+    ],
+    "foliage": "#342c28",
+    "crops": []
+  },
+  "trackside": {
+    "barrier": "ts_barrier",
+    "post": "ts_vergepost",
+    "banner": "ts_banner_pole",
+    "gate": "ts_gantry",
+    "stand": "ts_stand_frame",
+    "crowd": "cb_crowd",
+    "flags": "ts_banner_pole"
+  },
+  "buildings": [
+    "cv_lodge",
+    "ih_pillar",
+    "cv_town",
+    "ih_lava",
+    "cv_market",
+    "ih_house"
+  ],
+  "vegetation": [
+    "vg_cavfungi"
+  ],
+  "rocks": [
+    "rk_rocks"
+  ],
+  "props": [
+    "rk_rocks",
+    "rk_ore",
+    "cv_crystals",
+    "pr_cart",
+    "pr_anvil"
+  ],
+  "landmarks": [
+    "ih_statue",
+    "ih_gate",
+    "cv_bridge",
+    "rk_stalag",
+    "ih_lava",
+    "cv_crystals"
+  ],
+  "skyline": "rk_hill",
+  "field": "",
+  "tree_density": 0
+}

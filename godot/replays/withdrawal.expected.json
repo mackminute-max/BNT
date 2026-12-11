@@ -1,0 +1,8 @@
+{
+ "raceId": "parity-withdrawal",
+ "status": "withdrawn",
+ "outcome": null,
+ "digest": "bc63ffc19f41db8f",
+ "steps": 1500,
+ "submits": []
+}

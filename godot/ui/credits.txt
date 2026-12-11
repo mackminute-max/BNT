@@ -1,0 +1,23 @@
+Sound effects: "VICTORY CRY REVERB 2.wav" by chripei (https://freesound.org/s/165491/, Attribution 4.0)
+
+"Crowd_cheering_football_01.wav" by wanna73 (https://freesound.org/s/20784/, Attribution 3.0)
+
+"Horse Snort 2.wav" by GoodListener (https://freesound.org/s/322454/, Attribution 4.0)
+
+"Horse galloping (coconut shells) version 1" by alanmcki (https://freesound.org/s/403025/, Attribution 4.0)
+
+"wagon cart on gravel" by Martineerok (https://freesound.org/s/486410/, Attribution 4.0)
+
+"Power Up Buff Positive / Level Up" by EminYILDIRIM (https://freesound.org/s/611193/, Attribution 4.0)
+
+"wooden_slide_sounds" by Artninja (https://freesound.org/s/752798/, Attribution 4.0). Kenney (kenney.nl) sound packs, CC0. Sonniss GDC Game Audio Bundle 2026 (sonniss.com).
+
+Horse gallop motion credit
+
+The gallop's hoof swing is adapted from "The Horse" by aaadragon.
+Source: https://sketchfab.com/3d-models/the-horse-ecfe459c6baa4377b487f89c57569d5c
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+The source animation was sampled, mirrored to a left lead, normalized,
+and retimed to suit the original Frostgate horse and its hoof contacts.
