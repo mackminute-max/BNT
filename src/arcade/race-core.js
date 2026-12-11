@@ -484,6 +484,7 @@ function onHit(att, def, kind, dmg) {
   for (const part of ['chariot', 'driver']) if (def.hp[part] < 30 && !def['low' + part]) { def['low' + part] = true; if (mine || nearFocus(def, 90)) radio.say('damage_big', { ...tok(def), component: part }, raceTime, 2); }
 }
 function onStrategy(r) {
+  if (r.mast?.teamStrategy) r.tsT = 5; // Grand Strategist (race.team.strategy): +speed for 5 s after a Strategy change
   if (!r.strat) return;
   if (r === player) radio.say('strategy_player', { ...tok(r), sign: r.strat }, raceTime, 2);
   else if (W() < 0.25) radio.say('rival_strategy', { ...tok(r), sign: r.strat }, raceTime, 1);
@@ -588,7 +589,6 @@ function useAbility(r, a) {
   if (A.amount) { r.stamina = Math.min(100, r.stamina + v); a.t = a.max = 1.2; } // instant, with a short glow
   else a.t = a.max = v;
   r.abAct = a;
-  if (r.mast?.teamStrategy) r.tsT = 5; // Grand Strategist (race.team.strategy): a burst of speed after each Active Power
   boonQ(r, 'ability');
   emit('ability', { r, id: a.id, tier: a.tier, name: A.name, color: A.color });
   r.st.abilities++;

@@ -25,7 +25,7 @@ export function masteryEffects(race, {format = 'Pure'} = {}) {
     abilityEffect: clamp(g('ability.effect.pct'), 0, 0.3),
     // the four race keys wired in pre-balance R2: cooldown (negative = shorter ram and weapon recovery),
     // response (a longer incident warning and a surer answer), fatigue onset (beasts tire later),
-    // team strategy (a burst of speed after each Active Power; the player no longer changes Strategy in a race)
+    // team strategy (+speed for a few seconds after a Strategy change; the player's driver now calls them)
     cooldown: clamp(g('ability.cooldown.pct'), -0.3, 0),
     response: clamp(g('response.pct'), 0, 0.3),
     fatigueOnset: clamp(g('beast.fatigueOnset.pct'), 0, 0.3),
