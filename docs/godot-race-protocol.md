@@ -200,7 +200,10 @@ are true; `opts.meters {wear, strain, fatigue}`, `opts.grudge` and `opts.prestig
 - `result {protocol, version, raceId, seed, steps, time, practice, status, outcome, order, digest}`. It is
   sent once, when the race ends. `outcome` is exactly what the career validates:
   `{version, placings}`, `{arena, version, placings}` for arenas, or `{practice, version}` for
-  practice.
+  practice. Races (not practice) also carry `telemetry {version: 1, racers: [...]}`: one row per
+  starter on how its race went (places at the start, half distance and last quarter, lead time,
+  attacks, hits, kills, meters and hit points left). It is additive and optional: the career accepts
+  an outcome without it. Godot passes it through unchanged. Fields: `src/arcade/telemetry.js`.
 - `resultAck {raceId, digest, submitted, duplicate?, conflict?, ...}`
 - `error {code, message}`. Codes: `bad-message`, `bad-json`, `too-long`, `no-hello`, `version`,
   `race-id`, `race-config`, `state`, `seq`, `bad-type`, `busy`, `internal`.

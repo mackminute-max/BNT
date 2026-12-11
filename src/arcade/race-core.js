@@ -20,6 +20,7 @@ import {makeRng,freshSeed,subSeed} from './rng.js';
 import {createIncidents} from './incidents.js';
 import {createSetPieces} from './setpieces.js';
 import {createOpportunities} from './opportunities.js';
+import {createTelemetry} from './telemetry.js';
 
 export const STEP = 1 / 120; // one rules step, in seconds
 export const STEP_HZ = 120;
@@ -37,7 +38,9 @@ const SRNG = makeRng(subSeed(SEED, 13)), ORNG = makeRng(subSeed(SEED, 17)), CRNG
 const IRNG = makeRng(subSeed(SEED, 11)); // race incidents (incidents.js) roll on their own stream: with none fired, the race is unchanged
 const pickW = (arr) => arr[Math.floor(W() * arr.length)];
 let DK = difficultyRules(opts.difficulty ?? 'easy');
-const emit = (type, data = {}) => { host.event?.(type, data); };
+// race telemetry for the career (telemetry.js): it watches every event and the running order, never the rules
+const TM = createTelemetry();
+const emit = (type, data = {}) => { TM.event(type, data); host.event?.(type, data); };
 const banner = (text, ms) => emit('banner', { text, ms });
 const alert = (text, color, sub) => { if (state === 'race') emit('alert', { text, color, sub }); };
 // a gesture (a fist, a beckon, a salute, a roar) the driver makes a moment later, if the other is still close
@@ -513,6 +516,7 @@ function watchOrder(dt) {
   order.forEach((x, i) => OPP.desperate(x, i, order.length));
   // a grudge in the field: the booth tells the story once the start has settled
   if (!grudgeIntro && raceTime > 6 && OPP.grudges.length) { const g = OPP.grudges.reduce((a, b) => (b.grudge > a.grudge ? b : a)); if (g.grudge >= 2) radio.say('intro_grudge', tok(racers.find((x) => x.id === g.id), player), raceTime, 2); grudgeIntro = true; }
+  TM.order(order, finishOrder.length, (x) => x.s / (totalLaps * LAP), 0.3, !finishOrder.length);
   const leader = order[0];
   for (const x of racers) x.leading = x === leader && !finishOrder.length;
   if (!JOUST && leader && !finalLapCalled && totalLaps > 1 && leader.lap === totalLaps - 1) { finalLapCalled = true; radio.say('final_lap', tok(leader), raceTime, 3); cheer(0.5); }
@@ -1427,6 +1431,8 @@ function outcome() {
   const res = { version: 1, placings: done.concat(out) };
   // kills go back to the career beside the placings (the management layer will score them)
   if (ARENA) res.arena = { mode: RESPAWN ? 'respawn' : 'lastStanding', arena: ARENA.id, kills: racers.map((r) => ({ id: r.id, kills: r.st.wrecks || 0, deaths: r.st.deaths || 0, killedBy: r.killedBy ? r.killedBy.id : null })) };
+  // how each turnout's race went (telemetry.js), for faction Goals and events in the career
+  res.telemetry = TM.report(racers, (r) => ({ end: liveEnd(r), nerve: liveNerve(r), wear: liveWear(r) }));
   return res;
 }
 
@@ -1523,7 +1529,7 @@ const COUNTDOWN = 3.999;
 function start() {
   RNG.restore(SEED_STATE.r); W.restore(SEED_STATE.w); IRNG.restore(SEED_STATE.i); SRNG.restore(SEED_STATE.s); ORNG.restore(SEED_STATE.o); CRNG.restore(SEED_STATE.c);
   buildPools();
-  setupRace();
+  setupRace(); TM.grid(racers);
   state = 'countdown'; countdown = COUNTDOWN; lastBeep = 4; result = null; stepNo = 0; contacts = 0;
   emit('start', { seed: SEED });
 }
