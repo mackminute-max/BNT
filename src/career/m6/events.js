@@ -9,7 +9,7 @@
 // Card content lives in ./event-catalog/; its format is docs/events-content-schema.md.
 import {fingerprint} from '../cycles/contracts.js';
 import {addFavor, FACTIONS, FACTION_IDS, takeQuest, questOffers} from './factions.js';
-import {bonusReputation, goalAccept} from '../renown/career.js';
+import {bonusReputation, goalAccept, questEffect} from '../renown/career.js';
 import {GOALS} from '../renown/goals.js';
 import {GRUDGES} from './rivalry.js';
 import {GEAR} from '../gear.js';
@@ -278,11 +278,14 @@ function apply(s, [kind, a, b, c, d], p, title) {
     }
     // ['quest', factionId|'house', questId|null]: the faction hands you a Goal (Renown careers) or a
     // quest (older careers): the named one, else the first on offer. Nothing happens if none can start.
+    // A named Goal goes through questEffect (M4a): it may be event-only (renown/quests.js), binds the
+    // card's rival for bind: 'rival' Goals, and joins the offers when every slot is full.
     case 'quest': {
       const fid = a === 'house' ? 'house-' + s.m6.world?.currentNation : a;
       if (!FACTIONS[fid]) return null;
       try {
-        if (s.m6.renown) { const id = b ?? s.m6.renown.goals.offers[fid]?.[0]; if (!id) return null; goalAccept(s, {goalId: id}); return `${FACTIONS[fid].name} hands you a Goal: ${GOALS[id]?.name ?? id}`; }
+        if (s.m6.renown && b) { if (GOALS[b]?.faction !== fid) return null; return questEffect(s, b, {rival: p.rival ?? null}); }
+        if (s.m6.renown) { const id = s.m6.renown.goals.offers[fid]?.[0]; if (!id) return null; goalAccept(s, {goalId: id}); return `${FACTIONS[fid].name} hands you a Goal: ${GOALS[id]?.name ?? id}`; }
         takeQuest(s, {questId: b ?? questOffers(s, fid)[0]?.id, factionId: fid});
       } catch { return null; }
       return `quest taken for ${FACTIONS[fid].name}`;

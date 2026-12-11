@@ -24,10 +24,26 @@ function validateCondition(r,c){
  c.beasts.forEach((b,i)=>{if(!b||keys(b)!=='condition,fatigue'||!pct(b.condition)||b.condition>r.ru.beasts[i].condition||!pct(b.fatigue)||b.fatigue<r.ru.beasts[i].fatigue)throw Error('Invalid arcade beast condition');});
 }
 
+// Race telemetry (M4a, src/arcade/telemetry.js): optional, so older results and a client that does not
+// send it still validate. Checked field by field; the career keeps only what passes.
+const TELEMETRY_FIELDS='abilities,attacks,best,chariot,debris,driver,end,grid,half,hits,id,items,kills,late,lead,nerve,passes,taken,time,wear,worst,wrecked,wreckedBy';
+const count=v=>Number.isSafeInteger(v)&&v>=0&&v<=10000;
+const rank=(v,n)=>v===null||(Number.isInteger(v)&&v>=1&&v<=n);
+export function validateTelemetry(s,t){
+ if(!t||typeof t!=='object'||Array.isArray(t)||keys(t)!=='racers,version'||t.version!==1||!Array.isArray(t.racers))throw Error('Invalid arcade telemetry');
+ const starters=new Set(s.entrants.filter(r=>r.status!=='DNS').map(r=>r.id)),n=starters.size,seen=new Set();
+ for(const r of t.racers){
+  if(!r||typeof r!=='object'||keys(r)!==TELEMETRY_FIELDS||!starters.has(r.id)||seen.has(r.id))throw Error('Invalid arcade telemetry row');seen.add(r.id);
+  if(!['grid','half','late','best','worst'].every(k=>rank(r[k],n))||!['attacks','hits','taken','kills','passes','debris','abilities','items'].every(k=>count(r[k]))||!['chariot','driver','end','nerve','wear'].every(k=>Number.isInteger(r[k])&&r[k]>=0&&r[k]<=100)||!(Number.isFinite(r.lead)&&r.lead>=0&&r.lead<=MAX_TIME)||!(Number.isFinite(r.time)&&r.time>=0&&r.time<=MAX_TIME)||typeof r.wrecked!=='boolean'||!(r.wreckedBy===null||starters.has(r.wreckedBy)))throw Error('Invalid arcade telemetry values');
+ }
+ return t;
+}
 export function validateArcadeOutcome(s,o){
  if(!o||typeof o!=='object'||Array.isArray(o))throw Error('Invalid arcade outcome');
  // an arena (Death Match) result also carries a kill tally; the career does not score it yet
- if(keys(o)!=='placings,version'&&keys(o)!=='arena,placings,version')throw Error('Invalid arcade outcome fields');
+ const k=keys(o).replace(/(^|,)telemetry(?=,|$)/,'').replace(/^,/,'');
+ if(k!=='placings,version'&&k!=='arena,placings,version')throw Error('Invalid arcade outcome fields');
+ if('telemetry' in o)validateTelemetry(s,o.telemetry);
  if('arena' in o&&(!o.arena||typeof o.arena!=='object'||!Array.isArray(o.arena.kills)))throw Error('Invalid arcade arena tally');
  if(o.version!==ARCADE_OUTCOME_VERSION||!Array.isArray(o.placings))throw Error('Invalid arcade outcome version');
  const racing=s.entrants.filter(r=>r.status!=='DNS').map(r=>r.id).sort();
@@ -92,7 +108,8 @@ export function concludeArcade(s,outcome){
  }
  s.pendingImpacts.length=0;s.pendingOverrides.length=0;
  s.status='Ended';
- emit(s,'RACE_ENDED',[],{classification:classification(s),arcade:true});
+ // the telemetry rides on the race-end event, so it is journaled with the race and reaches the official proof
+ emit(s,'RACE_ENDED',[],{classification:classification(s),arcade:true,...(outcome.telemetry?{telemetry:structuredClone(outcome.telemetry)}:{})});
  return s;
 }
 
