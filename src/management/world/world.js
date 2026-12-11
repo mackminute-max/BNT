@@ -9,6 +9,7 @@ import {FACTIONS} from '../hq/factions-content.js';
 import {WORLD_CONTENT} from '../../career/m6/world-content.generated.js';
 import {nationUnlocked, SERIES_LENGTH} from '../../career/m6/world.js';
 import {SPECIALS, specialName} from '../../career/m6/specials.js';
+import {shadowPackage, shadowFocus, shadowSummary} from '../../career/m6/rival-shadow.js';
 import {STYLES, GRUDGES, billed} from '../../career/m6/rivalry.js';
 import {overall, raceEarned, factionTotal, REGION_UNLOCK, INVITATIONAL_UNLOCK} from '../../career/renown/ledger.js';
 import {accessible, championshipStatus, invitationalStatus, ORDINARY, CHAMPIONSHIP_COOLDOWN, INVITATIONAL_COOLDOWN} from '../../career/renown/regions.js';
@@ -232,6 +233,17 @@ export function knownRivals(s) {
 const rivalPortrait = (r, cls) => { let img = ''; try { img = portraitImg({role: 'driver', ancestry: r.ancestryId, sex: hashOf('sex:' + r.id) % 2 ? 'female' : 'male', nation: r.nationId, key: r.id + r.heirs}, cls); } catch { img = ''; } return img || `<span class="${cls} tw-initials" aria-hidden="true">${esc(r.driver.split(' ').map(w => w[0]).slice(0, 2).join(''))}</span>`; };
 const recordLine = r => r.ahead + r.behind ? `You finished ahead in ${r.behind} of ${r.ahead + r.behind} shared races` : 'No shared races finished yet';
 const reasonOf = r => r.upcoming ? 'In your current Series' : r.grudge ? GRUDGES[r.grudge] : r.met ? `${r.met} Series together` : 'Known rival';
+// The rival's hidden Staff, Fittings and Mastery package (plan S1, D1): the frozen one in the current
+// Series, else what the team fields at its nation's tier on Hard.
+function rivalProgram(s, r) {
+  const x = s.championshipFoundation?.instances?.[s.championshipFoundation?.activeId];
+  const eid = r.upcoming ? Object.entries(x?.m6?.names ?? {}).find(([, n]) => n.organizationId === r.id)?.[0] : null;
+  const frozen = eid ? x?.m6?.shadow?.[eid] : null;
+  if (frozen) return {sum: shadowSummary(frozen), note: 'As entered in your current Series.'};
+  const tier = s.m6?.rivals?.[r.nationId]?.tier ?? 'dustroad';
+  return {sum: shadowSummary(shadowPackage({tier, difficulty: 'hard', focus: shadowFocus(r.id, r.style), kind: 'signature', style: r.style})), note: 'Estimated for a Series in its home nation on Hard.'};
+}
+const programBlock = (s, r) => { const {sum, note} = rivalProgram(s, r); return sum ? `<h3>Racing Program</h3>${kv('Program', esc(sum.name))}<p class="hq-muted">${esc(sum.text)}</p>${kv('Top speed', '+' + sum.top + '%')}${kv('Grip', '+' + sum.grip + '%')}<p class="hq-muted">${esc(note)}</p>` : ''; };
 export function rivalsPage(c) {
   const t = c.ui.tab;
   return t === 'stables' ? stablesTab(c) : t === 'encounters' ? encountersTab(c) : rivalsOverview(c);
@@ -263,6 +275,7 @@ function stablesTab(c) {
   if (!sel) return {left, right: `<h2 class="hq-title">Rival Stables</h2>${empty(all.length ? 'Nothing selected.' : 'You will meet the regular teams of each nation in your first Series there.')}`};
   const right = `<h2 class="hq-title">${esc(sel.team)}</h2><div class="tw-prof">${rivalCrest(sel.id, 'tw-art')}<div>${kv('Origin', esc(NATION_NAME[sel.nationId] ?? '—'))}${kv('Racing style', esc(STYLES[sel.style]?.name ?? '—'))}<p class="hq-muted">${esc(STYLES[sel.style]?.text ?? '')}</p></div></div>
     <div class="hq-scroll"><h3>Known Driver</h3><div class="hq-row">${rivalPortrait(sel, 'hq-thumb')}<span><b>${esc(billed(sel.driver, sel.nickname))}</b><br><small>Age ${sel.age}${sel.heirs ? ` · driver no. ${sel.heirs + 1} to lead the team` : ''}${sel.out ? ' · hurt: a reserve drives next' : ''}</small></span></div>
+    ${programBlock(s, sel)}
     <h3>Sporting Record</h3>${kv('Series against you', String(sel.met))}<p>${esc(recordLine(sel))}.</p>${kv('Wrecked your Turnout', String(sel.theyWrecked))}${kv('Wrecked by you', String(sel.youWrecked))}${kv('Standing between you', esc(GRUDGES[sel.grudge]))}
     <h3>Current Participation</h3><p>${sel.upcoming ? 'Racing in your current Series.' : 'Not in your current Series.'}</p>
     <div>${stamp('Review Known Turnout', 'nav', 'data-tw-ov="turnout"')}${nationLink(sel.nationId)}${stamp('View Encounters', 'nav', `data-tw-tab="encounters" data-tw-pick="enc:${esc(sel.id)}"`)}${sel.upcoming ? stamp('View Current Series', 'nav', 'data-tw-goto="championships|current"') : ''}</div></div>`;

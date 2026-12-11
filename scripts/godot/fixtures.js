@@ -40,21 +40,26 @@ export const FIXTURES = [
   { name: 'fittings', what: 'Career race packet with Staff and Chariot Fittings hooks (x.m6.staff.race)', seed: 1001,
     config: { kind: 'career', packet: '$careerPacket', staff: { top: 0.04, grip: 0.05, dealt: 0.1, brake: 0.1, surge: 0.08, stability: 0.15, protection: 0.2, collision: 0.2, driverHit: 0.15, beastHit: 0.1, wearRate: 0.2, absorb: 6, repair: 5, itemStr: 0.2 } },
     autopilot: true, script: [{ from: 0, throttle: 1 }, { from: 700, throttle: 1, press: ['ramL', 'wpnR'], every: 113 }] },
+  { name: 'rival-shadow', what: 'Career race packet with every rival on a Thunder Crown Combat shadow package (plan S1, x.m6.shadow)', seed: 1201,
+    config: { kind: 'career', packet: '$careerPacket', shadow: { mods: { 'race.beast.topSpeed.pct': 0.06, 'race.chariot.topSpeed.pct': 0.04, 'race.beast.accel.pct': 0.07, 'race.beast.handling.pct': 0.05, 'race.damageDealt.pct': 0.2, 'race.damageTaken.pct': -0.14 }, staff: { top: 0.07, accel: 0.08, grip: 0.07, dealt: 0.16, taken: 0.12, protection: 0.14, contact: 0.12 } } },
+    autopilot: true, script: [{ from: 0, throttle: 1 }, { from: 700, throttle: 1, press: ['ramL', 'wpnR'], every: 131 }] },
 ];
 
 // A career race packet from the championship test fixture (Node only: it builds a career), with the
 // Staff and Fittings race channel as management sends it.
-export async function careerPacket(staff = null) {
+export async function careerPacket(staff = null, shadow = null) {
   const { fixtureE3 } = await import('../../tests/m2-e-e3-helpers.js');
   const { ChampionshipViewer } = await import('../../src/career/championships/viewer.js');
   const f = fixtureE3({ courses: [null], fieldSize: 4 }); f.start(); f.runner.ensure();
   const v = new ChampionshipViewer(f.runner, f.store), p = v.init('arcade-viewer');
   if (staff) p.display = { ...(p.display ?? {}), arcade: { ...(p.display?.arcade ?? {}), $staff: staff } };
+  // a rival shadow package (career/m6/rival-shadow.js) on every rival, as management/career-race/host.js sends it
+  if (shadow) { const a = { ...(p.display?.arcade ?? {}) }; for (const e of p.setup.entrants) if (e.ru.id !== p.setup.playerId) a[e.ru.id] = { ...(a[e.ru.id] ?? {}), shadow }; p.display = { ...(p.display ?? {}), arcade: a }; }
   return { packet: p, viewer: v, career: f };
 }
 // the fixture with its career packet filled in (for the page and the headless engine alike)
 export async function resolveFixture(fx) {
   if (fx.config.kind !== 'career') return { fx, career: null };
-  const c = await careerPacket(fx.config.staff);
+  const c = await careerPacket(fx.config.staff, fx.config.shadow);
   return { fx: { ...fx, config: { kind: 'career', packet: c.packet, autopilot: fx.autopilot } }, career: c };
 }
