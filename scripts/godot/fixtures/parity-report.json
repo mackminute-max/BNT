@@ -1,5 +1,5 @@
 {
- "at": "2026-12-10T21:07:57.219Z",
+ "at": "2026-12-11T00:42:25.690Z",
  "fixtures": {
   "oval-finish": {
    "what": "Honors oval to the flag",
@@ -7,7 +7,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 22,
-   "nodeMs": 759,
+   "nodeMs": 792,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -38,7 +38,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-oval-finish",
-      "digest": "e419027c93cefae6",
+      "digest": "bc0fc0425ff15924",
       "accepted": true,
       "status": "complete",
       "submitted": true
@@ -46,7 +46,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-oval-finish",
-      "digest": "e419027c93cefae6",
+      "digest": "bc0fc0425ff15924",
       "accepted": true,
       "duplicate": true,
       "status": "complete",
@@ -73,7 +73,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 18,
-   "nodeMs": 741,
+   "nodeMs": 708,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -111,7 +111,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-rally-finish",
-      "digest": "25a675c479fdc4d6",
+      "digest": "6c9c4557b6f8c529",
       "accepted": true,
       "status": "complete",
       "submitted": true
@@ -119,7 +119,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-rally-finish",
-      "digest": "25a675c479fdc4d6",
+      "digest": "6c9c4557b6f8c529",
       "accepted": true,
       "duplicate": true,
       "status": "complete",
@@ -146,7 +146,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 16,
-   "nodeMs": 536,
+   "nodeMs": 525,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -183,7 +183,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-contacts",
-      "digest": "955367bc11ca6082",
+      "digest": "2387f919c19a1187",
       "accepted": true,
       "status": "complete",
       "submitted": true
@@ -191,7 +191,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-contacts",
-      "digest": "955367bc11ca6082",
+      "digest": "2387f919c19a1187",
       "accepted": true,
       "duplicate": true,
       "status": "complete",
@@ -218,7 +218,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 22,
-   "nodeMs": 792,
+   "nodeMs": 689,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -255,7 +255,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-abilities",
-      "digest": "022a8d6b07b4744d",
+      "digest": "1b34f7d2fab538c8",
       "accepted": true,
       "status": "complete",
       "submitted": true
@@ -263,7 +263,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-abilities",
-      "digest": "022a8d6b07b4744d",
+      "digest": "1b34f7d2fab538c8",
       "accepted": true,
       "duplicate": true,
       "status": "complete",
@@ -290,7 +290,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 17,
-   "nodeMs": 507,
+   "nodeMs": 519,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -327,7 +327,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-combat-lance",
-      "digest": "5a478e8a4b343944",
+      "digest": "70c3ce1f784fa219",
       "accepted": true,
       "status": "complete",
       "submitted": true
@@ -335,7 +335,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-combat-lance",
-      "digest": "5a478e8a4b343944",
+      "digest": "70c3ce1f784fa219",
       "accepted": true,
       "duplicate": true,
       "status": "complete",
@@ -362,7 +362,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 21,
-   "nodeMs": 758,
+   "nodeMs": 757,
    "log": [
     {
      "at": 1000,
@@ -469,7 +469,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-pause",
-      "digest": "e3d94560a14b03b2",
+      "digest": "34a8d3c7292f0219",
       "accepted": true,
       "status": "complete",
       "submitted": true
@@ -477,7 +477,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-pause",
-      "digest": "e3d94560a14b03b2",
+      "digest": "34a8d3c7292f0219",
       "accepted": true,
       "duplicate": true,
       "status": "complete",
@@ -504,7 +504,7 @@
    "state": "withdrawn",
    "status": "withdrawn",
    "checkpoints": 7,
-   "nodeMs": 127,
+   "nodeMs": 130,
    "log": [
     {
      "at": 1500,
@@ -555,7 +555,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 94,
-   "nodeMs": 1025,
+   "nodeMs": 982,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -580,7 +580,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-joust",
-      "digest": "6f9a20824faed3d8",
+      "digest": "3c09cc724aa07498",
       "accepted": true,
       "status": "complete",
       "submitted": true
@@ -588,7 +588,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-joust",
-      "digest": "6f9a20824faed3d8",
+      "digest": "3c09cc724aa07498",
       "accepted": true,
       "duplicate": true,
       "status": "complete",
@@ -615,7 +615,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 50,
-   "nodeMs": 1506,
+   "nodeMs": 1448,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -653,7 +653,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-arena",
-      "digest": "4ec8f2bd04f82267",
+      "digest": "ab7136187bd9ba82",
       "accepted": true,
       "status": "complete",
       "submitted": true
@@ -661,7 +661,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-arena",
-      "digest": "4ec8f2bd04f82267",
+      "digest": "ab7136187bd9ba82",
       "accepted": true,
       "duplicate": true,
       "status": "complete",
@@ -688,7 +688,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 17,
-   "nodeMs": 277,
+   "nodeMs": 245,
    "log": [
     {
      "at": 4000,
@@ -752,7 +752,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 41,
-   "nodeMs": 1564,
+   "nodeMs": 1659,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -793,7 +793,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-crossroads",
-      "digest": "a2e222418f98d1ab",
+      "digest": "f08face66e5c519c",
       "accepted": true,
       "status": "complete",
       "submitted": true
@@ -801,7 +801,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-crossroads",
-      "digest": "a2e222418f98d1ab",
+      "digest": "f08face66e5c519c",
       "accepted": true,
       "duplicate": true,
       "status": "complete",
@@ -828,7 +828,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 20,
-   "nodeMs": 399,
+   "nodeMs": 388,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -859,7 +859,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-fittings",
-      "digest": "a1b663f47f740e0a",
+      "digest": "30ca379b0c0f73ad",
       "accepted": true,
       "status": "complete",
       "submitted": true
@@ -867,7 +867,7 @@
      {
       "t": "resultAck",
       "raceId": "parity-fittings",
-      "digest": "a1b663f47f740e0a",
+      "digest": "30ca379b0c0f73ad",
       "accepted": true,
       "duplicate": true,
       "status": "complete",
@@ -875,6 +875,72 @@
      },
      {
       "raceId": "parity-fittings",
+      "conflict": true,
+      "error": "A different result was already recorded for this race"
+     }
+    ],
+    "errors": []
+   },
+   "chrome": {
+    "same": true,
+    "firstDiff": -1,
+    "pageErrors": []
+   },
+   "ok": true
+  },
+  "rival-shadow": {
+   "what": "Career race packet with every rival on a Thunder Crown Combat shadow package (plan S1, x.m6.shadow)",
+   "steps": 4866,
+   "state": "results",
+   "status": "complete",
+   "checkpoints": 21,
+   "nodeMs": 420,
+   "log": [],
+   "deterministic": true,
+   "protocolSame": true,
+   "protocol": {
+    "events": {
+     "racerRemoved": 4,
+     "racer": 4,
+     "start": 1,
+     "countdown": 3,
+     "go": 1,
+     "radio": 6,
+     "cheer": 4,
+     "contact": 36,
+     "ram": 12,
+     "gesture": 5,
+     "hurt": 2,
+     "ramHit": 2,
+     "finish": 4,
+     "lap": 1,
+     "results": 1
+    },
+    "pauseAcks": [],
+    "stale": {
+     "step": 4866,
+     "stale": 0
+    },
+    "submits": [
+     {
+      "t": "resultAck",
+      "raceId": "parity-rival-shadow",
+      "digest": "9310b940f83cb58e",
+      "accepted": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "t": "resultAck",
+      "raceId": "parity-rival-shadow",
+      "digest": "9310b940f83cb58e",
+      "accepted": true,
+      "duplicate": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "raceId": "parity-rival-shadow",
       "conflict": true,
       "error": "A different result was already recorded for this race"
      }

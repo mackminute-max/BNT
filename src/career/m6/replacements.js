@@ -5,6 +5,7 @@
 import {hash} from '../../core/determinism.js';
 import {teamProfile,freezeTeam,displayIdentity,profileNames} from '../m5/d2/generation.js';
 import {toughenRival,seriesIsIntro} from './rival-strength.js';
+import {freezeShadow} from './rival-shadow.js';
 import {initialCondition} from '../championships/condition.js';
 import {refreshPresentationMetadata} from './presentation.js';
 
@@ -26,9 +27,10 @@ export function replaceEliminatedRivals(s, x, nextIndex, eligibilityFor) {
     const p = teamProfile(s.career.id, tier, context, {nationId, usedNames: used});
     const id = 'e2-' + hash([REPLACEMENT_RULES, x.id, nextIndex, r.entrantId]).toString(16);
     const e = freezeTeam(p, id, 'replacement');
-    toughenRival(e.native, tier, seriesIsIntro(x));
+    toughenRival(e.native, tier, seriesIsIntro(x), x.m6.difficulty);
     x.entrants.push(e);
     x.m6.names[id] = {...displayIdentity(p), organizationId: p.id, memberIds: p.memberIds, kind: 'replacement'};
+    if (x.m6.shadow) freezeShadow(x, id, {tier, intro: seriesIsIntro(x), kind: 'replacement'});
     if (x.m5Identities) x.m5Identities[id] = structuredClone(x.m6.names[id]);
     x.conditionState[id] = initialCondition(e, s);
     used.push(...profileNames(p));
