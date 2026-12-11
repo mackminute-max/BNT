@@ -36,6 +36,7 @@ var embedded := false
 var autoplay := false
 var replay_mode := false
 var replay_focus := ""
+var replay_collapse_view := false
 var incident_visuals := IncidentVisuals.new()
 var incident_shake := 0.0
 var incident_clock := 0.0
@@ -471,6 +472,11 @@ func _receive_event(event: Dictionary) -> void:
 		race_ui.hud.event_received(event)
 		race_sound.event_received(event)
 	var type := String(event.get("type", ""))
+	if type in ["setpiece.fall", "setpiece.hit"] or (type == "debrisHit" and event.get("piece", {}).get("kind") == "rubble"):
+		incident_visuals.setpiece_event(event, camera.global_position)
+		if event.get("r") == player_id:
+			incident_shake = 0.29
+		return
 	if type in ["incident.wheelOff", "hazard.hit", "incident.start"] and (type != "incident.start" or event.get("kind") in ["stumble", "wobble", "bolt"]):
 		var own: bool = event.get("r") == player_id
 		var outfit: ArenaArt = art if own else rivals.get(event.get("r"))
@@ -516,12 +522,20 @@ func present_race(delta: float) -> void:
 	art.animate(delta, speed, steer,
 		not snapshot.finished and not snapshot.wrecked, {}, float(b.brake) if b.braking else 0.0)
 	present_rivals(a.racers, b.racers, blend, delta, stalled)
-	if not replay_focus.is_empty() and rivals.has(replay_focus):
+	var collapse := incident_visuals.setpiece
+	if replay_collapse_view and not free_camera and not collapse.piece.is_empty() and (
+			collapse.piece.phase == "warn" or collapse.fall_age < 4.0):
+		var data: Dictionary = collapse.piece
+		var along := float(data.s0) + course_data.start_s
+		var side := (float(data.lane[0]) + float(data.lane[1])) * 0.5
+		camera.position = course_data.position(along - 24.0) + course_data.normal(along - 24.0) * side + Vector3.UP * 4.6
+		camera.look_at(Vector3(data.x, course_data.road_height(along, 0.0) + 4.4, data.z))
+	elif not replay_focus.is_empty() and rivals.has(replay_focus):
 		var focus: Node3D = rivals[replay_focus].turnout
 		follow_camera(focus.position, atan2(focus.basis.z.x, focus.basis.z.z), delta)
 	else:
 		follow_camera(target, heading, delta)
-		_update_camera_shake(delta)
+	_update_camera_shake(delta)
 	if race_ui.hud.visible:
 		race_ui.hud.place_world_labels(camera, rivals, art.turnout)
 
@@ -531,7 +545,7 @@ func _update_camera_shake(delta: float) -> void:
 	incident_shake = move_toward(incident_shake, 0.0, delta * 0.6)
 	if not free_camera:
 		var sustained := 0.055 if art.incident.get("kind") == "wobble" and art.incident.get("phase") == "active" else 0.0
-		var amplitude := incident_shake + sustained
+		var amplitude := incident_shake + sustained + incident_visuals.setpiece.camera_shake(camera.position)
 		camera.position += camera.basis.x * sin(incident_clock * 59.0) * amplitude
 		camera.position.y += cos(incident_clock * 49.0) * amplitude * 0.53
 

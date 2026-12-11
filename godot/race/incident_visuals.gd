@@ -2,6 +2,7 @@ extends Node3D
 ## Frame-driven scenery and pooled presentation effects for protocol 1.2.
 
 const Chariot := preload("res://chariot_fit.gd")
+const SetpieceVisuals := preload("res://race/setpiece_visuals.gd")
 const WOOD := Color("#6f3b25")
 const IRON := Color("#46454b")
 const GOLD := Color("#ffbc4c")
@@ -18,9 +19,28 @@ var pool: Dictionary = {}
 var bursts: Array[Node3D] = []
 var burst_index := 0
 var materials: Dictionary = {}
+var setpiece := SetpieceVisuals.new()
+var turnouts: Dictionary = {}
+var frame_step := 0
 
 
 func _ready() -> void:
+	add_child(setpiece)
+	var puff := QuadMesh.new()
+	puff.size = Vector2.ONE
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([Color("#c49e80b0"), Color("#a8816800")])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	var dust_material := StandardMaterial3D.new()
+	dust_material.albedo_texture = texture
+	dust_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dust_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	puff.material = dust_material
 	for index in BURST_COUNT:
 		var burst := Node3D.new()
 		burst.name = "IncidentBurst%d" % index
@@ -28,6 +48,12 @@ func _ready() -> void:
 		for chip in 6:
 			_box(burst, Vector3(0.045, 0.055, 0.23 - chip * 0.022),
 				Vector3.ZERO, GOLD if chip < 2 else WOOD)
+		var dust := MeshInstance3D.new()
+		dust.name = "ImpactDust"
+		dust.mesh = puff
+		dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		burst.add_child(dust)
+		dust.hide()
 		burst.hide()
 
 
@@ -37,13 +63,20 @@ func reset(next_course: TrackData, rim: Node3D) -> void:
 	for burst in bursts:
 		burst.hide()
 	bursts.clear()
+	turnouts.clear()
+	setpiece.reset(next_course)
 	course = next_course
 	wheel_model = rim
 
 
 func bind(frame: Dictionary) -> void:
 	frame_stamp += 1
-	var time := float(frame.step) / 120.0
+	frame_step = int(frame.step)
+	var time := frame_step / 120.0
+	setpiece.bind(frame)
+	turnouts.clear()
+	for racer: Dictionary in frame.racers:
+		turnouts[racer.id] = racer
 	for hazard: Dictionary in frame.get("hazards", []):
 		var kind := String(hazard.kind)
 		if kind not in ["animal", "spectator", "load"] or hazard.phase not in ["warn", "live", "down"]:
@@ -78,7 +111,7 @@ func bind(frame: Dictionary) -> void:
 		node.get_child(1).visible = hazard.phase == "warn"
 	for piece: Dictionary in frame.get("debris", []):
 		var kind := String(piece.get("kind", "wheel" if piece.get("wheel", false) else "wreck"))
-		if kind not in ["wreck", "wheel", "load"]:
+		if kind not in ["wreck", "wheel", "load", "rubble"]:
 			continue
 		var station := float(piece.s) + course.start_s
 		var lateral := float(piece.d)
@@ -96,6 +129,13 @@ func bind(frame: Dictionary) -> void:
 			model.position.y = Chariot.WHEEL_RADIUS
 			model.rotation.x = fposmod(float(piece.spin), TAU)
 			node.set_meta("spin", piece.spin)
+		elif kind == "rubble":
+			node.rotation.y = float(piece.spin)
+			model.scale = Vector3.ONE * float(piece.r)
+			if node.get_meta("fresh"):
+				model.position = Vector3.ZERO
+				model.rotation = Vector3.ZERO
+				model.mesh = setpiece.rock_for(int(piece.id))
 		else:
 			node.rotation.y = atan2(path.x, path.z) + float(piece.spin)
 			model.scale = Vector3.ONE * float(piece.size)
@@ -105,11 +145,26 @@ func bind(frame: Dictionary) -> void:
 	_release_missing(debris, frame_stamp)
 
 
-func burst_at(at: Vector3) -> void:
+func setpiece_event(event: Dictionary, camera_at: Vector3) -> void:
+	if event.type == "setpiece.fall":
+		setpiece.fall(event, debris, frame_step)
+		return
+	var racer: Dictionary = turnouts.get(event.get("r"), {})
+	if racer.is_empty():
+		return
+	var at := Vector3(racer.x, racer.y, racer.z) + Vector3.UP * 0.64
+	if event.type == "debrisHit":
+		at += Vector3(racer.dx, 0.0, racer.dz) * 2.0
+	if camera_at.distance_squared_to(at) < 105.0 * 105.0:
+		burst_at(at, true)
+
+
+func burst_at(at: Vector3, dusty := false) -> void:
 	var burst := get_node("IncidentBurst%d" % burst_index) as Node3D
 	burst_index = (burst_index + 1) % BURST_COUNT
 	burst.position = at
 	burst.set_meta("age", 0.0)
+	burst.get_node("ImpactDust").visible = dusty
 	burst.show()
 	if not bursts.has(burst):
 		bursts.append(burst)
@@ -117,6 +172,7 @@ func burst_at(at: Vector3) -> void:
 
 
 func advance(delta: float) -> void:
+	setpiece.advance(delta)
 	for index in range(bursts.size() - 1, -1, -1):
 		var burst := bursts[index]
 		var age := float(burst.get_meta("age")) + delta
@@ -129,7 +185,7 @@ func advance(delta: float) -> void:
 
 
 func _update_burst(burst: Node3D, age: float) -> void:
-	for index in burst.get_child_count():
+	for index in 6:
 		var chip := burst.get_child(index) as Node3D
 		var angle := index * TAU / 6.0
 		var direction := Vector3(cos(angle), 0.0, sin(angle))
@@ -137,6 +193,11 @@ func _update_burst(burst: Node3D, age: float) -> void:
 		chip.position.y = age * (1.75 + index * 0.19) - 4.2 * age * age
 		chip.rotation = Vector3(age * 12.0, angle + age * 7.0, age * 9.0)
 		chip.scale = Vector3.ONE * (1.0 - age / BURST_LIFE)
+	var dust := burst.get_node("ImpactDust") as MeshInstance3D
+	if dust.visible:
+		dust.position.y = age * 1.4
+		dust.scale = Vector3.ONE * (0.62 + age * 4.8)
+		dust.transparency = smoothstep(0.06, BURST_LIFE, age)
 
 
 func _acquire(active: Dictionary, id: Variant, key: String, step: int) -> Node3D:
@@ -198,6 +259,14 @@ func _build(key: String) -> Node3D:
 				rim.rotation.z = PI * 0.5
 		"load":
 			_load(model, variant)
+		"rubble":
+			model.free()
+			var rock := MeshInstance3D.new()
+			var material := StandardMaterial3D.new()
+			material.vertex_color_use_as_albedo = true
+			material.roughness = 0.94
+			rock.material_override = material
+			node.add_child(rock)
 		"wreck":
 			for index in 3:
 				var plank := _box(model, Vector3(0.20, 0.15, 1.26),

@@ -3,7 +3,7 @@ extends SceneTree
 
 const RaceScene := preload("res://main.tscn")
 const Pipe := preload("res://race/race_transport.gd")
-const FIXTURES := ["incidents", "incident-wheel"]
+const FIXTURES := ["incidents", "incident-wheel", "cave-collapse"]
 const KINDS := ["bolt", "fumble", "stumble", "tangle", "wobble"]
 const WINDOW := 96
 
@@ -22,6 +22,9 @@ var failure := ""
 var observed: Dictionary = {}
 var covered: Dictionary = {}
 var follow := ""
+var collapse_view := false
+var rubble_ids: Array = []
+var initial_shake := 0.0
 
 
 func _initialize() -> void:
@@ -32,6 +35,8 @@ func _initialize() -> void:
 			todo = [arg.trim_prefix("--watch=")]
 		elif arg.begins_with("--follow="):
 			follow = arg.trim_prefix("--follow=")
+		elif arg == "--collapse-view":
+			collapse_view = true
 	_start.call_deferred()
 
 
@@ -50,6 +55,7 @@ func _start() -> void:
 	race = RaceScene.instantiate()
 	race.replay_mode = true
 	race.replay_focus = follow
+	race.replay_collapse_view = watching and collapse_view
 	race.race_id = config.raceId
 	race.config = config.config
 	root.add_child(race)
@@ -61,6 +67,7 @@ func _start() -> void:
 	ready = false
 	finished = false
 	observed.clear()
+	rubble_ids.clear()
 	pending = 2
 	last_reply = Time.get_ticks_msec()
 	if not pipe.open():
@@ -133,6 +140,8 @@ func _reply(line: String) -> void:
 
 func _check_frame(frame: Dictionary) -> void:
 	var hud: Control = race.race_ui.hud
+	if fixture == "cave-collapse":
+		_check_collapse(frame)
 	for event: Dictionary in frame.events:
 		var kind := String(event.get("kind", ""))
 		var racer_id: Variant = event.get("r")
@@ -179,6 +188,72 @@ func _check_frame(frame: Dictionary) -> void:
 			"hazard.clear":
 				_expect(not race.incident_visuals.hazards.has(event.hazard.id),
 					"clear/" + String(event.hazard.kind), frame)
+
+
+func _check_collapse(frame: Dictionary) -> void:
+	var view: Node3D = race.incident_visuals.setpiece
+	var hud: Control = race.race_ui.hud
+	if frame.setpieces.is_empty():
+		_expect(not view.dust.visible and not hud.setpiece_warning.visible, "collapse waits for engine", frame)
+		return
+	var piece: Dictionary = frame.setpieces[0]
+	var center := Vector3(piece.x, 0.0, piece.z)
+	var shake: float = view.camera_shake(center)
+	for event: Dictionary in frame.events:
+		match event.type:
+			"setpiece.warn":
+				initial_shake = shake
+				var answer := "KEEP LEFT" if int(piece.side) < 0 else "KEEP RIGHT"
+				_expect(view.piece.id == piece.id and _has_mesh(view.roof) and _has_mesh(view.cracks)
+					and view.dust.is_visible_in_tree() and view.dust.multimesh.visible_instance_count > 0
+					and hud.setpiece_warning.is_visible_in_tree() and answer in hud.setpiece_warning.text
+					and race.race_sound.setpiece_voice.stream == race.race_sound.rumble and initial_shake > 0.0,
+					"collapse warning", frame)
+			"setpiece.fall":
+				rubble_ids.assign(event.rubble)
+				_expect(not rubble_ids.is_empty() and _has_mesh(view.broken_roof) and not view.roof.visible
+					and not view.cracks.visible and view.dust.visible and shake > 0.5
+					and race.race_sound.setpiece_voice.stream == race.race_sound.collapse,
+					"collapse fall", frame)
+				var airborne := true
+				for id in rubble_ids:
+					var node: Node3D = race.incident_visuals.debris.get(id)
+					airborne = airborne and _has_mesh(node) and node.get_child(0).position.y > 2.0
+				_expect(airborne, "collapse falling rocks", frame)
+	if piece.phase == "warn" and float(piece.left) < 0.25:
+		_expect(shake > initial_shake * 4.0 and view.cracks.get_child(-1).visible,
+			"collapse growing cracks and shake", frame)
+	if rubble_ids.is_empty():
+		return
+	var matched := 0
+	for rock: Dictionary in frame.debris:
+		if rock.id not in rubble_ids:
+			continue
+		var node: Node3D = race.incident_visuals.debris.get(rock.id)
+		var along: float = float(rock.s) + race.course_data.start_s
+		var expected: Vector3 = race.course_data.position(along) + race.course_data.normal(along) * float(rock.d)
+		expected.y = race.course_data.road_height(along, float(rock.d))
+		var landed: bool = view.fall_age >= view.FALL_TIME
+		_expect(_has_mesh(node) and node.global_position.is_equal_approx(expected)
+			and node.get_child(0).scale.is_equal_approx(Vector3.ONE * float(rock.r))
+			and (not landed or node.get_child(0).global_position.is_equal_approx(expected)),
+			"rubble %d %s" % [int(rock.id), "landed" if landed else "target"], frame)
+		matched += 1
+	_expect(matched == rubble_ids.size(), "all rubble persists", frame)
+	if view.fall_age > 2.0 and view.fall_age < 3.0:
+		_expect(view.dust.visible and not view.roof.visible, "collapse lingering dust", frame)
+	if view.fall_age > view.DUST_TIME:
+		_expect(not view.dust.visible and _has_mesh(view.broken_roof), "collapse settled dust", frame)
+	if view.fall_age > 1.05 and not observed.has("collapse hit dust"):
+		# The recorded Turnouts miss the falling rocks. Exercise the same event listener at a recorded pose.
+		var racer: Dictionary = frame.racers[0]
+		var expected := Vector3(racer.x, racer.y, racer.z) + Vector3.UP * 0.64
+		race.camera.position = expected + Vector3.BACK * 4.0
+		race._receive_event({"type": "setpiece.hit", "r": racer.id, "setpiece": piece})
+		var bursts: Array = race.incident_visuals.bursts
+		_expect(not bursts.is_empty() and bursts.back().position.is_equal_approx(expected)
+			and _has_mesh(bursts.back()) and bursts.back().get_node("ImpactDust").is_visible_in_tree(),
+			"collapse hit dust", frame)
 
 
 func _rig_is_animated(outfit: Node3D, kind: String, side: int, phase: String) -> bool:
@@ -239,7 +314,9 @@ func _next() -> void:
 		_start.call_deferred()
 		return
 	var required := ["wheelOff", "warn/animal", "live/animal", "warn/spectator", "live/spectator",
-		"down/spectator", "warn/load", "fall/load", "clear/animal", "clear/spectator"]
+		"down/spectator", "warn/load", "fall/load", "clear/animal", "clear/spectator", "collapse waits for engine",
+		"collapse warning", "collapse fall", "collapse falling rocks", "collapse growing cracks and shake",
+		"all rubble persists", "collapse hit dust", "collapse lingering dust", "collapse settled dust"]
 	for kind in KINDS:
 		for phase in ["warn", "active", "end"]:
 			required.append(phase + "/" + kind)
@@ -247,7 +324,15 @@ func _next() -> void:
 		if not covered.has(label):
 			_fail("Required replay coverage is missing: " + label)
 			return
-	print("PASS incident visuals across both fixtures (%d required checks)" % required.size())
+	if rubble_ids.is_empty():
+		_fail("The collapse fixture furnished no rubble IDs.")
+		return
+	for id in rubble_ids:
+		if not covered.has("rubble %d landed" % int(id)):
+			_fail("Rubble %d never reached the road." % int(id))
+			return
+	print("PASS incident visuals across %d fixtures (%d required checks and %d landed rubble meshes)" %
+		[FIXTURES.size(), required.size(), rubble_ids.size()])
 	quit()
 
 

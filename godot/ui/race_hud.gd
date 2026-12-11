@@ -23,11 +23,13 @@ const INCIDENT_ALERTS := [
 	"WHEEL GONE!", "CRASH AHEAD!", "ANIMAL ON TRACK!", "SPECTATOR ON TRACK!", "LOOK OUT!",
 	"RAN OVER THE BODY", "HIT A SPECTATOR!", "CROWD ROAR!", "LAST-LAP RALLY!",
 	"RIVAL MISTAKE!", "PERFECT RECOVERY", "DIVINE FAVOR",
+	"THE ROOF IS GOING!", "ROCKFALL!",
 ]
 
 var profiles: Dictionary = {}
 var warning: Label
 var hazard_warning: Label
+var setpiece_warning: Label
 var incident_notice: Label
 var opportunity_pop: Label
 var rival_pop: Label
@@ -108,10 +110,11 @@ func _ready() -> void:
 	alert = _outlined("Alert", 32, Palette.GOLD)
 	warning = _outlined("TurnoutWarning", 32, Palette.GOLD)
 	hazard_warning = _outlined("HazardDirection", 28, Palette.GOLD)
+	setpiece_warning = _outlined("SetPieceWarning", 36, Color("#ffcd72"))
 	incident_notice = _outlined("IncidentNotice", 28, Palette.GOLD)
 	opportunity_pop = _outlined("Opportunity", 27, Color("#a7ebb1"))
 	rival_pop = _outlined("RivalProfile", 26, Palette.LIGHT)
-	for label in [banner, warning, hazard_warning, incident_notice, opportunity_pop, rival_pop, alert, radio]:
+	for label in [banner, setpiece_warning, warning, hazard_warning, incident_notice, opportunity_pop, rival_pop, alert, radio]:
 		_message_root.add_child(label)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -161,7 +164,7 @@ func setup(ready: Dictionary, course: TrackData) -> void:
 	frame = {}
 	me = {}
 	messages.clear()
-	for label in [banner, alert, radio, impact, aim, warning, hazard_warning, incident_notice, opportunity_pop, rival_pop]:
+	for label in [banner, alert, radio, impact, aim, warning, hazard_warning, setpiece_warning, incident_notice, opportunity_pop, rival_pop]:
 		label.hide()
 	kind = str(ready.track.kind)
 	format = str(ready.format)
@@ -249,6 +252,24 @@ func _bind_incidents() -> void:
 		tags[racer.id].text = str(entrants[racer.id].name).left(36) + (
 			"\n" + "  /  ".join(suffix) if not suffix.is_empty() else "")
 	_track_warning()
+	_setpiece_warning()
+
+
+func _setpiece_warning() -> void:
+	setpiece_warning.hide()
+	for piece: Dictionary in frame.get("setpieces", []):
+		var gap := float(piece.s0) - float(me.s)
+		var warning_phase: bool = piece.phase == "warn"
+		if float(me.s) > float(piece.s1) + 3.0 or (not warning_phase and gap > 135.0):
+			continue
+		var left := float(piece.lane[0]) + float(piece.lane[1]) > float(piece.band[0]) + float(piece.band[1])
+		var direction := "« KEEP LEFT" if left else "KEEP RIGHT »"
+		var headline := String(piece.name).to_upper()
+		if piece.kind == "caveCollapse" and not warning_phase:
+			headline = "ROCKS ON TRACK"
+		setpiece_warning.text = "%s   /   %s   /   %d m" % [headline, direction, maxi(0, roundi(gap))]
+		setpiece_warning.show()
+		return
 
 
 func _track_warning() -> void:
@@ -353,6 +374,9 @@ func event_received(event: Dictionary) -> void:
 		"hazard.hit":
 			if own:
 				_message(incident_notice, "Hit %s   /   Ease off and steady the Turnout" % str(event.hazard.variant), 2.0)
+		"setpiece.hit":
+			if own:
+				_message(incident_notice, "%s hit the Turnout" % String(event.setpiece.name), 2.0)
 		"opportunity":
 			if own:
 				_message(opportunity_pop, "%s   /   Pace boost" % str(event.name), minf(float(event.time), 4.0))

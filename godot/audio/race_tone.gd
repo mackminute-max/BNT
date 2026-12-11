@@ -42,6 +42,37 @@ static func score() -> AudioStreamWAV:
 	return stream
 
 
+static func rockfall(crash: bool) -> AudioStreamWAV:
+	var random := RandomNumberGenerator.new()
+	random.seed = 48103
+	var count := int(RATE * (1.75 if crash else 2.0))
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	var gravel := 0.0
+	var bass := 0.0
+	for i in count:
+		var t := float(i) / RATE
+		var noise := random.randf_range(-1.0, 1.0)
+		gravel = lerpf(gravel, noise, 0.18)
+		bass = lerpf(bass, noise, 0.019)
+		var body := sin(TAU * 43.0 * t) * 0.22 + sin(TAU * 67.0 * t) * 0.12 + bass * 2.0
+		var sample: float
+		if crash:
+			var impact := exp(-9.0 * t)
+			var scatter := exp(-5.6 * absf(t - 0.53)) * 0.30 + exp(-8.0 * absf(t - 0.78)) * 0.26
+			sample = (body * (impact + scatter) + gravel * (impact * 0.58 + scatter * 1.8) +
+				noise * exp(-38.0 * t) * 0.48) * smoothstep(0.0, 0.012, t) * (1.0 - smoothstep(1.35, 1.75, t))
+		else:
+			var pulse := 0.69 + 0.15 * sin(TAU * t * 2.5) + 0.16 * sin(TAU * t * 4.0)
+			sample = (body + gravel * 0.16) * pulse * smoothstep(0.0, 0.075, t) * (1.0 - smoothstep(1.92, 2.0, t))
+		data.encode_s16(i * 2, roundi(clampf(sample, -1.0, 1.0) * 31000.0))
+	var stream := wave(data)
+	if not crash:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_end = count
+	return stream
+
+
 static func hz(note: int) -> float:
 	return 440.0 * pow(2.0, (float(note) - 69.0) / 12.0)
 

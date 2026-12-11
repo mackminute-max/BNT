@@ -27,6 +27,9 @@ var active := false
 var frozen := false
 var tone: AudioStreamWAV
 var music: AudioStreamPlayer
+var setpiece_voice: AudioStreamPlayer
+var rumble: AudioStreamWAV
+var collapse: AudioStreamWAV
 
 
 ## Volumes carry over between races and launches. Music starts off.
@@ -51,6 +54,8 @@ func _ready() -> void:
 	tone = Countdown.beep()
 	music = AudioStreamPlayer.new()
 	add_child(music)
+	setpiece_voice = AudioStreamPlayer.new()
+	add_child(setpiece_voice)
 
 
 func setup(ready: Dictionary, listener: Camera3D) -> void:
@@ -64,6 +69,8 @@ func setup(ready: Dictionary, listener: Camera3D) -> void:
 			player = racer.id
 		horses[racer.id] = racer.species
 	crowd = "bed_hall" if venue.get("cavern", false) else "bed_crowd"
+	if ready.get("rules", {}).get("setPieces", false) and venue.get("cavern", false):
+		_prepare_setpiece_cues()
 	if ready.get("practice") != null:
 		crowd = ""
 
@@ -85,6 +92,7 @@ func set_volume(channel: String, value: float) -> void:
 		_apply_gain(voice)
 	for bed in beds.values():
 		_apply_gain(bed)
+	_apply_gain(setpiece_voice)
 	if channel != "Effects":
 		_update_music()
 
@@ -95,6 +103,7 @@ func freeze(value: bool) -> void:
 		voice.stream_paused = value and not voice.get_meta("menu", false)
 	for bed in beds.values():
 		bed.stream_paused = value
+	setpiece_voice.stream_paused = value
 	_update_music()
 
 
@@ -109,6 +118,7 @@ func stop_race() -> void:
 		bed.queue_free()
 	beds.clear()
 	music.stop()
+	setpiece_voice.stop()
 
 
 func bind(frame: Dictionary, gait: String) -> void:
@@ -125,6 +135,15 @@ func bind(frame: Dictionary, gait: String) -> void:
 	var now := float(frame.time)
 	var span := clampf(now - previous_time, 0.0, 0.25)
 	previous_time = now
+	for piece: Dictionary in frame.get("setpieces", []):
+		if piece.phase == "warn" and "rumble" in piece.vfx:
+			_prepare_setpiece_cues()
+			if setpiece_voice.stream != rumble or not setpiece_voice.playing:
+				setpiece_voice.stream = rumble
+				setpiece_voice.play()
+			var progress := 1.0 - float(piece.left) / maxf(float(piece.warn), 0.01)
+			setpiece_voice.set_meta("gain", lerpf(0.27, 0.83, progress * progress))
+			_apply_gain(setpiece_voice)
 	for racer: Dictionary in frame.racers:
 		if racer.finished or racer.wrecked:
 			continue
@@ -199,6 +218,16 @@ func event_received(event: Dictionary) -> void:
 			var hazard: Dictionary = event.hazard
 			if is_instance_valid(camera) and camera.global_position.distance_squared_to(Vector3(hazard.x, hazard.y, hazard.z)) < 105.0 * 105.0:
 				play("ram_layer", null, 0.45)
+		"setpiece.fall":
+			setpiece_voice.stop()
+			if "rocks" in event.setpiece.vfx:
+				_prepare_setpiece_cues()
+				setpiece_voice.stream = collapse
+				setpiece_voice.set_meta("gain", 1.0)
+				_apply_gain(setpiece_voice)
+				setpiece_voice.play()
+		"setpiece.hit":
+			play("ram", racer, 0.95)
 		"opportunity":
 			if racer == player:
 				play("cheer", racer, 0.66)
@@ -244,6 +273,12 @@ func event_received(event: Dictionary) -> void:
 
 func click() -> void:
 	play("ui_click", null, 1.0, true)
+
+
+func _prepare_setpiece_cues() -> void:
+	if rumble == null:
+		rumble = Countdown.rockfall(false)
+		collapse = Countdown.rockfall(true)
 
 
 func surface_at(racer: Dictionary) -> String:
