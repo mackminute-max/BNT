@@ -1,0 +1,110 @@
+{
+  "key": "N6-rural",
+  "label": "Karthen pastures",
+  "nation": "N6",
+  "setting": "rural",
+  "biome": "steppe",
+  "cavern": false,
+  "prestige": false,
+  "density": "rural",
+  "terrain": {
+    "ground": "tm_ground_steppe",
+    "verge": "tm_road_edge",
+    "roads": {
+      "dirt": {
+        "id": "tm_road_dirt",
+        "tint": "#bc925d"
+      },
+      "stone": {
+        "id": "tm_road_paved",
+        "tint": "#a59d8c"
+      },
+      "gravel": {
+        "id": "tm_road_gravel",
+        "tint": "#8d877a"
+      },
+      "sand": {
+        "id": "tm_ground_desert",
+        "tint": "#d9bd84"
+      },
+      "mud": {
+        "id": "tm_road_mud",
+        "tint": "#5e4430"
+      }
+    },
+    "ground_color": "#b5a46a",
+    "verge_color": "#a39458"
+  },
+  "lighting": {
+    "sky": "sk_sky_steppe",
+    "sun": "sk_sunmoon",
+    "ambient": "#c6d5ee",
+    "sky_colors": [
+      "#4a80c8",
+      "#b0cce8",
+      "#efe0b8"
+    ],
+    "fog": "#e0d2a8",
+    "sun_color": "#fff0d8",
+    "sun_energy": 1.08,
+    "ambient_energy": 0.66
+  },
+  "colors": {
+    "banners": [
+      "#8a3b1e",
+      "#d8a24a",
+      "#4a3a2a",
+      "#c9b98a"
+    ],
+    "stone": "#a8936a",
+    "awning": [
+      "#8a3b1e",
+      "#d8a24a"
+    ],
+    "hills": [
+      "#9a8a62",
+      "#8a7c58",
+      "#a8986c"
+    ],
+    "foliage": "#a39458",
+    "crops": [
+      "#a8a060",
+      "#8a9a50"
+    ]
+  },
+  "trackside": {
+    "barrier": "ts_barrier",
+    "post": "ts_vergepost",
+    "banner": "ts_banner_pole",
+    "gate": "ts_gantry",
+    "stand": "ts_stand_frame",
+    "crowd": "cb_crowd",
+    "flags": "ts_banner_pole"
+  },
+  "buildings": [
+    "kt_yurt",
+    "kt_pen",
+    "stable"
+  ],
+  "vegetation": [
+    "vg_tree_shrub"
+  ],
+  "rocks": [
+    "rk_rocks"
+  ],
+  "props": [
+    "vg_grass",
+    "pr_hay",
+    "pr_cart",
+    "pr_boneshrine",
+    "pr_boneshrine"
+  ],
+  "landmarks": [
+    "kt_yurt",
+    "kt_stones",
+    "kt_tower"
+  ],
+  "skyline": "rk_hill",
+  "field": "field",
+  "tree_density": 0.6
+}

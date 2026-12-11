@@ -1,0 +1,22 @@
+[gd_resource type="Resource" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://driver_fit.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/orc-driver-source.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/orc-driver-repaint.png" id="3"]
+
+[resource]
+script = ExtResource("1")
+label = "Orc"
+ancestry_ids = PackedStringArray("A02")
+scene = ExtResource("2")
+atlas = ExtResource("3")
+dye = 2
+shoulder = Vector3(0.31, 1.59, -0.035)
+elbow = Vector3(0.54, 1.58, -0.039)
+wrist = Vector3(0.77, 1.57, -0.018)
+fingers = Vector3(0.91, 1.57, -0.018)
+ankle = Vector3(0.225, 0.13, -0.025)
+toe = Vector3(0.225, 0.065, 0.14)
+neck = Vector3(0, 1.72, 0)
+head = Vector3(0, 1.80, 0.012)
+width = 1.18

@@ -1,0 +1,111 @@
+{
+  "key": "N8-urban",
+  "label": "Zarashi city",
+  "nation": "N8",
+  "setting": "urban",
+  "biome": "desert",
+  "cavern": false,
+  "prestige": false,
+  "density": "urban",
+  "terrain": {
+    "ground": "tm_ground_desert",
+    "verge": "tm_road_edge",
+    "roads": {
+      "dirt": {
+        "id": "tm_road_dirt",
+        "tint": "#c6a069"
+      },
+      "stone": {
+        "id": "tm_road_paved",
+        "tint": "#cdb08a"
+      },
+      "gravel": {
+        "id": "tm_road_gravel",
+        "tint": "#8d877a"
+      },
+      "sand": {
+        "id": "tm_ground_desert",
+        "tint": "#d9bd84"
+      },
+      "mud": {
+        "id": "tm_road_mud",
+        "tint": "#5e4430"
+      }
+    },
+    "ground_color": "#d9b47a",
+    "verge_color": "#cfa86c"
+  },
+  "lighting": {
+    "sky": "sk_sky_desert",
+    "sun": "sk_sunmoon",
+    "ambient": "#c6d5ee",
+    "sky_colors": [
+      "#3d7ac0",
+      "#a8cce8",
+      "#f6dfae"
+    ],
+    "fog": "#efd8a8",
+    "sun_color": "#fff0d8",
+    "sun_energy": 1.08,
+    "ambient_energy": 0.66
+  },
+  "colors": {
+    "banners": [
+      "#664e37",
+      "#e6cb79",
+      "#4f7b7a",
+      "#a3231c"
+    ],
+    "stone": "#d9b98a",
+    "awning": [
+      "#664e37",
+      "#4f7b7a"
+    ],
+    "hills": [
+      "#c99a5e",
+      "#b8874e",
+      "#d8a86a"
+    ],
+    "foliage": "#cfa86c",
+    "crops": []
+  },
+  "trackside": {
+    "barrier": "ts_barrier",
+    "post": "ts_vergepost",
+    "banner": "ts_banner_pole",
+    "gate": "ts_gantry",
+    "stand": "ts_stand_frame",
+    "crowd": "cb_crowd",
+    "flags": "ts_banner_pole"
+  },
+  "buildings": [
+    "zs_house",
+    "zs_dome",
+    "zs_house",
+    "zs_tower",
+    "zs_stall",
+    "zs_pergola"
+  ],
+  "vegetation": [
+    "vg_tree_palm"
+  ],
+  "rocks": [
+    "rk_rocks"
+  ],
+  "props": [
+    "pr_amphora",
+    "pr_amphora",
+    "pr_rug",
+    "pr_amphora",
+    "pr_lantern"
+  ],
+  "landmarks": [
+    "zs_palace",
+    "zs_court",
+    "zs_tower",
+    "zs_dome"
+  ],
+  "skyline": "rk_hill",
+  "field": "",
+  "tree_density": 0.4
+}

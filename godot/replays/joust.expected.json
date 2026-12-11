@@ -1,0 +1,70 @@
+{
+ "raceId": "parity-joust",
+ "status": "complete",
+ "outcome": {
+  "version": 1,
+  "placings": [
+   {
+    "id": "P",
+    "time": 180,
+    "condition": {
+     "driver": 100,
+     "chariot": 100,
+     "beasts": [
+      {
+       "condition": 100,
+       "fatigue": 3.84
+      },
+      {
+       "condition": 100,
+       "fatigue": 3.84
+      }
+     ],
+     "strain": 0,
+     "wear": 3.87
+    }
+   },
+   {
+    "id": "R4",
+    "time": 185,
+    "condition": {
+     "driver": 100,
+     "chariot": 100,
+     "beasts": [
+      {
+       "condition": 100,
+       "fatigue": 20.02
+      },
+      {
+       "condition": 100,
+       "fatigue": 20.02
+      }
+     ],
+     "strain": 0,
+     "wear": 3.96
+    }
+   }
+  ]
+ },
+ "digest": "6f9a20824faed3d8",
+ "steps": 22380,
+ "submits": [
+  {
+   "t": "resultAck",
+   "raceId": "parity-joust",
+   "digest": "6f9a20824faed3d8",
+   "accepted": true,
+   "status": "complete",
+   "submitted": true
+  },
+  {
+   "t": "resultAck",
+   "raceId": "parity-joust",
+   "digest": "6f9a20824faed3d8",
+   "accepted": true,
+   "duplicate": true,
+   "status": "complete",
+   "submitted": true
+  }
+ ]
+}

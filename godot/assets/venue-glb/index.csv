@@ -1,0 +1,151 @@
+kind,source,nation_setting,triangles,file
+nr_cottage,arch-hd,N1/rural N1/urban,2026,nr_cottage.glb
+nr_hall,arch-hd,N1/wild N1/rural N1/urban,3142,nr_hall.glb
+nr_store,arch-hd,N1/urban,1618,nr_store.glb
+nr_tower,arch-hd,N1/wild N1/rural N1/urban,1250,nr_tower.glb
+fh_house,arch-hd,N2/urban,2796,fh_house.glb
+fh_hall,arch-hd,N2/urban,4207,fh_hall.glb
+fh_wall,arch-hd,N2/urban,2912,fh_wall.glb
+fh_tower,arch-hd,N2/wild N2/rural N2/urban,1105,fh_tower.glb
+fh_keep,arch-hd,N2/urban,5488,fh_keep.glb
+fh_cottage,arch-hd,N2/rural,2080,fh_cottage.glb
+fh_rotunda,arch-hd,N2/urban,3930,fh_rotunda.glb
+gv_house,arch-hd,N3/urban,2186,gv_house.glb
+gv_inn,arch-hd,N3/urban,2884,gv_inn.glb
+gv_cottage,arch-hd,N3/rural N3/urban,2406,gv_cottage.glb
+gv_bridge,arch-hd,N3/wild N3/rural N3/urban,822,gv_bridge.glb
+gv_elfhall,arch-hd,N3/wild N3/urban,1430,gv_elfhall.glb
+gv_menhir,arch-hd,N3/wild,2588,gv_menhir.glb
+windmill,arch-hd,classic/rural N3/wild N3/rural N3/urban,905,windmill.glb
+haybales,arch-hd,N3/rural,2592,haybales.glb
+kt_yurt,arch-hd,N6/wild N6/rural N6/urban,2810,kt_yurt.glb
+kt_wagon,arch-hd,N6/wild N6/urban,1718,kt_wagon.glb
+kt_hall,arch-hd,N6/urban,3264,kt_hall.glb
+kt_tower,arch-hd,N6/wild N6/rural N6/urban,1342,kt_tower.glb
+kt_totem,arch-hd,N6/wild N6/urban,2094,kt_totem.glb
+kt_stones,arch-hd,N6/wild N6/rural,2800,kt_stones.glb
+kt_pen,arch-hd,N6/rural,708,kt_pen.glb
+kt_roast,arch-hd,N6/urban,1292,kt_roast.glb
+vm_block,arch-hd,N7/urban,2094,vm_block.glb
+vm_colonnade,arch-hd,N7/urban,2094,vm_colonnade.glb
+vm_obelisk,arch-hd,N7/urban,312,vm_obelisk.glb
+vm_dragon,arch-hd,N7/wild N7/rural N7/urban,940,vm_dragon.glb
+vm_ziggurat,arch-hd,N7/urban,2164,vm_ziggurat.glb
+vm_forum,arch-hd,N7/urban,2036,vm_forum.glb
+vm_gate,arch-hd,N7/urban,6700,vm_gate.glb
+vm_aqueduct,arch-hd,N7/rural N7/urban,848,vm_aqueduct.glb
+vm_villa,arch-hd,N7/rural,2694,vm_villa.glb
+vm_watch,arch-hd,N7/wild N7/rural,3085,vm_watch.glb
+zs_house,arch-hd,N8/rural N8/urban,1774,zs_house.glb
+zs_dome,arch-hd,N8/rural N8/urban,2322,zs_dome.glb
+zs_tower,arch-hd,N8/urban,2450,zs_tower.glb
+zs_court,arch-hd,N8/urban,2246,zs_court.glb
+zs_oasis,arch-hd,N8/wild N8/rural,1616,zs_oasis.glb
+zs_ruin,arch-hd,N8/wild N8/rural,2444,zs_ruin.glb
+zs_palace,arch-hd,N8/urban,5869,zs_palace.glb
+zs_pergola,arch-hd,N8/rural N8/urban,1296,zs_pergola.glb
+zs_stall,arch-hd,N8/urban,1286,zs_stall.glb
+ih_statue,arch-hd,N4/wild N4/urban N4/curban,1712,ih_statue.glb
+ih_gate,arch-hd,N4/wild N4/urban N4/curban,3904,ih_gate.glb
+ih_foundry,arch-hd,N4/wild N4/rural N4/urban,4202,ih_foundry.glb
+ih_house,arch-hd,N4/rural N4/urban N4/curban,1850,ih_house.glb
+ih_mine,arch-hd,N4/rural N4/urban,2112,ih_mine.glb
+ih_quarry,arch-hd,N4/rural N4/urban,1476,ih_quarry.glb
+ih_viaduct,arch-hd,N4/wild N4/urban,2820,ih_viaduct.glb
+ih_pillar,arch-hd,N4/curban,904,ih_pillar.glb
+ih_lava,arch-hd,N4/cwild N4/curban,1776,ih_lava.glb
+cv_town,arch-hd,N4/cwild N4/crural N4/curban,1582,cv_town.glb
+cv_bridge,arch-hd,N4/cwild N4/crural N4/curban,1600,cv_bridge.glb
+cv_lodge,arch-hd,N4/crural N4/curban,1786,cv_lodge.glb
+cv_market,arch-hd,N4/curban,1374,cv_market.glb
+cv_crystals,arch-hd,N4/cwild,140,cv_crystals.glb
+cv_mushrooms,arch-hd,(unreferenced),690,cv_mushrooms.glb
+sd_villa,arch-hd,classic/rural classic/urban N5/wild N5/rural N5/urban N5/prural,3104,sd_villa.glb
+sd_colonnade,arch-hd,classic/urban N5/urban N5/purban,2550,sd_colonnade.glb
+sd_temple,arch-hd,N5/wild N5/rural,3580,sd_temple.glb
+sd_warehouse,arch-hd,N5/urban,1904,sd_warehouse.glb
+sd_crane,arch-hd,N5/urban,828,sd_crane.glb
+sd_pier,arch-hd,N5/urban,2664,sd_pier.glb
+sd_ship,arch-hd,N5/urban N5/purban,980,sd_ship.glb
+lighthouse,arch-hd,N5/wild N5/urban N5/pwild N5/purban N7/wild,821,lighthouse.glb
+sd_vineyard,arch-hd,N5/rural N5/prural,4620,sd_vineyard.glb
+sd_arch,arch-hd,N5/wild N5/pwild,548,sd_arch.glb
+sp_grand,arch-hd,N5/purban,6607,sp_grand.glb
+sp_stand,arch-hd,N5/prural N5/purban,4914,sp_stand.glb
+sp_gate,arch-hd,N5/pwild N5/purban,1230,sp_gate.glb
+sp_castle,arch-hd,N5/pwild N5/prural N5/purban,11317,sp_castle.glb
+nr_stall,arch-hd,N1/urban,1310,nr_stall.glb
+fh_stall,arch-hd,N2/urban,1310,fh_stall.glb
+gv_stall,arch-hd,N3/urban,1310,gv_stall.glb
+sd_stall,arch-hd,N5/urban N5/purban,1310,sd_stall.glb
+vm_stall,arch-hd,N7/urban,1310,vm_stall.glb
+nr_gate,arch-hd,N1/urban,4346,nr_gate.glb
+nr_keep,arch-hd,N1/urban,3640,nr_keep.glb
+barn,arch-hd,classic/rural N1/rural N2/rural N3/rural N4/rural N4/crural,1456,barn.glb
+stable,arch-hd,(unreferenced),1384,stable.glb
+standing,arch-hd,N1/wild N1/rural,2588,standing.glb
+field,arch-hd,(unreferenced),3104,field.glb
+paddock,arch-hd,(unreferenced),1046,paddock.glb
+cairn,arch-hd,N2/wild N2/rural,919,cairn.glb
+icelake,arch-hd,N2/wild,1206,icelake.glb
+vm_cliff,arch-hd,N7/wild,800,vm_cliff.glb
+tent,arch-hd,N8/wild,245,tent.glb
+longhouse,arch-hd,(unreferenced),2104,longhouse.glb
+rocks,arch-hd,N1/wild N2/wild N4/wild N4/rural,720,rocks.glb
+barrel,prop-hd,N1/urban N2/rural N2/urban N3/urban N4/urban N5/urban,1120,barrel.glb
+crates,prop-hd,N1/urban N5/urban,684,crates.glb
+cart,prop-hd,classic/rural N1/rural N1/urban N3/rural N3/urban N5/rural,2828,cart.glb
+hay,prop-hd,classic/rural N1/rural N2/rural N3/rural N4/rural N4/crural,484,hay.glb
+banner,prop-hd,N1/urban N2/urban N4/urban N5/purban N6/urban N7/urban,354,banner.glb
+trough,prop-hd,classic/rural N3/rural N5/rural N7/rural N8/rural,134,trough.glb
+flowers,prop-hd,N3/wild N3/rural N3/urban,1472,flowers.glb
+bush,prop-hd,N3/wild,320,bush.glb
+hedge,prop-hd,N3/wild,684,hedge.glb
+mushrooms,prop-hd,N3/wild,635,mushrooms.glb
+well,prop-hd,N3/rural N3/urban,204,well.glb
+sled,prop-hd,N2/rural N2/urban,388,sled.glb
+firewood,prop-hd,N2/wild N2/rural,444,firewood.glb
+statue,prop-hd,N2/urban,472,statue.glb
+tusk,prop-hd,N6/wild N6/rural N6/urban,308,tusk.glb
+bonefire,prop-hd,N6/wild N6/rural N6/urban,144,bonefire.glb
+vine,prop-hd,N5/rural N7/rural N8/rural,528,vine.glb
+pot,prop-hd,N8/wild N8/rural N8/urban,300,pot.glb
+obeliskSmall,prop-hd,N7/rural N7/urban,132,obeliskSmall.glb
+anvil,prop-hd,N4/rural N4/urban N4/curban,240,anvil.glb
+orecart,prop-hd,N4/wild N4/rural N4/urban N4/curban,420,orecart.glb
+gear,prop-hd,N4/rural N4/urban,252,gear.glb
+sunflag,prop-hd,N5/pwild N5/prural N5/purban,158,sunflag.glb
+rearing,prop-hd,N5/purban,500,rearing.glb
+planter,prop-hd,N5/wild N5/rural N5/urban N5/pwild N5/prural N5/purban,476,planter.glb
+ramhay,prop-hd,N4/crural,212,ramhay.glb
+logs,prop-hd,N1/wild N1/rural N1/urban,432,logs.glb
+fenceRun,prop-hd,N1/rural,84,fenceRun.glb
+rail,prop-hd,N5/prural,84,rail.glb
+tack,prop-hd,(unreferenced),340,tack.glb
+ore,prop-hd,N4/wild N4/cwild N4/curban,240,ore.glb
+crystal,prop-hd,N4/cwild N4/curban,140,crystal.glb
+amphora,prop-hd,N5/wild N5/rural N5/urban N5/prural N5/purban N8/urban,320,amphora.glb
+nets,prop-hd,N5/urban,372,nets.glb
+skull,prop-hd,N6/wild N8/wild,392,skull.glb
+urn,prop-hd,N7/wild N7/rural N7/urban N8/rural N8/urban,416,urn.glb
+rug,prop-hd,N8/rural N8/urban,228,rug.glb
+cvcrystals,prop-hd,N4/crural,140,cvcrystals.glb
+cvmush,prop-hd,N4/cwild N4/crural,690,cvmush.glb
+rock,nature-hd,N1/wild N2/wild N4/wild N5/wild N5/pwild N6/wild,80,rock.glb
+boulder,nature-hd,N4/wild N4/rural N4/cwild N4/curban,320,boulder.glb
+icerock,nature-hd,N2/wild,110,icerock.glb
+stump,nature-hd,N1/wild N1/rural,476,stump.glb
+tuft,nature-hd,N6/wild N6/rural N6/urban,54,tuft.glb
+dunegrass,nature-hd,N5/wild N5/pwild N7/wild N8/wild,360,dunegrass.glb
+heather,nature-hd,N1/wild,560,heather.glb
+drift,nature-hd,N2/wild N2/rural N2/urban,164,drift.glb
+railZ,nature-hd,(unreferenced),60,railZ.glb
+wallZ,nature-hd,(unreferenced),336,wallZ.glb
+vergePost,nature-hd,(unreferenced),193,vergePost.glb
+tree_pine,tree-hd,N1/wild N1/rural N1/urban N4/wild N4/rural N4/urban,430,tree_pine.glb
+tree_cypress,tree-hd,classic/wild classic/rural classic/urban N7/wild N7/rural N7/urban,608,tree_cypress.glb
+tree_oak,tree-hd,N3/wild N3/rural N3/urban,528,tree_oak.glb
+tree_olive,tree-hd,N5/wild N5/rural N5/pwild N5/prural,604,tree_olive.glb
+tree_palm,tree-hd,N5/urban N5/purban N8/wild N8/rural N8/urban,928,tree_palm.glb
+tree_shrub,tree-hd,N6/wild N6/rural N6/urban,560,tree_shrub.glb
+tree_snowpine,tree-hd,N2/wild N2/rural N2/urban,520,tree_snowpine.glb

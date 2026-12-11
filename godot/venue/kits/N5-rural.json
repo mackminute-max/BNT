@@ -1,0 +1,111 @@
+{
+  "key": "N5-rural",
+  "label": "Sundaran groves",
+  "nation": "N5",
+  "setting": "rural",
+  "biome": "coast",
+  "cavern": false,
+  "prestige": false,
+  "density": "rural",
+  "terrain": {
+    "ground": "tm_ground_coast",
+    "verge": "tm_road_edge",
+    "roads": {
+      "dirt": {
+        "id": "tm_road_dirt",
+        "tint": "#c1a173"
+      },
+      "stone": {
+        "id": "tm_road_paved",
+        "tint": "#a59d8c"
+      },
+      "gravel": {
+        "id": "tm_road_gravel",
+        "tint": "#8d877a"
+      },
+      "sand": {
+        "id": "tm_ground_desert",
+        "tint": "#d9bd84"
+      },
+      "mud": {
+        "id": "tm_road_mud",
+        "tint": "#5e4430"
+      }
+    },
+    "ground_color": "#b9a878",
+    "verge_color": "#8fa058"
+  },
+  "lighting": {
+    "sky": "sk_sky_coast",
+    "sun": "sk_sunmoon",
+    "ambient": "#c6d5ee",
+    "sky_colors": [
+      "#2f7ac8",
+      "#8ec4f0",
+      "#f0e6cc"
+    ],
+    "fog": "#d8e2e0",
+    "sun_color": "#fff0d8",
+    "sun_energy": 1.08,
+    "ambient_energy": 0.66
+  },
+  "colors": {
+    "banners": [
+      "#135963",
+      "#e1b653",
+      "#d27747",
+      "#f4efe2"
+    ],
+    "stone": "#efe6d2",
+    "awning": [
+      "#135963",
+      "#d27747"
+    ],
+    "hills": [
+      "#8a8a6e",
+      "#9a9878",
+      "#7a7a62"
+    ],
+    "foliage": "#8fa058",
+    "crops": [
+      "#5a7a3a",
+      "#a89a50",
+      "#6a8a40"
+    ]
+  },
+  "trackside": {
+    "barrier": "ts_barrier",
+    "post": "ts_vergepost",
+    "banner": "ts_banner_pole",
+    "gate": "ts_gantry",
+    "stand": "ts_stand_frame",
+    "crowd": "cb_crowd",
+    "flags": "ts_banner_pole"
+  },
+  "buildings": [
+    "sd_villa",
+    "barn",
+    "stable"
+  ],
+  "vegetation": [
+    "vg_tree_olive"
+  ],
+  "rocks": [
+    "rk_rocks"
+  ],
+  "props": [
+    "pr_amphora",
+    "pr_cart",
+    "pr_trough",
+    "pr_planter",
+    "vg_vine"
+  ],
+  "landmarks": [
+    "sd_villa",
+    "sd_temple",
+    "sd_vineyard"
+  ],
+  "skyline": "rk_hill",
+  "field": "field",
+  "tree_density": 1.4
+}

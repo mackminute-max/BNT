@@ -1,0 +1,1397 @@
+{
+  "tm_water": [
+    {
+      "scene": "res://assets/venue-glb/icelake.glb",
+      "settings": [
+        "N2/wild"
+      ],
+      "scale": 0.65
+    }
+  ],
+  "ts_barrier": [
+    {
+      "scene": "res://assets/venue-glb/fenceRun.glb",
+      "settings": [
+        "N1/rural"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/rail.glb",
+      "settings": [
+        "N5/prural"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/railZ.glb",
+      "settings": [],
+      "yaw": 90
+    },
+    {
+      "scene": "res://assets/venue-glb/wallZ.glb",
+      "settings": [],
+      "yaw": 90
+    }
+  ],
+  "ts_vergepost": [
+    {
+      "scene": "res://assets/venue-glb/vergePost.glb",
+      "settings": []
+    }
+  ],
+  "ts_paddock": [
+    {
+      "scene": "res://assets/venue-glb/paddock.glb",
+      "settings": []
+    }
+  ],
+  "ts_bridge_stone": [
+    {
+      "scene": "res://assets/venue-glb/gv_bridge.glb",
+      "settings": [
+        "N3/wild",
+        "N3/rural",
+        "N3/urban"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/ih_viaduct.glb",
+      "settings": [
+        "N4/wild",
+        "N4/urban"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/vm_aqueduct.glb",
+      "settings": [
+        "N7/rural",
+        "N7/urban"
+      ]
+    }
+  ],
+  "ts_banner_pole": [
+    {
+      "scene": "res://assets/venue-glb/banner.glb",
+      "settings": [
+        "N1/urban",
+        "N2/urban",
+        "N4/urban",
+        "N5/purban",
+        "N6/urban",
+        "N7/urban"
+      ]
+    }
+  ],
+  "cb_flags_sun": [
+    {
+      "scene": "res://assets/venue-glb/sunflag.glb",
+      "settings": [
+        "N5/pwild",
+        "N5/prural",
+        "N5/purban"
+      ]
+    }
+  ],
+  "vg_tree_pine": [
+    {
+      "scene": "res://assets/venue-glb/tree_pine.glb",
+      "settings": [
+        "N1/wild",
+        "N1/rural",
+        "N1/urban",
+        "N4/wild",
+        "N4/rural",
+        "N4/urban"
+      ]
+    }
+  ],
+  "vg_tree_snowpine": [
+    {
+      "scene": "res://assets/venue-glb/tree_snowpine.glb",
+      "settings": [
+        "N2/wild",
+        "N2/rural",
+        "N2/urban"
+      ]
+    }
+  ],
+  "vg_tree_cypress": [
+    {
+      "scene": "res://assets/venue-glb/tree_cypress.glb",
+      "settings": [
+        "classic/wild",
+        "classic/rural",
+        "classic/urban",
+        "N7/wild",
+        "N7/rural",
+        "N7/urban"
+      ]
+    }
+  ],
+  "vg_tree_oak": [
+    {
+      "scene": "res://assets/venue-glb/tree_oak.glb",
+      "settings": [
+        "N3/wild",
+        "N3/rural",
+        "N3/urban"
+      ]
+    }
+  ],
+  "vg_tree_olive": [
+    {
+      "scene": "res://assets/venue-glb/tree_olive.glb",
+      "settings": [
+        "N5/wild",
+        "N5/rural",
+        "N5/pwild",
+        "N5/prural"
+      ]
+    }
+  ],
+  "vg_tree_palm": [
+    {
+      "scene": "res://assets/venue-glb/tree_palm.glb",
+      "settings": [
+        "N5/urban",
+        "N5/purban",
+        "N8/wild",
+        "N8/rural",
+        "N8/urban"
+      ]
+    }
+  ],
+  "vg_tree_shrub": [
+    {
+      "scene": "res://assets/venue-glb/tree_shrub.glb",
+      "settings": [
+        "N6/wild",
+        "N6/rural",
+        "N6/urban"
+      ]
+    }
+  ],
+  "vg_bushes": [
+    {
+      "scene": "res://assets/venue-glb/bush.glb",
+      "settings": [
+        "N3/wild"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/hedge.glb",
+      "settings": [
+        "N3/wild"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/flowers.glb",
+      "settings": [
+        "N3/wild",
+        "N3/rural",
+        "N3/urban"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/mushrooms.glb",
+      "settings": [
+        "N3/wild"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/heather.glb",
+      "settings": [
+        "N1/wild"
+      ]
+    }
+  ],
+  "vg_grass": [
+    {
+      "scene": "res://assets/venue-glb/tuft.glb",
+      "settings": [
+        "N6/wild",
+        "N6/rural",
+        "N6/urban"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/dunegrass.glb",
+      "settings": [
+        "N5/wild",
+        "N5/pwild",
+        "N7/wild",
+        "N8/wild"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/heather.glb",
+      "settings": [
+        "N1/wild"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/flowers.glb",
+      "settings": [
+        "N3/wild",
+        "N3/rural",
+        "N3/urban"
+      ]
+    }
+  ],
+  "vg_vine": [
+    {
+      "scene": "res://assets/venue-glb/vine.glb",
+      "settings": [
+        "N5/rural",
+        "N7/rural",
+        "N8/rural"
+      ]
+    }
+  ],
+  "vg_crops": [
+    {
+      "scene": "res://assets/venue-glb/field.glb",
+      "settings": []
+    }
+  ],
+  "vg_cavfungi": [
+    {
+      "scene": "res://assets/venue-glb/cvmush.glb",
+      "settings": [
+        "N4/cwild",
+        "N4/crural"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/cv_mushrooms.glb",
+      "settings": []
+    }
+  ],
+  "vg_snow_cover": [
+    {
+      "scene": "res://assets/venue-glb/drift.glb",
+      "settings": [
+        "N2/wild",
+        "N2/rural",
+        "N2/urban"
+      ]
+    }
+  ],
+  "rk_rocks": [
+    {
+      "scene": "res://assets/venue-glb/rocks.glb",
+      "settings": [
+        "N1/wild",
+        "N2/wild",
+        "N4/wild",
+        "N4/rural"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/rock.glb",
+      "settings": [
+        "N1/wild",
+        "N2/wild",
+        "N4/wild",
+        "N5/wild",
+        "N5/pwild",
+        "N6/wild"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/boulder.glb",
+      "settings": [
+        "N4/wild",
+        "N4/rural",
+        "N4/cwild",
+        "N4/curban"
+      ]
+    }
+  ],
+  "rk_icerock": [
+    {
+      "scene": "res://assets/venue-glb/icerock.glb",
+      "settings": [
+        "N2/wild"
+      ]
+    }
+  ],
+  "rk_cliff": [
+    {
+      "scene": "res://assets/venue-glb/vm_cliff.glb",
+      "settings": [
+        "N7/wild"
+      ],
+      "scale": 0.55
+    }
+  ],
+  "rk_stalag": [
+    {
+      "scene": "res://assets/venue-glb/crystal.glb",
+      "settings": [
+        "N4/cwild",
+        "N4/curban"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/cv_crystals.glb",
+      "settings": [
+        "N4/cwild"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/ih_pillar.glb",
+      "settings": [
+        "N4/curban"
+      ]
+    }
+  ],
+  "rk_ore": [
+    {
+      "scene": "res://assets/venue-glb/ore.glb",
+      "settings": [
+        "N4/wild",
+        "N4/cwild",
+        "N4/curban"
+      ]
+    }
+  ],
+  "rk_standing": [
+    {
+      "scene": "res://assets/venue-glb/standing.glb",
+      "settings": [
+        "N1/wild",
+        "N1/rural"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/gv_menhir.glb",
+      "settings": [
+        "N3/wild"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/cairn.glb",
+      "settings": [
+        "N2/wild",
+        "N2/rural"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/kt_stones.glb",
+      "settings": [
+        "N6/wild",
+        "N6/rural"
+      ]
+    }
+  ],
+  "nr_cottage": [
+    {
+      "scene": "res://assets/venue-glb/nr_cottage.glb",
+      "settings": [
+        "N1/rural",
+        "N1/urban"
+      ]
+    }
+  ],
+  "nr_hall": [
+    {
+      "scene": "res://assets/venue-glb/nr_hall.glb",
+      "settings": [
+        "N1/wild",
+        "N1/rural",
+        "N1/urban"
+      ]
+    }
+  ],
+  "nr_store": [
+    {
+      "scene": "res://assets/venue-glb/nr_store.glb",
+      "settings": [
+        "N1/urban"
+      ]
+    }
+  ],
+  "nr_stall": [
+    {
+      "scene": "res://assets/venue-glb/nr_stall.glb",
+      "settings": [
+        "N1/urban"
+      ]
+    }
+  ],
+  "nr_gate": [
+    {
+      "scene": "res://assets/venue-glb/nr_gate.glb",
+      "settings": [
+        "N1/urban"
+      ]
+    }
+  ],
+  "nr_tower": [
+    {
+      "scene": "res://assets/venue-glb/nr_tower.glb",
+      "settings": [
+        "N1/wild",
+        "N1/rural",
+        "N1/urban"
+      ]
+    }
+  ],
+  "nr_keep": [
+    {
+      "scene": "res://assets/venue-glb/nr_keep.glb",
+      "settings": [
+        "N1/urban"
+      ]
+    }
+  ],
+  "fh_house": [
+    {
+      "scene": "res://assets/venue-glb/fh_house.glb",
+      "settings": [
+        "N2/urban"
+      ]
+    }
+  ],
+  "fh_cottage": [
+    {
+      "scene": "res://assets/venue-glb/fh_cottage.glb",
+      "settings": [
+        "N2/rural"
+      ]
+    }
+  ],
+  "fh_hall": [
+    {
+      "scene": "res://assets/venue-glb/fh_hall.glb",
+      "settings": [
+        "N2/urban"
+      ]
+    }
+  ],
+  "fh_wall": [
+    {
+      "scene": "res://assets/venue-glb/fh_wall.glb",
+      "settings": [
+        "N2/urban"
+      ]
+    }
+  ],
+  "fh_tower": [
+    {
+      "scene": "res://assets/venue-glb/fh_tower.glb",
+      "settings": [
+        "N2/wild",
+        "N2/rural",
+        "N2/urban"
+      ]
+    }
+  ],
+  "fh_keep": [
+    {
+      "scene": "res://assets/venue-glb/fh_keep.glb",
+      "settings": [
+        "N2/urban"
+      ]
+    }
+  ],
+  "fh_rotunda": [
+    {
+      "scene": "res://assets/venue-glb/fh_rotunda.glb",
+      "settings": [
+        "N2/urban"
+      ]
+    }
+  ],
+  "fh_stall": [
+    {
+      "scene": "res://assets/venue-glb/fh_stall.glb",
+      "settings": [
+        "N2/urban"
+      ]
+    }
+  ],
+  "gv_house": [
+    {
+      "scene": "res://assets/venue-glb/gv_house.glb",
+      "settings": [
+        "N3/urban"
+      ]
+    }
+  ],
+  "gv_cottage": [
+    {
+      "scene": "res://assets/venue-glb/gv_cottage.glb",
+      "settings": [
+        "N3/rural",
+        "N3/urban"
+      ]
+    }
+  ],
+  "gv_inn": [
+    {
+      "scene": "res://assets/venue-glb/gv_inn.glb",
+      "settings": [
+        "N3/urban"
+      ]
+    }
+  ],
+  "gv_stall": [
+    {
+      "scene": "res://assets/venue-glb/gv_stall.glb",
+      "settings": [
+        "N3/urban"
+      ]
+    }
+  ],
+  "gv_elfhall": [
+    {
+      "scene": "res://assets/venue-glb/gv_elfhall.glb",
+      "settings": [
+        "N3/wild",
+        "N3/urban"
+      ]
+    }
+  ],
+  "gv_bridge": [
+    {
+      "scene": "res://assets/venue-glb/gv_bridge.glb",
+      "settings": [
+        "N3/wild",
+        "N3/rural",
+        "N3/urban"
+      ]
+    }
+  ],
+  "windmill": [
+    {
+      "scene": "res://assets/venue-glb/windmill.glb",
+      "settings": [
+        "classic/rural",
+        "N3/wild",
+        "N3/rural",
+        "N3/urban"
+      ]
+    }
+  ],
+  "ih_house": [
+    {
+      "scene": "res://assets/venue-glb/ih_house.glb",
+      "settings": [
+        "N4/rural",
+        "N4/urban",
+        "N4/curban"
+      ]
+    }
+  ],
+  "ih_foundry": [
+    {
+      "scene": "res://assets/venue-glb/ih_foundry.glb",
+      "settings": [
+        "N4/wild",
+        "N4/rural",
+        "N4/urban"
+      ]
+    }
+  ],
+  "ih_gate": [
+    {
+      "scene": "res://assets/venue-glb/ih_gate.glb",
+      "settings": [
+        "N4/wild",
+        "N4/urban",
+        "N4/curban"
+      ]
+    }
+  ],
+  "ih_statue": [
+    {
+      "scene": "res://assets/venue-glb/ih_statue.glb",
+      "settings": [
+        "N4/wild",
+        "N4/urban",
+        "N4/curban"
+      ]
+    }
+  ],
+  "ih_pillar": [
+    {
+      "scene": "res://assets/venue-glb/ih_pillar.glb",
+      "settings": [
+        "N4/curban"
+      ]
+    }
+  ],
+  "ih_mine": [
+    {
+      "scene": "res://assets/venue-glb/ih_mine.glb",
+      "settings": [
+        "N4/rural",
+        "N4/urban"
+      ]
+    }
+  ],
+  "ih_quarry": [
+    {
+      "scene": "res://assets/venue-glb/ih_quarry.glb",
+      "settings": [
+        "N4/rural",
+        "N4/urban"
+      ]
+    }
+  ],
+  "ih_viaduct": [
+    {
+      "scene": "res://assets/venue-glb/ih_viaduct.glb",
+      "settings": [
+        "N4/wild",
+        "N4/urban"
+      ]
+    }
+  ],
+  "ih_lava": [
+    {
+      "scene": "res://assets/venue-glb/ih_lava.glb",
+      "settings": [
+        "N4/cwild",
+        "N4/curban"
+      ]
+    }
+  ],
+  "cv_town": [
+    {
+      "scene": "res://assets/venue-glb/cv_town.glb",
+      "settings": [
+        "N4/cwild",
+        "N4/crural",
+        "N4/curban"
+      ]
+    }
+  ],
+  "cv_lodge": [
+    {
+      "scene": "res://assets/venue-glb/cv_lodge.glb",
+      "settings": [
+        "N4/crural",
+        "N4/curban"
+      ]
+    }
+  ],
+  "cv_market": [
+    {
+      "scene": "res://assets/venue-glb/cv_market.glb",
+      "settings": [
+        "N4/curban"
+      ]
+    }
+  ],
+  "cv_bridge": [
+    {
+      "scene": "res://assets/venue-glb/cv_bridge.glb",
+      "settings": [
+        "N4/cwild",
+        "N4/crural",
+        "N4/curban"
+      ]
+    }
+  ],
+  "cv_crystals": [
+    {
+      "scene": "res://assets/venue-glb/cv_crystals.glb",
+      "settings": [
+        "N4/cwild"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/cvcrystals.glb",
+      "settings": [
+        "N4/crural"
+      ]
+    }
+  ],
+  "sd_villa": [
+    {
+      "scene": "res://assets/venue-glb/sd_villa.glb",
+      "settings": [
+        "classic/rural",
+        "classic/urban",
+        "N5/wild",
+        "N5/rural",
+        "N5/urban",
+        "N5/prural"
+      ]
+    }
+  ],
+  "sd_colonnade": [
+    {
+      "scene": "res://assets/venue-glb/sd_colonnade.glb",
+      "settings": [
+        "classic/urban",
+        "N5/urban",
+        "N5/purban"
+      ]
+    }
+  ],
+  "sd_temple": [
+    {
+      "scene": "res://assets/venue-glb/sd_temple.glb",
+      "settings": [
+        "N5/wild",
+        "N5/rural"
+      ]
+    }
+  ],
+  "sd_warehouse": [
+    {
+      "scene": "res://assets/venue-glb/sd_warehouse.glb",
+      "settings": [
+        "N5/urban"
+      ]
+    }
+  ],
+  "sd_crane": [
+    {
+      "scene": "res://assets/venue-glb/sd_crane.glb",
+      "settings": [
+        "N5/urban"
+      ]
+    }
+  ],
+  "sd_pier": [
+    {
+      "scene": "res://assets/venue-glb/sd_pier.glb",
+      "settings": [
+        "N5/urban"
+      ]
+    }
+  ],
+  "sd_ship": [
+    {
+      "scene": "res://assets/venue-glb/sd_ship.glb",
+      "settings": [
+        "N5/urban",
+        "N5/purban"
+      ]
+    }
+  ],
+  "sd_stall": [
+    {
+      "scene": "res://assets/venue-glb/sd_stall.glb",
+      "settings": [
+        "N5/urban",
+        "N5/purban"
+      ]
+    }
+  ],
+  "sd_arch": [
+    {
+      "scene": "res://assets/venue-glb/sd_arch.glb",
+      "settings": [
+        "N5/wild",
+        "N5/pwild"
+      ]
+    }
+  ],
+  "sd_vineyard": [
+    {
+      "scene": "res://assets/venue-glb/sd_vineyard.glb",
+      "settings": [
+        "N5/rural",
+        "N5/prural"
+      ]
+    }
+  ],
+  "lighthouse": [
+    {
+      "scene": "res://assets/venue-glb/lighthouse.glb",
+      "settings": [
+        "N5/wild",
+        "N5/urban",
+        "N5/pwild",
+        "N5/purban",
+        "N7/wild"
+      ]
+    }
+  ],
+  "sp_grand": [
+    {
+      "scene": "res://assets/venue-glb/sp_grand.glb",
+      "settings": [
+        "N5/purban"
+      ]
+    }
+  ],
+  "sp_stand": [
+    {
+      "scene": "res://assets/venue-glb/sp_stand.glb",
+      "settings": [
+        "N5/prural",
+        "N5/purban"
+      ]
+    }
+  ],
+  "sp_gate": [
+    {
+      "scene": "res://assets/venue-glb/sp_gate.glb",
+      "settings": [
+        "N5/pwild",
+        "N5/purban"
+      ]
+    }
+  ],
+  "sp_castle": [
+    {
+      "scene": "res://assets/venue-glb/sp_castle.glb",
+      "settings": [
+        "N5/pwild",
+        "N5/prural",
+        "N5/purban"
+      ]
+    }
+  ],
+  "sd_statue": [
+    {
+      "scene": "res://assets/venue-glb/rearing.glb",
+      "settings": [
+        "N5/purban"
+      ]
+    }
+  ],
+  "kt_yurt": [
+    {
+      "scene": "res://assets/venue-glb/kt_yurt.glb",
+      "settings": [
+        "N6/wild",
+        "N6/rural",
+        "N6/urban"
+      ]
+    }
+  ],
+  "kt_wagon": [
+    {
+      "scene": "res://assets/venue-glb/kt_wagon.glb",
+      "settings": [
+        "N6/wild",
+        "N6/urban"
+      ]
+    }
+  ],
+  "kt_hall": [
+    {
+      "scene": "res://assets/venue-glb/kt_hall.glb",
+      "settings": [
+        "N6/urban"
+      ]
+    }
+  ],
+  "kt_totem": [
+    {
+      "scene": "res://assets/venue-glb/kt_totem.glb",
+      "settings": [
+        "N6/wild",
+        "N6/urban"
+      ]
+    }
+  ],
+  "kt_stones": [
+    {
+      "scene": "res://assets/venue-glb/kt_stones.glb",
+      "settings": [
+        "N6/wild",
+        "N6/rural"
+      ]
+    }
+  ],
+  "kt_tower": [
+    {
+      "scene": "res://assets/venue-glb/kt_tower.glb",
+      "settings": [
+        "N6/wild",
+        "N6/rural",
+        "N6/urban"
+      ]
+    }
+  ],
+  "kt_roast": [
+    {
+      "scene": "res://assets/venue-glb/kt_roast.glb",
+      "settings": [
+        "N6/urban"
+      ]
+    }
+  ],
+  "kt_pen": [
+    {
+      "scene": "res://assets/venue-glb/kt_pen.glb",
+      "settings": [
+        "N6/rural"
+      ]
+    }
+  ],
+  "vm_block": [
+    {
+      "scene": "res://assets/venue-glb/vm_block.glb",
+      "settings": [
+        "N7/urban"
+      ]
+    }
+  ],
+  "vm_colonnade": [
+    {
+      "scene": "res://assets/venue-glb/vm_colonnade.glb",
+      "settings": [
+        "N7/urban"
+      ]
+    }
+  ],
+  "vm_obelisk": [
+    {
+      "scene": "res://assets/venue-glb/vm_obelisk.glb",
+      "settings": [
+        "N7/urban"
+      ]
+    }
+  ],
+  "vm_dragon": [
+    {
+      "scene": "res://assets/venue-glb/vm_dragon.glb",
+      "settings": [
+        "N7/wild",
+        "N7/rural",
+        "N7/urban"
+      ]
+    }
+  ],
+  "vm_ziggurat": [
+    {
+      "scene": "res://assets/venue-glb/vm_ziggurat.glb",
+      "settings": [
+        "N7/urban"
+      ]
+    }
+  ],
+  "vm_forum": [
+    {
+      "scene": "res://assets/venue-glb/vm_forum.glb",
+      "settings": [
+        "N7/urban"
+      ]
+    }
+  ],
+  "vm_cliff": [
+    {
+      "scene": "res://assets/venue-glb/vm_cliff.glb",
+      "settings": [
+        "N7/wild"
+      ],
+      "scale": 0.55
+    }
+  ],
+  "vm_stall": [
+    {
+      "scene": "res://assets/venue-glb/vm_stall.glb",
+      "settings": [
+        "N7/urban"
+      ]
+    }
+  ],
+  "vm_gate": [
+    {
+      "scene": "res://assets/venue-glb/vm_gate.glb",
+      "settings": [
+        "N7/urban"
+      ]
+    }
+  ],
+  "vm_aqueduct": [
+    {
+      "scene": "res://assets/venue-glb/vm_aqueduct.glb",
+      "settings": [
+        "N7/rural",
+        "N7/urban"
+      ]
+    }
+  ],
+  "vm_villa": [
+    {
+      "scene": "res://assets/venue-glb/vm_villa.glb",
+      "settings": [
+        "N7/rural"
+      ]
+    }
+  ],
+  "vm_watch": [
+    {
+      "scene": "res://assets/venue-glb/vm_watch.glb",
+      "settings": [
+        "N7/wild",
+        "N7/rural"
+      ]
+    }
+  ],
+  "zs_house": [
+    {
+      "scene": "res://assets/venue-glb/zs_house.glb",
+      "settings": [
+        "N8/rural",
+        "N8/urban"
+      ]
+    }
+  ],
+  "zs_dome": [
+    {
+      "scene": "res://assets/venue-glb/zs_dome.glb",
+      "settings": [
+        "N8/rural",
+        "N8/urban"
+      ]
+    }
+  ],
+  "zs_tower": [
+    {
+      "scene": "res://assets/venue-glb/zs_tower.glb",
+      "settings": [
+        "N8/urban"
+      ]
+    }
+  ],
+  "zs_court": [
+    {
+      "scene": "res://assets/venue-glb/zs_court.glb",
+      "settings": [
+        "N8/urban"
+      ]
+    }
+  ],
+  "zs_oasis": [
+    {
+      "scene": "res://assets/venue-glb/zs_oasis.glb",
+      "settings": [
+        "N8/wild",
+        "N8/rural"
+      ]
+    }
+  ],
+  "zs_ruin": [
+    {
+      "scene": "res://assets/venue-glb/zs_ruin.glb",
+      "settings": [
+        "N8/wild",
+        "N8/rural"
+      ]
+    }
+  ],
+  "zs_palace": [
+    {
+      "scene": "res://assets/venue-glb/zs_palace.glb",
+      "settings": [
+        "N8/urban"
+      ]
+    }
+  ],
+  "zs_pergola": [
+    {
+      "scene": "res://assets/venue-glb/zs_pergola.glb",
+      "settings": [
+        "N8/rural",
+        "N8/urban"
+      ]
+    }
+  ],
+  "zs_stall": [
+    {
+      "scene": "res://assets/venue-glb/zs_stall.glb",
+      "settings": [
+        "N8/urban"
+      ]
+    }
+  ],
+  "barn": [
+    {
+      "scene": "res://assets/venue-glb/barn.glb",
+      "settings": [
+        "classic/rural",
+        "N1/rural",
+        "N2/rural",
+        "N3/rural",
+        "N4/rural",
+        "N4/crural"
+      ]
+    }
+  ],
+  "stable": [
+    {
+      "scene": "res://assets/venue-glb/stable.glb",
+      "settings": []
+    }
+  ],
+  "field": [
+    {
+      "scene": "res://assets/venue-glb/field.glb",
+      "settings": []
+    }
+  ],
+  "tent": [
+    {
+      "scene": "res://assets/venue-glb/tent.glb",
+      "settings": [
+        "N8/wild"
+      ]
+    }
+  ],
+  "haybales": [
+    {
+      "scene": "res://assets/venue-glb/haybales.glb",
+      "settings": [
+        "N3/rural"
+      ]
+    }
+  ],
+  "pr_hay": [
+    {
+      "scene": "res://assets/venue-glb/hay.glb",
+      "settings": [
+        "classic/rural",
+        "N1/rural",
+        "N2/rural",
+        "N3/rural",
+        "N4/rural",
+        "N4/crural"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/ramhay.glb",
+      "settings": [
+        "N4/crural"
+      ]
+    }
+  ],
+  "pr_barrel": [
+    {
+      "scene": "res://assets/venue-glb/barrel.glb",
+      "settings": [
+        "N1/urban",
+        "N2/rural",
+        "N2/urban",
+        "N3/urban",
+        "N4/urban",
+        "N5/urban"
+      ]
+    }
+  ],
+  "pr_crates": [
+    {
+      "scene": "res://assets/venue-glb/crates.glb",
+      "settings": [
+        "N1/urban",
+        "N5/urban"
+      ]
+    }
+  ],
+  "pr_cart": [
+    {
+      "scene": "res://assets/venue-glb/cart.glb",
+      "settings": [
+        "classic/rural",
+        "N1/rural",
+        "N1/urban",
+        "N3/rural",
+        "N3/urban",
+        "N5/rural"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/orecart.glb",
+      "settings": [
+        "N4/wild",
+        "N4/rural",
+        "N4/urban",
+        "N4/curban"
+      ]
+    }
+  ],
+  "pr_trough": [
+    {
+      "scene": "res://assets/venue-glb/trough.glb",
+      "settings": [
+        "classic/rural",
+        "N3/rural",
+        "N5/rural",
+        "N7/rural",
+        "N8/rural"
+      ]
+    }
+  ],
+  "pr_tack": [
+    {
+      "scene": "res://assets/venue-glb/tack.glb",
+      "settings": []
+    }
+  ],
+  "pr_stump": [
+    {
+      "scene": "res://assets/venue-glb/stump.glb",
+      "settings": [
+        "N1/wild",
+        "N1/rural"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/logs.glb",
+      "settings": [
+        "N1/wild",
+        "N1/rural",
+        "N1/urban"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/firewood.glb",
+      "settings": [
+        "N2/wild",
+        "N2/rural"
+      ]
+    }
+  ],
+  "pr_amphora": [
+    {
+      "scene": "res://assets/venue-glb/amphora.glb",
+      "settings": [
+        "N5/wild",
+        "N5/rural",
+        "N5/urban",
+        "N5/prural",
+        "N5/purban",
+        "N8/urban"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/pot.glb",
+      "settings": [
+        "N8/wild",
+        "N8/rural",
+        "N8/urban"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/urn.glb",
+      "settings": [
+        "N7/wild",
+        "N7/rural",
+        "N7/urban",
+        "N8/rural",
+        "N8/urban"
+      ]
+    }
+  ],
+  "pr_planter": [
+    {
+      "scene": "res://assets/venue-glb/planter.glb",
+      "settings": [
+        "N5/wild",
+        "N5/rural",
+        "N5/urban",
+        "N5/pwild",
+        "N5/prural",
+        "N5/purban"
+      ]
+    }
+  ],
+  "pr_rug": [
+    {
+      "scene": "res://assets/venue-glb/rug.glb",
+      "settings": [
+        "N8/rural",
+        "N8/urban"
+      ]
+    }
+  ],
+  "pr_nets": [
+    {
+      "scene": "res://assets/venue-glb/nets.glb",
+      "settings": [
+        "N5/urban"
+      ]
+    }
+  ],
+  "pr_skull": [
+    {
+      "scene": "res://assets/venue-glb/skull.glb",
+      "settings": [
+        "N6/wild",
+        "N8/wild"
+      ]
+    }
+  ],
+  "pr_anvil": [
+    {
+      "scene": "res://assets/venue-glb/anvil.glb",
+      "settings": [
+        "N4/rural",
+        "N4/urban",
+        "N4/curban"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/gear.glb",
+      "settings": [
+        "N4/rural",
+        "N4/urban"
+      ]
+    }
+  ],
+  "pr_sled": [
+    {
+      "scene": "res://assets/venue-glb/sled.glb",
+      "settings": [
+        "N2/rural",
+        "N2/urban"
+      ]
+    }
+  ],
+  "pr_obelisk": [
+    {
+      "scene": "res://assets/venue-glb/obeliskSmall.glb",
+      "settings": [
+        "N7/rural",
+        "N7/urban"
+      ]
+    }
+  ],
+  "pr_sunflag": [
+    {
+      "scene": "res://assets/venue-glb/sunflag.glb",
+      "settings": [
+        "N5/pwild",
+        "N5/prural",
+        "N5/purban"
+      ]
+    }
+  ],
+  "pr_well": [
+    {
+      "scene": "res://assets/venue-glb/well.glb",
+      "settings": [
+        "N3/rural",
+        "N3/urban"
+      ]
+    }
+  ],
+  "pr_boneshrine": [
+    {
+      "scene": "res://assets/venue-glb/tusk.glb",
+      "settings": [
+        "N6/wild",
+        "N6/rural",
+        "N6/urban"
+      ]
+    },
+    {
+      "scene": "res://assets/venue-glb/bonefire.glb",
+      "settings": [
+        "N6/wild",
+        "N6/rural",
+        "N6/urban"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+{
+ "raceId": "parity-rally-finish",
+ "status": "complete",
+ "outcome": {
+  "version": 1,
+  "placings": [
+   {
+    "id": "R0",
+    "time": 27.858,
+    "condition": {
+     "driver": 100,
+     "chariot": 66.28,
+     "beasts": [
+      {
+       "condition": 65.83,
+       "fatigue": 8.7
+      },
+      {
+       "condition": 86.08,
+       "fatigue": 8.7
+      }
+     ],
+     "strain": 9.89,
+     "wear": 5.72
+    }
+   },
+   {
+    "id": "R2",
+    "time": 28.083,
+    "condition": {
+     "driver": 74.63,
+     "chariot": 70.08,
+     "beasts": [
+      {
+       "condition": 89.29,
+       "fatigue": 7.54
+      },
+      {
+       "condition": 71.92,
+       "fatigue": 7.54
+      }
+     ],
+     "strain": 10.79,
+     "wear": 5.14
+    }
+   },
+   {
+    "id": "R3",
+    "time": 28.183,
+    "condition": {
+     "driver": 80.58,
+     "chariot": 34.7,
+     "beasts": [
+      {
+       "condition": 44.66,
+       "fatigue": 13.25
+      },
+      {
+       "condition": 39.11,
+       "fatigue": 13.25
+      }
+     ],
+     "strain": 27.45,
+     "wear": 10.45
+    }
+   },
+   {
+    "id": "P",
+    "time": 28.4,
+    "condition": {
+     "driver": 75.53,
+     "chariot": 62.66,
+     "beasts": [
+      {
+       "condition": 67.37,
+       "fatigue": 10.37
+      },
+      {
+       "condition": 58.31,
+       "fatigue": 10.37
+      }
+     ],
+     "strain": 19.18,
+     "wear": 6.28
+    }
+   },
+   {
+    "id": "R4",
+    "time": 28.45,
+    "condition": {
+     "driver": 100,
+     "chariot": 76.73,
+     "beasts": [
+      {
+       "condition": 90.03,
+       "fatigue": 9.68
+      },
+      {
+       "condition": 74.86,
+       "fatigue": 9.68
+      }
+     ],
+     "strain": 6.44,
+     "wear": 4.17
+    }
+   },
+   {
+    "id": "R1",
+    "time": 29.092,
+    "condition": {
+     "driver": 71.98,
+     "chariot": 84.84,
+     "beasts": [
+      {
+       "condition": 69.57,
+       "fatigue": 7.11
+      },
+      {
+       "condition": 84.35,
+       "fatigue": 7.11
+      }
+     ],
+     "strain": 14.69,
+     "wear": 2.96
+    }
+   }
+  ]
+ },
+ "digest": "25a675c479fdc4d6",
+ "steps": 4188,
+ "submits": [
+  {
+   "t": "resultAck",
+   "raceId": "parity-rally-finish",
+   "digest": "25a675c479fdc4d6",
+   "accepted": true,
+   "status": "complete",
+   "submitted": true
+  },
+  {
+   "t": "resultAck",
+   "raceId": "parity-rally-finish",
+   "digest": "25a675c479fdc4d6",
+   "accepted": true,
+   "duplicate": true,
+   "status": "complete",
+   "submitted": true
+  }
+ ]
+}

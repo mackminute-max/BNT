@@ -1,0 +1,150 @@
+{
+ "raceId": "parity-combat-lance",
+ "status": "complete",
+ "outcome": {
+  "version": 1,
+  "placings": [
+   {
+    "id": "R3",
+    "time": 23.342,
+    "condition": {
+     "driver": 92.11,
+     "chariot": 99.18,
+     "beasts": [
+      {
+       "condition": 94,
+       "fatigue": 4.93
+      },
+      {
+       "condition": 97.74,
+       "fatigue": 4.93
+      }
+     ],
+     "strain": 3.57,
+     "wear": 0.7
+    }
+   },
+   {
+    "id": "R2",
+    "time": 23.942,
+    "condition": {
+     "driver": 100,
+     "chariot": 99.18,
+     "beasts": [
+      {
+       "condition": 99.59,
+       "fatigue": 3.7
+      },
+      {
+       "condition": 99.59,
+       "fatigue": 3.7
+      }
+     ],
+     "strain": 0.14,
+     "wear": 0.73
+    }
+   },
+   {
+    "id": "R1",
+    "time": 24.567,
+    "condition": {
+     "driver": 100,
+     "chariot": 86.61,
+     "beasts": [
+      {
+       "condition": 91.46,
+       "fatigue": 6.46
+      },
+      {
+       "condition": 78.78,
+       "fatigue": 6.46
+      }
+     ],
+     "strain": 4.81,
+     "wear": 2.62
+    }
+   },
+   {
+    "id": "R4",
+    "time": 25.525,
+    "condition": {
+     "driver": 100,
+     "chariot": 83.33,
+     "beasts": [
+      {
+       "condition": 84.74,
+       "fatigue": 4.63
+      },
+      {
+       "condition": 92.8,
+       "fatigue": 4.63
+      }
+     ],
+     "strain": 3.73,
+     "wear": 3.1
+    }
+   },
+   {
+    "id": "R0",
+    "time": 25.733,
+    "condition": {
+     "driver": 100,
+     "chariot": 89.61,
+     "beasts": [
+      {
+       "condition": 86.22,
+       "fatigue": 6.14
+      },
+      {
+       "condition": 93.64,
+       "fatigue": 6.14
+      }
+     ],
+     "strain": 3.34,
+     "wear": 2.19
+    }
+   },
+   {
+    "id": "P",
+    "time": 25.892,
+    "condition": {
+     "driver": 80.52,
+     "chariot": 44.47,
+     "beasts": [
+      {
+       "condition": 74.9,
+       "fatigue": 10.02
+      },
+      {
+       "condition": 58.05,
+       "fatigue": 10.02
+      }
+     ],
+     "strain": 16.58,
+     "wear": 8.94
+    }
+   }
+  ]
+ },
+ "digest": "5a478e8a4b343944",
+ "steps": 3887,
+ "submits": [
+  {
+   "t": "resultAck",
+   "raceId": "parity-combat-lance",
+   "digest": "5a478e8a4b343944",
+   "accepted": true,
+   "status": "complete",
+   "submitted": true
+  },
+  {
+   "t": "resultAck",
+   "raceId": "parity-combat-lance",
+   "digest": "5a478e8a4b343944",
+   "accepted": true,
+   "duplicate": true,
+   "status": "complete",
+   "submitted": true
+  }
+ ]
+}

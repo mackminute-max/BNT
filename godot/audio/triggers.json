@@ -1,0 +1,572 @@
+{
+  "master": 0.55,
+  "triggers": {
+    "hoof_dirt": {
+      "clips": [
+        "hoof_dirt_0",
+        "hoof_dirt_1",
+        "hoof_dirt_2",
+        "hoof_dirt_3",
+        "hoof_dirt_4",
+        "hoof_dirt_5"
+      ],
+      "vol": 0.36,
+      "rate": 1,
+      "jit": 0.14,
+      "gap": 0.015,
+      "off": 0,
+      "loop": false
+    },
+    "hoof_hard": {
+      "clips": [
+        "hoof_hard_0",
+        "hoof_hard_1",
+        "hoof_hard_2",
+        "hoof_hard_3",
+        "hoof_hard_4",
+        "hoof_hard_5"
+      ],
+      "vol": 0.85,
+      "rate": 1,
+      "jit": 0.12,
+      "gap": 0.015,
+      "off": 0,
+      "loop": false
+    },
+    "hoof_mud": {
+      "clips": [
+        "hoof_mud_0",
+        "hoof_mud_1",
+        "hoof_mud_2",
+        "hoof_mud_3"
+      ],
+      "vol": 0.85,
+      "rate": 1,
+      "jit": 0.12,
+      "gap": 0.015,
+      "off": 0,
+      "loop": false
+    },
+    "ram": {
+      "clips": [
+        "ram_wood_0",
+        "ram_wood_1",
+        "ram_wood_2"
+      ],
+      "vol": 0.9,
+      "rate": 1,
+      "jit": 0.16,
+      "gap": 0.04,
+      "off": 0,
+      "loop": false
+    },
+    "ram_layer": {
+      "clips": [
+        "hit_thud"
+      ],
+      "vol": 0.4,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.12,
+      "off": 0,
+      "loop": false
+    },
+    "clang": {
+      "clips": [
+        "clang_0",
+        "clang_1",
+        "clang_2"
+      ],
+      "vol": 0.7,
+      "rate": 1,
+      "jit": 0.12,
+      "gap": 0.05,
+      "off": 0,
+      "loop": false
+    },
+    "scrape": {
+      "clips": [
+        "scrape_0",
+        "scrape_1",
+        "scrape_2",
+        "scrape_3"
+      ],
+      "vol": 0.55,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.25,
+      "off": 0,
+      "loop": false
+    },
+    "skid": {
+      "clips": [
+        "scrape_1",
+        "scrape_2",
+        "g_wheels_tire_skid_gravel"
+      ],
+      "vol": 0.2,
+      "rate": 0.9,
+      "jit": 0.1,
+      "gap": 0.45,
+      "off": 0,
+      "loop": false
+    },
+    "brace": {
+      "clips": [
+        "cloth_0",
+        "cloth_1"
+      ],
+      "vol": 0.6,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.3,
+      "off": 0,
+      "loop": false
+    },
+    "wood_break": {
+      "clips": [
+        "wood_break"
+      ],
+      "vol": 0.85,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.2,
+      "off": 0,
+      "loop": false
+    },
+    "whip": {
+      "clips": [
+        "whip_0",
+        "g_whip_hip_whip_snap_crack_05_ddu"
+      ],
+      "vol": 0.34,
+      "rate": 0.89,
+      "jit": 0.06,
+      "gap": 0.25,
+      "off": 0,
+      "loop": false
+    },
+    "swing": {
+      "clips": [
+        "swing_0",
+        "swing_1"
+      ],
+      "vol": 0.52,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.2,
+      "off": 0,
+      "loop": false
+    },
+    "hit_metal": {
+      "clips": [
+        "hit_metal"
+      ],
+      "vol": 0.7,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.08,
+      "off": 0,
+      "loop": false
+    },
+    "hit_gore": {
+      "clips": [
+        "hit_gore"
+      ],
+      "vol": 0.7,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.08,
+      "off": 0,
+      "loop": false
+    },
+    "hit_spear": {
+      "clips": [
+        "a150_combat_mel_impact_02"
+      ],
+      "vol": 0.65,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.08,
+      "off": 0,
+      "loop": false
+    },
+    "arrow": {
+      "clips": [
+        "arrow"
+      ],
+      "vol": 0.8,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.1,
+      "off": 0,
+      "loop": false
+    },
+    "pow_thunder": {
+      "clips": [
+        "a150_magic_spel_lightning_spell_impact_1"
+      ],
+      "vol": 0.8,
+      "rate": 0.93,
+      "jit": 0.1,
+      "gap": 0.2,
+      "off": 0,
+      "loop": false
+    },
+    "pow_secondwind": {
+      "clips": [
+        "g_weather_nt_loop_weather_wind_whipp"
+      ],
+      "vol": 0.55,
+      "rate": 0.97,
+      "jit": 0.1,
+      "gap": 0.2,
+      "off": 0,
+      "loop": false
+    },
+    "pow_brace": {
+      "clips": [
+        "a150_magic_spel_healing_spell_impact_14"
+      ],
+      "vol": 0.64,
+      "rate": 1.21,
+      "jit": 0.05,
+      "gap": 0.2,
+      "off": 0,
+      "loop": false
+    },
+    "pow_perfectline": {
+      "clips": [
+        "sp_magic_wind_spell"
+      ],
+      "vol": 0.57,
+      "rate": 0.64,
+      "jit": 0.1,
+      "gap": 0.2,
+      "off": 0,
+      "loop": false
+    },
+    "pow_savage": {
+      "clips": [
+        "g_beasts_mn_designed_orc_male_attac"
+      ],
+      "vol": 0.66,
+      "rate": 1.13,
+      "jit": 0.05,
+      "gap": 0.2,
+      "off": 0,
+      "loop": false
+    },
+    "pow_focus": {
+      "clips": [
+        "a150_magic_spel_retro_charge_electric_off_stereoup_03"
+      ],
+      "vol": 0.19,
+      "rate": 0.79,
+      "jit": 0.1,
+      "gap": 0.2,
+      "off": 0,
+      "loop": false
+    },
+    "pow_breath": {
+      "clips": [
+        "sp_magic_wind_spell"
+      ],
+      "vol": 0.67,
+      "rate": 0.65,
+      "jit": 0.1,
+      "gap": 0.2,
+      "off": 0,
+      "loop": false
+    },
+    "pow_steady": {
+      "clips": [
+        "a150_magic_spel_emp_01"
+      ],
+      "vol": 0.32,
+      "rate": 0.8,
+      "jit": 0.1,
+      "gap": 0.2,
+      "off": 0,
+      "loop": false
+    },
+    "pow_shout": {
+      "clips": [
+        "shout_orc"
+      ],
+      "vol": 0.55,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 1,
+      "off": 0,
+      "loop": false
+    },
+    "pickup": {
+      "clips": [
+        "coins"
+      ],
+      "vol": 0.39,
+      "rate": 0.87,
+      "jit": 0.1,
+      "gap": 0.1,
+      "off": 0,
+      "loop": false
+    },
+    "snort": {
+      "clips": [],
+      "vol": 0.6,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.8,
+      "off": 0,
+      "loop": false
+    },
+    "huff": {
+      "clips": [
+        "huff_0"
+      ],
+      "vol": 0.6,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.8,
+      "off": 0,
+      "loop": false
+    },
+    "howl": {
+      "clips": [
+        "howl_0"
+      ],
+      "vol": 0.22,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 5,
+      "off": 0,
+      "loop": false
+    },
+    "shout_win": {
+      "clips": [
+        "shout_win"
+      ],
+      "vol": 0.7,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 2,
+      "off": 0,
+      "loop": false
+    },
+    "cheer": {
+      "clips": [
+        "cheer_a_0",
+        "cheer_a_1",
+        "cheer_b_0",
+        "cheer_b_1",
+        "cheer_c_0",
+        "cheer_c_1"
+      ],
+      "vol": 0.8,
+      "rate": 1,
+      "jit": 0.06,
+      "gap": 0.5,
+      "off": 0,
+      "loop": false
+    },
+    "cheer_ooh": {
+      "clips": [
+        "cheer_a_0",
+        "cheer_a_1",
+        "cheer_b_0",
+        "cheer_b_1",
+        "cheer_c_0",
+        "cheer_c_1"
+      ],
+      "vol": 0.55,
+      "rate": 0.82,
+      "jit": 0.06,
+      "gap": 0.5,
+      "off": 0,
+      "loop": false
+    },
+    "horn_start": {
+      "clips": [
+        "horn_start"
+      ],
+      "vol": 0.85,
+      "rate": 1,
+      "jit": 0.02,
+      "gap": 1,
+      "off": 0,
+      "loop": false
+    },
+    "horn_lap": {
+      "clips": [
+        "horn_lap"
+      ],
+      "vol": 0.85,
+      "rate": 1,
+      "jit": 0.02,
+      "gap": 1,
+      "off": 0,
+      "loop": false
+    },
+    "horn_win": {
+      "clips": [
+        "horn_win"
+      ],
+      "vol": 0.85,
+      "rate": 1,
+      "jit": 0.02,
+      "gap": 1,
+      "off": 0,
+      "loop": false
+    },
+    "thunder": {
+      "clips": [
+        "thunder_0",
+        "thunder_1"
+      ],
+      "vol": 0.9,
+      "rate": 1,
+      "jit": 0.05,
+      "gap": 2,
+      "off": 0,
+      "loop": false
+    },
+    "bed_wheel_roll": {
+      "clips": [
+        "wheel_roll"
+      ],
+      "vol": 1,
+      "rate": 1,
+      "jit": 0,
+      "gap": 0.03,
+      "off": 0,
+      "loop": true
+    },
+    "bed_wheel_gravel": {
+      "clips": [
+        "wheel_gravel"
+      ],
+      "vol": 1,
+      "rate": 1,
+      "jit": 0,
+      "gap": 0.03,
+      "off": 0,
+      "loop": true
+    },
+    "bed_wheel_wood": {
+      "clips": [
+        "wheel_wood"
+      ],
+      "vol": 1,
+      "rate": 1,
+      "jit": 0,
+      "gap": 0.03,
+      "off": 0,
+      "loop": true
+    },
+    "bed_crowd": {
+      "clips": [
+        "crowd_loop"
+      ],
+      "vol": 1,
+      "rate": 1,
+      "jit": 0,
+      "gap": 0.03,
+      "off": 0,
+      "loop": true
+    },
+    "bed_hall": {
+      "clips": [
+        "crowd_hall"
+      ],
+      "vol": 1,
+      "rate": 1,
+      "jit": 0,
+      "gap": 0.03,
+      "off": 0,
+      "loop": true
+    },
+    "bed_wind": {
+      "clips": [
+        "wind_loop"
+      ],
+      "vol": 1,
+      "rate": 1,
+      "jit": 0,
+      "gap": 0.03,
+      "off": 0,
+      "loop": true
+    },
+    "bed_fire": {
+      "clips": [
+        "fire_loop"
+      ],
+      "vol": 1,
+      "rate": 1,
+      "jit": 0,
+      "gap": 0.03,
+      "off": 0,
+      "loop": true
+    },
+    "synth_crowd": {
+      "clips": [],
+      "vol": 0,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.03,
+      "off": 0,
+      "loop": "synth"
+    },
+    "synth_rumble": {
+      "clips": [],
+      "vol": 1,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.03,
+      "off": 0,
+      "loop": "synth"
+    },
+    "synth_rain": {
+      "clips": [],
+      "vol": 1,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.03,
+      "off": 0,
+      "loop": "synth"
+    },
+    "synth_wind": {
+      "clips": [],
+      "vol": 1,
+      "rate": 1,
+      "jit": 0.1,
+      "gap": 0.03,
+      "off": 0,
+      "loop": "synth"
+    },
+    "ui_click": {
+      "clips": [
+        "ui_click_0",
+        "ui_click_1",
+        "ui_click_2"
+      ],
+      "vol": 0.6,
+      "rate": 1,
+      "jit": 0.02,
+      "gap": 0.03,
+      "off": 0,
+      "loop": false
+    },
+    "ui_ok": {
+      "clips": [
+        "ui_ok"
+      ],
+      "vol": 0.6,
+      "rate": 1,
+      "jit": 0.02,
+      "gap": 0.03,
+      "off": 0,
+      "loop": false
+    }
+  }
+}

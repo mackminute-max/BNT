@@ -1,0 +1,101 @@
+id,nation,base_setting,kind,biome,format,source,notes
+N1-wild,N1,wild,base,highland,any,code+lore,built in code
+N1-rural,N1,rural,base,highland,any,code+lore,built in code
+N1-urban,N1,urban,base,highland,any,code+lore,built in code
+N2-wild,N2,wild,base,frost,any,code+lore,built in code
+N2-rural,N2,rural,base,frost,any,code+lore,built in code
+N2-urban,N2,urban,base,frost,any,code+lore,built in code
+N3-wild,N3,wild,base,meadow,any,code+lore,built in code
+N3-rural,N3,rural,base,meadow,any,code+lore,built in code
+N3-urban,N3,urban,base,meadow,any,code+lore,built in code
+N4-wild,N4,wild,base,mountain,any,code+lore,built in code
+N4-rural,N4,rural,base,mountain,any,code+lore,built in code
+N4-urban,N4,urban,base,mountain,any,code+lore,built in code
+N5-wild,N5,wild,base,coast,any,code+lore,built in code
+N5-rural,N5,rural,base,coast,any,code+lore,built in code
+N5-urban,N5,urban,base,coast,any,code+lore,built in code
+N6-wild,N6,wild,base,steppe,any,code+lore,built in code
+N6-rural,N6,rural,base,steppe,any,code+lore,built in code
+N6-urban,N6,urban,base,steppe,any,code+lore,built in code
+N7-wild,N7,wild,base,plains/coast,any,code+lore,built in code
+N7-rural,N7,rural,base,plains/coast,any,code+lore,built in code
+N7-urban,N7,urban,base,plains/coast,any,code+lore,built in code
+N8-wild,N8,wild,base,desert,any,code+lore,built in code
+N8-rural,N8,rural,base,desert,any,code+lore,built in code
+N8-urban,N8,urban,base,desert,any,code+lore,built in code
+N4-cwild,N4,cwild,special,cavern,any,code+lore,Ironhold caverns
+N4-crural,N4,crural,special,cavern,any,code+lore,Ironhold caverns
+N4-curban,N4,curban,special,cavern,any,code+lore,Ironhold caverns
+N5-pwild,N5,pwild,special,coast,prestige,code+lore,Sundaran prestige
+N5-prural,N5,prural,special,coast,prestige,code+lore,Sundaran prestige
+N5-purban,N5,purban,special,coast,prestige,code+lore,Sundaran prestige
+loc:stonepeak-holds,N1,wild,lore locale,highland,mountain endurance,lore,Stonepeak Holds | delta: nr_mountain_hall
+loc:hearthvale,N1,urban,lore locale,highland,major public oval,lore,Hearthvale | delta: nr_market_row
+loc:ironmarch,N1,urban,lore locale,highland,fortified combat circuit,lore,Ironmarch | delta: nr_bastion
+loc:eastford-compact,N1,urban,lore locale,highland,high-speed commercial circuit,lore,Eastford Compact | delta: nr_store row
+loc:redgrass-reach,N1,rural,lore locale,highland,open-country rally,lore,Redgrass Reach | delta: nr_ranch
+loc:greywood,N1,wild,lore locale,highland,technical forest circuit,lore,Greywood | delta: nr_stilt
+loc:highhall,N2,urban,lore locale,frost,royal circuit (Twin Crown Classic),lore,Highhall | delta: fh_gatehouse+fh_heraldic_gallery
+loc:keldhaven,N2,urban,lore locale,frost,harbor oval,lore,Keldhaven | delta: fh_quay
+loc:bronzegate,N2,urban,lore locale,frost,technical circuit,lore,Bronzegate | delta: fh_works
+loc:wintermere,N2,rural,lore locale,frost,lakeside festival,lore,Wintermere | delta: fh_pier+festival
+loc:frostspire,N2,wild,lore locale,frost,upland endurance rally,lore,Frostspire | delta: fh_pass_fort
+loc:willowbridge,N3,urban,lore locale,meadow,prestigious river city circuit,lore,Willowbridge | delta: gv_merchant+gv_quay+willow
+loc:goldmeadow,N3,rural,lore locale,meadow,traditional oval/festival,lore,Goldmeadow | delta: festival+orchard
+loc:bramblewick,N3,rural,lore locale,meadow,halfling festival races,lore,Bramblewick | delta: gv_hill_house
+loc:alderbrook,N3,wild,lore locale,meadow,technical forest circuit,lore,Alderbrook | delta: gv_walkway
+loc:thornmere,N3,wild,lore locale,meadow,fae woodland rally,lore,Thornmere | delta: gv_fae+ancient tree
+loc:kharadun,N4,urban,lore locale,mountain,Iron Crown arena,lore,Kharadun | delta: ih_iron_crown+guild
+loc:brassgate,N4,urban,lore locale,mountain,technical circuit,lore,Brassgate | delta: ih_guild
+loc:deepforge,N4,urban,lore locale,mountain,combat circuit,lore,Deepforge | delta: ih_waterwheel+foundry
+loc:stonepass,N4,wild,lore locale,mountain,mountain endurance,lore,Stonepass | delta: ih_crossing_fort
+loc:coppervale,N4,rural,lore locale,mountain,oval/festival,lore,Coppervale | delta: ih_ram_pen
+loc:sundara-grand-hippodrome,N5,purban,lore locale,coast,grand oval,lore,Sundara Grand Hippodrome | delta: sd_hippodrome
+loc:crownstone-arena,N5,purban,lore locale,coast,short oval,lore,Crownstone Arena | delta: sd_hippodrome
+loc:valcera-harbor-circuit,N5,urban,lore locale,coast,circuit,lore,Valcera Harbor Circuit | delta: sd_shipyard
+loc:merchant's-run,N5,urban,lore locale,coast,circuit,lore,Merchant's Run | delta: sd_warehouse
+loc:sunspire-circuit,N5,purban,lore locale,coast,circuit,lore,Sunspire Circuit | delta: sd_festival_spire
+loc:festival-grounds,N5,prural,lore locale,coast,oval,lore,Festival Grounds | delta: festival
+loc:castriel-technical-circuit,N5,urban,lore locale,coast,circuit,lore,Castriel Technical Circuit | delta: sd_workshop
+loc:castriel-proving-grounds,N5,urban,lore locale,coast,short oval,lore,Castriel Proving Grounds | delta: sd_workshop
+loc:meridian-crossroads,N5,urban,lore locale,coast,circuit,lore,Meridian Crossroads | delta: sd_overseas
+loc:meridian-coastal-run,N5,wild,lore locale,coast,rally,lore,Meridian Coastal Run | delta: sd_overseas+cliff
+loc:great-horn-arena,N6,urban,lore locale,steppe,grand oval,lore,Great Horn Arena (Karthagar) | delta: kt_horn_arena
+loc:redstone-circuit,N6,wild,lore locale,steppe,circuit,lore,Redstone Circuit (Redmesa) | delta: kt_red_town+mesa
+loc:thundergrass-run,N6,wild,lore locale,steppe,rally,lore,Thundergrass Run (Goruk) | delta: acacia+grass
+loc:blackford-ring,N6,urban,lore locale,steppe,oval,lore,Blackford Ring | delta: kt_walled_town
+loc:broken-road-rally,N6,wild,lore locale,steppe,rally,lore,Broken Road Rally (Dustbreak) | delta: kt_caravan+badlands
+loc:republic-grand-arena,N7,urban,lore locale,plains/coast,grand oval,lore,Republic Grand Arena (Valcoria) | delta: vm_arena
+loc:ironpass-circuit,N7,wild,lore locale,plains/coast,circuit,lore,Ironpass Circuit (Dravakar) | delta: vm_road_wall
+loc:selvaris-road-course,N7,rural,lore locale,plains/coast,circuit,lore,Selvaris Road Course | delta: aqueduct+villa
+loc:frontier-march-rally,N7,wild,lore locale,plains/coast,rally,lore,Frontier March Rally (Korvath) | delta: vm_frontier_fort
+loc:aurelith-proving-grounds,N7,urban,lore locale,plains/coast,circuit,lore,Aurelith Proving Grounds | delta: vm_hatchery
+loc:crown-oasis-hippodrome,N8,urban,lore locale,desert,ceremonial oval,lore,Crown Oasis Hippodrome (Zarathiel) | delta: zs_hippodrome
+loc:sunstone-circuit,N8,wild,lore locale,desert,technical circuit,lore,Sunstone Circuit (Aeltharis) | delta: zs_observatory
+loc:singing-sands-trial,N8,wild,lore locale,desert,endurance rally,lore,Singing Sands Trial (Silaren) | delta: dune+zs_navmark
+loc:vaelisar-canyon-circuit,N8,wild,lore locale,desert,canyon circuit,lore,Vaelisar Canyon Circuit | delta: zs_cliff_homes+canyon
+loc:thalorien-march-run,N8,rural,lore locale,desert,frontier rally,lore,Thalorien March Run | delta: zs_march_post
+arena:ring,any,n/a,arena,any,death match,code+ref,arenas.js; style kit chosen per nation setting
+arena:ring-of-walls,any,n/a,arena,any,death match,code+ref,arenas.js; style kit chosen per nation setting
+arena:yard,any,n/a,arena,any,death match,code+ref,arenas.js; style kit chosen per nation setting
+arena:yard-of-blocks,any,n/a,arena,any,death match,code+ref,arenas.js; style kit chosen per nation setting
+arena:crossing,any,n/a,arena,any,death match,code+ref,arenas.js; style kit chosen per nation setting
+arena:crossing-of-pillars,any,n/a,arena,any,death match,code+ref,arenas.js; style kit chosen per nation setting
+arena:twin-rings,any,n/a,arena,any,death match,code+ref,arenas.js; style kit chosen per nation setting
+arena:three-connected-districts,any,n/a,arena,any,death match,code+ref,arenas.js; style kit chosen per nation setting
+joust,any,n/a,special,any,jousting lists,code,
+short:sunken-bowl,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:crossed-bridges,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:boneyard,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:switchback-row,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:sweeping-fields,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:chicane-run,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:twin-apex,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:brackish-oval,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:hippodrome-ring,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:crosstown-dirt,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:camber-ridge,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:quarry,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:velodrome,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:ravenspire-climb,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit
+short:three-pillars,any,any,short track,any,short circuit,code,track shape only; dressed by venue kit

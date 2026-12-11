@@ -1,0 +1,104 @@
+{
+  "key": "N4-wild",
+  "label": "Ironhold peaks",
+  "nation": "N4",
+  "setting": "wild",
+  "biome": "mountain",
+  "cavern": false,
+  "prestige": false,
+  "density": "wild",
+  "terrain": {
+    "ground": "tm_ground_mountain",
+    "verge": "tm_road_edge",
+    "roads": {
+      "dirt": {
+        "id": "tm_road_dirt",
+        "tint": "#8c7563"
+      },
+      "stone": {
+        "id": "tm_road_paved",
+        "tint": "#a59d8c"
+      },
+      "gravel": {
+        "id": "tm_road_gravel",
+        "tint": "#8d877a"
+      },
+      "sand": {
+        "id": "tm_ground_desert",
+        "tint": "#d9bd84"
+      },
+      "mud": {
+        "id": "tm_road_mud",
+        "tint": "#5e4430"
+      }
+    },
+    "ground_color": "#6b6458",
+    "verge_color": "#5c564c"
+  },
+  "lighting": {
+    "sky": "sk_sky_mountain",
+    "sun": "sk_sunmoon",
+    "ambient": "#c6d5ee",
+    "sky_colors": [
+      "#4f5f74",
+      "#9aa6b2",
+      "#c8c4ba"
+    ],
+    "fog": "#b4b0a6",
+    "sun_color": "#fff0d8",
+    "sun_energy": 1.08,
+    "ambient_energy": 0.66
+  },
+  "colors": {
+    "banners": [
+      "#274e43",
+      "#d8b865",
+      "#68774b",
+      "#3a3a3a"
+    ],
+    "stone": "#6f6a64",
+    "awning": [
+      "#3a3a3a",
+      "#d8b865"
+    ],
+    "hills": [
+      "#4e4a46",
+      "#5a5650",
+      "#3e3c3a"
+    ],
+    "foliage": "#5c564c",
+    "crops": []
+  },
+  "trackside": {
+    "barrier": "ts_barrier",
+    "post": "ts_vergepost",
+    "banner": "ts_banner_pole",
+    "gate": "ts_gantry",
+    "stand": "ts_stand_frame",
+    "crowd": "cb_crowd",
+    "flags": "ts_banner_pole"
+  },
+  "buildings": [],
+  "vegetation": [
+    "vg_tree_pine"
+  ],
+  "rocks": [
+    "rk_rocks"
+  ],
+  "props": [
+    "rk_rocks",
+    "rk_rocks",
+    "rk_ore",
+    "pr_cart"
+  ],
+  "landmarks": [
+    "ih_gate",
+    "ih_foundry",
+    "ih_statue",
+    "ih_viaduct",
+    "rk_rocks"
+  ],
+  "skyline": "rk_hill",
+  "field": "",
+  "tree_density": 0.8
+}

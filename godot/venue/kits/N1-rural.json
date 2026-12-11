@@ -1,0 +1,113 @@
+{
+  "key": "N1-rural",
+  "label": "Northreach crofts",
+  "nation": "N1",
+  "setting": "rural",
+  "biome": "highland",
+  "cavern": false,
+  "prestige": false,
+  "density": "rural",
+  "terrain": {
+    "ground": "tm_ground_highland",
+    "verge": "tm_road_edge",
+    "roads": {
+      "dirt": {
+        "id": "tm_road_dirt",
+        "tint": "#91714e"
+      },
+      "stone": {
+        "id": "tm_road_paved",
+        "tint": "#a59d8c"
+      },
+      "gravel": {
+        "id": "tm_road_gravel",
+        "tint": "#8d877a"
+      },
+      "sand": {
+        "id": "tm_ground_desert",
+        "tint": "#d9bd84"
+      },
+      "mud": {
+        "id": "tm_road_mud",
+        "tint": "#5e4430"
+      }
+    },
+    "ground_color": "#6f7d4e",
+    "verge_color": "#5e6e40"
+  },
+  "lighting": {
+    "sky": "sk_sky_highland",
+    "sun": "sk_sunmoon",
+    "ambient": "#c6d5ee",
+    "sky_colors": [
+      "#4a6a8e",
+      "#a9bccc",
+      "#d8dcd6"
+    ],
+    "fog": "#c4ccc8",
+    "sun_color": "#fff0d8",
+    "sun_energy": 1.08,
+    "ambient_energy": 0.66
+  },
+  "colors": {
+    "banners": [
+      "#233947",
+      "#d5a447",
+      "#667d75",
+      "#8e2b22"
+    ],
+    "stone": "#9a9488",
+    "awning": [
+      "#233947",
+      "#8e2b22"
+    ],
+    "hills": [
+      "#6c6f66",
+      "#5d6058",
+      "#7a7b70"
+    ],
+    "foliage": "#5e6e40",
+    "crops": [
+      "#8a9a50",
+      "#b8a860",
+      "#6a7a3a"
+    ]
+  },
+  "trackside": {
+    "barrier": "ts_barrier",
+    "post": "ts_vergepost",
+    "banner": "ts_banner_pole",
+    "gate": "nr_gate",
+    "stand": "ts_stand_frame",
+    "crowd": "cb_crowd",
+    "flags": "ts_banner_pole"
+  },
+  "buildings": [
+    "nr_small_building",
+    "nr_cottage",
+    "barn",
+    "stable"
+  ],
+  "vegetation": [
+    "vg_tree_pine"
+  ],
+  "rocks": [
+    "rk_rocks"
+  ],
+  "props": [
+    "pr_hay",
+    "pr_stump",
+    "pr_cart",
+    "pr_stump",
+    "ts_barrier"
+  ],
+  "landmarks": [
+    "nr_stilt",
+    "rk_standing",
+    "nr_tower",
+    "nr_hall"
+  ],
+  "skyline": "rk_hill",
+  "field": "field",
+  "tree_density": 0.6
+}

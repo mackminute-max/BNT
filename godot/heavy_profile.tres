@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://quadruped_profile.gd" id="1"]
+[ext_resource type="Resource" path="res://horse_profile.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+shared_fit = ExtResource("2")
+pace_thresholds = Vector3(27, 53, 80)
+footfalls = Array[Vector4]([Vector4(0, 0.21, 0.5, 0.73), Vector4(0, 0.55, 0.50, 0.05), Vector4(0.18, 0.40, 0, 0.27), Vector4(0.15, 0.43, 0, 0.29)])
+strides = Array[Vector4]([Vector4(0.73, 1.08, 0.10, 0.75), Vector4(0.55, 1.65, 0.17, 1.75), Vector4(0.46, 1.93, 0.23, 2.6), Vector4(0.33, 2.52, 0.29, 3.9)])
+motion = Array[Vector4]([Vector4(0.012, 0.022, 0.009, 0.042), Vector4(0.042, 0.03, 0.023, 0.064), Vector4(0.049, 0.068, 0.039, 0.061), Vector4(0.066, 0.093, 0.060, 0.070)])
+neck_carriage = 0.24
+tail_stiffness = 40.0
+stride_scale = 0.82
+
+reach_bias = Vector2(0.06, -0.045)
+swing_gather = Vector2(0.04, 0.06)
+fast_neck = 0.05
+tail_stream = 0.15
