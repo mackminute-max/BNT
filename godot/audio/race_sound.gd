@@ -265,7 +265,7 @@ func event_received(event: Dictionary) -> void:
 		"boon":
 			play("ui_ok", racer)
 		"item":
-			play("pickup", racer)
+			play("horn_lap" if event.get("item") == "horn" else "pickup", racer)
 		"abilitySelect":
 			if racer == player:
 				click()

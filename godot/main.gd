@@ -20,7 +20,7 @@ const FIELD_PALETTES := [
 ]
 const BUTTONS := {
 	KEY_Q: "ramL", KEY_E: "ramR", KEY_Z: "wpnL", KEY_C: "wpnR", KEY_F: "ability",
-	KEY_X: "item", KEY_TAB: "abCycle",
+	KEY_H: "item", KEY_X: "item", KEY_TAB: "abCycle",
 }
 const PAD_BUTTONS := {
 	JOY_BUTTON_LEFT_SHOULDER: "ramL", JOY_BUTTON_RIGHT_SHOULDER: "ramR",
@@ -266,6 +266,7 @@ func _apply_driver_frame(frame: Dictionary, acknowledged_controls: Dictionary) -
 		var outfit: ArenaArt = art if racer.id == player_id else rivals.get(racer.id)
 		if outfit:
 			outfit.set_incident(racer, float(frame.step) / 120.0)
+			outfit.set_supply(racer.get("supply"))
 	for outfit in rivals.values():
 		outfit.apply_driver_frame(frame)
 	var gait: String = art.race_horses[0].gait_label()
@@ -472,6 +473,10 @@ func _receive_event(event: Dictionary) -> void:
 		race_ui.hud.event_received(event)
 		race_sound.event_received(event)
 	var type := String(event.get("type", ""))
+	if type == "item" and event.get("cured") != null:
+		var cured_outfit: ArenaArt = art if event.get("r") == player_id else rivals.get(event.get("r"))
+		if cured_outfit:
+			cured_outfit.clear_cured_incident(String(event.cured))
 	if type in ["setpiece.fall", "setpiece.hit"] or (type == "debrisHit" and event.get("piece", {}).get("kind") == "rubble"):
 		incident_visuals.setpiece_event(event, camera.global_position)
 		if event.get("r") == player_id:

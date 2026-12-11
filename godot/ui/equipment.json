@@ -69,7 +69,15 @@
     "potion": "Healing Potion",
     "salve": "Animal Salve",
     "stimulant": "Stimulant",
-    "repair": "Repair Kit"
+    "repair": "Repair Kit",
+    "calming": "Calming Draught",
+    "grease": "Axle Grease",
+    "salts": "Smelling Salts",
+    "draught": "Endurance Draught",
+    "harness": "Harness Oil",
+    "horn": "Warding Horn",
+    "straps": "Bracing Straps",
+    "charm": "Ward Charm"
   },
   "weapons": {
     "mace": "Mace",

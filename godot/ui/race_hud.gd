@@ -336,9 +336,12 @@ func refresh_hints() -> void:
 		ability_slot.text = "%s   %s\n%s%s" % ["Y" if pad else "F", _name("abilities", str(selected.id)),
 			state, ("  •  ← Cycle" if pad else "  •  Tab Cycle") if abilities.size() > 1 else ""]
 	var item: Variant = player.get("item")
-	item_slot.text = "%s   %s\n%s" % ["→" if pad else "X",
-		_name("items", str(item)) if item != null else "Item",
-		"1 use" if me.item != null else ("Spent" if item != null else "None equipped")]
+	var supply: Variant = me.get("supply")
+	var item_status := "1 use" if me.get("item") != null else ("Spent" if item != null else "None equipped")
+	if supply is Dictionary and float(supply.get("left", 0.0)) > 0.0:
+		item_status = "%.1f s active" % float(supply.left)
+	item_slot.text = "%s   %s\n%s" % ["→" if pad else "H / X",
+		_name("items", str(item)) if item != null else "Race supply", item_status]
 
 
 func event_received(event: Dictionary) -> void:
@@ -401,6 +404,13 @@ func event_received(event: Dictionary) -> void:
 		"item":
 			if own:
 				_message(alert, "%s used" % _name("items", str(event.item)), 2.5)
+				if event.get("cured") != null:
+					var incident: Variant = me.get("incident")
+					if incident is Dictionary and incident.get("kind") == event.cured:
+						warning.hide()
+		"item.refused":
+			if own:
+				_message(alert, "%s • Nothing to answer yet" % _name("items", str(event.item)), 2.5)
 		"boon":
 			if own:
 				var names := PackedStringArray()

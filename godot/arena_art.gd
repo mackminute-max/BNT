@@ -5,6 +5,8 @@ const BRASS := "#b77b37"
 const GOLD := "#f0be60"
 const INK := "#211f2a"
 const SLATE := "#3b3d4b"
+const SUPPLY_COLORS := {"calming": Color("#73b6ff"), "grease": Color("#ffb75e"),
+	"harness": Color("#86d8b0"), "horn": Color("#f2d378"), "straps": Color("#c4cbd4"), "charm": Color("#b88aff")}
 
 var turnout := Node3D.new()
 var car := Node3D.new()
@@ -30,6 +32,7 @@ var reins: Array[MeshInstance3D] = []
 var dust := GPUParticles3D.new()
 var incident: Dictionary = {}
 var incident_time := 0.0
+var supply_light: OmniLight3D
 var limp_side := 0
 var gait_phase := 0.0
 var previous_animation_speed := 0.0
@@ -417,6 +420,27 @@ func set_incident(racer: Dictionary, time: float) -> void:
 	incident = state if state is Dictionary else {}
 	incident_time = time
 	limp_side = int(racer.get("limp", 0))
+
+
+func clear_cured_incident(kind: String) -> void:
+	if incident.get("kind") == kind:
+		incident = {}
+
+
+func set_supply(supply: Variant) -> void:
+	var kind := String(supply.get("kind", "")) if supply is Dictionary else ""
+	if not SUPPLY_COLORS.has(kind) or float(supply.get("left", 0.0)) <= 0.0:
+		if supply_light:
+			supply_light.hide()
+		return
+	if not supply_light:
+		supply_light = OmniLight3D.new()
+		supply_light.position = Vector3(0, 1.8, 0.7)
+		supply_light.omni_range = 4.0
+		supply_light.light_energy = 0.8
+		turnout.add_child(supply_light)
+	supply_light.light_color = SUPPLY_COLORS[kind]
+	supply_light.show()
 
 
 func animate(delta: float, speed: float, steer: float, active: bool, driver_state := {}, brake := 0.0) -> void:

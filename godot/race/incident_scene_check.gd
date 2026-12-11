@@ -3,7 +3,7 @@ extends SceneTree
 
 const RaceScene := preload("res://main.tscn")
 const Pipe := preload("res://race/race_transport.gd")
-const FIXTURES := ["incidents", "incident-wheel", "cave-collapse"]
+const FIXTURES := ["incidents", "incident-wheel", "supplies", "cave-collapse"]
 const KINDS := ["bolt", "fumble", "stumble", "tangle", "wobble"]
 const WINDOW := 96
 
@@ -42,7 +42,7 @@ func _initialize() -> void:
 
 func _start() -> void:
 	fixture = todo.pop_front()
-	if fixture not in ["incidents", "incident-wheel", "contacts", "combat-lance", "cave-collapse"]:
+	if fixture not in FIXTURES and fixture not in ["contacts", "combat-lance"]:
 		_fail("Unknown replay %s." % fixture)
 		return
 	input = FileAccess.open("res://replays/%s.jsonl" % fixture, FileAccess.READ)
@@ -140,6 +140,9 @@ func _reply(line: String) -> void:
 
 func _check_frame(frame: Dictionary) -> void:
 	var hud: Control = race.race_ui.hud
+	if fixture == "supplies":
+		_check_supplies(frame, hud)
+		return
 	if fixture == "cave-collapse":
 		_check_collapse(frame)
 	for event: Dictionary in frame.events:
@@ -306,7 +309,26 @@ func _expect(valid: bool, label: String, frame: Dictionary) -> void:
 		print("VISUAL %s %7.3fs  %s" % [fixture, frame.time, label])
 
 
+func _check_supplies(frame: Dictionary, hud: Control) -> void:
+	for event: Dictionary in frame.events:
+		if event.type == "item":
+			var outfit: Node3D = race.art if event.r == race.player_id else race.rivals[event.r]
+			var actions: Dictionary = outfit.rigged_driver.pose.channels
+			_expect(actions.get("item", {}).get("kind") == event.use, "supply pose/" + str(event.use), frame)
+		if event.type == "item.end" and event.kind == "grease":
+			var outfit: Node3D = race.rivals[event.r]
+			_expect(is_instance_valid(outfit.supply_light) and not outfit.supply_light.visible, "supply glow ends", frame)
+	if hud.me.get("supply") is Dictionary and float(hud.me.supply.left) > 0.0:
+		var left := float(hud.me.supply.left)
+		_expect("%.1f s active" % left in hud.item_slot.text, "supply countdown", frame)
+		_expect(is_instance_valid(race.art.supply_light) and race.art.supply_light.visible, "supply glow", frame)
+
+
 func _next() -> void:
+	if fixture == "supplies":
+		_check_supply_events()
+		if not failure.is_empty():
+			return
 	pipe.close(race.race_id)
 	race.free()
 	race = null
@@ -316,7 +338,9 @@ func _next() -> void:
 	var required := ["wheelOff", "warn/animal", "live/animal", "warn/spectator", "live/spectator",
 		"down/spectator", "warn/load", "fall/load", "clear/animal", "clear/spectator", "collapse waits for engine",
 		"collapse warning", "collapse fall", "collapse falling rocks", "collapse growing cracks and shake",
-		"all rubble persists", "collapse hit dust", "collapse lingering dust", "collapse settled dust"]
+		"all rubble persists", "collapse hit dust", "collapse lingering dust", "collapse settled dust",
+		"supply countdown", "supply glow", "supply glow ends", "supply pose/drink", "supply pose/hammer", "supply pose/throw",
+		"supply refusal", "supply cure"]
 	for kind in KINDS:
 		for phase in ["warn", "active", "end"]:
 			required.append(phase + "/" + kind)
@@ -334,6 +358,19 @@ func _next() -> void:
 	print("PASS incident visuals across %d fixtures (%d required checks and %d landed rubble meshes)" %
 		[FIXTURES.size(), required.size(), rubble_ids.size()])
 	quit()
+
+
+func _check_supply_events() -> void:
+	# The recording exercises successful uses. Inject refusal and cure events into the scene as well.
+	var hud: Control = race.race_ui.hud
+	race._receive_event({"type": "item.refused", "r": race.player_id, "item": "horn"})
+	_expect("Nothing to answer yet" in hud.alert.text, "supply refusal", hud.frame)
+	var incident := {"kind": "wobble", "phase": "active", "side": 1}
+	hud.me = hud.me.merged({"incident": incident}, true)
+	hud._bind_incidents()
+	race.art.set_incident(hud.me, float(hud.frame.time))
+	race._receive_event({"type": "item", "r": race.player_id, "item": "grease", "cured": "wobble"})
+	_expect(race.art.incident.is_empty() and not hud.warning.visible, "supply cure", hud.frame)
 
 
 func _fail(problem: String) -> void:
