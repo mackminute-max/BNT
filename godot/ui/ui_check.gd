@@ -73,6 +73,7 @@ func _run() -> void:
 			_expect(ui.continue_button.disabled, file + ": continue enabled before the save")
 			ui.save_state(false, "Disk is full.", true)
 			_expect(ui.retry_button.visible, file + ": no retry after a failed save")
+				_expect(not ui.continue_button.disabled and ui.continue_button.text == "Return to stable", file + ": a failed save must not trap the player on the results card")
 			ui.save_state(true)
 		_expect(not ui.continue_button.disabled, file + ": cannot leave results")
 		sound.stop_race()

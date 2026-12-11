@@ -979,6 +979,13 @@ function endIfDone(s) {
     });
   }
 }
+// The arcade race closes a native race that has not run (concludeArcade). Its formal start tick may be run without
+// rivals' attacks, so a grid attack cannot wreck a starter whose real result the live race has already decided.
+let openingPeace = false;
+export function startRace(s) {
+  openingPeace = true;
+  try { return step(s, []); } finally { openingPeace = false; }
+}
 export function step(s, commands = []) {
   if (["Ended", "Stalled", "Error"].includes(s.status)) return s;
   try {
@@ -1025,7 +1032,7 @@ export function step(s, commands = []) {
           const result = decide(s, r);
           if (result) intents.push(...result);
         }
-      attacks(s, intents);
+      if (!openingPeace) attacks(s, intents);
       laneChanges(
         s,
         intents.filter((c) => c.type === "lane"),

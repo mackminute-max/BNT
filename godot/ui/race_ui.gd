@@ -109,8 +109,7 @@ func controls() -> void:
 		"Ram left / right               Q / E                                    LB / RB",
 		"Weapon left / right          Z / C                                    X / B",
 		"Ability / cycle                  F / Tab                                 Y / D-pad left",
-		"Use item                          X                                         D-pad right",
-		"Strategy                           Page Up / Down                  D-pad up / down",
+		"Use race supply               H / X                                     D-pad right",
 		"Pause                              P or Esc                               View",
 	]:
 		_small(row)
@@ -195,10 +194,12 @@ func results(result: Dictionary, entries: Array) -> void:
 func save_state(saved: bool, problem := "", can_retry := true) -> void:
 	if screen != "results":
 		return
-	status.text = "Official result saved" if saved else ("Saving…" if problem.is_empty() else problem)
+	# A failed save is never a dead end: the result is kept on this PC and the stable can open the saved race again.
+	var hint := "" if not can_retry else "\nYour result is kept. Retry, or return to the stable and open the saved race again."
+	status.text = "Official result saved" if saved else ("Saving…" if problem.is_empty() else problem + hint)
 	retry_button.visible = not problem.is_empty() and can_retry
-	continue_button.text = "Return to stable" if not problem.is_empty() and not can_retry else "Continue to stable"
-	continue_button.disabled = not saved and (problem.is_empty() or can_retry)
+	continue_button.text = "Return to stable" if not problem.is_empty() else "Continue to stable"
+	continue_button.disabled = not saved and problem.is_empty()
 	if retry_button.visible:
 		retry_button.grab_focus()
 	elif not continue_button.disabled:

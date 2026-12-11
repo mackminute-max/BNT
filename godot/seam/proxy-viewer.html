@@ -10,6 +10,7 @@
 const status = document.getElementById('status');
 const token = globalThis.__BNT_CAREER_TOKEN__;
 const cfg = globalThis.__BNT_ARCADE_MODE__;
+const spectator = globalThis.__BNT_DEN_SPECTATOR__;
 const seam = parent.__bntSeam;
 const tellShell = message => seam.tellShell(message);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -66,7 +67,10 @@ async function saveResult(session, result, delivered, view, ask) {
   const alreadySaved = () => /Result saved\./i.test(parent.document.getElementById('careerRaceStatus')?.textContent ?? '');
   if (!delivered && !alreadySaved()) {
     const reply = await ask('arcade', { id: token + '-arcade', view, outcome: result.outcome });
-    if (!reply?.completion?.clearance?.cleared) throw Error('The career host did not clear the race.');
+    if (!reply?.completion?.clearance?.cleared) {
+      const why = reply?.completion?.clearance?.reason;
+      throw Error('The career host did not clear the race.' + (why ? ' ' + why : ''));
+    }
     const deadline = Date.now() + 15000;
     while (!alreadySaved()) {
       if (Date.now() >= deadline) throw Error('The career host did not confirm the official save.');
@@ -79,6 +83,12 @@ async function saveResult(session, result, delivered, view, ask) {
 }
 
 async function run() {
+  if (spectator) {
+    const opened = await post('/race/open', { spectator });
+    const arcade = seam.openDen(opened, frameElement);
+    if (arcade) window.__bntArcade = arcade;
+    return;
+  }
   const ask = cfg ? null : rpc(await connect());
   const packet = ask ? await ask('read') : null;
   const opened = await post('/race/open', { token, packet, cfg });

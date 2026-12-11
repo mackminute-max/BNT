@@ -6,7 +6,8 @@
 // stays unchanged.
 import {emit} from '../events/events.js';
 import {finishQ} from '../track/oval.js';
-import {step,classification} from './race.js';
+import {step,startRace,classification} from './race.js';
+import {pack,unpack} from './foundation/codec.js';
 
 export const ARCADE_OUTCOME_VERSION=1;
 const MAX_TIME=3600;
@@ -71,7 +72,13 @@ function applyCondition(r,c){
 
 export function concludeArcade(s,outcome){
  validateArcadeOutcome(s,outcome);
- if(s.status==='Ready')step(s,[]);
+ if(s.status==='Ready'){
+  // The formal start tick lets rivals attack on the grid. Native combat is superseded by the live race, but a wreck made
+  // there would contradict the finish the live race reports (Mack 2026-12-11: second race could not be cleared).
+  // Only a start that wrecks someone takes the second path, so every race already saved replays exactly as before.
+  const opening=pack(s);step(s,[]);
+  if(Object.keys(s.wrecks).length){const fresh=unpack(opening);for(const k of Object.keys(s))delete s[k];Object.assign(s,fresh);startRace(s);}
+ }
  if(s.status!=='Running')throw Error('Arcade outcome needs a running race');
  const dt=s.config.dt,gapMin=Math.max(s.config.finishTolerance*2,dt);
  const fq=finishQ(s),laps=s.track.course&&!s.track.closed?0:s.config.laps,cells=s.track.cells;
