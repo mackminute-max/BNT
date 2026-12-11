@@ -7,7 +7,9 @@ export const PROTOCOL_VERSION = 1;
 export const SUPPORTED_VERSIONS = [1];
 // 1.1 (additive, so a v1 client simply ignores the new fields): racer brake/throttle, weapon swing
 // phase and timing, lance hold time, the finish order in frames and the result
-export const PROTOCOL_MINOR = 1;
+// 1.2 (additive again): race incidents and track hazards (incidents.js), debris kinds, set pieces
+// (R2), the incident log in the result; stratUp/stratDown presses are accepted and ignored (F3)
+export const PROTOCOL_MINOR = 2;
 export const MAX_LINE = 65536; // a line longer than this is refused (track snapshots go out, never in)
 
 // client -> companion

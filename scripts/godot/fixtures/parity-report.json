@@ -1,13 +1,13 @@
 {
- "at": "2026-12-10T21:07:57.219Z",
+ "at": "2026-12-11T00:33:06.410Z",
  "fixtures": {
-  "oval-finish": {
-   "what": "Honors oval to the flag",
-   "steps": 5202,
+  "abilities": {
+   "what": "Ability, ability cycle, item and Strategy ladder presses",
+   "steps": 5014,
    "state": "results",
    "status": "complete",
-   "checkpoints": 22,
-   "nodeMs": 759,
+   "checkpoints": 21,
+   "nodeMs": 901,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -19,41 +19,44 @@
      "countdown": 3,
      "go": 1,
      "radio": 7,
-     "cheer": 2,
-     "contact": 217,
-     "hurt": 40,
-     "ram": 10,
-     "ramHit": 10,
-     "gesture": 10,
+     "cheer": 7,
+     "ability": 6,
+     "gesture": 13,
+     "ram": 4,
+     "hurt": 21,
+     "ramHit": 4,
+     "contact": 40,
+     "item": 1,
+     "beastStrike": 1,
      "finish": 6,
      "lap": 1,
      "results": 1
     },
     "pauseAcks": [],
     "stale": {
-     "step": 5202,
+     "step": 5014,
      "stale": 0
     },
     "submits": [
      {
       "t": "resultAck",
-      "raceId": "parity-oval-finish",
-      "digest": "e419027c93cefae6",
+      "raceId": "parity-abilities",
+      "digest": "6f69a6caaded86c4",
       "accepted": true,
       "status": "complete",
       "submitted": true
      },
      {
       "t": "resultAck",
-      "raceId": "parity-oval-finish",
-      "digest": "e419027c93cefae6",
+      "raceId": "parity-abilities",
+      "digest": "6f69a6caaded86c4",
       "accepted": true,
       "duplicate": true,
       "status": "complete",
       "submitted": true
      },
      {
-      "raceId": "parity-oval-finish",
+      "raceId": "parity-abilities",
       "conflict": true,
       "error": "A different result was already recorded for this race"
      }
@@ -67,13 +70,13 @@
    },
    "ok": true
   },
-  "rally-finish": {
-   "what": "Combat rally (open course) to the finish",
-   "steps": 4188,
+  "incidents": {
+   "what": "Race incidents (protocol 1.2) on worn turnouts: an animal and a spectator struck, a load falls, a wheel comes off, a wreck",
+   "steps": 8387,
    "state": "results",
    "status": "complete",
-   "checkpoints": 18,
-   "nodeMs": 741,
+   "checkpoints": 35,
+   "nodeMs": 1392,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -84,797 +87,141 @@
      "start": 1,
      "countdown": 3,
      "go": 1,
-     "radio": 9,
+     "radio": 14,
      "cheer": 28,
-     "contact": 212,
-     "hurt": 107,
-     "beastStrike": 12,
-     "alert": 4,
-     "gesture": 43,
+     "contact": 64,
      "ability": 5,
-     "ram": 13,
-     "ramHit": 13,
+     "ram": 11,
+     "gesture": 36,
+     "hurt": 104,
+     "ramHit": 11,
+     "throw": 16,
+     "blow": 13,
+     "beastStrike": 7,
+     "alert": 11,
+     "swing": 5,
+     "hazard.warn": 3,
+     "hazard.live": 2,
+     "hazard.hit": 2,
+     "hazard.clear": 2,
+     "hazard.fall": 1,
+     "debrisHit": 7,
+     "hazard.down": 1,
+     "incident.warn": 3,
+     "incident.start": 3,
+     "incident.end": 3,
+     "lap": 1,
+     "wreck": 1,
+     "incident.crashAhead": 1,
+     "banner": 1,
+     "incident.wheelOff": 1,
+     "results": 1
+    },
+    "pauseAcks": [],
+    "stale": {
+     "step": 8387,
+     "stale": 0
+    },
+    "submits": [
+     {
+      "t": "resultAck",
+      "raceId": "parity-incidents",
+      "digest": "3130778bc112ecb1",
+      "accepted": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "t": "resultAck",
+      "raceId": "parity-incidents",
+      "digest": "3130778bc112ecb1",
+      "accepted": true,
+      "duplicate": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "raceId": "parity-incidents",
+      "conflict": true,
+      "error": "A different result was already recorded for this race"
+     }
+    ],
+    "errors": []
+   },
+   "chrome": {
+    "same": true,
+    "firstDiff": -1,
+    "pageErrors": []
+   },
+   "ok": true
+  },
+  "incident-wheel": {
+   "what": "Race incidents (protocol 1.2): the player's wheel wobbles and comes off on a worn chariot, then limps on",
+   "steps": 9938,
+   "state": "results",
+   "status": "complete",
+   "checkpoints": 42,
+   "nodeMs": 1455,
+   "log": [],
+   "deterministic": true,
+   "protocolSame": true,
+   "protocol": {
+    "events": {
+     "racerRemoved": 6,
+     "racer": 6,
+     "start": 1,
+     "countdown": 3,
+     "go": 1,
+     "radio": 17,
+     "cheer": 30,
+     "contact": 149,
+     "ability": 5,
+     "ram": 17,
+     "hurt": 344,
+     "gesture": 31,
+     "ramHit": 17,
      "throw": 14,
      "blow": 13,
-     "swing": 4,
-     "duck": 1,
-     "finish": 6,
-     "lap": 1,
-     "results": 1
-    },
-    "pauseAcks": [],
-    "stale": {
-     "step": 4188,
-     "stale": 0
-    },
-    "submits": [
-     {
-      "t": "resultAck",
-      "raceId": "parity-rally-finish",
-      "digest": "25a675c479fdc4d6",
-      "accepted": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "t": "resultAck",
-      "raceId": "parity-rally-finish",
-      "digest": "25a675c479fdc4d6",
-      "accepted": true,
-      "duplicate": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "raceId": "parity-rally-finish",
-      "conflict": true,
-      "error": "A different result was already recorded for this race"
-     }
-    ],
-    "errors": []
-   },
-   "chrome": {
-    "same": true,
-    "firstDiff": -1,
-    "pageErrors": []
-   },
-   "ok": true
-  },
-  "contacts": {
-   "what": "Combat short oval: rams and weapon swings every second or so",
-   "steps": 3790,
-   "state": "results",
-   "status": "complete",
-   "checkpoints": 16,
-   "nodeMs": 536,
-   "log": [],
-   "deterministic": true,
-   "protocolSame": true,
-   "protocol": {
-    "events": {
-     "racerRemoved": 6,
-     "racer": 6,
-     "start": 1,
-     "countdown": 3,
-     "go": 1,
-     "radio": 8,
-     "cheer": 17,
-     "hurt": 107,
-     "contact": 98,
-     "ram": 9,
-     "swing": 16,
-     "beastStrike": 12,
-     "gesture": 28,
-     "ability": 5,
-     "blow": 17,
-     "ramHit": 8,
-     "throw": 5,
-     "alert": 1,
-     "lap": 1,
-     "finish": 6,
-     "results": 1
-    },
-    "pauseAcks": [],
-    "stale": {
-     "step": 3790,
-     "stale": 0
-    },
-    "submits": [
-     {
-      "t": "resultAck",
-      "raceId": "parity-contacts",
-      "digest": "955367bc11ca6082",
-      "accepted": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "t": "resultAck",
-      "raceId": "parity-contacts",
-      "digest": "955367bc11ca6082",
-      "accepted": true,
-      "duplicate": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "raceId": "parity-contacts",
-      "conflict": true,
-      "error": "A different result was already recorded for this race"
-     }
-    ],
-    "errors": []
-   },
-   "chrome": {
-    "same": true,
-    "firstDiff": -1,
-    "pageErrors": []
-   },
-   "ok": true
-  },
-  "abilities": {
-   "what": "Ability, ability cycle, item and Strategy ladder presses",
-   "steps": 5043,
-   "state": "results",
-   "status": "complete",
-   "checkpoints": 22,
-   "nodeMs": 792,
-   "log": [],
-   "deterministic": true,
-   "protocolSame": true,
-   "protocol": {
-    "events": {
-     "racerRemoved": 6,
-     "racer": 6,
-     "start": 1,
-     "countdown": 3,
-     "go": 1,
-     "radio": 10,
-     "cheer": 11,
-     "ability": 6,
-     "gesture": 18,
-     "ram": 6,
-     "hurt": 47,
-     "ramHit": 6,
-     "contact": 53,
-     "beastStrike": 5,
-     "alert": 3,
-     "item": 1,
-     "swing": 2,
-     "blow": 2,
-     "finish": 6,
-     "lap": 1,
-     "results": 1
-    },
-    "pauseAcks": [],
-    "stale": {
-     "step": 5043,
-     "stale": 0
-    },
-    "submits": [
-     {
-      "t": "resultAck",
-      "raceId": "parity-abilities",
-      "digest": "022a8d6b07b4744d",
-      "accepted": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "t": "resultAck",
-      "raceId": "parity-abilities",
-      "digest": "022a8d6b07b4744d",
-      "accepted": true,
-      "duplicate": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "raceId": "parity-abilities",
-      "conflict": true,
-      "error": "A different result was already recorded for this race"
-     }
-    ],
-    "errors": []
-   },
-   "chrome": {
-    "same": true,
-    "firstDiff": -1,
-    "pageErrors": []
-   },
-   "ok": true
-  },
-  "combat-lance": {
-   "what": "Combat lance held low on each side in turn, with braking into the bends (protocol 1.1 lance hold and pedals)",
-   "steps": 3887,
-   "state": "results",
-   "status": "complete",
-   "checkpoints": 17,
-   "nodeMs": 507,
-   "log": [],
-   "deterministic": true,
-   "protocolSame": true,
-   "protocol": {
-    "events": {
-     "racerRemoved": 6,
-     "racer": 6,
-     "start": 1,
-     "countdown": 3,
-     "go": 1,
-     "radio": 6,
-     "cheer": 7,
-     "hurt": 53,
-     "contact": 83,
-     "ability": 4,
-     "throw": 4,
-     "gesture": 18,
-     "beastStrike": 5,
-     "alert": 4,
-     "ram": 5,
-     "ramHit": 5,
-     "blow": 5,
-     "swing": 3,
-     "finish": 6,
-     "lap": 1,
-     "results": 1
-    },
-    "pauseAcks": [],
-    "stale": {
-     "step": 3887,
-     "stale": 0
-    },
-    "submits": [
-     {
-      "t": "resultAck",
-      "raceId": "parity-combat-lance",
-      "digest": "5a478e8a4b343944",
-      "accepted": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "t": "resultAck",
-      "raceId": "parity-combat-lance",
-      "digest": "5a478e8a4b343944",
-      "accepted": true,
-      "duplicate": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "raceId": "parity-combat-lance",
-      "conflict": true,
-      "error": "A different result was already recorded for this race"
-     }
-    ],
-    "errors": []
-   },
-   "chrome": {
-    "same": true,
-    "firstDiff": -1,
-    "pageErrors": []
-   },
-   "ok": true
-  },
-  "pause": {
-   "what": "Pause mid-race: steps are refused while paused, then the race resumes",
-   "steps": 5039,
-   "state": "results",
-   "status": "complete",
-   "checkpoints": 21,
-   "nodeMs": 758,
-   "log": [
-    {
-     "at": 1000,
-     "do": "pause",
-     "state": "paused:race",
-     "stepped": false,
-     "step": 1000
-    },
-    {
-     "at": 1000,
-     "do": "resume",
-     "state": "race",
-     "stepped": true,
-     "step": 1001
-    },
-    {
-     "at": 2400,
-     "do": "pause",
-     "state": "paused:race",
-     "stepped": false,
-     "step": 2400
-    },
-    {
-     "at": 2400,
-     "do": "resume",
-     "state": "race",
-     "stepped": true,
-     "step": 2401
-    }
-   ],
-   "deterministic": true,
-   "protocolSame": true,
-   "protocol": {
-    "events": {
-     "racerRemoved": 6,
-     "racer": 6,
-     "start": 1,
-     "countdown": 3,
-     "go": 1,
-     "radio": 11,
-     "cheer": 18,
-     "contact": 128,
-     "ability": 5,
-     "ram": 10,
-     "hurt": 102,
-     "ramHit": 10,
-     "pause": 4,
-     "gesture": 39,
-     "throw": 12,
-     "blow": 14,
+     "swing": 6,
      "beastStrike": 6,
-     "alert": 3,
-     "finish": 6,
-     "lap": 1,
-     "results": 1
-    },
-    "pauseAcks": [
-     {
-      "t": "pauseAck",
-      "raceId": "parity-pause",
-      "paused": true,
-      "changed": true,
-      "step": 1000,
-      "time": 4.333333333333333,
-      "state": "paused:race",
-      "stepAfterInput": 1000
-     },
-     {
-      "t": "pauseAck",
-      "raceId": "parity-pause",
-      "paused": false,
-      "changed": true,
-      "step": 1000,
-      "time": 4.333333333333333,
-      "state": "race",
-      "stepAfterInput": 1001
-     },
-     {
-      "t": "pauseAck",
-      "raceId": "parity-pause",
-      "paused": true,
-      "changed": true,
-      "step": 2400,
-      "time": 16,
-      "state": "paused:race",
-      "stepAfterInput": 2400
-     },
-     {
-      "t": "pauseAck",
-      "raceId": "parity-pause",
-      "paused": false,
-      "changed": true,
-      "step": 2400,
-      "time": 16,
-      "state": "race",
-      "stepAfterInput": 2401
-     }
-    ],
-    "stale": {
-     "step": 5039,
-     "stale": 0
-    },
-    "submits": [
-     {
-      "t": "resultAck",
-      "raceId": "parity-pause",
-      "digest": "e3d94560a14b03b2",
-      "accepted": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "t": "resultAck",
-      "raceId": "parity-pause",
-      "digest": "e3d94560a14b03b2",
-      "accepted": true,
-      "duplicate": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "raceId": "parity-pause",
-      "conflict": true,
-      "error": "A different result was already recorded for this race"
-     }
-    ],
-    "errors": []
-   },
-   "chrome": {
-    "same": true,
-    "firstDiff": -1,
-    "pageErrors": []
-   },
-   "ok": true
-  },
-  "withdrawal": {
-   "what": "The player leaves mid-race: no result goes to the career",
-   "steps": 1500,
-   "state": "withdrawn",
-   "status": "withdrawn",
-   "checkpoints": 7,
-   "nodeMs": 127,
-   "log": [
-    {
-     "at": 1500,
-     "do": "withdraw",
-     "state": "withdrawn"
-    }
-   ],
-   "deterministic": true,
-   "protocolSame": true,
-   "protocol": {
-    "events": {
-     "racerRemoved": 6,
-     "racer": 6,
-     "start": 1,
-     "countdown": 3,
-     "go": 1,
-     "radio": 2,
-     "cheer": 3,
-     "contact": 31,
-     "beastStrike": 1,
-     "gesture": 7,
-     "hurt": 24,
-     "ability": 2,
-     "ram": 3,
-     "ramHit": 3,
-     "swing": 2,
-     "blow": 3,
-     "withdrawn": 1
-    },
-    "pauseAcks": [],
-    "stale": {
-     "step": 1500,
-     "stale": 0
-    },
-    "submits": [],
-    "errors": []
-   },
-   "chrome": {
-    "same": true,
-    "firstDiff": -1,
-    "pageErrors": []
-   },
-   "ok": true
-  },
-  "joust": {
-   "what": "Joust: lance held down for the meetings",
-   "steps": 22380,
-   "state": "results",
-   "status": "complete",
-   "checkpoints": 94,
-   "nodeMs": 1025,
-   "log": [],
-   "deterministic": true,
-   "protocolSame": true,
-   "protocol": {
-    "events": {
-     "racerRemoved": 2,
-     "racer": 2,
-     "start": 1,
-     "countdown": 3,
-     "go": 1,
-     "radio": 15,
-     "cheer": 1,
-     "banner": 1,
-     "results": 1
-    },
-    "pauseAcks": [],
-    "stale": {
-     "step": 22380,
-     "stale": 0
-    },
-    "submits": [
-     {
-      "t": "resultAck",
-      "raceId": "parity-joust",
-      "digest": "6f9a20824faed3d8",
-      "accepted": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "t": "resultAck",
-      "raceId": "parity-joust",
-      "digest": "6f9a20824faed3d8",
-      "accepted": true,
-      "duplicate": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "raceId": "parity-joust",
-      "conflict": true,
-      "error": "A different result was already recorded for this race"
-     }
-    ],
-    "errors": []
-   },
-   "chrome": {
-    "same": true,
-    "firstDiff": -1,
-    "pageErrors": []
-   },
-   "ok": true
-  },
-  "arena": {
-   "what": "Arena death match (The Ring)",
-   "steps": 11900,
-   "state": "results",
-   "status": "complete",
-   "checkpoints": 50,
-   "nodeMs": 1506,
-   "log": [],
-   "deterministic": true,
-   "protocolSame": true,
-   "protocol": {
-    "events": {
-     "racerRemoved": 6,
-     "racer": 6,
-     "start": 1,
-     "countdown": 3,
-     "go": 1,
-     "radio": 21,
-     "cheer": 30,
-     "ram": 30,
-     "gesture": 40,
-     "hurt": 401,
-     "ramHit": 76,
-     "contact": 2959,
-     "ability": 5,
-     "throw": 15,
-     "blow": 17,
-     "swing": 4,
-     "beastStrike": 1,
-     "duck": 2,
-     "wreck": 4,
-     "banner": 5,
-     "debrisHit": 16,
-     "results": 1
-    },
-    "pauseAcks": [],
-    "stale": {
-     "step": 11900,
-     "stale": 0
-    },
-    "submits": [
-     {
-      "t": "resultAck",
-      "raceId": "parity-arena",
-      "digest": "4ec8f2bd04f82267",
-      "accepted": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "t": "resultAck",
-      "raceId": "parity-arena",
-      "digest": "4ec8f2bd04f82267",
-      "accepted": true,
-      "duplicate": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "raceId": "parity-arena",
-      "conflict": true,
-      "error": "A different result was already recorded for this race"
-     }
-    ],
-    "errors": []
-   },
-   "chrome": {
-    "same": true,
-    "firstDiff": -1,
-    "pageErrors": []
-   },
-   "ok": true
-  },
-  "practice": {
-   "what": "Combat Practice, ended from the pause menu",
-   "steps": 4000,
-   "state": "results",
-   "status": "complete",
-   "checkpoints": 17,
-   "nodeMs": 277,
-   "log": [
-    {
-     "at": 4000,
-     "do": "endPractice",
-     "state": "results"
-    }
-   ],
-   "deterministic": true,
-   "protocolSame": true,
-   "protocol": {
-    "events": {
-     "racerRemoved": 3,
-     "racer": 3,
-     "start": 1,
-     "countdown": 3,
-     "go": 1,
-     "lap": 1,
-     "results": 1
-    },
-    "pauseAcks": [],
-    "stale": {
-     "step": 4000,
-     "stale": 0
-    },
-    "submits": [
-     {
-      "t": "resultAck",
-      "raceId": "parity-practice",
-      "digest": "486ed6483eea0aea",
-      "accepted": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "t": "resultAck",
-      "raceId": "parity-practice",
-      "digest": "486ed6483eea0aea",
-      "accepted": true,
-      "duplicate": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "raceId": "parity-practice",
-      "conflict": true,
-      "error": "A different result was already recorded for this race"
-     }
-    ],
-    "errors": []
-   },
-   "chrome": {
-    "same": true,
-    "firstDiff": -1,
-    "pageErrors": []
-   },
-   "ok": true
-  },
-  "crossroads": {
-   "what": "Combat on The Labyrinth run in reverse: cross traffic at the level crossroads (track rebuild 2026-12-10)",
-   "steps": 9823,
-   "state": "results",
-   "status": "complete",
-   "checkpoints": 41,
-   "nodeMs": 1564,
-   "log": [],
-   "deterministic": true,
-   "protocolSame": true,
-   "protocol": {
-    "events": {
-     "racerRemoved": 6,
-     "racer": 6,
-     "start": 1,
-     "countdown": 3,
-     "go": 1,
-     "radio": 16,
-     "cheer": 43,
-     "hurt": 234,
-     "contact": 456,
-     "beastStrike": 19,
-     "gesture": 70,
-     "ability": 5,
-     "ram": 21,
-     "ramHit": 21,
-     "alert": 8,
-     "throw": 32,
-     "blow": 33,
-     "swing": 7,
-     "item": 1,
+     "incident.warn": 6,
+     "incident.start": 6,
+     "incident.end": 6,
+     "alert": 7,
+     "lap": 2,
      "wreck": 1,
+     "incident.crashAhead": 1,
      "banner": 1,
-     "debrisHit": 8,
+     "debrisHit": 3,
+     "incident.wheelOff": 1,
      "finish": 5,
-     "lap": 1,
      "results": 1
     },
     "pauseAcks": [],
     "stale": {
-     "step": 9823,
+     "step": 9938,
      "stale": 0
     },
     "submits": [
      {
       "t": "resultAck",
-      "raceId": "parity-crossroads",
-      "digest": "a2e222418f98d1ab",
+      "raceId": "parity-incident-wheel",
+      "digest": "07fbdb71c25fb667",
       "accepted": true,
       "status": "complete",
       "submitted": true
      },
      {
       "t": "resultAck",
-      "raceId": "parity-crossroads",
-      "digest": "a2e222418f98d1ab",
+      "raceId": "parity-incident-wheel",
+      "digest": "07fbdb71c25fb667",
       "accepted": true,
       "duplicate": true,
       "status": "complete",
       "submitted": true
      },
      {
-      "raceId": "parity-crossroads",
-      "conflict": true,
-      "error": "A different result was already recorded for this race"
-     }
-    ],
-    "errors": []
-   },
-   "chrome": {
-    "same": true,
-    "firstDiff": -1,
-    "pageErrors": []
-   },
-   "ok": true
-  },
-  "fittings": {
-   "what": "Career race packet with Staff and Chariot Fittings hooks (x.m6.staff.race)",
-   "steps": 4719,
-   "state": "results",
-   "status": "complete",
-   "checkpoints": 20,
-   "nodeMs": 399,
-   "log": [],
-   "deterministic": true,
-   "protocolSame": true,
-   "protocol": {
-    "events": {
-     "racerRemoved": 4,
-     "racer": 4,
-     "start": 1,
-     "countdown": 3,
-     "go": 1,
-     "radio": 4,
-     "cheer": 2,
-     "ram": 12,
-     "contact": 34,
-     "gesture": 3,
-     "hurt": 4,
-     "ramHit": 1,
-     "lap": 1,
-     "finish": 4,
-     "results": 1
-    },
-    "pauseAcks": [],
-    "stale": {
-     "step": 4719,
-     "stale": 0
-    },
-    "submits": [
-     {
-      "t": "resultAck",
-      "raceId": "parity-fittings",
-      "digest": "a1b663f47f740e0a",
-      "accepted": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "t": "resultAck",
-      "raceId": "parity-fittings",
-      "digest": "a1b663f47f740e0a",
-      "accepted": true,
-      "duplicate": true,
-      "status": "complete",
-      "submitted": true
-     },
-     {
-      "raceId": "parity-fittings",
+      "raceId": "parity-incident-wheel",
       "conflict": true,
       "error": "A different result was already recorded for this race"
      }

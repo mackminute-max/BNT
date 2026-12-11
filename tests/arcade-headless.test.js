@@ -123,7 +123,7 @@ test('headless: the companion speaks the protocol over stdio', async () => {
 test('headless: protocol 1.1 adds pedals, swing timing, lance hold and the finish order', async () => {
   const { scriptMessage } = await import('../src/arcade/race-script.js');
   const s = createRaceSession(), f = fx('combat-lance');
-  assert.equal((await s.handle(hello))[0].minor, 1);
+  assert.ok((await s.handle(hello))[0].minor >= 1);
   const ready = (await s.handle({ t: 'race', raceId: 'v11', seed: f.seed, config: f.config }))[0];
   assert.ok(ready.timing.swing > 0 && ready.timing.strikeAt === 0.5 && ready.timing.lanceCouch > 0);
   await s.handle({ t: 'start', raceId: 'v11' });

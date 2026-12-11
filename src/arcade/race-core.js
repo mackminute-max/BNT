@@ -15,6 +15,7 @@ import {DIFFICULTY,difficultyRules} from '../config/difficulty.js';
 import {AI,DRIVE,STAMINA,WEATHER,WX_SOFT,STRAT_TIME,TURNOUT_MOD,RAM,HIT,WEAPONS,SWING,LANCE,ITEMS,AB_FX,MATCH} from './race-rules.js';
 import {strategyLadder,strategyMods,randomPersonality} from './strategies.js';
 import {makeRng,freshSeed,subSeed} from './rng.js';
+import {createIncidents} from './incidents.js';
 
 export const STEP = 1 / 120; // one rules step, in seconds
 export const STEP_HZ = 120;
@@ -28,6 +29,7 @@ const SEED = (opts.seed >>> 0) || freshSeed();
 const AUTOPILOT = !!opts.autopilot; // see autopilot()
 const RNG = makeRng(SEED); // every roll the rules make
 const W = makeRng(subSeed(SEED, 7)); // the radio's choice of words, kept apart so words never change the race
+const IRNG = makeRng(subSeed(SEED, 11)); // race incidents (incidents.js) roll on their own stream: with none fired, the race is unchanged
 const pickW = (arr) => arr[Math.floor(W() * arr.length)];
 let DK = difficultyRules(opts.difficulty ?? 'easy');
 const emit = (type, data = {}) => { host.event?.(type, data); };
@@ -100,6 +102,16 @@ const LANCE_FWD = DM.cos(LANCE_ANGLE) * (LANCE_LEN - 0.8), LANCE_SIDE = DM.sin(L
 let racers = [], player = null, wrecks = [], debris = [];
 let state = 'intro', raceTime = 0, countdown = 0, finishOrder = [], endTimer = 0, totalLaps = 3;
 let stepNo = 0, raceStep = 0, debrisSeq = 0, javSeq = 0, contacts = 0, lastBeep = 4, result = null;
+// Race incidents (plan R1, Mack's D4 pick): visible, physical, warned, budgeted; off for practice, jousts and arenas
+const INC = createIncidents({
+  enabled: opts.incidents !== false && !PRACTICE && !JOUST && !ARENA,
+  rng: IRNG, emit, alert: (t, c, sub) => alert(t, c, sub), hurt: (...a) => hurt(...a), cheer: (...a) => cheer(...a), spendEnd: (...a) => spendEnd(...a),
+  tp, rel: (r, o) => rel(r, o), gap: (a, b) => gap(a, b), PY, START_S, HALF, liveEnd: (r) => liveEnd(r), liveNerve: (r) => liveNerve(r), liveWear: (r) => liveWear(r),
+  racers: () => racers, player: () => player, state: () => state, raceTime: () => raceTime, raceLength: () => totalLaps * LAP,
+  nearXZ: (x, z, d) => !!player && player.wx !== undefined && DM.hypot(x - player.wx, z - player.wz) < d,
+  newDebris: (o) => { const p = { id: ++debrisSeq, vs: 0, vd: 0, hit: -9, spin: IRNG() * 6, colors: { p: o.kind === 'wheel' ? '#3b2416' : '#8a6a3a' }, ...o }; debris.push(p); return p; },
+  venue: { setting: opts.setting || '', biome: BIOME_ID, cavern: !!SET.cavern },
+});
 
 function makeRacer(o) {
   const r = Object.assign({
@@ -152,7 +164,7 @@ function makeRacer(o) {
 function setupRace() {
   for (const r of racers) emit('racerRemoved', { r });
   for (const p of debris) emit('debrisRemoved', { piece: p });
-  racers = []; wrecks = []; debris = [];
+  racers = []; wrecks = []; debris = []; INC.reset();
   totalLaps = PRACTICE ? 9999 : JOUST ? 99 : ARENA ? 1 : opts.laps;
   const SP = ARENA ? ARENA.spawns(opts.entrants.length) : null;
   opts.entrants.forEach((e, i) => {
@@ -204,6 +216,18 @@ function aiInput(r) {
     const ds = gap(r.s, p.s);
     if (ds > 3 && ds < 14 + r.v * 0.5 && Math.abs(p.d - target) < 2 && RNG() < 0.6 + r.aggro * 0.2) target = p.d + (p.d > target ? -2.4 : 2.4);
   }
+  // and round track hazards (incidents.js): where a crossing animal or spectator will be when we get there.
+  // Whether a rival sees it in time is rolled once per hazard on the incident stream.
+  let hazBrake = 0;
+  if (INC.hazards.length) for (const h of INC.avoid()) {
+    const ds = gap(r.s, h.s);
+    if (ds < 2 || ds > 16 + r.v * 0.9) continue;
+    h.seen ??= {}; h.seen[r.id] ??= IRNG() < 0.55 + r.aggro * 0.15 + Math.max(0, r.pers.ca) * 0.2;
+    if (!h.seen[r.id]) continue;
+    const pd = h.d + h.vd * (ds / Math.max(5, r.v)), wide = 1.6 + h.r;
+    if (Math.abs(pd - target) < wide) target = pd + (pd > target ? -wide - 0.6 : wide + 0.6);
+    if (ds < r.v * 0.9 && Math.abs(pd - r.d) < wide) hazBrake = 0.6;
+  }
   if (r.finished) target = r.lane * 0.5;
   target = clamp(target, -HALF + 2, HALF - 2);
   if (kA > 0) safe = Math.min(safe, Math.sqrt((HILLY ? Math.max(1, grip0 * hillGrip(tp(here), r.v) + bankGrip(tp(here), kS)) : grip0) / Math.abs(kS / Math.max(0.3, 1 - kS * target))) * 0.99);
@@ -219,7 +243,7 @@ function aiInput(r) {
   const whip = !r.finished && !r.wrecked && kA === 0 && r.stamina > (r.whip ? stopAt : startAt) && r.lance <= 0;
   const want = Math.min(r.top * ter.top / WX_DRAG * (r.expert ? 1.02 : r.pace + AI.paceAdd + r.dk.pace) * (1 + bb(r, 'speed')) * band * (1 + r.draft * 0.08 * r.mods.draft) * (whip ? 1.12 : 1) * r.mods.top * (1 - 0.06 * r.strain), safe);
   const throttle = whip ? 1 : r.v < want ? 1 : r.v < want + 1 ? 0.3 : 0;
-  const brake = r.v > want + 3 ? 0.5 : 0;
+  const brake = Math.max(r.v > want + 3 ? 0.5 : 0, hazBrake);
   const tpk = tp(r.s + START_S).k;
   const desiredA = clamp((target - r.d) * 0.05, -0.22, 0.22);
   const steer = clamp((desiredA - r.a) * 4 + (tpk * r.v) / steerRate(r.v, r), -1, 1);
@@ -395,6 +419,7 @@ function wreck(r) {
   }
   // the view shows it all: the crash, the thrown driver, those close by flinching, the planks
   emit('wreck', { r, by, debris: made });
+  INC.onWreck(r);
   if (!JOUST) radio.say('wreck', tok(r), raceTime, 3);
   cheer(0.8, r, true);
   if (by && COMBAT()) gesture(by, 'roar', r, 0.3);
@@ -836,7 +861,7 @@ function stepRacer(r, inp, dt) {
   if (inp.item) useItem(r);
   if (r.stimT > 0) r.stimT -= dt;
   const burst = abOn(r, 'thunder');
-  const top = r.top * ter.top / WX_DRAG * (1 + r.draft * DRIVE.draft * r.mods.draft + (r.whip ? DRIVE.whipTop * whipBurst(liveEnd(r)) : 0)) * tired * worn * enduranceTop(r.endUsed) * wearTop(liveWear(r)) * (burst ? AB_FX.thunderTop : 1) * (r.stimT > 0 ? ITEMS.stimulant.top : 1) * r.mods.top * (1 - 0.06 * r.strain) * (1 + bb(r, 'speed'));
+  const top = r.top * ter.top / WX_DRAG * (1 + r.draft * DRIVE.draft * r.mods.draft + (r.whip ? DRIVE.whipTop * whipBurst(liveEnd(r)) : 0)) * tired * worn * enduranceTop(r.endUsed) * wearTop(liveWear(r)) * (burst ? AB_FX.thunderTop : 1) * (r.stimT > 0 ? ITEMS.stimulant.top : 1) * r.mods.top * (1 - 0.06 * r.strain) * (1 + bb(r, 'speed')) * INC.top(r);
   const accel = r.accel * (r.whip ? DRIVE.whipAccel : 1) * (0.75 + 0.25 * Math.min(1, beastHp(r) / 50)) * (burst ? AB_FX.thunderAccel : 1) * r.mods.accel * (1 + bb(r, 'accel')) * (liveEnd(r) > 75 ? 1 + fv(r, 'surge') : 1);
   r.v += inp.throttle * accel * Math.max(0, 1 - r.v / top) * dt;
   if (r.v > top) r.v -= (r.v - top) * 1.2 * dt;
@@ -880,6 +905,8 @@ function stepRacer(r, inp, dt) {
   if (ter.rough > 0.1 && r.v > 8) r.a += (RNG() - 0.5) * ter.rough * 0.9 * focus * dt * (r.v / 40) * (1 - fv(r, 'rough'));
   // a strained driver makes small errors at the reins
   if (r.strain > 0.15 && r.v > 8) r.a += (RNG() - 0.5) * r.strain * 0.9 * focus * dt * (r.v / 40);
+  // incidents: a bolting pair pulls to one side, a wobbling wheel shakes, a lost wheel drags
+  if (r.inc) INC.motion(r, inp, dt);
   // walls
   const lim = HALF - 1.4;
   r.wallHit = 0;
@@ -1395,11 +1422,8 @@ function autopilot(r, inp) {
 function playerCommands(inp) {
   if (!player || !inp) return;
   if (inp.abCycle && player.abs.length > 1) { const n = player.abs.length; for (let k = 1; k <= n; k++) { const i = (player.abSel + k) % n; if (player.abs[i].uses > 0 || k === n) { player.abSel = i; break; } } emit('abilitySelect', { r: player, index: player.abSel }); }
-  if (state === 'race' && (inp.stratUp || inp.stratDown)) {
-    const L = LADDER(), cur = L.indexOf(player.stratHi === undefined ? (player.stratNext ?? player.strat) : player.stratHi);
-    const step = inp.stratUp ? 1 : -1;
-    player.stratHi = L[clamp(Math.max(0, cur) + step, 0, L.length - 1)]; player.stratHiT = STRAT_SETTLE;
-  }
+  // the Strategy ladder is no longer the player's to change in a race (Mack 2026-12-10, F3): stratUp and
+  // stratDown presses are ignored (the protocol keeps the fields); rival coaches still call Strategies
 }
 // One rules step. inp is the player's controls for this step (see protocol.js for the fields).
 // Returns false when nothing runs (before the start, paused, or after the result).
@@ -1417,7 +1441,8 @@ function step(inp = NO_INPUT) {
   playerCommands(inp);
   GUST = WX.wind ? (DM.sin(raceTime * 0.13) > 0 ? 1 : -1) * Math.max(0, DM.sin(raceTime * 0.37) * 0.7 + DM.sin(raceTime * 1.1) * 0.3) * 4.2 : 0;
   for (const r of racers) {
-    const i = r.ai || r.finished ? aiInput(r) : AUTOPILOT && r === player ? autopilot(r, inp) : inp;
+    const ai = r.ai || r.finished, i0 = ai ? aiInput(r) : AUTOPILOT && r === player ? autopilot(r, inp) : inp;
+    const i = r.inc?.cur ? INC.input(r, i0, ai || (AUTOPILOT && r === player)) : i0;
     r.lastSteer = i.steer; r.lastBrake = i.brake || 0; r.lastThrottle = i.throttle || 0;
     r.inPool = null;
     stepRacer(r, i, STEP);
@@ -1425,6 +1450,7 @@ function step(inp = NO_INPUT) {
   }
   collide(); stepJavs(STEP);
   updateDrafts(STEP);
+  INC.step(STEP);
   for (const r of racers) pose(r);
   watchOrder(STEP); radio.tick(raceTime); crowdExcite = Math.max(0, crowdExcite - STEP * 0.25);
   if (JOUST) joustCheck();
@@ -1435,7 +1461,7 @@ function step(inp = NO_INPUT) {
 const COUNTDOWN = 3.999;
 // the grid and the countdown (the browser calls this when the player presses Go)
 function start() {
-  RNG.restore(SEED_STATE.r); W.restore(SEED_STATE.w);
+  RNG.restore(SEED_STATE.r); W.restore(SEED_STATE.w); IRNG.restore(SEED_STATE.i);
   buildPools();
   setupRace();
   state = 'countdown'; countdown = COUNTDOWN; lastBeep = 4; result = null; stepNo = 0; contacts = 0;
@@ -1443,7 +1469,7 @@ function start() {
 }
 // the grid only, as shown on the intro screen
 function intro() {
-  RNG.restore(SEED_STATE.r); W.restore(SEED_STATE.w);
+  RNG.restore(SEED_STATE.r); W.restore(SEED_STATE.w); IRNG.restore(SEED_STATE.i);
   buildPools(); setupRace(); state = 'intro';
 }
 function pause(on) {
@@ -1477,7 +1503,7 @@ function finish() {
 }
 // Practice ends from the pause menu
 function endPractice() { if (state.startsWith('paused:')) state = state.slice(7); if (state === 'race') return finish(); return null; }
-const SEED_STATE = { r: RNG.state(), w: W.state() };
+const SEED_STATE = { r: RNG.state(), w: W.state(), i: IRNG.state() };
 buildPools(); // drawn with the world before the start; start() makes the same ones again
 
 // Balance testing: run a race to the end with every turnout (the player's too) driven by the
@@ -1513,7 +1539,7 @@ return {
   get state() { return state; }, get raceTime() { return raceTime; }, get step() { return stepNo; }, get countdown() { return countdown; }, get totalLaps() { return totalLaps; },
   get racers() { return racers; }, get player() { return player; }, get finishOrder() { return finishOrder; }, get wrecks() { return wrecks; }, get debris() { return debris; },
   get leadChanges() { return leadChanges; }, get lastOrder() { return lastOrder; }, get contacts() { return contacts; }, get crowdExcite() { return crowdExcite; }, get gust() { return GUST; }, get result() { return result; }, get difficulty() { return DK.id; },
-  radioLog, practiceLaps,
+  radioLog, practiceLaps, incidents: INC, get hazards() { return INC.hazards; },
   COMBAT, beastHp, standings, arenaStandings, liveEnd, liveNerve, liveWear, rel, javTarget, wOf, ranged, abOn, abReady, steerRate, lastLapOf, LADDER, gap, terrainAt, tp,
   WPN_SWING, intro, start, stepOnce: step, pause, withdraw, finish, endPractice, outcome, simulate, useItem, pose,
 };
