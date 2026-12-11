@@ -3,6 +3,7 @@ import {eligibleBoundary,BUFFERED_SIGN_ACTION} from '../../ai/buffered-signs.js'
 import {setupFingerprint,clearedNativeResult} from '../../sim/foundation/checkpoint.js';
 import {canonical} from '../../core/determinism.js';
 import {activeChampionship} from './controller.js';
+import {classification} from '../../sim/race.js';
 import {exact,id} from '../legacy-state.js';
 
 // Ephemeral presentation references only. Exact persisted career/session bytes
@@ -16,7 +17,12 @@ export class ChampionshipViewer {
  capture(s,packet,revision=0){const f=frameView(s,revision);this.refs.set(f.tick,{time:f.time});while(this.refs.size>64)this.refs.delete(this.refs.keys().next().value);packet.events.push(...s.events.slice(this.cursor).map(e=>({...structuredClone(eventView(e)),presentationTick:s.tick})));this.cursor=s.events.length;packet.frames.push(f);}
  complete(s,packet){if(['Ended','Stalled','Error'].includes(s.status)){let clearance;try{clearance={cleared:true,...clearedNativeResult(s)};}catch(e){clearance={cleared:false,reason:e.message};}packet.completion={tick:s.tick,time:s.time,clearance};}}
  checkView(s,v){const ref=this.refs.get(v?.tick);if(!ref||!Number.isFinite(v.time)||v.time<this.viewTime-1e-9||v.time<ref.time-1e-9||v.time>ref.time+s.config.dt+1e-9||v.time>s.time+1e-9||s.time-v.time>2+s.config.dt)throw Error('Stale or invalid presented reference; reopen at the saved race state');this.viewTime=v.time;}
- execute(message){this.check(message.binding,message.channel);const session=this.session(),s=session.state;this.checkView(s,message.view);const packet={binding:this.binding(session),frames:[],events:[]};
+ // A retry of an arcade result the session already holds (the first reply was lost or the save did not finish).
+ // The race has run on, so the old view is stale by design; report the held result again instead of refusing it.
+ heldArcade(s,message){return message.action==='arcade'&&s.status==='Ended'&&s.events.some(e=>e.type==='RACE_ENDED'&&e.effects?.arcade===true)&&Array.isArray(message.outcome?.placings)&&canonical(message.outcome.placings.map(p=>p?.id))===canonical(classification(s).map(r=>r.id));}
+ execute(message){this.check(message.binding,message.channel);const session=this.session(),s=session.state;
+  if(this.heldArcade(s,message)){const held={binding:this.binding(session),frames:[],events:[]};this.capture(s,held,session.record.authority.value.revision);this.complete(s,held);return held;}
+  this.checkView(s,message.view);const packet={binding:this.binding(session),frames:[],events:[]};
   if(message.action==='advance'){
    if(!Number.isInteger(message.ticks)||message.ticks<1||message.ticks>20||s.time-message.view.time+message.ticks*s.config.dt>2+s.config.dt+1e-9)throw Error('Invalid bounded viewer advance');
    session.apply({id:message.id,expectedRevision:session.record.authority.value.revision,tick:s.tick,phase:'advance',ticks:message.ticks,commands:[]},{onStep:n=>this.capture(n,packet)});
