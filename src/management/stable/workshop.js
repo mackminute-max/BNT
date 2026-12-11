@@ -148,7 +148,8 @@ function itemProfile(c, x) {
     ${c.v.active ? '<p class="hq-muted">Committed to the current Series: equipment changes wait until it is over.</p>' : ''}
     <div>${x.equipped ? stamp('View Turnout', 'nav', 'data-tw-goto="roster|turnouts||roster"') : stamp(weapon ? 'Equip in Turnout' : 'Equip in Turnout', c.v.blocked ? 'off' : 'go', `data-tw-do="equip:${x.slot}:${esc(x.gearId ?? x.id)}"`, !!c.v.blocked || (x.slot === 'fit' && !turnout(c).team.chariotId))}${stamp('View Turnouts', 'nav', 'data-tw-goto="roster|turnouts||roster"')}</div>`;
   const sell = x.slot === 'fit' ? `<div>${stamp('Sell', x.equipped ? 'off' : 'urgent', `data-tw-goto="markets|gear|gear-sell:${esc(x.id)}|sell"`, x.equipped)}</div>` : '<p class="hq-muted">Merchants do not buy ' + (weapon ? 'weapons' : 'race supplies') + ' back.</p>';
-  return `<h2 class="hq-title">${esc(x.name)}</h2><div class="tw-prof">${gearThumb(x, 'tw-art')}<div><p><b>${esc(x.category)}</b></p>${kv('Position', x.slot === 'fit' ? 'Chariot' : x.slot === 'item' ? 'Race supply' : 'Driver’s weapon')}${kv('Condition', 'Serviceable')}${kv('Status', esc(x.equipped ? 'Equipped' : 'Unassigned'))}</div></div>
+  const answers = x.slot === 'item' ? GEAR[x.gearId].answers : null;
+  return `<h2 class="hq-title">${esc(x.name)}</h2><div class="tw-prof">${gearThumb(x, 'tw-art')}<div><p><b>${esc(x.category)}</b></p>${kv('Position', x.slot === 'fit' ? 'Chariot' : x.slot === 'item' ? 'Race supply' : 'Driver’s weapon')}${kv('Condition', 'Serviceable')}${kv('Status', esc(x.equipped ? 'Equipped' : 'Unassigned'))}${answers ? kv('Answers', esc(answers)) : ''}</div></div>
     <div class="hq-scroll"><h3>Description</h3><p>${esc(x.text)}</p>${props}${assign}<h3>Condition and Development</h3><p class="hq-muted">${weapon ? 'Weapons' : 'Gear'} do not wear out and have no repairs or improvements.</p>${sell}</div>`;
 }
 

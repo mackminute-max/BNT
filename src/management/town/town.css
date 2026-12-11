@@ -40,6 +40,15 @@
 #homeStable .tw-book .hq-page-inner{padding-right:.9cqw;box-sizing:border-box}
 #homeStable .tw-filters .tw-f select{padding:0 .2cqw;height:auto}
 #homeStable .tw-foot{flex:none;text-align:center;padding:.4cqw 0 1.2cqw}
+/* Keep the ink stamps legible against parchment through interaction. */
+#homeStable .tw:has(.hq-tab-on:is([data-tw-tab="supplies"],[data-tw-tab="gear"],[data-tw-tab="turnouts"],[data-tw-tab="competitions"],[data-tw-tab="prep"]))
+  button.bt-stamp:enabled:is(:hover,:focus-visible,:active){color:var(--ink)!important;background:#f4d89b!important}
+#homeStable .tw:has(.hq-tab-on:is([data-tw-tab="supplies"],[data-tw-tab="gear"],[data-tw-tab="turnouts"],[data-tw-tab="competitions"],[data-tw-tab="prep"]))
+  button.bt-stamp:enabled:active{background:#e7bd73!important}
+#homeStable #hs-content .tw:has(.hq-tab-on:is([data-tw-tab="supplies"],[data-tw-tab="gear"],[data-tw-tab="turnouts"],[data-tw-tab="competitions"],[data-tw-tab="prep"]))
+  button.bt-stamp:disabled{color:var(--ink-soft)!important;background:#e5d1ad!important}
+#homeStable .tw button.st-slot:enabled:is(:hover,:focus-visible){color:var(--ink);background:#f4d89b}
+#homeStable .tw button.st-slot:enabled:active{background:#e7bd73}
 /* Race Day post-race ledgers (item 44/49): compact Endowment and reward choices, condition blocks */
 #homeStable .rd-choice{border-top:.1cqw solid #8a6a4a66;padding:.4cqw 0 .5cqw;font-size:1cqw}
 #homeStable .rd-choice p{margin:.15cqw 0}

@@ -21,6 +21,7 @@ import {scoutNotes} from '../../career/m6/scout-notes.js';
 import {wrapupScript, fmtTime} from './wrapup.js';
 import {GEAR} from '../../career/gear.js';
 import {raceLoadout} from '../../career/m6/gear-state.js';
+import {supplyPreview} from './race-supplies.js';
 
 const courseOf = e => typeof e?.course === 'string' ? e.course : e?.course?.id ?? null;
 // One line per award kind; XP goes to each member of the Turnout, so repeats read "4 each (3)".
@@ -79,8 +80,7 @@ function conditionRows(s, x, who, only) {
 }
 
 
-// Item 57: what the Turnout carries into this race: Active Ability uses, the equipped supply, the weapon in a
-// Combat race, and any active Boons earned so far this Series.
+// Active Ability uses, the weapon in a Combat race, and Boons earned so far this Series.
 export function loadoutLines(s, x, e) {
   const m = s.e5?.instances?.[x.id], act = (m?.runSelections ?? []).filter(r => r.active && r.definition), out = [];
   const abil = [...new Map(act.filter(r => r.definition.kind === 'ability').map(r => [r.definition.abilityId ?? r.definition.name, r.definition.name])).values()];
@@ -88,7 +88,6 @@ export function loadoutLines(s, x, e) {
   const boons = ownedBoons(x).map(b => (BOONS[b.boonId]?.name ?? b.boonId) + ['', '', ' II', ' III', ' IV'][b.level]);
   let lo = {weapon: 'mace', item: null}; try { lo = raceLoadout(s); } catch { /* no gear yet */ }
   if (abil.length) out.push(['Active Abilities', abil.map(n => `${n} (1 use per race)`).join(', ')]);
-  if (lo.item && GEAR[lo.item]) out.push(['Race supply', GEAR[lo.item].name]);
   if (e?.format === 'Combat' && GEAR[lo.weapon]) out.push(['Weapon', GEAR[lo.weapon].name]);
   if (boons.length) out.push(['Active Boons', boons.join(', ')]);
   return out;
@@ -114,6 +113,7 @@ function prep(c, x, who) {
     <p class="hq-muted">Your Turnout is sealed for the whole Series: no substitutions, care or repairs between races.</p>
     ${blocked ? `<p class="hq-reason">${esc(pe.reason)}. Take a Treatment or withdraw. If you do neither, your Series ends when the next race begins.</p>` : '<p class="hq-ok">Your Turnout may start.</p>'}
     ${loadoutLines(s, x, e).map(([k, v]) => kv(k, esc(v))).join('')}
+    ${supplyPreview(s, n - x.raceIndex)}
     ${(d => d ? kv('Next Endowment Boon', esc(`${d.name} (${d.rarity}${d.pact ? `, Blood Pact: ${pactCost(x)} condition` : ''}), if still on offer after this race`)) : '')(previewBoon(s, x))}
     ${x.m6?.staff?.fittings?.length ? kv('Chariot fittings', esc(x.m6.staff.fittings.map(id => fitName(id)).join(', '))) : ''}
     ${(l => l.length ? `<h3>Staff and fitting effects (fixed for this Series)</h3>${l.map(([k, v]) => kv(k, esc(v))).join('')}` : '')(frozenStaffLines(x))}
