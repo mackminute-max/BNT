@@ -9,7 +9,7 @@
 import {tuneGroup} from '../../config/tuning.js';
 import {fingerprint} from '../cycles/contracts.js';
 import {gold} from '../cycles/contracts.js';
-import {createRace,step} from '../../sim/race.js';
+import {denViewAt} from './arcade-odds.js';
 import {exact} from '../legacy-state.js';
 import {factionsAfterBet} from './factions.js';
 
@@ -103,7 +103,6 @@ export function liveOdds(view, ids, probs) {
   return live.map(p => p <= 0 ? null : priceOf(p, LIVE_MARGIN + w * .2));
 }
 export const liveOpen = view => view.status !== 'Ended' && raceProgress(view) < LIVE_CLOSE && view.tick > 0;
-export const viewOfState = s => ({tick: s.tick, status: s.status, entrants: s.entrants.map(r => ({id: r.id, q: r.q, status: r.status, place: r.place ?? null})), track: s.track, laps: s.config.laps});
 
 // ---- Den commands -----------------------------------------------------------
 // m6.denSlip: start a spectator race with a slip of up to three bets.
@@ -132,14 +131,13 @@ export function liveBet(s, p) {
   const g = s.m6.gambling, a = g.den.active;
   if (!a || a.eventId !== p.eventId || p.confirmed !== true) throw Error('No spectator race running');
   if (a.live) throw Error('One in-race bet per race');
-  if (!Number.isSafeInteger(p.tick) || p.tick < 1 || p.tick > 20000) throw Error('Invalid race moment');
+  if (!Number.isSafeInteger(p.tick) || p.tick < 1 || p.tick > 200000) throw Error('Invalid race moment');
   gold(p.stake);
   const ids = a.entrantIds ?? a.event.setup.entrants.map(e => e.ru.id), probs = a.probabilities ?? ids.map(() => 1 / ids.length), room = (a.maxStake ?? Math.floor(s.career.treasury / 10)) - (a.slip ? a.stake : 0);
   if (p.stake < 1 || p.stake > room || p.stake > s.career.treasury) throw Error(`In-race stake must be 1 to ${Math.max(0, room)} Gold`);
-  const race = createRace(a.event.setup);
-  while (race.tick < p.tick && ['Ready', 'Running'].includes(race.status)) step(race);
-  if (race.tick !== p.tick) throw Error('That moment of the race has passed');
-  const view = viewOfState(race);
+  // the official arcade race, run to the moment the bet was struck (the viewer shows this same race)
+  const view = denViewAt(a.event, p.tick);
+  if (!view) throw Error('That moment of the race has passed');
   if (!liveOpen(view)) throw Error('In-race betting has closed');
   const i = ids.indexOf(p.entrantId), odds = liveOdds(view, ids, probs)[i];
   if (i < 0 || !odds) throw Error('That team is out of the race');

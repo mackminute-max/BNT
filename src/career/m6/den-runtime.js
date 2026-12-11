@@ -1,23 +1,9 @@
-import {spectatorFatigue} from '../../presentation/spectator-fatigue.js';
-import {createRace,step} from '../../sim/race.js';
-import {clearedNativeResult} from '../../sim/foundation/checkpoint.js';
+// Gambling Den spectator races on the arcade engine (plan B1). The race is the event's arcade race on its own
+// seed with every turnout on the AI (arcade-odds.js); the viewer plays that same race, step for step, so what you
+// watch is the result that settles. The official rows are computed here, outside the save transaction, and
+// handed to settlement as a one-time capability (the same trust pattern the sim race used).
 import {fingerprint} from '../cycles/contracts.js';
-import {frameView,staticView,eventView} from '../../prototype/buffered/projection.js';
-const capabilities=new WeakSet(),sources=new WeakMap();
-export class DenAttempt{
- constructor(career){const s=career.current,a=s.m6.gambling.den.active;if(s.championshipFoundation.activeId||!a)throw Error('No spectator race available outside championships');this.eventId=a.eventId;this.setupHash=a.event.setupHash;this.state=createRace(a.event.setup);this.cursor=0;this.channel=null;this.fatigue=spectatorFatigue(this.state,this.eventId);this.observations=[];}
- read(career,channel){this.check(career);this.channel=channel;this.cursor=Math.max(0,this.state.events.length-100);return this.packet(true);}
- check(career){const a=career.current.m6.gambling.den.active;if(career.current.championshipFoundation.activeId||!a||a.eventId!==this.eventId||a.event.setupHash!==this.setupHash)throw Error('Spectator authority changed; reopen the parlor');}
- advance(career,{channel,tick,ticks}){this.check(career);if(channel!==this.channel||tick!==this.state.tick||!Number.isInteger(ticks)||ticks<1||ticks>200)throw Error('Stale or invalid spectator advance');for(let i=0;i<ticks&&['Ready','Running'].includes(this.state.status);i++){step(this.state);this.observations.push(...this.fatigue.sample(this.state));}return this.packet(false);}
- packet(base){const s=this.state,packet={eventId:this.eventId,frame:frameView(s),events:s.events.slice(this.cursor).map(eventView),observations:this.observations,...(base?{base:staticView(s)}:{}),durable:false,persistence:'spectator-seeded-restart-v1'};this.cursor=s.events.length;this.observations=[];if(['Ended','Stalled','Error'].includes(s.status)){try{clearedNativeResult(s);packet.clearance={cleared:true};}catch(e){packet.clearance={cleared:false,reason:e.message};}}return packet;}
- // Full sim race display (Mack 2026-12-04): the Den spectator race plays in the same P2.2 viewer a Series race
- // uses. Packets have the championship viewer's shape (one frame per tick); only advances are accepted, because a
- // spectator's only input is playback speed. Steps the same native state that settlement later clears.
- viewerRead(career,channel){this.check(career);if(typeof channel!=='string'||!channel)throw Error('Spectator viewer channel required');this.viewerChannel=channel;const s=this.state;this.viewerCursor=Math.max(0,s.events.length-200);const packet={binding:this.viewerBinding(),base:structuredClone(staticView(s)),setup:structuredClone(s.setup),eventCursor:this.viewerCursor,dt:s.config.dt,frames:[],events:[],durable:false,persistence:'between-races-v1',attemptId:channel};this.capture(s,packet);this.complete(packet);return packet;}
- viewerBinding(){return {version:1,kind:'den-spectator',eventId:this.eventId,setupHash:this.setupHash};}
- viewerExecute(career,m){this.check(career);if(m.channel!==this.viewerChannel)throw Error('Spectator viewer disconnected; reopen the race');if(m.action!=='advance')throw Error('Spectators cannot give race orders');if(!Number.isInteger(m.ticks)||m.ticks<1||m.ticks>20)throw Error('Invalid spectator advance');const packet={binding:this.viewerBinding(),frames:[],events:[],durable:false,persistence:'between-races-v1',attemptId:m.channel};for(let i=0;i<m.ticks&&['Ready','Running'].includes(this.state.status);i++){step(this.state);this.observations.push(...this.fatigue.sample(this.state));this.capture(this.state,packet);}if(!packet.frames.length)this.capture(this.state,packet);this.complete(packet);return packet;}
- capture(s,packet){packet.events.push(...s.events.slice(this.viewerCursor).map(e=>({...structuredClone(eventView(e)),presentationTick:s.tick})));this.viewerCursor=s.events.length;this.cursor=s.events.length;packet.frames.push(frameView(s));}
- complete(packet){const s=this.state;if(['Ended','Stalled','Error'].includes(s.status)){let clearance;try{clearance={cleared:true,...clearedNativeResult(s)};}catch(e){clearance={cleared:false,reason:e.message};}packet.completion={tick:s.tick,time:s.time,clearance};}}
- completion(career,storage){this.check(career);const raw=storage.getItem('bnt.career.save.v1');if(raw!==career.raw||career.mode!=='automatic')throw Error('Spectator durable source changed');if(fingerprint(this.state.setup)!==this.setupHash)throw Error('Spectator setup identity changed');const proof=clearedNativeResult(this.state),cap=Object.freeze({source:fingerprint(career.current),eventId:this.eventId,rows:proof.classification});capabilities.add(cap);sources.set(cap,{storage,raw});return cap;}
-}
-export function requireDenCompletion(cap,state){const source=sources.get(cap);if(!capabilities.has(cap)||cap.source!==fingerprint(state)||source.storage.getItem('bnt.career.save.v1')!==source.raw||cap.eventId!==state.m6.gambling.den.active?.eventId)throw Error('Trusted actual native spectator clearance required');return structuredClone(cap.rows);}
+import {denOfficialRows} from './arcade-odds.js';
+const capabilities=new WeakSet();
+export function denCompletion(state){const a=state?.m6?.gambling?.den?.active;if(state.championshipFoundation.activeId||!a)throw Error('No spectator race to settle');if(fingerprint(a.event.setup)!==a.event.setupHash)throw Error('Spectator setup identity changed');const cap=Object.freeze({source:fingerprint(state),eventId:a.eventId,rows:denOfficialRows(a.event)});capabilities.add(cap);return cap;}
+export function requireDenCompletion(cap,state){if(!capabilities.has(cap)||cap.source!==fingerprint(state)||cap.eventId!==state.m6.gambling.den.active?.eventId)throw Error('Trusted spectator race result required');return structuredClone(cap.rows);}

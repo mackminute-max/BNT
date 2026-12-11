@@ -20,7 +20,8 @@ export const FIXTURE_PICK = { ancestry: 'A01', sex: 'male', species: 'B01', char
 //   {kind: 'fixture', opts}           explicit options: entrants plus track (a test id or an arena id)
 export function raceOptions(config, seed) {
   if (!config || typeof config !== 'object') throw Error('Race config missing');
-  if (config.kind === 'career') { const c = careerRaceOptions(config.packet); return { ...c, opts: config.autopilot ? { ...c.opts, autopilot: true } : c.opts }; }
+  // spectator (plan B1, a Gambling Den race): every turnout on the AI, the packet's player slot only followed; maxTime caps it
+  if (config.kind === 'career') { const c = careerRaceOptions(config.packet); return { ...c, opts: { ...c.opts, ...(config.autopilot ? { autopilot: true } : {}), ...(config.spectator ? { spectator: true, maxTime: Number(config.maxTime) || 600 } : {}) } }; }
   if (config.kind === 'arcadeMode') return { opts: arcadeModeOptions(config.cfg, makeRng(subSeed(seed, 3))), practice: null, source: { arcadeMode: config.cfg } };
   if (config.kind === 'fixture') {
     // a test race: an Arcade Mode field drawn from the seed (or the entrants given) on any test
