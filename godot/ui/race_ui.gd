@@ -110,7 +110,6 @@ func controls() -> void:
 		"Weapon left / right          Z / C                                    X / B",
 		"Ability / cycle                  F / Tab                                 Y / D-pad left",
 		"Use item                          X                                         D-pad right",
-		"Strategy                           Page Up / Down                  D-pad up / down",
 		"Pause                              P or Esc                               View",
 	]:
 		_small(row)

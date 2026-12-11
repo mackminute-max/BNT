@@ -26,7 +26,6 @@ var pad := false
 var standing: Label
 var timer: Label
 var pace: Label
-var strategy: Label
 var hint: Label
 var weapon_slot: Label
 var ability_slot: Label
@@ -51,7 +50,7 @@ func _ready() -> void:
 	standing = _add(timing, "", 32, Palette.GOLD)
 	timer = _add(timing, "", 25)
 	pace = _add(timing, "", 27)
-	strategy = _add(timing, "", 23)
+	_add_meter(timing, "Stamina")
 
 	var route := _panel(Vector2(-320, 24), Vector2(292, 0), Vector2.RIGHT)
 	_add(route, "COURSE", 21, Palette.GOLD)
@@ -63,19 +62,7 @@ func _ready() -> void:
 	var health := _panel(Vector2(28, -288), Vector2(324, 0), Vector2.DOWN)
 	_add(health, "TURNOUT CONDITION", 20, Palette.GOLD)
 	for label in ["Driver", "Chariot", "Beasts", "Endurance", "Nerve", "Wear"]:
-		var row := HBoxContainer.new()
-		health.add_child(row)
-		var title := _add(row, label, 22)
-		title.custom_minimum_size.x = 118
-		var bar := ProgressBar.new()
-		bar.show_percentage = false
-		bar.mouse_filter = MOUSE_FILTER_IGNORE
-		bar.custom_minimum_size = Vector2(125, 10)
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		bar.add_theme_stylebox_override("background", Palette.box(Color("#4d3637"), Palette.BRASS, 0, 0))
-		row.add_child(bar)
-		bars[label] = bar
-		meter_values[label] = _add(row, "", 22)
+		_add_meter(health, label)
 
 	var kit := _panel(Vector2(-344, -288), Vector2(316, 0), Vector2.ONE)
 	weapon_slot = _add(kit, "", 22)
@@ -178,7 +165,8 @@ func bind(next: Dictionary, gait: String) -> void:
 	if kind == "Practice" and is_finite(practice_best):
 		timer.text += "   Best %s" % _time(practice_best)
 	pace.text = "%s   %.1f m/s" % [gait.capitalize(), float(me.v)]
-	strategy.text = "Strategy   %s" % str(me.strategy if me.strategy != null else "Neutral")
+	var stamina := float(me.stamina)
+	_meter("Stamina", stamina, "", me.whip)
 	for key in ["driver", "chariot"]:
 		_meter(key.capitalize(), float(me.hp[key]))
 	var beasts: Array = me.hp.beasts
@@ -334,7 +322,23 @@ func _project(label: Label, camera: Camera3D, model: Node3D, height: float, dist
 	return label.visible
 
 
-func _meter(key: String, value: float, readout := "") -> void:
+func _add_meter(panel: VBoxContainer, label: String) -> void:
+	var row := HBoxContainer.new()
+	panel.add_child(row)
+	var title := _add(row, label, 22)
+	title.custom_minimum_size.x = 118
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.mouse_filter = MOUSE_FILTER_IGNORE
+	bar.custom_minimum_size = Vector2(125, 10)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_theme_stylebox_override("background", Palette.box(Color("#4d3637"), Palette.BRASS, 0, 0))
+	row.add_child(bar)
+	bars[label] = bar
+	meter_values[label] = _add(row, "", 22)
+
+
+func _meter(key: String, value: float, readout := "", whipping := false) -> void:
 	var bar: ProgressBar = bars[key]
 	bar.value = value
 	var band := 2 if value > 67 else (1 if value > 33 else 0)
@@ -343,6 +347,10 @@ func _meter(key: String, value: float, readout := "") -> void:
 		bar.add_theme_stylebox_override("fill", Palette.box(fills[band], Color.TRANSPARENT, 0, 0))
 		bar.set_meta("band", band)
 	meter_values[key].text = str(roundi(value)) if readout.is_empty() else readout
+	if key == "Stamina":
+		var color := Color("#e87954") if value <= 33.0 else Palette.LIGHT
+		bar.modulate = Color("#ffdc8c") if whipping else Color.WHITE
+		meter_values[key].add_theme_color_override("font_color", Color("#ffdc8c") if whipping else color)
 
 
 func _panel(offset: Vector2, minimum: Vector2, anchor := Vector2.ZERO) -> VBoxContainer:

@@ -69,6 +69,8 @@ func _ready() -> void:
 	message.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	add_child(message)
 	build_bar()
+	get_window().size_changed.connect(resize_stable)
+	get_window().dpi_changed.connect(resize_stable)
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	add_child(layer)
@@ -125,11 +127,11 @@ func open_stable() -> void:
 		return
 	page_deadline = Time.get_ticks_msec() + 60000
 	if web:
-		web.show()
+		show_stable_view()
 		web.set("url", url + "/?reload=" + str(Time.get_ticks_msec()))
 		return
 	web = ClassDB.instantiate("WebView")
-	web.set("full_window_size", false)
+	configure_stable_view()
 	web.set("url", url)
 	# Autopilot test runs keep their own saves, so they never advance the player's career.
 	var testing := "--seam-autoplay" in OS.get_cmdline_user_args()
@@ -143,10 +145,31 @@ func open_stable() -> void:
 	web.set("devtools", testing)
 	web.set("focused_when_created", true)
 	web.set("forward_input_events", false)
-	web.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	web.offset_bottom = -BAR_HEIGHT
 	web.connect("ipc_message", on_page_message)
 	add_child(web)
+	resize_stable()
+
+
+func configure_stable_view() -> void:
+	web.set("full_window_size", false)
+	web.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	resize_stable()
+
+
+func resize_stable() -> void:
+	if not is_instance_valid(web) or not web.has_method("resize"):
+		return
+	# The bundled WRY takes raw Control.size as physical child-window pixels.
+	# Its origin is fixed at (0, 0); only the Godot footer uses canvas units.
+	var window := get_window()
+	var footer_pixels := roundi(BAR_HEIGHT * window.get_stretch_transform().get_scale().y)
+	web.size = Vector2(window.size.x, maxi(1, window.size.y - footer_pixels))
+	web.call("resize")
+
+
+func show_stable_view() -> void:
+	resize_stable()
+	web.show()
 
 
 func poll_host() -> void:
@@ -487,7 +510,7 @@ func leave_race() -> void:
 	backdrop.show()
 	if not error_panel.visible:
 		bar.show()
-		web.show()
+		show_stable_view()
 		web.call("eval", "window.__bntSeam.resume(%s, %s)" % [str(saved), str(arcade)])
 		give_pad_to_page()
 	curtain.color.a = 0.0

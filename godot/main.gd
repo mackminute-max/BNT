@@ -19,13 +19,12 @@ const FIELD_PALETTES := [
 ]
 const BUTTONS := {
 	KEY_Q: "ramL", KEY_E: "ramR", KEY_Z: "wpnL", KEY_C: "wpnR", KEY_F: "ability",
-	KEY_X: "item", KEY_TAB: "abCycle", KEY_PAGEUP: "stratUp", KEY_PAGEDOWN: "stratDown",
+	KEY_X: "item", KEY_TAB: "abCycle",
 }
 const PAD_BUTTONS := {
 	JOY_BUTTON_LEFT_SHOULDER: "ramL", JOY_BUTTON_RIGHT_SHOULDER: "ramR",
 	JOY_BUTTON_X: "wpnL", JOY_BUTTON_B: "wpnR", JOY_BUTTON_Y: "ability",
 	JOY_BUTTON_DPAD_LEFT: "abCycle", JOY_BUTTON_DPAD_RIGHT: "item",
-	JOY_BUTTON_DPAD_UP: "stratUp", JOY_BUTTON_DPAD_DOWN: "stratDown",
 }
 
 var config: Dictionary = {}
