@@ -2,6 +2,7 @@
 // here each table registers with the tuning registry, so the Dev Tools can list and change it.
 // race.js reads them when a race starts. Values are as balanced so far; a saved tune replaces them.
 import {tuneGroup} from '../config/tuning.js';
+import {SUPPLIES} from './consumables.js';
 
 // ---- Racing
 // AI tuning (balance pass 2026-11-30): corner margin, whip threshold, and a pack effect that lets
@@ -126,6 +127,8 @@ ITEMS.potion.text = 'heals the driver ' + ITEMS.potion.heal + '%';
 ITEMS.salve.text = 'heals the most injured beast ' + ITEMS.salve.heal + '%';
 ITEMS.repair.text = 'mends the chariot ' + ITEMS.repair.heal + '%';
 ITEMS.stimulant.text = '+' + Math.round((ITEMS.stimulant.top - 1) * 100) + '% speed for ' + ITEMS.stimulant.dur + ' s';
+// the wave-1 supplies that answer incidents and meters (pre-balance C1) share the slot: consumables.js
+Object.assign(ITEMS, SUPPLIES);
 
 // ---- Abilities: what each Active Ability does while it runs (its length is on the Abilities table)
 export const AB_FX = tuneGroup('abilities', 'effects', 'Active Ability effects', {

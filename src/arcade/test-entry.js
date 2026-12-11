@@ -1,6 +1,7 @@
 // Standalone arcade race for quick testing: no career, no saves. Pick the race
 // settings, race, then go back to the setup screen. The result is shown on the
 // results screen but never written anywhere.
+import {SUPPLIES,SUPPLY_IDS} from './consumables.js';
 import {startArcade} from './race.js';
 import {DIFFICULTY,DIFFICULTY_IDS} from '../config/difficulty.js';
 import {readDifficulty} from '../presentation/difficulty-pref.js';
@@ -48,7 +49,7 @@ const OPTS=[
  {key:'coat',label:'Beast coat',values:[[0,'Coat 1'],[1,'Coat 2'],[2,'Coat 3']]},
  {key:'weapon',label:'Your weapon',values:WEAPON_OPTS},
  {key:'rivalWeapon',label:'Rival weapons',values:[['mixed','Mixed (random)'],...WEAPON_OPTS]},
- {key:'item',label:'Your consumable (D-pad right)',values:[['','None'],['potion','Healing Potion (driver +50%)'],['salve','Animal Salve (worst beast +50%)'],['stimulant','Stimulant (+20% speed, 4 s)'],['repair','Repair Kit (chariot +50%)']]},
+ {key:'item',label:'Your consumable (D-pad right)',values:[['','None'],['potion','Healing Potion (driver +50%)'],['salve','Animal Salve (worst beast +50%)'],['stimulant','Stimulant (+20% speed, 4 s)'],['repair','Repair Kit (chariot +50%)'],...SUPPLY_IDS.map(id=>[id,SUPPLIES[id].name+' ('+SUPPLIES[id].answers.toLowerCase()+')'])]},
  {key:'chariot',label:'Your chariot',values:[['basic','Basic'],['speed','Speed'],['combat','Combat']]},
  {key:'emblem',label:'Your emblem',values:EMBLEM_IDS.map(e=>[e,e[0].toUpperCase()+e.slice(1)])},
  {key:'colour',label:'Your colours',values:COLOURS.map(([n],i)=>[i,n])},

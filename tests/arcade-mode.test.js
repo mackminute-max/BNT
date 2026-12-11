@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {TRACK_IDS,VENUE_PICKS,SPECIES,WEAPONS,CONSUMABLES,CHARIOTS,ABILITY_PICKS,arcadeModeField,arcadeModeOptions,ANCESTRY_IDS} from '../src/arcade/arcade-mode.js';
 import {SETTINGS} from '../src/arcade/venues.js';
 const cfg={ancestry:'A04',sex:'female',species:'B03',chariot:'combat',weapon:'lance',item:'potion',track:'oval',venue:'N2',setting:'wild',ability:'thunder',format:'Combat',difficulty:'hard'};
-test('picker lists: 30 tracks, 11 venues, 26 drivers worth of ancestries, 9 beasts, 3 chariots, 5 weapons, 4 consumables',()=>{
+test('picker lists: 30 tracks, 11 venues, 26 drivers worth of ancestries, 9 beasts, 3 chariots, 5 weapons, 12 consumables (4 + 8 wave-1 supplies)',()=>{
  const t=TRACK_IDS();assert.equal(t.length,30);assert.equal(new Set(t).size,30);assert.ok(!t.some(x=>/rally|drag|joust|practice|arena/.test(x)));
- assert.equal(VENUE_PICKS.length,11);assert.equal(ANCESTRY_IDS.length*2,26);assert.equal(SPECIES.length,9);assert.equal(CHARIOTS.length,3);assert.equal(WEAPONS.length,5);assert.equal(CONSUMABLES.length,4);assert.equal(ABILITY_PICKS().length,8);
+ assert.equal(VENUE_PICKS.length,11);assert.equal(ANCESTRY_IDS.length*2,26);assert.equal(SPECIES.length,9);assert.equal(CHARIOTS.length,3);assert.equal(WEAPONS.length,5);assert.equal(CONSUMABLES.length,12);assert.equal(ABILITY_PICKS().length,8);
  for(const [v,s] of VENUE_PICKS)assert.ok(SETTINGS[v]?.[s],'venue setting '+v+'/'+s);
 });
 test('field: player plus five rivals; Honors gives everyone the mace and no abilities to rivals',()=>{

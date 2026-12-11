@@ -33,10 +33,12 @@ export function raceOptions(config, seed) {
     // grudge: a grudge level (0-3) against the player for the first rival, as a career race carries it
     if (o.grudge) { let done = false; entrants = entrants.map((e) => (!e.player && !done ? ((done = true), { ...e, grudge: o.grudge }) : e)); }
     if (o.meters) { const m = o.meters; entrants = entrants.map((e) => ({ ...e, wear: m.wear ?? 0, strain: m.strain ?? 0, start: { driver: 100, chariot: 100, beasts: [0, 1].map(() => ({ condition: 100, fatigue: m.fatigue ?? 0 })) } })); }
+    // supply: every turnout carries this race supply (consumables.js), rivals included; a list goes round the field
+    if (o.supply) entrants = entrants.map((e, i) => ({ ...e, item: Array.isArray(o.supply) ? o.supply[i % o.supply.length] : o.supply }));
     if (track === 'joust') entrants = entrants.filter((e) => e.player).concat(entrants.filter((e) => !e.player).slice(0, 1));
     const practice = path.kind === 'Practice' ? o.practice ?? 'honors' : null;
     if (practice && !o.entrants) entrants = entrants.filter((e) => e.player).concat(entrants.filter((e) => !e.player).slice(0, 2).map((e) => ({ ...e, sparring: true })));
-    const { pick, entrants: _e, track: _t, surface: _s, reverse: _r, meters: _m, grudge: _g, ...rest } = o;
+    const { pick, entrants: _e, track: _t, surface: _s, reverse: _r, meters: _m, grudge: _g, supply: _u, ...rest } = o;
     return { opts: { ...base, title: 'Fixture', ...rest, incidents: o.incidents ?? false, setPieces: o.setPieces ?? false, entrants, path, laps: path.closed ? o.laps ?? 1 : 1, practice }, practice, source: { fixture: track } };
   }
   throw Error('Unknown race config kind: ' + config.kind);
@@ -70,9 +72,12 @@ export function racerFrame(r, core) {
     // 1.2: the turnout's incident now ({id, kind, phase: warn|active, left, side, eased}) or null, and a lost wheel's side
     incident: incidentFrame(core.incidents?.racerState(r)), limp: r.inc?.limp || 0,
     // 1.2 (R2): an opportunity's boost running now ({kind, left}) and a rival's grudge profile toward the player
-    opportunity: r.opp?.t > 0 ? { kind: r.opp.used, left: r3(r.opp.t) } : null, grudge: r.grudgeProfile ?? null, desperate: !!r.desperate,
+    opportunity: r.opp?.t > 0 ? { kind: r.opp.used, left: r3(r.opp.t) } : null,
+    // 1.3 (C1): a race supply's ward or brace running now ({kind, left}), and whether the item was used
+    supply: supplyFrame(core.supplies?.racerState(r)), itemUsed: !!r.itemUsed, grudge: r.grudgeProfile ?? null, desperate: !!r.desperate,
   };
 }
+const supplyFrame = (st) => (st ? { kind: st.kind, left: r3(st.left) } : null);
 function incidentFrame(st) { return st?.cur ? { ...st.cur, left: r3(st.cur.left) } : null; }
 const setpieceFrame = (p) => ({ ...p, s0: r3(p.s0), s1: r3(p.s1), band: p.band?.map(r3) ?? null, lane: p.lane?.map(r3) ?? null, x: r3(p.x), z: r3(p.z), warn: r3(p.warn), left: r3(p.left) });
 const hazardFrame = (h) => ({ ...h, s: r3(h.s), d: r3(h.d), x: r3(h.x), y: r3(h.y), z: r3(h.z), vd: r3(h.vd), left: r3(h.left) });
@@ -129,9 +134,9 @@ export function createRaceSession({ submit, ledger = createResultLedger(submit),
     // 1.1: the full official order, finishers first, then the wrecked (practice: the player alone)
     const order = (res.order ?? []).map((r, i) => ({ id: r.id, place: i + 1, finished: !!r.finished, wrecked: !!r.wrecked, time: r.finished ? r3(r.finishTime) : null }));
     // 1.2: every incident and hazard strike in the race, in order (not part of the digest or the career outcome)
-    const incidents = (race.core.incidents?.log ?? []).map((l) => ({ ...l })), opportunities = (race.core.opportunities?.log ?? []).map((l) => ({ ...l }));
+    const incidents = (race.core.incidents?.log ?? []).map((l) => ({ ...l })), opportunities = (race.core.opportunities?.log ?? []).map((l) => ({ ...l })), supplies = (race.core.supplies?.log ?? []).map((l) => ({ ...l }));
     const setpieces = (race.core.setpieces?.live ?? []).filter((sp) => sp.phase !== 'pending').map((sp) => ({ id: sp.id, kind: sp.kind, forced: sp.forced, rubble: sp.rubble?.length ?? 0 }));
-    return { t: 'result', protocol: PROTOCOL, version, raceId: race.raceId, seed: race.seed, steps: race.core.step, time: r3(res.time), practice: race.practice, ...body, order, incidents, opportunities, setpieces, digest: digest({ raceId: race.raceId, ...body }) };
+    return { t: 'result', protocol: PROTOCOL, version, raceId: race.raceId, seed: race.seed, steps: race.core.step, time: r3(res.time), practice: race.practice, ...body, order, incidents, opportunities, setpieces, supplies, digest: digest({ raceId: race.raceId, ...body }) };
   }
   function frame(seq) {
     const c = race.core;

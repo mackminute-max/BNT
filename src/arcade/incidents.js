@@ -94,14 +94,20 @@ export function createIncidents(ctx) {
       const w = incidentWeights(meters(r));
       // an event left a beast spooked (+1: bolts far likelier) or the beasts settled (-1)
       if (r.spooked) w.bolt *= r.spooked > 0 ? 4 : 0.3;
-      startIncident(r, pickWeighted(w, rng()), now);
+      // a race supply's ward keeps its incident away (consumables.js): it is simply not picked
+      if (ctx.blocks) for (const k of Object.keys(w)) if (ctx.blocks(r, k)) w[k] = 0;
+      const pick = pickWeighted(w, rng());
+      if (w[pick] > 0) startIncident(r, pick, now);
       return;
     }
   }
   // ---- turnout incidents
   function startIncident(r, kind, now, { warn } = {}) {
-    const d = TURNOUT_INCIDENTS[kind], s = incOf(r);
+    const d = TURNOUT_INCIDENTS[kind], s = incOf(r), g = ctx.guard ? ctx.guard(r, kind) : null;
+    if (g === 'blocked') return;
     s.n++; s.at = now;
+    // a Ward Charm takes it: it fizzles at the tell (it still counts toward the race's budget)
+    if (g === 'warded') { emit('incident.warded', { r, kind }); record(r, kind, 'warded'); if (isPlayer(r)) alert('WARDED!', '#c090ff', 'the charm took it'); return; }
     const P = r.pers || {}, resp = r.mast?.response || 0; // Mastery's Quick Response (race.response.pct): a longer tell, a surer answer
     const tell = (warn ?? d.warn) * (1 + 2 * resp);
     s.cur = { id: ++seq, kind, phase: 'warn', t: tell, side: rng() < 0.5 ? 1 : -1, eased: 0, easedWarn: 0, warnLen: tell, whipped: false,
@@ -200,15 +206,16 @@ export function createIncidents(ctx) {
   }
   function strike(r, h, side) {
     const sev = SEV(), hard = Math.max(0.3, r.v / 30);
-    if (h.phase === 'down') { r.v *= 0.9; hurt(r, 'beasts', 1.5 * sev * hard, side, 'hazard'); r.nerveUsed += 3; }
+    const slow = ctx.slowMul ? ctx.slowMul(r) : 1; // Bracing Straps take some of the jolt
+    if (h.phase === 'down') { r.v *= 1 - 0.1 * slow; hurt(r, 'beasts', 1.5 * sev * hard, side, 'hazard'); r.nerveUsed += 3; }
     else if (h.kind === 'animal') {
-      hurt(r, 'beasts', 6 * sev * hard, side, 'hazard'); if (!r.wrecked) { r.v *= 0.75; r.a += side * 0.1; }
+      hurt(r, 'beasts', 6 * sev * hard, side, 'hazard'); if (!r.wrecked) { r.v *= 1 - 0.25 * slow; r.a += side * 0.1; }
       // the beasts may take fright from it: a bolt, if the turnout has budget left
       const s = incOf(r);
       if (!r.wrecked && !s.cur && s.n < T.budget && rng() < 0.5) startIncident(r, 'bolt', ctx.raceTime(), { warn: 0.6 });
     } else if (h.kind === 'spectator') {
       hurt(r, 'beasts', 2 * sev * hard, side, 'hazard'); hurt(r, 'chariot', 2 * sev * hard, side, 'hazard');
-      if (!r.wrecked) { r.v *= 0.8; r.nerveUsed += 10 * sev; }
+      if (!r.wrecked) { r.v *= 1 - 0.2 * slow; r.nerveUsed += 10 * sev; }
       cheer(0.9, r, true);
     }
     emit('hazard.hit', { r, hazard: snap(h) });
@@ -314,9 +321,28 @@ export function createIncidents(ctx) {
   }
   // where a rival should not drive: live and downed hazards (the core steers round them like debris)
   const avoid = () => hazards.filter((h) => h.phase !== 'warn' || h.kind !== 'load');
+  // ---- race supplies (consumables.js): end an incident at once, or clear the track ahead
+  function cure(r, kind) {
+    const c = r.inc?.cur;
+    if (!c || c.kind !== kind) return false;
+    end(r, c, 'cured');
+    if (isPlayer(r)) alert('SETTLED!', '#9fe09a', TURNOUT_INCIDENTS[kind].answer);
+    return true;
+  }
+  // animals and spectators (at the rail or crossing) from just behind to `range` m ahead of r
+  const scatterable = (r, range) => hazards.filter((h) => (h.kind === 'animal' || h.kind === 'spectator') && (h.phase === 'warn' || h.phase === 'live') && gap(r.s, h.s) > -3 && gap(r.s, h.s) < range);
+  function scatter(r, range) {
+    const hs = scatterable(r, range);
+    for (const h of hs) {
+      h.phase = 'gone';
+      emit('hazard.scatter', { r, hazard: snap(h) }); record(r, h.kind, 'scattered');
+      hazards.splice(hazards.indexOf(h), 1); emit('hazard.clear', { hazard: snap(h) });
+    }
+    return hs;
+  }
   function reset() { hazards.length = 0; log.length = 0; seq = 0; tick = 0; }
   return {
-    enabled: on, hazards, log, reset, input, top, motion, step, onWreck, avoid, snap,
+    enabled: on, hazards, log, reset, input, top, motion, step, onWreck, avoid, snap, cure, scatter, scatterable,
     racerState(r) { const s = r.inc; if (!s) return null; return { n: s.n, limp: s.limp, cur: s.cur ? { id: s.cur.id, kind: s.cur.kind, phase: s.cur.phase, left: Math.max(0, s.cur.t), side: s.cur.side, eased: !!s.cur.easeNow } : null }; },
   };
 }

@@ -18,6 +18,7 @@ import {AI,DRIVE,STAMINA,WEATHER,WX_SOFT,STRAT_TIME,TURNOUT_MOD,RAM,HIT,WEAPONS,
 import {strategyLadder,strategyMods,randomPersonality} from './strategies.js';
 import {makeRng,freshSeed,subSeed} from './rng.js';
 import {createIncidents} from './incidents.js';
+import {createSupplies,isSupply,SUPPLIES} from './consumables.js';
 import {createSetPieces} from './setpieces.js';
 import {createOpportunities} from './opportunities.js';
 import {createTelemetry} from './telemetry.js';
@@ -119,6 +120,8 @@ const INC = createIncidents({
   nearXZ: (x, z, d) => !!player && player.wx !== undefined && DM.hypot(x - player.wx, z - player.wz) < d,
   newDebris: (o) => { const p = { id: ++debrisSeq, vs: 0, vd: 0, hit: -9, spin: IRNG() * 6, colors: { p: o.kind === 'wheel' ? '#3b2416' : '#8a6a3a' }, ...o }; debris.push(p); return p; },
   venue: { setting: opts.setting || '', biome: BIOME_ID, cavern: !!SET.cavern },
+  // race supplies (consumables.js) can keep an incident away or take it at the tell
+  guard: (r, k) => SUP.guard(r, k), blocks: (r, k) => SUP.blocks(r, k), slowMul: (r) => SUP.slowMul(r),
 });
 // Track set pieces (plan R2): rare, venue-bound, warned, with a lane left clear; the rubble is debris
 const SETP = createSetPieces({
@@ -128,6 +131,13 @@ const SETP = createSetPieces({
   leader: () => { let b = null; for (const r of racers) if (!r.wrecked && !r.finished && (!b || r.s > b.s)) b = r; return b; },
   newDebris: (o) => { const p = { id: ++debrisSeq, vs: 0, vd: 0, hit: -9, spin: SRNG() * 6, colors: { p: '#5a5048' }, ...o }; debris.push(p); return p; },
   venue: { cavern: !!SET.cavern, biome: BIOME_ID, setting: opts.setting || '' },
+});
+// Race supplies, wave 1 (plan C1): answers to the incidents, the set pieces and the meters
+const SUP = createSupplies({
+  emit, fv: (r, k) => fv(r, k), inc: INC, liveEnd: (r) => liveEnd(r), liveNerve: (r) => liveNerve(r), liveWear: (r) => liveWear(r),
+  raceTime: () => raceTime, racers: () => racers,
+  setpieceWarning: (r) => SETP.live.some((sp) => sp.phase === 'warn' && sp.s0 != null && gap(r.s, sp.s0) > 0 && gap(r.s, sp.s0) < 90),
+  heavyAhead: (r, dist) => debris.some((p) => (p.heavy || p.kind === 'load') && gap(r.s, p.s) > 0 && gap(r.s, p.s) < dist && Math.abs(p.d - r.d) < 2.5),
 });
 // Opportunities (at most one per turnout a race) and grudge rivals (Combat only) (plan R2)
 const OPP = createOpportunities({
@@ -188,7 +198,7 @@ function makeRacer(o) {
 function setupRace() {
   for (const r of racers) emit('racerRemoved', { r });
   for (const p of debris) emit('debrisRemoved', { piece: p });
-  racers = []; wrecks = []; debris = []; INC.reset();
+  racers = []; wrecks = []; debris = []; INC.reset(); SUP.reset();
   totalLaps = PRACTICE ? 9999 : JOUST ? 99 : ARENA ? 1 : opts.laps;
   const SP = ARENA ? ARENA.spawns(opts.entrants.length) : null;
   opts.entrants.forEach((e, i) => {
@@ -349,7 +359,7 @@ function aiTail(r, steer, throttle, brake, whip, kA, lastLap) {
       if (go) { ability = a; break; }
     }
   }
-  const item = !!r.item && !r.itemUsed && (r.item === 'potion' ? r.hp.driver < 50 : r.item === 'salve' ? Math.min(...r.hp.beasts) < 50 : r.item === 'repair' ? r.hp.chariot < 50 : lastLap && r.v > 10 && kA === 0);
+  const item = !!r.item && !r.itemUsed && (isSupply(r.item) ? SUP.aiWants(r, r.item) : r.item === 'potion' ? r.hp.driver < 50 : r.item === 'salve' ? Math.min(...r.hp.beasts) < 50 : r.item === 'repair' ? r.hp.chariot < 50 : lastLap && r.v > 10 && kA === 0);
   return { item, steer, throttle, brake, whip, ramLeft, ramRight, wpnLeft, wpnRight, ability, strategy, lance, holdL, holdR };
 }
 // where o is as seen from r: f ahead along r's heading, l to r's left. On a track that is
@@ -396,12 +406,13 @@ function fitAbsorb(r, amount, src) {
   return amount - a;
 }
 // Wear meter gain: Lubricator, Preservation Magic and the like (the healthy-chariot part above 75%)
-const wearMul = (r) => Math.max(0.1, (1 - fv(r, 'wearRate')) * (r.hp.chariot > 75 ? 1 - fv(r, 'wearHealthy') : 1));
+const wearMul = (r) => Math.max(0.1, (1 - fv(r, 'wearRate')) * (r.hp.chariot > 75 ? 1 - fv(r, 'wearHealthy') : 1)) * SUP.wearMul(r);
 function hurt(r, part, amount, side, src) {
   if (r.wrecked || amount <= 0 || (r.finished && r !== player) || r.spawnT > 0) return;
   // Brace for Impact softens every collision (weapon blows are not collisions)
   if (src !== 'weapon' && abOn(r, 'brace')) amount *= AB_FX.brace;
   amount *= fitTaken(r, part, src) * r.mods.taken * (part === 'chariot' ? r.mods.wear * wearTaken(liveWear(r)) : 1) * (1 - bb(r, 'shield')) * (COMBAT() && !JOUST ? AI.dmg : 1);
+  amount *= SUP.takenMul(r, src); // Bracing Straps: debris, rubble and hazards
   amount = fitAbsorb(r, amount, src);
   if (amount <= 0) return;
   // every blow shakes the driver's Nerve; blows to the chariot also wear it
@@ -662,8 +673,18 @@ const PURE_RAM = RAM.honors;
 // how each one is used (Mack 2026-11-30): drunk by the driver, thrown at the beasts, or
 // hammered into the chariot, each with a small glow on what it mends
 const ITEM_USE = { potion: ['drink', '#e04848'], stimulant: ['drink', '#f0c040'], salve: ['throw', '#58d878'], repair: ['hammer', '#ffb040'] };
+for (const [id, d] of Object.entries(SUPPLIES)) ITEM_USE[id] = [d.use, d.color];
 function useItem(r) {
   if (!r.item || r.itemUsed || r.wrecked || r.finished) return false;
+  if (isSupply(r.item)) {
+    // wave-1 supplies (consumables.js): refused when it can do nothing, and then the use is kept
+    const res = SUP.use(r, r.item);
+    if (!res) return false;
+    r.itemUsed = true;
+    const [use, col] = ITEM_USE[r.item];
+    emit('item', { r, item: r.item, use, color: col, beast: 0, ...res });
+    return true;
+  }
   r.itemUsed = true;
   if (r.item === 'potion') r.hp.driver = Math.min(100, r.hp.driver + ITEMS.potion.heal * (1 + fv(r, 'itemStr')));
   else if (r.item === 'salve') { let k = 0; r.hp.beasts.forEach((b, i) => { if (b < r.hp.beasts[k]) k = i; }); r.hp.beasts[k] = Math.min(100, r.hp.beasts[k] + ITEMS.salve.heal * (1 + fv(r, 'itemStr'))); r.itemBeast = k; }
@@ -1013,11 +1034,11 @@ function hitDebris() {
         // set-piece rubble: heavy rock that barely shifts, and it hurts more than planks
         const K = p.hitK || { chariot: 6, beasts: 3, slow: 0.18 }, D = SETPIECE_TUNE.damage;
         hurt(r, 'chariot', K.chariot * hard * D, undefined, 'rubble'); hurt(r, 'beasts', K.beasts * hard * D, Math.sign(dd) || 1, 'rubble');
-        r.v *= 1 - K.slow * Math.min(1, p.size / 2); r.a += (RNG() - 0.5) * 0.16;
+        r.v *= 1 - K.slow * Math.min(1, p.size / 2) * SUP.slowMul(r); r.a += (RNG() - 0.5) * 0.16;
         p.vs = r.v * 0.06; p.vd = (Math.sign(dd) || 1) * rand(0.3, 1.2);
       } else {
       hurt(r, 'chariot', (COMBAT() ? 4 : 2.5) * hard, undefined, 'debris'); hurt(r, 'beasts', 2 * hard, Math.sign(dd) || 1, 'debris');
-      r.v *= 1 - 0.12 * p.size; r.a += (RNG() - 0.5) * 0.12 * p.size;
+      r.v *= 1 - 0.12 * p.size * SUP.slowMul(r); r.a += (RNG() - 0.5) * 0.12 * p.size;
       p.vs = r.v * 0.5; p.vd = (Math.sign(dd) || 1) * rand(3, 8);
       }
       if (ARENA) { const c = DM.cos(r.a), n = DM.sin(r.a), fw = p.vs, sd = p.vd; p.vs = c * fw - n * sd; p.vd = n * fw + c * sd; }
@@ -1516,7 +1537,7 @@ function step(inp = NO_INPUT) {
   }
   collide(); stepJavs(STEP);
   updateDrafts(STEP);
-  INC.step(STEP); SETP.step(STEP); OPP.step(STEP);
+  INC.step(STEP); SETP.step(STEP); OPP.step(STEP); SUP.step(STEP);
   for (const r of racers) pose(r);
   watchOrder(STEP); radio.tick(raceTime); crowdExcite = Math.max(0, crowdExcite - STEP * 0.25);
   if (JOUST) joustCheck();
@@ -1605,7 +1626,7 @@ return {
   get state() { return state; }, get raceTime() { return raceTime; }, get step() { return stepNo; }, get countdown() { return countdown; }, get totalLaps() { return totalLaps; },
   get racers() { return racers; }, get player() { return player; }, get finishOrder() { return finishOrder; }, get wrecks() { return wrecks; }, get debris() { return debris; },
   get leadChanges() { return leadChanges; }, get lastOrder() { return lastOrder; }, get contacts() { return contacts; }, get crowdExcite() { return crowdExcite; }, get gust() { return GUST; }, get result() { return result; }, get difficulty() { return DK.id; },
-  radioLog, practiceLaps, incidents: INC, get hazards() { return INC.hazards; }, setpieces: SETP, opportunities: OPP,
+  radioLog, practiceLaps, incidents: INC, supplies: SUP, get hazards() { return INC.hazards; }, setpieces: SETP, opportunities: OPP,
   COMBAT, beastHp, standings, arenaStandings, liveEnd, liveNerve, liveWear, rel, javTarget, wOf, ranged, abOn, abReady, steerRate, lastLapOf, LADDER, gap, terrainAt, tp,
   WPN_SWING, intro, start, stepOnce: step, pause, withdraw, finish, endPractice, outcome, simulate, useItem, pose,
 };

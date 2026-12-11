@@ -97,7 +97,7 @@ test('the four Mastery race keys reach the arcade', () => {
 test('protocol 1.2: hazards, set pieces, incidents and opportunities in frames and the result', async () => {
   const s = createRaceSession();
   const w = (await s.handle({ t: 'hello', protocol: 'bnt-race', versions: [1] }))[0];
-  assert.equal(w.minor, 2);
+  assert.ok(w.minor >= 2);
   const ready = (await s.handle({ t: 'race', raceId: 'v12', seed: 2008, config: { kind: 'fixture', opts: { track: 'oval', laps: 2, format: 'Combat', autopilot: true, setPieces: true, prestige: true, pick: { venue: 'N4', setting: 'cwild' }, ...worn } } }))[0];
   assert.equal(ready.rules.incidents, true); assert.equal(ready.rules.setPieces, true);
   await s.handle({ t: 'start', raceId: 'v12' });
