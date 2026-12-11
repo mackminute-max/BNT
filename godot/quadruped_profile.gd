@@ -9,6 +9,16 @@ extends Resource
 @export var bit := Vector3.ZERO
 @export var pace_thresholds := Vector3(24, 47, 70)
 @export var footfalls: Array[Vector4]
+## Optional per-leg gallop duty in LH, LF, RH, RF order.
+@export var gallop_duty := Vector4.ZERO
+## Swing peaks in degrees, walk through gallop.
+@export var swing_pitch := Vector4(45, 65, 80, 110)
+@export var fore_fold := Vector4(40, 62, 78, 97)
+@export var hind_fold := Vector4(69, 79, 89, 108)
+## Radians and model units, respectively.
+@export var scapula_travel := Vector2(0.19, 0.022)
+@export var fore_hinge_limits := Vector2(85, 110)
+@export var hind_hinge_limits := Vector2(105, 115)
 ## Duty, nominal Hz, swing height, top ground speed for each gait.
 @export var strides: Array[Vector4]
 ## Bounce, pitch, spine flex, neck swing for each gait.
