@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/venue-glb/ts_vergepost_03_distance.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="Box_0"]
+size = Vector3(0.27000, 0.27000, 1.58000)
+
+[sub_resource type="BoxShape3D" id="Box_1"]
+size = Vector3(0.52000, 0.32000, 0.67500)
+
+[node name="ts_vergepost_03_distance" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1")]
+
+[node name="StaticCollision" type="StaticBody3D" parent="."]
+
+[node name="Shape0" type="CollisionShape3D" parent="StaticCollision"]
+transform = Transform3D(1.00000, 0.00000, 0.00000, 0.00000, 0.00000, 1.00000, 0.00000, -1.00000, 0.00000, 0.00000, 0.79000, 0.00000)
+shape = SubResource("Box_0")
+
+[node name="Shape1" type="CollisionShape3D" parent="StaticCollision"]
+transform = Transform3D(0.00000, 0.00000, 1.00000, -1.00000, 0.00000, 0.00000, 0.00000, -1.00000, 0.00000, 0.00000, 1.30000, 0.00000)
+shape = SubResource("Box_1")

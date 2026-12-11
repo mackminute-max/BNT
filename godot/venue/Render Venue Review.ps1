@@ -1,4 +1,4 @@
-param([string]$Venue)
+param([string]$Venue, [switch]$StartFinish)
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
@@ -17,6 +17,15 @@ try {
     $env:TEMP = $stage
     $env:TMP = $stage
     $godot = '.\runtime\Godot_v4.7.2-stable_win64_console.exe'
+    if ($StartFinish) {
+        & $godot --headless --audio-driver Dummy --script res://review/shots.gd -- --start-finish
+        if ($LASTEXITCODE -ne 0) { throw 'Godot could not capture the start and finish views.' }
+        Add-Type -Path (Join-Path $PSScriptRoot 'ReviewRasterizer.cs') -ReferencedAssemblies System.Drawing
+        foreach ($shot in @('start-finish-n1-gate', 'start-finish-sunken-bowl-flags')) {
+            [VenueReviewRasterizer]::Render((Join-Path $stage "$shot.bin"), (Join-Path $projectRoot "review/shots/$shot.png"))
+        }
+        return
+    }
     & $godot --headless --script res://venue/review_geometry.gd -- $Venue
     if ($LASTEXITCODE -ne 0) { throw 'Godot could not export the review geometry.' }
     Add-Type -Path (Join-Path $PSScriptRoot 'ReviewRasterizer.cs') -ReferencedAssemblies System.Drawing

@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/venue-glb/ts_bridge_timber_01_race_span.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="Box_0"]
+size = Vector3(0.36000, 12.00000, 26.80000)
+
+[sub_resource type="BoxShape3D" id="Box_1"]
+size = Vector3(0.16000, 0.17000, 12.00000)
+
+[sub_resource type="BoxShape3D" id="Box_2"]
+size = Vector3(0.16000, 0.17000, 12.00000)
+
+[node name="ts_bridge_timber_01_race_span" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1")]
+
+[node name="StaticCollision" type="StaticBody3D" parent="."]
+
+[node name="Shape0" type="CollisionShape3D" parent="StaticCollision"]
+transform = Transform3D(0.00000, 0.00000, 1.00000, -1.00000, 0.00000, 0.00000, 0.00000, -1.00000, 0.00000, 0.00000, -0.18000, 0.00000)
+shape = SubResource("Box_0")
+
+[node name="Shape1" type="CollisionShape3D" parent="StaticCollision"]
+transform = Transform3D(-1.00000, 0.00000, 0.00000, 0.00000, -1.00000, 0.00000, 0.00000, 0.00000, 1.00000, -13.28000, 1.13000, 0.00000)
+shape = SubResource("Box_1")
+
+[node name="Shape2" type="CollisionShape3D" parent="StaticCollision"]
+transform = Transform3D(-1.00000, 0.00000, 0.00000, 0.00000, -1.00000, 0.00000, 0.00000, 0.00000, 1.00000, 13.28000, 1.13000, 0.00000)
+shape = SubResource("Box_2")

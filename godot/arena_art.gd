@@ -47,14 +47,7 @@ static var meshes: Dictionary = {}
 static var outline_shader: Shader
 static var outline_materials: Dictionary = {}
 var outline_meshes: Dictionary = {}
-var painted_gate_ink: Array[MeshInstance3D] = []
-var outline_proxies: Array[MeshInstance3D] = []
 var frostgate_mount: Node3D
-var uses_imported_gate := false
-var uses_painted_gate := false
-var uses_painted_model_gate := false
-const ImportedGate := preload("res://imported_frostgate.gd")
-const ModeledGate := preload("res://frostgate_gate.gd")
 const NorthreachSmallBuilding := preload("res://assets/terrain/northreach_small_building.tscn")
 const NorthreachBannerStand := preload("res://assets/terrain/northreach_banner_stand.tscn")
 const NorthreachStable := preload("res://assets/terrain/northreach_stable.tscn")
@@ -88,10 +81,6 @@ func _ready() -> void:
 func set_outlines(enabled: bool) -> void:
 	for mesh_instance in outline_meshes:
 		mesh_instance.material_overlay = comic_outline(outline_meshes[mesh_instance]) if enabled else null
-	for mesh_instance in painted_gate_ink:
-		mesh_instance.material_overlay = comic_outline(3.0, ModeledGate.PAINTED_OUTLINE_WIDTH) if enabled else null
-	for proxy in outline_proxies:
-		proxy.visible = enabled
 
 
 func comic_outline(pixels: float, width := 0.038) -> ShaderMaterial:
@@ -775,6 +764,8 @@ func course(data: TrackData, kit: VenueKit = null, seed_value := 0) -> void:
 	var settings := kit.track_settings(data.time_of_day) if kit and not data.frostgate else TrackSettings.new()
 	if data.frostgate:
 		# Keep the existing Frostgate scenery seats close to their authored datum.
+		if kit:
+			settings.venue_key = kit.data.key
 		settings.noise_height = 0.08
 		settings.natural_height = data.start.y - absf(data.start_bank) * data.width * 0.5 - 0.11
 	track_builder = builder
@@ -786,7 +777,9 @@ func course(data: TrackData, kit: VenueKit = null, seed_value := 0) -> void:
 	if data.frostgate:
 		var half := data.width * 0.5
 		var verge := Vector3(half + 0.78, half + 16.0, settings.natural_height)
-		build_frostgate(data.scenery_samples(), data.scenery_start(), half, verge, data, builder)
+		# Retain the inspection camera's start-line anchor.
+		frostgate_mount = anchor(data.scenery_start(), 0.0, 0.0, 0.0)
+		build_frostgate(data.scenery_samples(), half, verge, data)
 	elif kit:
 		var dressing := VenueDressing.new()
 		add_child(dressing)
@@ -794,42 +787,7 @@ func course(data: TrackData, kit: VenueKit = null, seed_value := 0) -> void:
 		dressing.build(data, builder, kit, seed_value, "--asset-labels" in OS.get_cmdline_user_args())
 
 
-func build_frostgate(samples: Array, start: Array, half: float, verge: Vector3, data: TrackData, builder: TrackBuilder) -> void:
-	var imported := data.imported_gate
-	var repaint := data.painted_gate
-	var painted_model := data.painted_model_gate
-	var mount := anchor(start, 0, 0, 0)
-	frostgate_mount = mount
-	var width := half + (ImportedGate.POST_SETBACK if imported else 2.2)
-	var feet := Vector2(builder.ground_height(edge(start, -width, 0)),
-		builder.ground_height(edge(start, width, 0))) - Vector2.ONE * mount.position.y
-	var clearance := 5.1 + absf(float(start[5])) * half
-	var imported_mesh: MeshInstance3D = null
-	if imported:
-		imported_mesh = ImportedGate.build(mount, half, clearance, feet, repaint)
-	uses_imported_gate = imported_mesh != null
-	uses_painted_gate = uses_imported_gate and repaint
-	if uses_imported_gate:
-		outline_meshes[imported_mesh] = 3.5
-		for wrap in imported_mesh.get_children():
-			outline_meshes[wrap] = 1.35
-	else:
-		var gate := ModeledGate.new()
-		mount.add_child(gate)
-		if painted_model:
-			uses_painted_model_gate = gate.use_painted_materials()
-		var slopes := Vector2(
-			builder.ground_height(edge(start, -width + 0.5, 0)) - builder.ground_height(edge(start, -width - 0.5, 0)),
-			builder.ground_height(edge(start, width + 0.5, 0)) - builder.ground_height(edge(start, width - 0.5, 0)))
-		gate.build(half, clearance, feet, slopes, "Frostgate Arena")
-		if uses_painted_model_gate:
-			painted_gate_ink.assign(gate.ink.keys())
-			if gate.footing_outline:
-				gate.footing_outline.material_override = comic_outline(3.0, ModeledGate.PAINTED_OUTLINE_WIDTH)
-				outline_proxies.append(gate.footing_outline)
-		else:
-			outline_meshes.merge(gate.ink)
-		outline_proxies.append_array(gate.sign_outlines)
+func build_frostgate(samples: Array, half: float, verge: Vector3, data: TrackData) -> void:
 	var center := Vector3.ZERO
 	for sample in samples:
 		center += point(sample)

@@ -18,3 +18,5 @@ var ground_material: Material
 var verge_material: Material
 var road_materials: Dictionary
 var rail_material: Material
+var venue_key := ""
+var snowy_dirt := false
