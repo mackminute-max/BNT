@@ -9,6 +9,7 @@ import {settingFor} from './venue-settings.js';
 import {ABILITIES,abilityValue} from './abilities.js';
 import {boonState,boonBonus,boonFire,STYLE_COLOURS} from './boons.js';
 import {makeRadio} from './radio.js';
+import {radioCall, circumstanceKey} from './radio-events.js';
 import {METER_RULES,staminaDrain,nerveLoss,shaken,enduranceTop,enduranceRegen,whipBurst,wearTop,wearTaken} from './meters.js';
 import {beastFightAllowed,beastReach,strikeChance,strikeDamage,BEAST_FIGHT} from './beast-fight.js';
 import {DIFFICULTY,difficultyRules} from '../config/difficulty.js';
@@ -41,7 +42,7 @@ const pickW = (arr) => arr[Math.floor(W() * arr.length)];
 let DK = difficultyRules(opts.difficulty ?? 'easy');
 // race telemetry for the career (telemetry.js): it watches every event and the running order, never the rules
 const TM = createTelemetry();
-const emit = (type, data = {}) => { TM.event(type, data); host.event?.(type, data); };
+const emit = (type, data = {}) => { TM.event(type, data); host.event?.(type, data); radioEvent(type, data); };
 const banner = (text, ms) => emit('banner', { text, ms });
 const alert = (text, color, sub) => { if (state === 'race') emit('alert', { text, color, sub }); };
 // a gesture (a fist, a beckon, a salute, a roar) the driver makes a moment later, if the other is still close
@@ -476,6 +477,18 @@ const grudgePair = (a, b) => !!(a && b && ((a === player && (b.grudgeProfile ===
 // (kept in radioLog) so a text-to-speech voice can be hooked up later.
 const radioLog = [];
 const radio = PRACTICE ? { say() {}, tick() {}, quietFor() { return true; } } : makeRadio((line) => { if (line) { radioLog.push({ t: raceTime, who: line.who, text: line.text }); if (radioLog.length > 60) radioLog.shift(); emit('radio', { who: line.who, text: line.text }); } }, W);
+// Radio calls for incidents, hazards, set pieces, opportunities and grudge rivals (lines: src/reporting/radio-incident-lines.js).
+// Only the player's turnout, or a turnout near the camera, is called; set pieces are called for everyone.
+function radioEvent(type, d) {
+  let c; try { c = radioCall(type, d); } catch { return; }
+  if (!c || PRACTICE) return;
+  const who = c.who ?? player, near = c.global || (c.who && (c.who === player || nearFocus(c.who, 90)));
+  if (!near || !who) return;
+  const rival = c.rival ?? racers.find((x) => x !== player && x.grudgeProfile), t = { ...tok(who, rival), name: who.name, team: who.house, rival: rival?.name };
+  try { radio.say(c.key, t, raceTime, c.priority); } catch { /* radio not ready yet (setup) */ }
+}
+// Pre-race circumstance calls (opts.circumstances: event ids such as EV-CIR-001), one line each as the race starts.
+function sayCircumstances() { for (const id of opts.circumstances ?? []) radio.say(circumstanceKey(id), { ...tok(player), name: player?.name, team: player?.house }, raceTime, 1); }
 const tok = (a, b) => ({ a: a?.house, b: b?.house, da: a?.name, db: b?.name, venue: opts.trackName?.split(' · ')[0], laps: totalLaps });
 function cheer(strength, r, ooh) {
   if (PRACTICE) return; // no audience
@@ -1550,7 +1563,7 @@ const COUNTDOWN = 3.999;
 function start() {
   RNG.restore(SEED_STATE.r); W.restore(SEED_STATE.w); IRNG.restore(SEED_STATE.i); SRNG.restore(SEED_STATE.s); ORNG.restore(SEED_STATE.o); CRNG.restore(SEED_STATE.c);
   buildPools();
-  setupRace(); TM.grid(racers);
+  setupRace(); sayCircumstances(); TM.grid(racers);
   state = 'countdown'; countdown = COUNTDOWN; lastBeep = 4; result = null; stepNo = 0; contacts = 0;
   emit('start', { seed: SEED });
 }

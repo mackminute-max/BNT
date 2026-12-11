@@ -4,8 +4,9 @@ import {RADIO} from './race-rules.js';
 // Lines show as a caption at the bottom of the screen; V (or L3) turns it off.
 import {LINES,SPONSORS,ANNOUNCERS} from '../reporting/radio-lines.js';
 import {JOUST_LINES} from '../reporting/radio-joust-lines.js';
+import {INCIDENT_LINES} from '../reporting/radio-incident-lines.js';
 
-const ALL = {...LINES, ...JOUST_LINES};
+const ALL = {...LINES, ...JOUST_LINES, ...INCIDENT_LINES};
 const COLOR = new Set(['carnage', 'lore', 'sponsor', 'quiet', 'rivalry', 'player_lead_color', 'player_back_color', 'style_brutal', 'style_precise', 'style_rich', 'style_dirty', 'weather_rain', 'weather_mud', 'weather_dust', 'weather_wind', 'weather_heat']);
 const HOLD = RADIO.hold;
 function fill(t, tokens) {
