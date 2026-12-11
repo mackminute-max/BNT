@@ -53,8 +53,8 @@ export const STATUS_KINDS = Object.freeze({
 // race rule reads it yet; content may use a key that is not live only if its text does not promise
 // a race effect. R1/R2 flip these when their rules land.
 export const RACE_KEYS = Object.freeze({
-  'setpiece.ironhold-collapse': {live: false, owner: 'R2', up: 'The cavern roof may come down', down: 'The cavern tunnels are shored'},
-  'incident.beast-spooked': {live: false, owner: 'R1', up: 'A beast is spooked', down: 'The beasts are settled'},
+  'setpiece.ironhold-collapse': {live: true, owner: 'R2', up: 'The cavern roof may come down', down: 'The cavern tunnels are shored'},
+  'incident.beast-spooked': {live: true, owner: 'R1', up: 'A beast is spooked', down: 'The beasts are settled'},
 });
 export const VOUCHER_CATS = Object.freeze({beast: 'beast from the Market', chariot: 'chariot from the Market', signing: 'driver signing', service: 'Town service', entry: 'Series entry fee', market: 'Market purchase'});
 export const REQUIRES = Object.freeze(['driver', 'beast', 'chariot', 'rival', 'grudge', 'injuredDriver', 'injuredBeast', 'quest']);

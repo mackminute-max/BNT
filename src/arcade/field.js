@@ -36,6 +36,8 @@ export function arcadeField(packet){
  const d=packet.display??{},extra=d.arcade??{},entries=new Map((d.entries??[]).map(e=>[e.id,e]));
  const mast=withStaff(masteryEffects(extra.$mods,{format:packet.setup.format}),extra.$staff),playerId=packet.setup.playerId,used=[],mean=fieldMean(packet.setup.entrants.map(e=>e.ru));
  const player=extra[playerId];if(player?.primary)used.push(player.primary);
+ // grudge levels against the player (0-3, from the career's rival faces via the radio context): grudge rivals in race-core
+ const grudge=new Map((d.radio?.entrants??[]).map(r=>[r.id,Number.isInteger(r.grudge)?Math.max(0,Math.min(3,r.grudge)):0]));
  return packet.setup.entrants.map((e,i)=>{
   // a rival's hidden Staff, Fittings and Mastery package (career/m6/rival-shadow.js), through the player's own groups and caps
   const id=e.ru.id,x=extra[id]??{},entry=entries.get(id)??{},isPlayer=id===playerId,rm=isPlayer?mast:shadowMast(x.shadow,packet.setup.format),ru=rm?fitRatings(e.ru,rm.fit):e.ru;
@@ -49,7 +51,7 @@ export function arcadeField(packet){
    // handedness: from management when it sends one (Mack 2026-11-30), else right-handed for
    // the player and about one rival in eight left-handed
    hand:HANDS.includes(x.hand)?x.hand:HANDS.includes(e.ru.driver?.hand)?e.ru.driver.hand:isPlayer?'right':hash('h:'+id)%8===0?'left':'right',
-   weapon:x.weapon??'mace',item:x.item??null,dfat:Number.isFinite(Number(x.driverFatigue))?Math.max(0,Math.min(100,Number(x.driverFatigue))):0,abilities:careerAbilities(e.progressionContext),boons:careerBoons(e.endowments)};
+   weapon:x.weapon??'mace',item:x.item??null,dfat:Number.isFinite(Number(x.driverFatigue))?Math.max(0,Math.min(100,Number(x.driverFatigue))):0,abilities:careerAbilities(e.progressionContext),boons:careerBoons(e.endowments),...(!isPlayer&&grudge.get(id)?{grudge:grudge.get(id)}:{})};
  });
 }
 

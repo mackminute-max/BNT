@@ -29,11 +29,15 @@ export function raceOptions(config, seed) {
     const base = arcadeModeOptions({ ...FIXTURE_PICK, ...(o.pick || {}) }, makeRng(subSeed(seed, 3)));
     const path = String(track).startsWith('arena-') ? buildArena(track.slice(6), o.surface || 'dirt') : buildPath(shapeFromSetup({ ...testSetup(track, o.surface || null), ...(o.reverse ? { reverse: true } : {}) }));
     let entrants = o.entrants ?? base.entrants;
+    // meters: worn turnouts for incident fixtures (Wear, strain and beast fatigue, 0 = fresh, for everyone)
+    // grudge: a grudge level (0-3) against the player for the first rival, as a career race carries it
+    if (o.grudge) { let done = false; entrants = entrants.map((e) => (!e.player && !done ? ((done = true), { ...e, grudge: o.grudge }) : e)); }
+    if (o.meters) { const m = o.meters; entrants = entrants.map((e) => ({ ...e, wear: m.wear ?? 0, strain: m.strain ?? 0, start: { driver: 100, chariot: 100, beasts: [0, 1].map(() => ({ condition: 100, fatigue: m.fatigue ?? 0 })) } })); }
     if (track === 'joust') entrants = entrants.filter((e) => e.player).concat(entrants.filter((e) => !e.player).slice(0, 1));
     const practice = path.kind === 'Practice' ? o.practice ?? 'honors' : null;
     if (practice && !o.entrants) entrants = entrants.filter((e) => e.player).concat(entrants.filter((e) => !e.player).slice(0, 2).map((e) => ({ ...e, sparring: true })));
-    const { pick, entrants: _e, track: _t, surface: _s, reverse: _r, ...rest } = o;
-    return { opts: { ...base, title: 'Fixture', ...rest, entrants, path, laps: path.closed ? o.laps ?? 1 : 1, practice }, practice, source: { fixture: track } };
+    const { pick, entrants: _e, track: _t, surface: _s, reverse: _r, meters: _m, grudge: _g, ...rest } = o;
+    return { opts: { ...base, title: 'Fixture', ...rest, incidents: o.incidents ?? false, setPieces: o.setPieces ?? false, entrants, path, laps: path.closed ? o.laps ?? 1 : 1, practice }, practice, source: { fixture: track } };
   }
   throw Error('Unknown race config kind: ' + config.kind);
 }
@@ -63,8 +67,15 @@ export function racerFrame(r, core) {
     swingPhase: r.wpnT > 0 ? r3(1 - r.wpnT / core.WPN_SWING) : null, swingLeft: r3(Math.max(0, r.wpnT)), swingCooldown: r3(Math.max(0, r.wpnCd || 0)),
     lanceHeld: r3((core.JOUST ? r.lanceHeld : r.clHeld) || 0), couched: (core.JOUST ? r.lance : r.clance) >= 1 && ((core.JOUST ? r.lanceHeld : r.clHeld) || 0) < core.LANCE_COUCH, lance: r3(r.lance || r.clance || 0), lanceSide: r.clDir || 0, javs: r.javs, aim: r.javAim || 0,
     ability: r.abAct ? r.abAct.id : null, strategy: r.strat, item: r.item && !r.itemUsed ? r.item : null, draft: r3(r.draft), leading: !!r.leading,
+    // 1.2: the turnout's incident now ({id, kind, phase: warn|active, left, side, eased}) or null, and a lost wheel's side
+    incident: incidentFrame(core.incidents?.racerState(r)), limp: r.inc?.limp || 0,
+    // 1.2 (R2): an opportunity's boost running now ({kind, left}) and a rival's grudge profile toward the player
+    opportunity: r.opp?.t > 0 ? { kind: r.opp.used, left: r3(r.opp.t) } : null, grudge: r.grudgeProfile ?? null, desperate: !!r.desperate,
   };
 }
+function incidentFrame(st) { return st?.cur ? { ...st.cur, left: r3(st.cur.left) } : null; }
+const setpieceFrame = (p) => ({ ...p, s0: r3(p.s0), s1: r3(p.s1), band: p.band?.map(r3) ?? null, lane: p.lane?.map(r3) ?? null, x: r3(p.x), z: r3(p.z), warn: r3(p.warn), left: r3(p.left) });
+const hazardFrame = (h) => ({ ...h, s: r3(h.s), d: r3(h.d), x: r3(h.x), y: r3(h.y), z: r3(h.z), vd: r3(h.vd), left: r3(h.left) });
 // a short stable digest of a result, so the same result sent twice is known for the same
 export function digest(value) {
   const t = JSON.stringify(value);
@@ -117,11 +128,14 @@ export function createRaceSession({ submit, ledger = createResultLedger(submit),
     const body = { status: res.status, outcome: res.outcome };
     // 1.1: the full official order, finishers first, then the wrecked (practice: the player alone)
     const order = (res.order ?? []).map((r, i) => ({ id: r.id, place: i + 1, finished: !!r.finished, wrecked: !!r.wrecked, time: r.finished ? r3(r.finishTime) : null }));
-    return { t: 'result', protocol: PROTOCOL, version, raceId: race.raceId, seed: race.seed, steps: race.core.step, time: r3(res.time), practice: race.practice, ...body, order, digest: digest({ raceId: race.raceId, ...body }) };
+    // 1.2: every incident and hazard strike in the race, in order (not part of the digest or the career outcome)
+    const incidents = (race.core.incidents?.log ?? []).map((l) => ({ ...l })), opportunities = (race.core.opportunities?.log ?? []).map((l) => ({ ...l }));
+    const setpieces = (race.core.setpieces?.live ?? []).filter((sp) => sp.phase !== 'pending').map((sp) => ({ id: sp.id, kind: sp.kind, forced: sp.forced, rubble: sp.rubble?.length ?? 0 }));
+    return { t: 'result', protocol: PROTOCOL, version, raceId: race.raceId, seed: race.seed, steps: race.core.step, time: r3(res.time), practice: race.practice, ...body, order, incidents, opportunities, setpieces, digest: digest({ raceId: race.raceId, ...body }) };
   }
   function frame(seq) {
     const c = race.core;
-    const out = { t: 'frame', raceId: race.raceId, seq, step: c.step, time: r3(c.raceTime), state: c.state, countdown: r3(c.countdown), gust: r3(c.gust), finishOrder: c.finishOrder.map((r) => r.id), racers: c.racers.map((r) => racerFrame(r, c)), debris: c.debris.map((p) => ({ id: p.id, s: r3(p.s), d: r3(p.d), size: p.size, spin: r3(p.spin) })), javelins: c.JAVS.map((q) => ({ id: q.id, from: q.from.id, to: q.to.id ?? null, t: r3(q.t), dur: q.dur, hit: q.hit, bolt: q.bolt })), events: race.take() };
+    const out = { t: 'frame', raceId: race.raceId, seq, step: c.step, time: r3(c.raceTime), state: c.state, countdown: r3(c.countdown), gust: r3(c.gust), finishOrder: c.finishOrder.map((r) => r.id), racers: c.racers.map((r) => racerFrame(r, c)), debris: c.debris.map((p) => ({ id: p.id, s: r3(p.s), d: r3(p.d), size: p.size, spin: r3(p.spin), kind: p.kind || 'wreck', wheel: !!p.wheel, ...(p.variant ? { variant: p.variant } : {}), ...(p.heavy ? { heavy: true, r: r3(p.r ?? p.size) } : {}) })), hazards: (c.hazards ?? []).map((h) => hazardFrame(c.incidents.snap(h))), setpieces: (c.setpieces?.live ?? []).filter((sp) => sp.phase !== 'pending').map((sp) => setpieceFrame(c.setpieces.snap(sp))), javelins: c.JAVS.map((q) => ({ id: q.id, from: q.from.id, to: q.to.id ?? null, t: r3(q.t), dur: q.dur, hit: q.hit, bolt: q.bolt })), events: race.take() };
     const replies = [out];
     if (!resultEnv && (c.state === 'results' || c.state === 'withdrawn')) { resultEnv = resultEnvelope(); replies.push(resultEnv); }
     return replies;
@@ -139,7 +153,7 @@ export function createRaceSession({ submit, ledger = createResultLedger(submit),
       if (!validRaceId(msg.raceId)) return replyErr('race-id', 'raceId must be 1-96 letters, digits or . _ : -');
       try { race = createHeadlessRace({ raceId: msg.raceId, config: msg.config, seed: msg.seed }); } catch (e) { race = null; return replyErr('race-config', e.message); }
       lastSeq = -1; counts = {}; resultEnv = null;
-      return [{ t: 'raceReady', raceId: race.raceId, seed: race.seed, timing: { swing: race.core.WPN_SWING, strikeAt: 0.5, lanceCouch: race.core.LANCE_COUCH }, laps: race.core.totalLaps, format: race.opts.format, practice: race.practice, source: race.source, track: race.track, venue: race.venue,
+      return [{ t: 'raceReady', raceId: race.raceId, seed: race.seed, rules: { incidents: !!race.core.incidents?.enabled, setPieces: !!race.core.setpieces?.enabled, grudges: race.core.opportunities.grudges.map((g) => ({ ...g })) }, timing: { swing: race.core.WPN_SWING, strikeAt: 0.5, lanceCouch: race.core.LANCE_COUCH }, laps: race.core.totalLaps, format: race.opts.format, practice: race.practice, source: race.source, track: race.track, venue: race.venue,
         field: race.core.racers.map((r) => ({ id: r.id, player: !!r.player, house: r.house, name: r.name, colors: r.colors, species: r.species, coat: r.coat ?? null, chariot: r.chariot ?? 'basic', weapon: r.weapon, item: r.item, ancestry: r.ancestry ?? null, sex: r.sex ?? null, emblem: r.emblem ?? null, hand: r.hand, abilities: r.abs.map((a) => ({ id: a.id, tier: a.tier, uses: a.uses })), boons: r.boon.boons.map((b) => b.def?.name ?? b.id) })) }];
     }
     if (msg.t === 'snapshot') return race ? [{ t: 'snapshot', raceId: race.raceId, track: race.track, venue: race.venue }] : replyErr('no-race', 'No race');

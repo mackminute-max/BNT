@@ -5,7 +5,7 @@ import {SHORT_TRACKS,shortTrackShape} from '../src/arcade/short-tracks.js';
 import {buildPath} from '../src/arcade/tracks.js';
 test('defaults match the shipped control scheme',()=>{
  const d=defaultBindings();
- assert.deepEqual(d.pad.abCycle,[14]);assert.deepEqual(d.pad.ability,[3]);assert.deepEqual(d.pad.item,[15]);assert.deepEqual(d.pad.stratUp,[12]);
+ assert.deepEqual(d.pad.abCycle,[14]);assert.deepEqual(d.pad.ability,[3]);assert.deepEqual(d.pad.item,[15]);assert.equal(d.pad.stratUp,undefined,'no in-race Strategy ladder for the player (F3)');assert.ok(!ACTIONS.some(a=>a.ctx==='race'&&(d.pad[a.id].includes(12)||d.pad[a.id].includes(13))),'d-pad up/down free in a race');
  assert.ok(d.key.abCycle.includes('KeyG'));assert.ok(d.key.pause.includes('Escape'));
  assert.ok(isDefault(d));
 });
@@ -21,7 +21,7 @@ test('rebinding moves a button, takes it from the old action and survives a save
  assert.equal(indexBindings(t,'pad')[3][0]!==undefined,true);
  assert.ok(!isDefault(t));resetBindings(t);assert.ok(isDefault(t));
 });
-test('menu and race actions can share a button',()=>{const t=defaultBindings();assign(t,'pad','back',12);assert.deepEqual(t.pad.menuUp,[]);assert.deepEqual(t.pad.stratUp,[12]);assert.deepEqual(t.pad.back,[12]);});
+test('menu and race actions can share a button',()=>{const t=defaultBindings();assign(t,'pad','back',14);assert.deepEqual(t.pad.menuLeft,[]);assert.deepEqual(t.pad.abCycle,[14]);assert.deepEqual(t.pad.back,[14]);});
 test('damaged saves fall back to defaults and the pause menu cannot be lost',()=>{
  assert.ok(isDefault(sanitizeBindings(null)));assert.ok(isDefault(sanitizeBindings('x')));
  const s=sanitizeBindings({key:{whip:[5,'KeyJ'],pause:[]},pad:{whip:[99,2.5,1],pause:[]}});

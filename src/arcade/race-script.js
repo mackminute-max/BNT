@@ -35,6 +35,10 @@ export function checkpoint(core) {
     racers: core.racers.map((r) => [r.id, r.s, r.d, r.a, r.v, r.lap, r.finished ? 1 : 0, r.wrecked ? 1 : 0, r.hp.driver, r.hp.chariot, ...r.hp.beasts, r.stamina, r.strain ?? 0, r.stress ?? 0, r.wear ?? 0, near(r.wx), near(r.wz), r.strat ?? null, r.abs.map((a) => a.used).join(','), r.item && !r.itemUsed ? r.item : null,
       // protocol 1.1 fields: pedals, swing timing, lance hold
       r.lastBrake ?? 0, r.lastThrottle ?? 0, r.wpnT ?? 0, r.wpnCd ?? 0, r.wpnDir ?? 0, r.lance ?? 0, r.lanceHeld ?? 0, r.clance ?? 0, r.clHeld ?? 0, r.clDir ?? 0]),
+    // protocol 1.2: incidents and hazards (only when the race runs them, so older fixtures keep their digests)
+    ...(core.setpieces?.live.length ? { sp: core.setpieces.live.map((sp) => [sp.id, sp.kind, sp.phase, sp.at, sp.s0 ?? null, sp.t]) } : {}),
+    ...(core.opportunities?.log.length ? { opp: core.opportunities.log.map((l) => [l.id, l.kind, l.t]) } : {}),
+    ...(core.incidents?.enabled ? { inc: core.racers.map((r) => JSON.stringify(core.incidents.racerState(r))), hazards: core.hazards.map((h) => [h.id, h.kind, h.phase, h.s, h.d, h.t]), incLog: core.incidents.log.length } : {}),
   };
 }
 export function checkpointDigest(cp) {

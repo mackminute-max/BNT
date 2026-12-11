@@ -120,10 +120,10 @@ test('market, training, entry and wage cuts', () => {
   assert.equal(masteryEntryCut(s), 0.15); assert.equal(masteryWageCut(s), 0.1);
 });
 
-test('every talent effect is wired except the race keys plan item R2 owns', () => {
+test('every talent effect is wired except Strategy uses (the arcade has no use limit)', () => {
   const r = effectReport();
   const waiting = r.talents.filter(t => t.status !== 'wired').map(t => t.id).sort();
-  assert.deepEqual(waiting, ['grand-strategist', 'master-of-the-arena', 'master-strategist', 'perfect-timing', 'quick-response', 'tireless-team']);
+  assert.deepEqual(waiting, ['master-strategist']);
   const keys = new Set(TALENTS.flatMap(t => t.effect.map(([k]) => k)));
   for (const k of keys) if (k.startsWith('race.') && !MASTERY_WAITING[k]) assert.ok(ARCADE_RACE_KEYS.includes(k), k + ' is listed as an arcade key');
   const arcade = readFileSync(new URL('../src/arcade/mastery.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/career/m6/fittings.js', import.meta.url), 'utf8');

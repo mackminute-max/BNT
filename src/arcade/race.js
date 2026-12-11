@@ -33,7 +33,7 @@ import {timeOfDay} from './track-snapshot.js';
 import {createRaceCore,STEP} from './race-core.js';
 import {readDifficulty} from '../presentation/difficulty-pref.js';
 import {AI,DRIVE,STAMINA,WEATHER,WX_SOFT,STRAT_TIME,TURNOUT_MOD,RAM,HIT,WEAPONS,SWING,LANCE,ITEMS,AB_FX,MATCH} from './race-rules.js';
-import {ARCADE_STRATEGIES as STRATEGIES,strategyLadder,STRATEGY_ICONS,strategyMods,randomPersonality} from './strategies.js';
+import {strategyLadder,strategyMods,randomPersonality} from './strategies.js';
 export function startArcade(opts) {
 // The race rules run in race-core.js (no screen); this file draws the race and takes the controls.
 // rival difficulty (Easy / Hard / Champion): the career's Series setting, else the saved preference
@@ -1446,9 +1446,6 @@ function pollInput(dt) {
   input.wpnLeft = ev.has('wpnL'); input.wpnRight = ev.has('wpnR'); input.ability = ev.has('ability'); input.item = ev.has('item');
   input.holdL = heldKey('wpnL') || pv('wpnL') > 0.5; input.holdR = heldKey('wpnR') || pv('wpnR') > 0.5;
   input.lance = input.holdL || input.holdR;
-  // strategy up / down (d-pad up / down or 2 and 1) scroll Offensive / Neutral / Defensive; the highlighted
-  // setting is called once you stop pressing for a moment (the core keeps the ladder)
-  input.stratUp = ev.has('stratUp'); input.stratDown = ev.has('stratDown');
 }
 function rumble(strong, weak, ms) {
   const a = input.pad && input.pad.vibrationActuator;
@@ -1469,6 +1466,15 @@ function onCoreEvent(type, e) {
     case 'racer': attachRacer(e.r); break;
     case 'racerRemoved': if (e.r.model) scene.remove(e.r.model.root); break;
     case 'debrisRemoved': if (e.piece.mesh) scene.remove(e.piece.mesh); break;
+    // race incidents (plan R1): the sounds and shakes; HUD and radio wiring comes with R3
+    case 'hazard.fall': { const h = e.hazard; if (Math.hypot(h.x - camera.position.x, h.z - camera.position.z) < 140) { Sound.woodBreak(0.8); Sound.thump(1); } break; }
+    case 'hazard.hit': if (e.r === player) { Sound.thump(0.8); shake = Math.max(shake, 0.6); rumble(0.6, 0.8, 250); } break;
+    case 'incident.wheelOff': if (nearCam(e.r, 120)) { Sound.woodBreak(e.r === player ? 1 : 0.6); Sound.scrape(1); } if (e.r === player) { shake = Math.max(shake, 1); rumble(1, 1, 500); } break;
+    // set pieces (R2): the rumble and dust, then the rock fall; R3 and Godot add the full show
+    case 'setpiece.warn': Sound.thump(0.6); shake = Math.max(shake, 0.5); rumble(0.4, 0.7, 1200); break;
+    case 'setpiece.fall': Sound.thump(1); Sound.woodBreak(0.5); shake = Math.max(shake, 1.3); rumble(1, 1, 800); { const p = e.setpiece; if (p.x !== null) for (let n = 0; n < 50; n++) emit(p.x + rand(-8, 8), rand(4, 14), p.z + rand(-8, 8), rand(-2, 2), rand(-8, -2), rand(-2, 2), pick(['#5a5048', '#8a8078', '#3a3028']), rand(0.6, 1.4), rand(0.8, 1.6)); } break;
+    case 'opportunity': if (e.r === player) { rumble(0.2, 0.4, 200); Sound.cheer(0.6, false); } break;
+    case 'incident.start': if (e.r === player) { rumble(0.3, 0.6, 300); if (e.kind === 'bolt') Sound.snort(1); } break;
     case 'countdown': big(String(e.n), 800); Sound.beep(440, 0.15); break;
     case 'go': for (const r of core.racers) { animEvent(r.anim, 'surge'); r.model.beasts.forEach((b) => beastEvent(b.anim, 'surge')); } big('THUNDER!', 1000); Sound.horn('start'); Sound.snort(1); rumble(0.3, 0.3, 200); break;
     case 'banner': big(e.text, e.ms); break;
@@ -1642,8 +1648,33 @@ function updateJavs() {
     }
   }
 }
+// Track hazards from race incidents (incidents.js, plan R1): placeholder shapes until the art lands.
+// An animal or spectator waits at the rail during the warning, then runs across; a struck spectator
+// lies on the track; a load totters at the edge before it comes down (then it is debris).
+const hazMeshes = new Map();
+function hazardMesh(h) {
+  const g = new T.Group();
+  if (h.kind === 'animal') { const b = box(0.7, 0.7, 1.5, M('#7a5a3a')); b.position.y = 0.8; const hd = box(0.4, 0.45, 0.5, M('#6a4a2a')); hd.position.set(0, 1.25, 0.85); g.add(b, hd); }
+  else if (h.kind === 'spectator') { const b = box(0.55, 1.2, 0.35, M(pick(['#a3231c', '#1f4fa8', '#d8a636', '#3f6b2a']))); b.position.y = 1.1; const hd = box(0.35, 0.35, 0.35, M('#d9a77a')); hd.position.y = 1.9; g.add(b, hd); g.userData.body = b; }
+  else { for (let i = 0; i < 3; i++) { const c = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 1, 8), M('#8a6a3a')); c.position.set((i - 1) * 0.95, 0.5 + (i === 1 ? 1 : 0), 0); g.add(c); } }
+  scene.add(g); return g;
+}
+function updateHazards() {
+  const list = core.hazards || [], live = new Set();
+  for (const h of list) {
+    live.add(h.id);
+    let m = hazMeshes.get(h.id); if (!m) { m = hazardMesh(h); hazMeshes.set(h.id, m); }
+    const q = core.incidents.snap(h);
+    m.position.set(q.x, q.y || 0, q.z);
+    const p = tp(h.s + START_S); m.rotation.y = Math.atan2(p.nx, p.nz) + (h.vd < 0 ? Math.PI : 0);
+    m.rotation.z = h.phase === 'down' ? Math.PI / 2 : h.kind === 'load' ? Math.sin(raceTime * 9) * 0.12 : 0;
+  }
+  for (const [id, m] of hazMeshes) if (!live.has(id)) { scene.remove(m); hazMeshes.delete(id); }
+}
 // planks from a wreck, where the core has them
 function debrisMesh(p) {
+  // set-piece rubble (setpieces.js): rocks, not planks
+  if (p.kind === 'rubble') { const mesh = new T.Mesh(new T.DodecahedronGeometry(p.size * 0.6, 0), M(pick(['#5a5048', '#6b6258', '#4a4038']))); mesh.scale.y = 0.7; p.mesh = mesh; scene.add(mesh); placeDebris(p); return; }
   const big = p.size > 1, cols = big ? ['#6b4526', p.colors.p] : ['#6b4526', '#3b2416', p.colors.p];
   const mesh = big ? box(rand(0.5, 0.8), 0.5, rand(1.8, 2.6), M(pick(cols))) : box(rand(0.2, 0.5), 0.12, rand(0.8, 1.8), M(pick(cols)));
   if (p.wheel) { const wheel = new T.Mesh(new T.CylinderGeometry(1.1, 1.1, 0.25, 10), M('#3b2416')); wheel.rotation.x = Math.PI / 2; mesh.add(wheel); wheel.position.y = 0.6; }
@@ -2190,20 +2221,6 @@ function buildTags() {
   tagEls = racers.filter((r) => r !== player).map((r) => { const el = document.createElement('div'); el.className = 'tag out'; el.textContent = r.house; box.appendChild(el); return { r, el }; });
 }
 const _pv = new T.Vector3();
-function updateStrategyHud() {
-  const box = $('strat'), cur = player.strat, hi = player.stratHi !== undefined;
-  const next = hi ? (player.stratHi ?? '') : player.stratNext;
-  const shown = next !== null ? (next || null) : cur, st = shown ? STRATEGIES[shown] : null;
-  const key = (shown || '') + '|' + (next !== null) + hi;
-  if (box.dataset.k !== key) {
-    box.dataset.k = key;
-    $('stratIcon').innerHTML = st ? STRATEGY_ICONS[st.icon] || '' : STRATEGY_ICONS.neutral || '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 10h18v4H3z"/></svg>';
-    box.classList.toggle('off', !!st && st.side === 'off'); box.classList.toggle('def', !!st && st.side !== 'off');
-  }
-  box.classList.toggle('pending', next !== null);
-  if (box._cur !== undefined && box._cur !== cur) { const s2 = cur ? STRATEGIES[cur] : null; alertMsg(cur || 'Neutral', !s2 ? '#9fc0e8' : s2.side === 'off' ? '#ff6a4a' : '#7fe0a0'); }
-  box._cur = cur;
-}
 // Ready indicators (Mack 2026-12-02): picture-only pips for the ram, the weapon and the
 // consumable, filling as they recover and flashing when ready, in the colour of their text.
 const PIPS = {
@@ -2283,7 +2300,7 @@ function updateHUD() {
   mtr('wearChariot', liveWear(player)); mtr('endBeasts', liveEnd(player)); mtr('nerveDriver', liveNerve(player));
   $('dmg').classList.toggle('flash', player.hurtFlash > 0);
   updateAim();
-  updatePips(); updateAbilityHud(); updateStrategyHud();
+  updatePips(); updateAbilityHud();
   const lead = st[0];
   $('board').innerHTML = st.map((r, i) => {
     let gap = '';
@@ -2606,6 +2623,7 @@ function tick(now) {
     while (acc >= STEP - 1e-9 && (state === 'countdown' || state === 'race')) { acc -= STEP; core.stepOnce(first ? input : held(input)); first = false; sync(); }
   }
   if (!state.startsWith('paused')) for (const p of debris) { if (!p.mesh) debrisMesh(p); else placeDebris(p); }
+  updateHazards();
   updateJavs();
   if (state === 'race') {
     if (player.wallHit > 0 && frame % 6 === 0) { Sound.scrape(clamp(player.wallHit / 10, 0.2, 1)); shake = Math.max(shake, 0.2); rumble(0.1, 0.4, 80); }

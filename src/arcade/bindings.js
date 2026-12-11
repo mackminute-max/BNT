@@ -2,7 +2,8 @@
 // Every action can be rebound; nothing is reserved. The player's table is saved in the
 // arcade settings (settings.bindings) and read by race.js each frame.
 // Contexts: a button only clashes with another action in the same context, so the
-// d-pad can steer the menus and also scroll strategies or cycle powers in a race.
+// d-pad can steer the menus and also cycle powers in a race. D-pad up / down (and 1 / 2) are free in a
+// race since the player's Strategy ladder went (Mack 2026-12-10, F3); old saved bindings for it are dropped.
 export const ACTIONS = [
   { id: 'steerL', ctx: 'race', label: 'Steer left', keys: ['ArrowLeft', 'KeyA'], pad: [], stick: 'Left stick' },
   { id: 'steerR', ctx: 'race', label: 'Steer right', keys: ['ArrowRight', 'KeyD'], pad: [], stick: 'Left stick' },
@@ -16,8 +17,6 @@ export const ACTIONS = [
   { id: 'ability', ctx: 'race', label: 'Fire Active Power', keys: ['KeyF'], pad: [3] },
   { id: 'abCycle', ctx: 'race', label: 'Next Active Power', keys: ['KeyG'], pad: [14] },
   { id: 'item', ctx: 'race', label: 'Use consumable', keys: ['KeyH'], pad: [15] },
-  { id: 'stratUp', ctx: 'race', label: 'Strategy up', keys: ['Digit2'], pad: [12] },
-  { id: 'stratDown', ctx: 'race', label: 'Strategy down', keys: ['Digit1'], pad: [13] },
   { id: 'cam', ctx: 'race', label: 'Camera view', keys: ['KeyC'], pad: [8] },
   { id: 'pic', ctx: 'race', label: 'Picture size', keys: ['KeyP'], pad: [11] },
   { id: 'look', ctx: 'race', label: 'Look', keys: ['KeyT'], pad: [] },

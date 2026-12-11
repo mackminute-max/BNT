@@ -12,7 +12,7 @@ export const PRACTICE_TABS = Object.freeze([['practice', 'Practice']]);
 export const CONTROLS = Object.freeze([
   ['Drive', 'W or Up arrow', 'Right trigger'], ['Rein in', 'S or Down arrow', 'Left trigger'], ['Steer', 'A / D or Left / Right arrows', 'Left stick'],
   ['Whip the team', 'Shift or Space', 'A'], ['Ram left / right', 'Q / E', 'Left / right bumper'], ['Weapon left / right', 'Z / X', 'X / B'],
-  ['Active Ability (hold to cycle)', 'F (G cycles)', 'Y'], ['Use race supply', 'H', 'D-pad right'], ['Strategy previous / next', '1 / 2', 'D-pad up / down'],
+  ['Active Ability (hold to cycle)', 'F (G cycles)', 'Y'], ['Use race supply', 'H', 'D-pad right'],
   ['Camera', 'C', 'View'], ['Radio', 'V', 'Left stick press'], ['Pause', 'Esc', 'Menu'],
 ]);
 
