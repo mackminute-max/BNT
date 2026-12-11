@@ -25,5 +25,5 @@ import '../career/renown/career.js';
 import '../career/renown/upgrades.js';
 import '../career/m6/parlor.js';
 import '../career/m6/bookmaker.js';
-import '../career/m6/den-sim-tune.js';
+import '../career/m6/arcade-odds.js';
 export * from '../config/tuning.js';

@@ -1,12 +1,15 @@
-// Gambling Den spectator race (Mack 2026-12-04): the race runs on the sim engine and plays in the FULL sim race
-// display, the same P2.2 viewer a Series race uses, in spectator mode. The player's only control over the race is
-// playback (pause and speed). Beside the viewer sits the betting rail: your tickets with their running status, a
+// Gambling Den spectator race (Mack 2026-12-04; arcade engine since plan B1, 2026-12-11): the race is the event's
+// arcade race on its own seed with every turnout on the AI, played in the arcade race viewer in spectator mode. The
+// worker settles from the same race run headless (arcade-odds.js), so what you watch is what pays. The player's
+// only control over the race is playback (pause and speed). Beside the viewer sits the betting rail: your tickets with their running status, a
 // live price board, and one in-race Win bet at the price of the moment until the market closes.
 // Everything the rail shows is computed from the frame the viewer is presenting, never from frames buffered ahead.
 import {teamIdentity} from '../../presentation/identity.js';
 import {spectatorOrder, spectatorProgress} from '../../presentation/spectator.js';
 import {LIVE_CLOSE, betOutcome, betLabel, payoutOf, liveOdds, liveOpen, raceProgress} from '../../career/m6/parlor.js';
 import {formatLabel} from '../format-label.js';
+import {denRacePacket} from '../../career/m6/arcade-packet.js';
+import {arcadeLiveView, denRaceSeed, denCap} from '../../career/m6/arcade-odds.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const ENDED = ['Ended', 'Stalled', 'Error'];
@@ -45,58 +48,39 @@ export class DenRaceHost {
     if (this.root) return;
     const a = this.active(); if (!a) throw Error('No spectator race is running');
     const event = a.event, token = 'den-' + this.port.newId('spectator'), root = this.root = document.createElement('section');
-    this.token = token; this.eventId = a.eventId; this.complete = false; this.settled = null; this.prevPrices = null; this.lastPriceTick = null; this.betting = false;
+    this.token = token; this.eventId = a.eventId; this.failed = false; this.settled = null; this.prevPrices = null; this.lastPriceTick = null; this.betting = false;
     root.id = 'careerRace'; root.className = 'den-race';
     root.innerHTML = `<header class="career-toolbar den-toolbar"><strong>${esc(event.name)}</strong><span>${esc(formatLabel(event.setup.format))} · ${esc(event.setup.weather)}</span><span id="careerRaceStatus" role="status">Spectator race. Your only control is playback: pause and speed.</span><span class="den-speed" id="denSpeed" role="group" aria-label="Playback speed"></span><button id="denRaceLeave" type="button">Back to the Den</button></header>
       <div class="den-race-body"><iframe title="Spectator race" id="careerRaceFrame"></iframe><aside class="den-rail" id="denRail" aria-label="Betting"></aside></div>`;
     document.body.append(root); document.body.classList.add('career-race-open');
     const iframe = this.iframe = root.querySelector('iframe');
-    this.listener = e => {
-      if (e.source !== iframe.contentWindow || e.data?.kind !== 'BNT-career-connect' || e.data.token !== token) return;
-      removeEventListener('message', this.listener);
-      const channel = new MessageChannel(); this.connection = channel.port1; let chain = Promise.resolve();
-      this.connection.onmessage = ({data}) => { chain = chain.then(() => this.handle(data)).catch(() => {}); };
-      iframe.contentWindow.postMessage({kind: 'BNT-career-port', token}, '*', [channel.port2]);
-    };
-    addEventListener('message', this.listener);
-    const html = globalThis.__BNT_CAREER_VIEWER_HTML__; if (typeof html !== 'string') { this.close(false); throw Error('Embedded race viewer missing'); }
-    iframe.srcdoc = html.replace('<!-- CAREER TOKEN -->', '<script>globalThis.__BNT_CAREER_TOKEN__=' + JSON.stringify(token) + ';globalThis.__BNT_BROADCAST_ART__=' + JSON.stringify(broadcastArt()) + ';globalThis.__BNT_SPECTATOR__=true;globalThis.__BNT_CAREER_PRESENTATION__=' + JSON.stringify(this.port.durableView?.presentation ?? this.port.store.presentation ?? null) + ';<\/script>');
+    const html = globalThis.__BNT_ARCADE_VIEWER_HTML__; if (typeof html !== 'string') { this.close(false); throw Error('Embedded arcade race viewer missing'); }
+    const cfg = {packet: denRacePacket(event), seed: denRaceSeed(event), maxTime: denCap(), follow: followed(a)};
+    iframe.dataset.padOwner = 'frame';
+    iframe.srcdoc = html.replace('<!-- CAREER TOKEN -->', '<script>globalThis.__BNT_CAREER_TOKEN__=' + JSON.stringify(token) + ';globalThis.__BNT_DEN_SPECTATOR__=' + JSON.stringify(cfg).replace(/</g, '\\u003c') + ';globalThis.__BNT_CAREER_PRESENTATION__=' + JSON.stringify(this.port.durableView?.presentation ?? this.port.store.presentation ?? null) + ';<\/script>');
     root.querySelector('#denRaceLeave').onclick = () => this.close();
     this.paintRail(); this.timer = setInterval(() => this.tick(), 250);
   }
 
-  async handle(m) {
-    let result;
-    try {
-      if (m.type === 'read') { const a = this.active(), packet = await this.port.race('denViewerRead', {channel: this.token}), follow = followed(a); result = {...packet, base: {...packet.base, playerId: follow}, setup: {...packet.setup, playerId: follow}, display: spectatorDisplay(a.event, a, follow)}; }
-      else if (m.type === 'metadata') result = {accepted: true, durable: false};
-      else if (m.type === 'advance') result = await this.port.race('denViewerExecute', {channel: this.token, action: 'advance', ticks: m.payload.ticks});
-      else throw Error('Spectators cannot give race orders');
-      if (result.completion) this.complete = result.completion.clearance?.cleared === true;
-      this.connection?.postMessage({id: m.id, result});
-    } catch (e) { this.status('Race needs attention: ' + e.message); this.connection?.postMessage({id: m.id, error: e.message}); }
-  }
-
   status(text) { const n = this.root?.querySelector('#careerRaceStatus'); if (n && n.textContent !== text) n.textContent = text; }
-  // The frame the viewer is presenting right now.
-  presented() { try { const s = this.iframe?.contentWindow?.P1?.session?.state; return s?.entrants && s.track ? s : null; } catch { return null; } }
+  arcade() { try { return this.iframe?.contentWindow?.__bntArcade ?? null; } catch { return null; } }
+  // The race the viewer is presenting right now, as the rail reads it (null before the start).
+  presented() { const g = this.arcade(); if (!g?.core || g.core.state === 'intro') return null; return arcadeLiveView(g.core); }
 
   tick() {
     if (!this.root) return;
     this.paintSpeed();
     const s = this.presented(); if (!s) return;
-    if (ENDED.includes(s.status) && this.complete && !this.settled && !this.settling) this.settle();
+    if (ENDED.includes(s.status) && !this.settled && !this.settling && !this.failed) this.settle();
     this.paintRail(s);
   }
 
   // Playback speed, the spectator's one control, mirrored into the toolbar so it is always in reach.
   paintSpeed() {
-    const box = this.root?.querySelector('#denSpeed'); let sel; try { sel = this.iframe?.contentWindow?.document.getElementById('speed'); } catch { return; }
-    if (!box || !sel || !sel.options.length) return;
-    const key = [...sel.options].map(o => o.value).join(',') + '|' + sel.value + '|' + sel.disabled;
-    if (box.dataset.key === key) return; box.dataset.key = key;
-    box.innerHTML = '<span>Speed</span>' + [...sel.options].map(o => `<button type="button" data-den-speed="${esc(o.value)}" aria-pressed="${o.value === sel.value}" ${sel.disabled ? 'disabled' : ''}>${esc(o.textContent.trim() || o.value)}</button>`).join('');
-    for (const b of box.querySelectorAll('[data-den-speed]')) b.onclick = () => { sel.value = b.dataset.denSpeed; sel.dispatchEvent(new Event('change', {bubbles: true})); sel.dispatchEvent(new Event('input', {bubbles: true})); this.paintSpeed(); };
+    const box = this.root?.querySelector('#denSpeed'), g = this.arcade(); if (!box || !g?.setSpeed) return;
+    const key = String(g.speed); if (box.dataset.key === key) return; box.dataset.key = key;
+    box.innerHTML = '<span>Speed</span>' + [1, 2, 4].map(v => `<button type="button" data-den-speed="${v}" aria-pressed="${v === g.speed}">${v}×</button>`).join('');
+    for (const b of box.querySelectorAll('[data-den-speed]')) b.onclick = () => { g.setSpeed(Number(b.dataset.denSpeed)); this.paintSpeed(); };
   }
 
   async settle() {
@@ -106,7 +90,7 @@ export class DenRaceHost {
     finally { this.settling = false; this.paintRail(this.presented()); }
   }
 
-  view(s) { return {...s, track: s.track, laps: s.config.laps}; }
+  view(s) { return s; }
 
   paintRail(s = null) {
     const rail = this.root?.querySelector('#denRail'); if (!rail) return;
@@ -166,15 +150,12 @@ export class DenRaceHost {
     const v = this.view(s), odds = liveOdds(v, ids, probs)[ids.indexOf(id)], tick = s.tick;
     if (!id || !odds || !liveOpen(v)) return;
     if (!Number.isSafeInteger(stake) || stake < 1) { this.status('Enter a whole-Gold stake of at least 1.'); return; }
-    this.betting = true; const pause = this.iframe.contentWindow?.document.getElementById('pause'), wasPlaying = this.playing();
-    try {
-      if (wasPlaying) pause?.click();
-      const ok = true; // no extra confirmation: the stake box and the quoted odds on screen are the commitment
-      if (ok) await this.run(() => this.port.e5('m6.denLive', {eventId: a.eventId, entrantId: id, stake, tick, odds, confirmed: true}), `In-race bet placed at ${odds.toFixed(2)}.`);
-    } catch (e) { this.status('Bet not placed: ' + e.message); }
-    finally { this.betting = false; if (wasPlaying) this.iframe?.contentWindow?.document.getElementById('start')?.click(); this.paintRail(this.presented()); }
+    // the bet is struck at the step on screen when you pressed it; the race runs on while it is saved
+    this.betting = true;
+    try { await this.run(() => this.port.e5('m6.denLive', {eventId: a.eventId, entrantId: id, stake, tick, odds, confirmed: true}), `In-race bet placed at ${odds.toFixed(2)}.`); }
+    catch (e) { this.status('Bet not placed: ' + e.message); }
+    finally { this.betting = false; this.paintRail(this.presented()); }
   }
-  playing() { try { return ['playing', 'buffering', 'countdown', 'initial-buffering'].includes(this.iframe.contentWindow.P1?.session?.phase); } catch { return false; } }
 
   paintSettled(rail) {
     const r = this.settled, bets = r.bets ?? [], won = (r.netGold ?? 0) > 0;
@@ -188,7 +169,7 @@ export class DenRaceHost {
 
   close(returnTo = true) {
     if (!this.root) return;
-    clearInterval(this.timer); removeEventListener('message', this.listener); this.connection?.close(); this.connection = null;
+    clearInterval(this.timer);
     this.root.remove(); this.root = null; this.iframe = null; document.body.classList.remove('career-race-open');
     if (returnTo) this.onReturn();
   }

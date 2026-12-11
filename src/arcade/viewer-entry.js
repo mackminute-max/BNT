@@ -15,8 +15,18 @@ function arcadeMode(cfg){
  globalThis.__bntArcade=startArcade({...o,continueLabel:'Race again',altLabel:'Return to Arcade menu',onFinish:async out=>{globalThis.__bntArcadeOutcome=out;return out;},
   onContinue:()=>host()?.again(),onAlt:()=>host()?.menu(),onLeave:()=>host()?.menu()});
 }
+// Gambling Den spectator race (plan B1): the host injects __BNT_DEN_SPECTATOR__ ({packet, seed, maxTime, follow}).
+// Every turnout races on the AI from the event's own seed, the same race the career settles headless; the
+// camera follows the turnout you backed. Nothing is sent back: the Den's betting rail reads this race as it plays.
+function denSpectator(cfg){
+ const {opts}=careerRaceOptions(cfg.packet),host=()=>{try{return parent.document;}catch{return null;}};
+ globalThis.__bntArcade=startArcade({...opts,seed:cfg.seed,spectator:true,maxTime:cfg.maxTime,follow:cfg.follow,autoStart:1800,difficulty:'easy',
+  continueLabel:'Back to the Den',savedLabel:'Race over. Your tickets settle in the betting rail.',onFinish:async out=>out,
+  onContinue:()=>host()?.getElementById('denRaceLeave')?.click(),onLeave:()=>host()?.getElementById('denRaceLeave')?.click()});
+}
 async function main(){
  if(globalThis.__BNT_ARCADE_MODE__)return arcadeMode(globalThis.__BNT_ARCADE_MODE__);
+ if(globalThis.__BNT_DEN_SPECTATOR__)return denSpectator(globalThis.__BNT_DEN_SPECTATOR__);
  const rpc=new CareerRPC(),p=await rpc.call('read');globalThis.__bntPacket=p;
  const {opts,practice,view}=careerRaceOptions(p);
  globalThis.__bntArcade=startArcade({...opts,

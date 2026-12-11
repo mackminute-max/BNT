@@ -1,12 +1,12 @@
-// Gambling Den, Step 2 phase 2: the spectator race feeds the full sim race display (viewer-shaped packets, advance
-// only), the viewer follows the backed turnout, and the Den ledger reads the career's betting records.
+// Gambling Den: the spectator race runs on the arcade engine (plan B1): the official result is the event's arcade
+// race on its own seed, which the viewer replays; the viewer follows the backed turnout, and the Den ledger reads
+// the career's betting records.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import {fixture} from '../scripts/e5-d/m4/fixture.mjs'; import {validateM6} from '../src/career/m6/schema.js'; import {createM6, transactM6} from '../src/career/m6/current.js'; import {makeE5Command} from '../src/career/championships/e5/contracts.js';
 import {prepareQuote} from '../src/career/m6/bookmaker.js';
 import {betOdds} from '../src/career/m6/parlor.js';
-import {DenAttempt} from '../src/career/m6/den-runtime.js';
-import {createRace, step} from '../src/sim/race.js';
-import {frameView} from '../src/prototype/buffered/projection.js';
+import {denCompletion} from '../src/career/m6/den-runtime.js';
+import {denCore, denOfficialRows, arcadeLiveView, arcadeRows, denViewAt} from '../src/career/m6/arcade-odds.js';
 import {followed, spectatorDisplay, provisionalRows} from '../src/management/den/race-host.js';
 import {denLedger, fractional} from '../src/management/den/den.js';
 
@@ -20,30 +20,23 @@ function withSlip() {
   return {s: transactM6(s, makeE5Command(s, 'm6.denSlip', {eventId: q.eventId, slip, quoteFingerprint: q.fingerprint, confirmed: true}, 'slip1')).state, a, b};
 }
 
-test('the spectator viewer gets championship-viewer packets and only advances', () => {
-  const {s} = withSlip(), career = {current: s}, run = new DenAttempt(career);
-  const first = run.viewerRead(career, 'den-ch');
-  assert.equal(first.persistence, 'between-races-v1'); assert.equal(first.attemptId, 'den-ch'); assert.equal(first.durable, false);
-  assert.deepEqual(Object.keys(first.binding).sort(), ['eventId', 'kind', 'setupHash', 'version']);
-  assert.equal(first.frames.length, 1); assert.equal(first.frames[0].tick, 0); assert.ok(first.base.track && first.setup.entrants.length >= 4 && first.dt > 0);
-  const next = run.viewerExecute(career, {channel: 'den-ch', action: 'advance', ticks: 20});
-  assert.equal(next.frames.length, 20); assert.deepEqual(next.frames.map(x => x.tick), Array.from({length: 20}, (_, i) => i + 1));
-  assert.ok(next.events.every(e => Number.isInteger(e.presentationTick)));
-  assert.deepEqual(next.binding, first.binding);
-  assert.throws(() => run.viewerExecute(career, {channel: 'den-ch', action: 'sign', signAction: 'queue'}), /Spectators cannot give race orders/);
-  assert.throws(() => run.viewerExecute(career, {channel: 'other', action: 'advance', ticks: 1}), /disconnected/);
-  assert.throws(() => run.viewerExecute(career, {channel: 'den-ch', action: 'advance', ticks: 21}), /Invalid spectator advance/);
-  // Same native race as a plain replay of the frozen setup.
-  const ref = createRace(s.m6.gambling.den.active.event.setup); for (let i = 0; i < 20; i++) step(ref);
-  assert.deepEqual(next.frames.at(-1), frameView(ref));
+test('the official spectator result is the event\'s arcade race, step for step', () => {
+  const {s} = withSlip(), e = s.m6.gambling.den.active.event, rows = denOfficialRows(e);
+  assert.equal(rows.length, e.setup.entrants.length); assert.deepEqual(new Set(rows.map(r => r.id)), new Set(e.setup.entrants.map(x => x.ru.id)));
+  assert.ok(rows.filter(r => r.status === 'Finished').every((r, i) => r.place === i + 1));
+  // the viewer's core, stepped frame by frame, reaches the same result and the same live view at any step
+  const core = denCore(e); core.start(); let mid = null;
+  while (['countdown', 'race'].includes(core.state)) { core.stepOnce(); if (core.step === 1500) mid = arcadeLiveView(core); }
+  assert.deepEqual(arcadeRows(core), rows); assert.deepEqual(denViewAt(e, 1500), mid);
+  assert.equal(core.player.player, false, 'no turnout is the player\'s in a spectator race');
 });
 
-test('the spectator race runs to a cleared result that settles the slip', () => {
-  const {s} = withSlip(), career = {current: s}, run = new DenAttempt(career);
-  run.viewerRead(career, 'den-ch'); let p, guard = 0;
-  do p = run.viewerExecute(career, {channel: 'den-ch', action: 'advance', ticks: 20}); while (!p.completion && ++guard < 2000);
-  assert.ok(p.completion, 'race completes'); assert.equal(p.completion.clearance.cleared, true);
-  assert.ok(['Ended', 'Stalled', 'Error'].includes(p.frames.at(-1).status));
+test('the spectator result settles the slip', () => {
+  const {s} = withSlip(), cap = denCompletion(s), gold = s.career.treasury;
+  const t = transactM6(s, makeE5Command(s, 'm6.denSettle', {eventId: cap.eventId, confirmed: true}, 'settle1'), {spectator: cap}).state, last = t.m6.gambling.den.last;
+  assert.equal(t.m6.gambling.den.active, null); assert.equal(last.bets.length, 2); assert.equal(t.career.treasury, gold + last.payout);
+  assert.deepEqual(last.race.rows.map(r => [r.id, r.place]), cap.rows.map(r => [r.id, r.place]));
+  assert.throws(() => transactM6(s, makeE5Command(s, 'm6.denSettle', {eventId: cap.eventId, confirmed: true}, 'settle2'), {spectator: {...cap}}), /Trusted spectator race result/);
 });
 
 test('the viewer follows the first backed turnout, else the favourite', () => {

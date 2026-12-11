@@ -46,6 +46,9 @@ export const FIXTURES = [
   { name: 'supplies', what: 'Race supplies wave 1 (protocol 1.3): worn turnouts carry incident answers; cures, a ward, a scattered hazard, braced hits', seed: 2008,
     config: { kind: 'fixture', opts: { track: 'oval', laps: 2, format: 'Combat', autopilot: true, incidents: true, meters: { wear: 70, strain: 70, fatigue: 70 }, supply: ['grease', 'calming', 'salts', 'horn', 'charm', 'draught'] } },
     script: [{ from: 0, throttle: 1 }, { from: 1300, throttle: 1, press: ['item'] }] },
+  { name: 'circumstances', what: 'Race circumstances (plan M5): Crosswind + Packed Grandstand + Rivalry Meeting + Cold Morning on a Combat race with a grudge rival; same weather nudges for the whole field', seed: 2021,
+    config: { kind: 'fixture', opts: { track: 'oval', laps: 2, format: 'Combat', autopilot: true, grudge: 3, weather: 'Clear', circumstances: ['EV-CIR-003', 'EV-CIR-007', 'EV-CIR-009', 'EV-CIR-010'] } },
+    script: [{ from: 0, throttle: 1 }] },
   { name: 'cave-collapse', what: 'Set piece (protocol 1.2): the Ironhold prestige race brings the cavern roof down; rubble across the track, a lane clear, a grudge rival (Grudge Match)', seed: 3003,
     config: { kind: 'fixture', opts: { track: 'oval', laps: 3, format: 'Combat', autopilot: true, setPieces: true, prestige: true, grudge: 3, pick: { venue: 'N4', setting: 'cwild' } } },
     script: [{ from: 0, throttle: 1 }] },
@@ -55,8 +58,22 @@ export const FIXTURES = [
   { name: 'rival-shadow', what: 'Career race packet with every rival on a Thunder Crown Combat shadow package (plan S1, x.m6.shadow)', seed: 1201,
     config: { kind: 'career', packet: '$careerPacket', shadow: { mods: { 'race.beast.topSpeed.pct': 0.06, 'race.chariot.topSpeed.pct': 0.04, 'race.beast.accel.pct': 0.07, 'race.beast.handling.pct': 0.05, 'race.damageDealt.pct': 0.2, 'race.damageTaken.pct': -0.14 }, staff: { top: 0.07, accel: 0.08, grip: 0.07, dealt: 0.16, taken: 0.12, protection: 0.14, contact: 0.12 } } },
     autopilot: true, script: [{ from: 0, throttle: 1 }, { from: 700, throttle: 1, press: ['ramL', 'wpnR'], every: 131 }] },
+  // plan B1: the bookmaker's sample races (every turnout on the AI, the player's at a lower pace, capped) and a
+  // Gambling Den spectator race (the packet's first slot raced as a rival; the camera follows another turnout)
+  { name: 'bookmaker-sample', what: 'A bookmaker sample race: every turnout on the AI, the player\'s at 0.97 pace, incidents on, cut at 150 s', seed: 4101,
+    config: { kind: 'fixture', opts: { track: 'oval', laps: 2, format: 'Combat', allAi: true, playerPace: 0.97, maxTime: 150, incidents: true } },
+    script: [{ from: 0, throttle: 1, whip: true }] },
+  { name: 'den-spectator', what: 'A Gambling Den spectator race on the arcade engine (rivals with shadow packages; inputs ignored; camera on the second turnout)', seed: 4202,
+    config: { kind: 'den', packet: '$denPacket', follow: 1 },
+    script: [{ from: 0, throttle: 1, press: ['ramL', 'wpnR', 'ability', 'item'], every: 97 }] },
 ];
 
+// A Gambling Den event's arcade packet, built from a fresh career (Node only)
+export async function denPacket() {
+  const { fixture } = await import('../e5-d/m4/fixture.mjs'), { createM6 } = await import('../../src/career/m6/current.js'), { denRacePacket } = await import('../../src/career/m6/arcade-packet.js');
+  const f = fixture('veteran', 'den-parity'), s = createM6(f.store.state, { version: 1, nationality: 'N1', ancestry: 'A01', sex: 'female', startingNation: 'N1' });
+  return denRacePacket(s.m6.gambling.den.events[0]);
+}
 // A career race packet from the championship test fixture (Node only: it builds a career), with the
 // Staff and Fittings race channel as management sends it.
 export async function careerPacket(staff = null, shadow = null) {
@@ -71,6 +88,7 @@ export async function careerPacket(staff = null, shadow = null) {
 }
 // the fixture with its career packet filled in (for the page and the headless engine alike)
 export async function resolveFixture(fx) {
+  if (fx.config.kind === 'den') { const packet = await denPacket(); return { fx: { ...fx, config: { kind: 'career', packet, spectator: true, maxTime: 600, follow: packet.setup.entrants[fx.config.follow ?? 0].ru.id } }, career: null }; }
   if (fx.config.kind !== 'career') return { fx, career: null };
   const c = await careerPacket(fx.config.staff, fx.config.shadow);
   return { fx: { ...fx, config: { kind: 'career', packet: c.packet, autopilot: fx.autopilot } }, career: c };

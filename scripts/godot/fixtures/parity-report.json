@@ -1,5 +1,5 @@
 {
- "at": "2026-12-11T06:43:10.231Z",
+ "at": "2026-12-11T07:51:36.836Z",
  "fixtures": {
   "oval-finish": {
    "what": "Honors oval to the flag",
@@ -7,7 +7,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 22,
-   "nodeMs": 903,
+   "nodeMs": 631,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -75,7 +75,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 18,
-   "nodeMs": 808,
+   "nodeMs": 546,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -150,7 +150,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 16,
-   "nodeMs": 633,
+   "nodeMs": 414,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -225,7 +225,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 21,
-   "nodeMs": 744,
+   "nodeMs": 563,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -236,7 +236,7 @@
      "start": 1,
      "countdown": 3,
      "go": 1,
-     "radio": 8,
+     "radio": 9,
      "cheer": 8,
      "ability": 6,
      "gesture": 12,
@@ -299,7 +299,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 17,
-   "nodeMs": 551,
+   "nodeMs": 420,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -373,7 +373,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 22,
-   "nodeMs": 732,
+   "nodeMs": 565,
    "log": [
     {
      "at": 1000,
@@ -517,7 +517,7 @@
    "state": "withdrawn",
    "status": "withdrawn",
    "checkpoints": 7,
-   "nodeMs": 133,
+   "nodeMs": 106,
    "log": [
     {
      "at": 1500,
@@ -568,7 +568,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 94,
-   "nodeMs": 1050,
+   "nodeMs": 761,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -628,7 +628,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 20,
-   "nodeMs": 712,
+   "nodeMs": 504,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -700,7 +700,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 17,
-   "nodeMs": 284,
+   "nodeMs": 194,
    "log": [
     {
      "at": 4000,
@@ -764,7 +764,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 31,
-   "nodeMs": 1211,
+   "nodeMs": 939,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -839,7 +839,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 42,
-   "nodeMs": 1729,
+   "nodeMs": 1245,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -923,7 +923,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 39,
-   "nodeMs": 1398,
+   "nodeMs": 1080,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -934,7 +934,7 @@
      "start": 1,
      "countdown": 3,
      "go": 1,
-     "radio": 16,
+     "radio": 19,
      "cheer": 26,
      "contact": 96,
      "ability": 5,
@@ -1002,7 +1002,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 42,
-   "nodeMs": 1652,
+   "nodeMs": 1198,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -1013,7 +1013,7 @@
      "start": 1,
      "countdown": 3,
      "go": 1,
-     "radio": 15,
+     "radio": 18,
      "cheer": 28,
      "contact": 120,
      "ability": 5,
@@ -1085,13 +1085,87 @@
    },
    "ok": true
   },
+  "circumstances": {
+   "what": "Race circumstances (plan M5): Crosswind + Packed Grandstand + Rivalry Meeting + Cold Morning on a Combat race with a grudge rival; same weather nudges for the whole field",
+   "steps": 8539,
+   "state": "results",
+   "status": "complete",
+   "checkpoints": 36,
+   "nodeMs": 1040,
+   "log": [],
+   "deterministic": true,
+   "protocolSame": true,
+   "protocol": {
+    "events": {
+     "racerRemoved": 6,
+     "racer": 6,
+     "rival.profile": 4,
+     "start": 1,
+     "countdown": 3,
+     "go": 1,
+     "radio": 14,
+     "cheer": 15,
+     "hurt": 91,
+     "contact": 104,
+     "beastStrike": 11,
+     "alert": 4,
+     "ability": 5,
+     "ram": 8,
+     "ramHit": 8,
+     "gesture": 27,
+     "blow": 10,
+     "throw": 10,
+     "swing": 1,
+     "lap": 2,
+     "opportunity": 3,
+     "finish": 6,
+     "results": 1
+    },
+    "pauseAcks": [],
+    "stale": {
+     "step": 8539,
+     "stale": 0
+    },
+    "submits": [
+     {
+      "t": "resultAck",
+      "raceId": "parity-circumstances",
+      "digest": "d4cd7a6e1bedffec",
+      "accepted": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "t": "resultAck",
+      "raceId": "parity-circumstances",
+      "digest": "d4cd7a6e1bedffec",
+      "accepted": true,
+      "duplicate": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "raceId": "parity-circumstances",
+      "conflict": true,
+      "error": "A different result was already recorded for this race"
+     }
+    ],
+    "errors": []
+   },
+   "chrome": {
+    "same": true,
+    "firstDiff": -1,
+    "pageErrors": []
+   },
+   "ok": true
+  },
   "cave-collapse": {
    "what": "Set piece (protocol 1.2): the Ironhold prestige race brings the cavern roof down; rubble across the track, a lane clear, a grudge rival (Grudge Match)",
    "steps": 13460,
    "state": "results",
    "status": "complete",
    "checkpoints": 57,
-   "nodeMs": 2317,
+   "nodeMs": 1669,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -1167,7 +1241,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 21,
-   "nodeMs": 428,
+   "nodeMs": 331,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -1234,7 +1308,7 @@
    "state": "results",
    "status": "complete",
    "checkpoints": 21,
-   "nodeMs": 432,
+   "nodeMs": 327,
    "log": [],
    "deterministic": true,
    "protocolSame": true,
@@ -1282,6 +1356,160 @@
      },
      {
       "raceId": "parity-rival-shadow",
+      "conflict": true,
+      "error": "A different result was already recorded for this race"
+     }
+    ],
+    "errors": []
+   },
+   "chrome": {
+    "same": true,
+    "firstDiff": -1,
+    "pageErrors": []
+   },
+   "ok": true
+  },
+  "bookmaker-sample": {
+   "what": "A bookmaker sample race: every turnout on the AI, the player's at 0.97 pace, incidents on, cut at 150 s",
+   "steps": 9985,
+   "state": "results",
+   "status": "complete",
+   "checkpoints": 42,
+   "nodeMs": 1188,
+   "log": [],
+   "deterministic": true,
+   "protocolSame": true,
+   "protocol": {
+    "events": {
+     "racerRemoved": 6,
+     "racer": 6,
+     "start": 1,
+     "countdown": 3,
+     "go": 1,
+     "radio": 17,
+     "cheer": 38,
+     "hurt": 215,
+     "contact": 216,
+     "beastStrike": 15,
+     "alert": 8,
+     "ability": 6,
+     "blow": 25,
+     "ram": 20,
+     "ramHit": 20,
+     "gesture": 57,
+     "opportunity": 3,
+     "throw": 10,
+     "swing": 3,
+     "duck": 1,
+     "lap": 2,
+     "hazard.warn": 1,
+     "hazard.fall": 1,
+     "debrisHit": 14,
+     "rival.profile": 2,
+     "finish": 6,
+     "results": 1
+    },
+    "pauseAcks": [],
+    "stale": {
+     "step": 9985,
+     "stale": 0
+    },
+    "submits": [
+     {
+      "t": "resultAck",
+      "raceId": "parity-bookmaker-sample",
+      "digest": "d45b072b62d79a4d",
+      "accepted": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "t": "resultAck",
+      "raceId": "parity-bookmaker-sample",
+      "digest": "d45b072b62d79a4d",
+      "accepted": true,
+      "duplicate": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "raceId": "parity-bookmaker-sample",
+      "conflict": true,
+      "error": "A different result was already recorded for this race"
+     }
+    ],
+    "errors": []
+   },
+   "chrome": {
+    "same": true,
+    "firstDiff": -1,
+    "pageErrors": []
+   },
+   "ok": true
+  },
+  "den-spectator": {
+   "what": "A Gambling Den spectator race on the arcade engine (rivals with shadow packages; inputs ignored; camera on the second turnout)",
+   "steps": 12788,
+   "state": "results",
+   "status": "complete",
+   "checkpoints": 54,
+   "nodeMs": 945,
+   "log": [],
+   "deterministic": true,
+   "protocolSame": true,
+   "protocol": {
+    "events": {
+     "racerRemoved": 4,
+     "racer": 4,
+     "start": 1,
+     "countdown": 3,
+     "go": 1,
+     "radio": 16,
+     "cheer": 7,
+     "contact": 119,
+     "gesture": 15,
+     "hurt": 25,
+     "hazard.warn": 2,
+     "alert": 6,
+     "hazard.live": 2,
+     "hazard.hit": 2,
+     "hazard.down": 1,
+     "lap": 3,
+     "ram": 6,
+     "ramHit": 6,
+     "hazard.clear": 2,
+     "opportunity": 3,
+     "incident.warn": 2,
+     "incident.start": 2,
+     "incident.end": 2,
+     "finish": 4,
+     "results": 1
+    },
+    "pauseAcks": [],
+    "stale": {
+     "step": 12788,
+     "stale": 0
+    },
+    "submits": [
+     {
+      "t": "resultAck",
+      "raceId": "parity-den-spectator",
+      "digest": "dd70df60a8b46942",
+      "accepted": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "t": "resultAck",
+      "raceId": "parity-den-spectator",
+      "digest": "dd70df60a8b46942",
+      "accepted": true,
+      "duplicate": true,
+      "status": "complete",
+      "submitted": true
+     },
+     {
+      "raceId": "parity-den-spectator",
       "conflict": true,
       "error": "A different result was already recorded for this race"
      }
