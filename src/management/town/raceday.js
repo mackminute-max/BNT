@@ -13,7 +13,9 @@ import {raceKind} from '../career-race/host.js';
 import {buildEntitlements} from '../../career/championships/e5/rewards.js';
 import {ownRaceBetting} from '../m6-betting.js';
 import {mustTreat} from '../m4.js';
-import {runPreview} from '../../career/m4/progression.js';
+import {runPreview, previewBoon, rerollsLeft} from '../../career/m4/progression.js';
+import {ownedBoons, pactCost} from '../../career/p3/boons.js';
+import {BOONS} from '../../sim/endowments.js';
 import {fingerprint} from '../../career/cycles/contracts.js';
 import {scoutNotes} from '../../career/m6/scout-notes.js';
 import {wrapupScript, fmtTime} from './wrapup.js';
@@ -47,7 +49,8 @@ export function racedayPage(stage, c) {
   return ledger({label: 'Race Day', tabs, tab, left: build.left, right: build.right});
 }
 
-const hasScout = s => Object.values(s.management?.registries?.specialists ?? {}).some(p => p.role === 'Scout') || !!s.m6?.mastery?.owned?.['talent-scout'];
+// A hired Scout, or Know Your Rivals (Mastery), gives scout notes on every rival in the Series.
+const hasScout = s => Object.values(s.management?.registries?.specialists ?? {}).some(p => p.role === 'Scout') || !!s.m6?.mastery?.owned?.['know-your-rivals'];
 const wagerLine = w => `${w.lay ? 'Against your Turnout' : 'Your Turnout to win'}: ${w.stake} Gold at ${Number(w.odds).toFixed(2)} · ${w.outcome === 'Won' || w.outcome === 'Dead heat' ? `<span class="hq-ok">${w.outcome}, returned ${w.payout} Gold</span>` : w.outcome === 'Lost' ? '<span class="hq-cond">Lost</span>' : 'Void, stake returned'}`;
 const timeOf = q => fmtTime(q.time);
 
@@ -63,7 +66,9 @@ function choices(s, x, offer, scope) {
     const label = tr ? `Pay ${d.price} Gold` : d.pact ? 'Seal the Pact in blood' : 'Choose';
     return `<div class="rd-choice ${d.pact ? 'rd-pact' : ''}"><b>${esc(d.name)}</b>${tr ? ' <small>Treatment</small>' : ''}<p class="hq-muted">${esc(d.description)}</p>${scope === 'run' && !tr ? `<p class="hq-muted">Affects: ${esc(preview?.assets.join(', ') ?? 'your Turnout')}</p>` : ''}<p class="hq-muted">${esc(note)}</p>${tx ? `<p class="hq-muted">${esc(tx.targetName)} · Pay ${tx.price} Gold now (${tx.discount}% off)</p>` : ''}${error ? `<p class="hq-reason">${esc(error)}</p>` : ''}${stamp(label, tr ? 'cond' : 'go', `data-m4-reward="${esc(d.id)}" data-m4-offer="${esc(offer.id)}" data-m4-scope="${scope}" data-m4-quote="${preview ? fingerprint(preview) : ''}" data-reward-scope="${scope}"`, !!error)}</div>`;
   });
-  return `<div data-bt-focus="reward-${scope}-${x.raceIndex}">${cards.join('')}</div>`;
+  // Second Thoughts / Grand Strategist (Mastery): reroll the whole offer a limited number of times per Series.
+  const left = scope === 'run' ? rerollsLeft(x) : 0, reroll = left ? `<div class="rd-choice"><b>Second Thoughts</b><p class="hq-muted">Throw these cards back and draw a fresh offer. ${left} reroll${left === 1 ? '' : 's'} left this Series.</p>${stamp('Reroll the offer', 'nav', `data-m4-reroll="${esc(offer.id)}"`, !!must)}</div>` : '';
+  return `<div data-bt-focus="reward-${scope}-${x.raceIndex}">${cards.join('')}${reroll}</div>`;
 }
 
 function conditionRows(s, x, who, only) {
@@ -79,7 +84,8 @@ function conditionRows(s, x, who, only) {
 export function loadoutLines(s, x, e) {
   const m = s.e5?.instances?.[x.id], act = (m?.runSelections ?? []).filter(r => r.active && r.definition), out = [];
   const abil = [...new Map(act.filter(r => r.definition.kind === 'ability').map(r => [r.definition.abilityId ?? r.definition.name, r.definition.name])).values()];
-  const boons = [...new Map(act.filter(r => r.definition.kind === 'boon').map(r => [r.definition.boonId ?? r.definition.name, r.definition.name])).values()];
+  // Boons come from the Series' own list, so a free Boon (Master Planner) shows too.
+  const boons = ownedBoons(x).map(b => (BOONS[b.boonId]?.name ?? b.boonId) + ['', '', ' II', ' III', ' IV'][b.level]);
   let lo = {weapon: 'mace', item: null}; try { lo = raceLoadout(s); } catch { /* no gear yet */ }
   if (abil.length) out.push(['Active Abilities', abil.map(n => `${n} (1 use per race)`).join(', ')]);
   if (lo.item && GEAR[lo.item]) out.push(['Race supply', GEAR[lo.item].name]);
@@ -108,6 +114,7 @@ function prep(c, x, who) {
     <p class="hq-muted">Your Turnout is sealed for the whole Series: no substitutions, care or repairs between races.</p>
     ${blocked ? `<p class="hq-reason">${esc(pe.reason)}. Take a Treatment or withdraw. If you do neither, your Series ends when the next race begins.</p>` : '<p class="hq-ok">Your Turnout may start.</p>'}
     ${loadoutLines(s, x, e).map(([k, v]) => kv(k, esc(v))).join('')}
+    ${(d => d ? kv('Next Endowment Boon', esc(`${d.name} (${d.rarity}${d.pact ? `, Blood Pact: ${pactCost(x)} condition` : ''}), if still on offer after this race`)) : '')(previewBoon(s, x))}
     ${x.m6?.staff?.fittings?.length ? kv('Chariot fittings', esc(x.m6.staff.fittings.map(id => fitName(id)).join(', '))) : ''}
     ${(l => l.length ? `<h3>Staff and fitting effects (fixed for this Series)</h3>${l.map(([k, v]) => kv(k, esc(v))).join('')}` : '')(frozenStaffLines(x))}
     <p class="hq-muted">Race ${Math.min(x.raceIndex + 1, n)} of ${n}.</p><div>${stamp(step.label === 'Go Race' ? 'To the Starting Line' : step.label, 'go', 'id="hs-career-continue"')}${blocked ? stamp('Take a Treatment', 'nav', 'data-tw-go="services"') + stamp('Withdraw from Series', 'cond', 'id="hs-career-withdraw"') : ''}</div>${blocked ? '' : ownRaceBetting(s)}</div>`;

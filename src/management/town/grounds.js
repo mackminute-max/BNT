@@ -16,6 +16,7 @@ import {raceEarned, factionTotal, REGION_UNLOCK, INVITATIONAL_UNLOCK} from '../.
 import {championshipStatus, invitationalStatus} from '../../career/renown/regions.js';
 import {FACTIONS} from '../hq/factions-content.js';
 import {entryBlock} from '../../career/m6/fittings.js';
+import {masteryEntryCut} from '../../career/renown/effects.js';
 
 export const GROUNDS_TABS = Object.freeze([['overview', 'Overview'], ['competitions', 'Competitions'], ['current', 'Current Series'], ['tracks', 'Tracks']]);
 const PHASE = {INTERMISSION_READY: 'Ready for the next race', RACE_START_PENDING: 'Race about to start', RACE_ACTIVE: 'Race under way', RESULT_PENDING: 'Result being recorded', AI_CONTINUATION: 'Rivals racing on', SETTLEMENT_PENDING: 'Series complete: settlement waiting', COMPLETED_ARCHIVED: 'Series complete'};
@@ -127,7 +128,7 @@ function compPage(c) {
     right = `<h2 class="hq-title">${esc(sel.name)}</h2><div class="hq-scroll">
       <p><b>${esc(sel.category)}</b>${sel.nation ? ` · ${esc(NATION_NAME[sel.nation] ?? '')}` : ''}</p>
       ${sel.special ? `<p class="hq-feature">${esc(sel.special.blurb ?? sel.special.short ?? '')}</p>` : ''}
-      ${kv('Entry fee', gold(sel.fee))}${kv('Races', String(sel.races))}${kv('Format', esc(sel.formats.join(' and ')))}${kv('Field', `${val.fieldSize} Turnouts`)}${kv('Requirement', esc(sel.qual))}${kv('Status', `<span class="${sel.open ? 'hq-ok' : 'hq-cond'}">${esc(sel.status)}</span>`)}
+      ${kv('Entry fee', gold(sel.fee))}${masteryEntryCut(c.s) > 0 ? kv('Financial Reserve', `${Math.round(masteryEntryCut(c.s) * 100)}% of the fee refunded at entry`) : ''}${kv('Races', String(sel.races))}${kv('Format', esc(sel.formats.join(' and ')))}${kv('Field', `${val.fieldSize} Turnouts`)}${kv('Requirement', esc(sel.qual))}${kv('Status', `<span class="${sel.open ? 'hq-ok' : 'hq-cond'}">${esc(sel.status)}</span>`)}
       <div>${stamp('Race Schedule', 'nav', 'data-tw-ov="schedule"')}${stamp('Entry Requirements', 'nav', 'data-tw-ov="requirements"')}</div>
       <h3>Your Turnout</h3><p>${esc(turnoutLine(c, a))}</p>
       ${reasons.length ? reasons.map(r => `<p class="hq-reason">${esc(r)}</p>`).join('') : ''}

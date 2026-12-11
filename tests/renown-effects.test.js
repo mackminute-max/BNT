@@ -44,7 +44,7 @@ test('Mastery feeds upkeep, building and market grade; championship terms freeze
  const s=initial();assert.equal(upkeepCut(s),0);assert.equal(gradeBonus(s),0);
  s.m6.mastery.owned={'frugal-management':3,'workshop-efficiency':2,'preferred-customer':1,'purse-collector':0,'lucrative-contracts':2,'influential-patron':1};
  assert.equal(upkeepCut(s),12);assert.equal(buildCut(s),10);assert.equal(gradeBonus(s),1);
- const t=championshipTerms(s);assert.deepEqual(t.race,{});assert.equal(t.abilitySlots,1);s.m6.mastery.owned['second-ability']=1;assert.equal(championshipTerms(s).abilitySlots,2);delete s.m6.mastery.owned['second-ability'];s.m6.mastery.owned['beast-whisperer']=2;near(championshipTerms(s).race['race.beast.handling.pct'],.04);delete s.m6.mastery.owned['beast-whisperer'];near(t.placement,.1);near(t.repair,.1);near(t.prize,.2);
+ const t=championshipTerms(s);assert.deepEqual(t.race,{});assert.equal(t.abilitySlots,1);s.m6.mastery.owned['second-ability']=1;assert.equal(championshipTerms(s).abilitySlots,2);delete s.m6.mastery.owned['second-ability'];s.m6.mastery.owned['beast-whisperer']=2;near(championshipTerms(s).race['race.beast.handling.pct'],.04);delete s.m6.mastery.owned['beast-whisperer'];near(t.placement,.1);near(t.repair,.1);near(t.prize,0);// Influential Patron pays through the capped Legacy patron hook only (M1: was counted twice)
  grant(s,'ring',100,100);s.m6.renown.upgrades.owned.push('ring:commercial-patronage');near(championshipTerms(s).placement,.2);
  grant(s,'authority',100,100);s.m6.renown.upgrades.owned.push('authority:professional-accreditation');near(entryDiscount(s),.1);
 });

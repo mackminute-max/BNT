@@ -21,7 +21,7 @@ test('Offers: three per faction, deterministic, tier-gated, no travel reroll',()
  assert.ok(a.every(id=>['B','S'].includes(GOALS[id].tier)));
  const g=initialGoals();assert.equal(refreshOffers(g,'c1',0,r,F),true);const snap=structuredClone(g.offers);
  assert.equal(refreshOffers(g,'c1',0,r,F),false);assert.deepEqual(g.offers,snap);
- for(const f of F)assert.equal(g.offers[f].length,f==='ring'?1:3);   // VLA Goals are all wager Goals (disabled until settled-bet events are wired); the Ring's one board offer is a quest template (quests.js)
+ for(const f of F)assert.equal(g.offers[f].length,f==='ring'?2:3);   // VLA Goals are all wager Goals (disabled until settled-bet events are wired); the Ring's two starting board offers are quest templates (quests.js)
  assert.notDeepEqual(offersFor('c1',1,r,'house-N4'),a);
  settleGoal(r,{seq:1,faction:'house-N4',renown:100,bonus:0});
  const many=new Set();for(let c=0;c<40;c++)for(const id of offersFor('c1',c,r,'house-N4'))many.add(GOALS[id].tier);
