@@ -99,8 +99,9 @@ export function createIncidents(ctx) {
   function startIncident(r, kind, now, { warn } = {}) {
     const d = TURNOUT_INCIDENTS[kind], s = incOf(r);
     s.n++; s.at = now;
-    const P = r.pers || {}, resp = r.mast?.incResponse || 0; // Mastery's response key (R2) sharpens the answer
-    s.cur = { id: ++seq, kind, phase: 'warn', t: warn ?? d.warn, side: rng() < 0.5 ? 1 : -1, eased: 0, easedWarn: 0, warnLen: warn ?? d.warn, whipped: false,
+    const P = r.pers || {}, resp = r.mast?.response || 0; // Mastery's Quick Response (race.response.pct): a longer tell, a surer answer
+    const tell = (warn ?? d.warn) * (1 + 2 * resp);
+    s.cur = { id: ++seq, kind, phase: 'warn', t: tell, side: rng() < 0.5 ? 1 : -1, eased: 0, easedWarn: 0, warnLen: tell, whipped: false,
       // rivals decide once whether they answer it in time: disciplined and cautious ones more often
       aiEase: rng() < Math.max(0.15, Math.min(0.95, 0.5 + 0.3 * (P.td || 0) + 0.25 * (P.ca || 0) + resp)) };
     emit('incident.warn', { r, id: s.cur.id, kind, side: s.cur.side, dur: s.cur.t, tell: d.tell, answer: d.answer });

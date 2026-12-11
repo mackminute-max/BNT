@@ -23,6 +23,13 @@ export function masteryEffects(race, {format = 'Pure'} = {}) {
     lateLap: clamp(g('team.lateLap.pct'), 0, 0.2),
     stratEffect: clamp(g('strategy.effect.pct') + g('tactics.bonus.pct'), 0, 0.4),
     abilityEffect: clamp(g('ability.effect.pct'), 0, 0.3),
+    // the four race keys wired in pre-balance R2: cooldown (negative = shorter ram and weapon recovery),
+    // response (a longer incident warning and a surer answer), fatigue onset (beasts tire later),
+    // team strategy (a burst of speed after each Active Power; the player no longer changes Strategy in a race)
+    cooldown: clamp(g('ability.cooldown.pct'), -0.3, 0),
+    response: clamp(g('response.pct'), 0, 0.3),
+    fatigueOnset: clamp(g('beast.fatigueOnset.pct'), 0, 0.3),
+    teamStrategy: clamp(g('team.strategy.pct'), 0, 0.1),
   };
   out.active = Object.values(m).some((v) => num(v) !== 0);
   return out;

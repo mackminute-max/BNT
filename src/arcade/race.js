@@ -1470,6 +1470,10 @@ function onCoreEvent(type, e) {
     case 'hazard.fall': { const h = e.hazard; if (Math.hypot(h.x - camera.position.x, h.z - camera.position.z) < 140) { Sound.woodBreak(0.8); Sound.thump(1); } break; }
     case 'hazard.hit': if (e.r === player) { Sound.thump(0.8); shake = Math.max(shake, 0.6); rumble(0.6, 0.8, 250); } break;
     case 'incident.wheelOff': if (nearCam(e.r, 120)) { Sound.woodBreak(e.r === player ? 1 : 0.6); Sound.scrape(1); } if (e.r === player) { shake = Math.max(shake, 1); rumble(1, 1, 500); } break;
+    // set pieces (R2): the rumble and dust, then the rock fall; R3 and Godot add the full show
+    case 'setpiece.warn': Sound.thump(0.6); shake = Math.max(shake, 0.5); rumble(0.4, 0.7, 1200); break;
+    case 'setpiece.fall': Sound.thump(1); Sound.woodBreak(0.5); shake = Math.max(shake, 1.3); rumble(1, 1, 800); { const p = e.setpiece; if (p.x !== null) for (let n = 0; n < 50; n++) emit(p.x + rand(-8, 8), rand(4, 14), p.z + rand(-8, 8), rand(-2, 2), rand(-8, -2), rand(-2, 2), pick(['#5a5048', '#8a8078', '#3a3028']), rand(0.6, 1.4), rand(0.8, 1.6)); } break;
+    case 'opportunity': if (e.r === player) { rumble(0.2, 0.4, 200); Sound.cheer(0.6, false); } break;
     case 'incident.start': if (e.r === player) { rumble(0.3, 0.6, 300); if (e.kind === 'bolt') Sound.snort(1); } break;
     case 'countdown': big(String(e.n), 800); Sound.beep(440, 0.15); break;
     case 'go': for (const r of core.racers) { animEvent(r.anim, 'surge'); r.model.beasts.forEach((b) => beastEvent(b.anim, 'surge')); } big('THUNDER!', 1000); Sound.horn('start'); Sound.snort(1); rumble(0.3, 0.3, 200); break;
@@ -1669,6 +1673,8 @@ function updateHazards() {
 }
 // planks from a wreck, where the core has them
 function debrisMesh(p) {
+  // set-piece rubble (setpieces.js): rocks, not planks
+  if (p.kind === 'rubble') { const mesh = new T.Mesh(new T.DodecahedronGeometry(p.size * 0.6, 0), M(pick(['#5a5048', '#6b6258', '#4a4038']))); mesh.scale.y = 0.7; p.mesh = mesh; scene.add(mesh); placeDebris(p); return; }
   const big = p.size > 1, cols = big ? ['#6b4526', p.colors.p] : ['#6b4526', '#3b2416', p.colors.p];
   const mesh = big ? box(rand(0.5, 0.8), 0.5, rand(1.8, 2.6), M(pick(cols))) : box(rand(0.2, 0.5), 0.12, rand(0.8, 1.8), M(pick(cols)));
   if (p.wheel) { const wheel = new T.Mesh(new T.CylinderGeometry(1.1, 1.1, 0.25, 10), M('#3b2416')); wheel.rotation.x = Math.PI / 2; mesh.add(wheel); wheel.position.y = 0.6; }
