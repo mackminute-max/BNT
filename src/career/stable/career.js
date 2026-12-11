@@ -13,6 +13,7 @@ import {initialAmbitions, validateAmbitions, acceptAmbition, dropAmbition, ambit
 import {RECOVERY} from '../cycles/policy.js';
 import {earnMastery} from '../mastery/career.js';
 import {trackType} from '../m6/factions.js';
+import {masteryWageCut} from '../renown/effects.js';
 
 export const STABLE_VERSION = 1;
 export const TRACK_LIMIT = 400;
@@ -105,9 +106,11 @@ export function ambitionAccept(s, {goalId}) { return acceptAmbition(stableOf(s).
 export function ambitionDrop(s, {goalId}) { return dropAmbition(stableOf(s).ambitions, goalId, {inSeries: inSeries(s)}); }
 
 export const cycleSalaries = s => Object.values(s.management.registries.contracts ?? {}).filter(c => c.lifecycle === 'active').reduce((n, c) => n + Number(c.wage || 0), 0);
+// What one Cycle's salaries cost after the Professional Organization (Mastery) cut.
+export const cycleWages = s => Math.ceil(cycleSalaries(s) * (1 - masteryWageCut(s)));
 export function advanceCycleCheck(s) {
   if (inSeries(s)) return {ok: false, reason: 'A Series is under way. Each race you complete advances one Cycle; manual advance returns when the Series is over.'};
-  const wages = Math.ceil(cycleSalaries(s));
+  const wages = cycleWages(s);
   if (wages > s.career.treasury) return {ok: false, wages, reason: `Salaries for one Cycle are ${wages} Gold; you have ${s.career.treasury}.`};
   return {ok: true, wages, reason: ''};
 }
