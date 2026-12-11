@@ -42,7 +42,7 @@ func _initialize() -> void:
 
 func _start() -> void:
 	fixture = todo.pop_front()
-	if fixture not in FIXTURES and fixture not in ["contacts", "combat-lance"]:
+	if fixture not in FIXTURES and fixture not in ["contacts", "combat-lance", "circumstances"]:
 		_fail("Unknown replay %s." % fixture)
 		return
 	input = FileAccess.open("res://replays/%s.jsonl" % fixture, FileAccess.READ)

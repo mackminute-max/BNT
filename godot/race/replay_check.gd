@@ -29,7 +29,7 @@ func _initialize() -> void:
 			failed += 1
 	print("%d/%d fixtures passed in %.2f s" % [checked - failed, checked,
 		(Time.get_ticks_msec() - started) / 1000.0])
-	quit(int(failed > 0 or checked < 17))
+	quit(int(failed > 0 or checked < 20))
 
 
 func _check(filename: String) -> String:

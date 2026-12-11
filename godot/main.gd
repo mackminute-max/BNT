@@ -11,6 +11,8 @@ const RaceUI = preload("res://ui/race_ui.gd")
 const RaceSound = preload("res://audio/race_sound.gd")
 const Palette = preload("res://ui/race_theme.gd")
 const IncidentVisuals := preload("res://race/incident_visuals.gd")
+const Circumstances := preload("res://race/circumstances.gd")
+const CircumstanceVisuals := preload("res://race/circumstance_visuals.gd")
 const Cooldown = preload("res://race/cooldown.gd")
 const PRESENTATION_BUFFER := 0.080
 const RIVAL_HORSE_COATS := [-1, 1, 2, 3, -1]
@@ -38,6 +40,7 @@ var replay_mode := false
 var replay_focus := ""
 var replay_collapse_view := false
 var incident_visuals := IncidentVisuals.new()
+var circumstance_visuals: CircumstanceVisuals
 var incident_shake := 0.0
 var incident_clock := 0.0
 var result_saved := false
@@ -189,6 +192,8 @@ func _launch() -> void:
 	finish_places.clear()
 	incident_shake = 0.0
 	incident_visuals.hide()
+	if is_instance_valid(circumstance_visuals):
+		circumstance_visuals.free()
 	live_finish_order = []
 	race_ui.loading()
 	var executable := OS.get_environment("BNT_PROTOCOL_NODE") if OS.has_environment("BNT_PROTOCOL_NODE") else "node"
@@ -241,8 +246,14 @@ func _prepare_course(course: TrackData, field: Array) -> void:
 	camera.position = course.start - forward * 11.0 + Vector3.UP * 5.2
 	camera.look_at(course.start + Vector3.UP * 1.5)
 	art.turnout.hide()
+	var circumstance_ids := Circumstances.ids_for(config, client.race_ready)
+	circumstance_visuals = CircumstanceVisuals.new()
+	circumstance_visuals.name = "Race Circumstances"
+	add_child(circumstance_visuals)
+	circumstance_visuals.build(circumstance_ids, client.race_ready, course, art, rivals, atmosphere, sun)
 	race_ui.intro(client.race_ready, course, config)
-	race_sound.setup(client.race_ready, camera)
+	race_ui.hud.set_circumstances(circumstance_ids)
+	race_sound.setup(client.race_ready, camera, Circumstances.CROWD in circumstance_ids)
 	if asset_inspect:
 		frame_inspected_gate()
 		race_ui.inspection()
@@ -262,6 +273,7 @@ func _apply_driver_frame(frame: Dictionary, acknowledged_controls: Dictionary) -
 		return
 	art.apply_driver_frame(frame, acknowledged_controls)
 	incident_visuals.bind(frame)
+	circumstance_visuals.bind(frame, player_id)
 	for racer: Dictionary in frame.racers:
 		var outfit: ArenaArt = art if racer.id == player_id else rivals.get(racer.id)
 		if outfit:
@@ -337,6 +349,12 @@ func _process(delta: float) -> void:
 		present_race(delta)
 	if not race_paused:
 		incident_visuals.advance(delta)
+		var heading := art.turnout.global_basis.z if art.turnout.visible else course_data.tangent(course_data.start_s)
+		var target := art.turnout.global_position if art.turnout.visible else course_data.start
+		if rivals.has(replay_focus) and not replay_focus.is_empty():
+			target = rivals[replay_focus].turnout.global_position
+			heading = rivals[replay_focus].turnout.global_basis.z
+		circumstance_visuals.advance(delta, target, heading)
 	if not replay_mode:
 		client.tick(0.25 if _headless_fast else delta, _controls(pad))
 
@@ -422,6 +440,7 @@ func apply_race_pause(paused: bool) -> void:
 	race_paused = paused
 	race_ui.set_paused(paused)
 	race_sound.freeze(paused)
+	circumstance_visuals.freeze(paused)
 	if paused:
 		chase_transform = camera.global_transform
 	else:

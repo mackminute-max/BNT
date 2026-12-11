@@ -30,6 +30,7 @@ var wheels: Array[Node3D] = []
 var horse_rigs: Array[Dictionary] = []
 var reins: Array[MeshInstance3D] = []
 var dust := GPUParticles3D.new()
+var wheel_weather := false
 var incident: Dictionary = {}
 var incident_time := 0.0
 var supply_light: OmniLight3D
@@ -550,7 +551,7 @@ func animate(delta: float, speed: float, steer: float, active: bool, driver_stat
 		var shimmy := wobble if side == side_local else 0.0
 		wheel.basis = Basis.from_euler(Vector3(0, shimmy * 2.8, shimmy * 1.6)) * Basis(Vector3.RIGHT, spin)
 	dust.position.x = limp_side * 0.8
-	dust.emitting = active and (speed > 7.0 or (speed > 1.0 and (limp_side != 0 or active_incident and kind in ["stumble", "wobble"])))
+	dust.emitting = active and (speed > (3.5 if wheel_weather else 7.0) or (speed > 1.0 and (limp_side != 0 or active_incident and kind in ["stumble", "wobble"])))
 
 
 func configure_driver_protocol(ready: Dictionary, racer_id: Variant) -> void:
@@ -636,6 +637,7 @@ func build_dust() -> void:
 	shader.code = """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 dust_tint = vec3(0.60, 0.39, 0.23);
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
 		INV_VIEW_MATRIX[0] * length(MODEL_MATRIX[0].xyz),
@@ -645,7 +647,7 @@ void vertex() {
 void fragment() {
 	vec2 q = (UV - vec2(0.5)) * 2.0;
 	float r = length(q + vec2(sin(q.y * 11.0), cos(q.x * 9.0)) * 0.035);
-	ALBEDO = vec3(0.60, 0.39, 0.23);
+	ALBEDO = dust_tint;
 	ALPHA = (1.0 - smoothstep(0.12, 0.98, r)) * COLOR.a * 0.88;
 }
 """
@@ -653,6 +655,26 @@ void fragment() {
 	puff.material = mist
 	dust.draw_pass_1 = puff
 	turnout.add_child(dust)
+
+
+func style_wheel_dust(wet: bool) -> void:
+	wheel_weather = true
+	var plume := dust.process_material as ParticleProcessMaterial
+	var paint := dust.draw_pass_1.material as ShaderMaterial
+	if wet:
+		paint.set_shader_parameter("dust_tint", Vector3(0.53, 0.64, 0.71))
+		dust.lifetime = 0.46
+		plume.emission_box_extents = Vector3(1.15, 0.025, 0.18)
+		plume.direction = Vector3(0.0, 0.65, -1.0)
+		plume.gravity = Vector3.DOWN * 8.0
+		plume.initial_velocity_min = 3.0
+		plume.initial_velocity_max = 6.8
+		plume.scale_min = 0.11
+		plume.scale_max = 0.42
+	else:
+		paint.set_shader_parameter("dust_tint", Vector3(0.84, 0.71, 0.52))
+		plume.scale_min = 0.32
+		plume.scale_max = 0.91
 
 
 func point(sample: Array) -> Vector3:

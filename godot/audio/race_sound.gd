@@ -20,6 +20,7 @@ var player: Variant
 var camera: Camera3D
 var wheel := ""
 var crowd := ""
+var packed_grandstand := false
 var previous_time := 0.0
 var race_laps := -1
 var pose: Dictionary = {}
@@ -58,7 +59,7 @@ func _ready() -> void:
 	add_child(setpiece_voice)
 
 
-func setup(ready: Dictionary, listener: Camera3D) -> void:
+func setup(ready: Dictionary, listener: Camera3D, packed := false) -> void:
 	reset()
 	camera = listener
 	course = ready.track
@@ -69,6 +70,7 @@ func setup(ready: Dictionary, listener: Camera3D) -> void:
 			player = racer.id
 		horses[racer.id] = racer.species
 	crowd = "bed_hall" if venue.get("cavern", false) else "bed_crowd"
+	packed_grandstand = packed
 	if ready.get("rules", {}).get("setPieces", false) and venue.get("cavern", false):
 		_prepare_setpiece_cues()
 	if ready.get("practice") != null:
@@ -172,7 +174,11 @@ func bind(frame: Dictionary, gait: String) -> void:
 	wheel = next_wheel
 	bed(wheel, pow(speed_gain, 0.8) * 0.65, 0.7 + speed_gain * 0.7)
 	if not crowd.is_empty():
-		bed(crowd, 0.15 if course.kind == "Arena" else 0.09, 1.0)
+		var crowd_gain := 0.15 if course.kind == "Arena" else 0.09
+		bed(crowd, crowd_gain * (1.4 if packed_grandstand else 1.0), 1.0)
+	var gust := clampf(absf(float(frame.get("gust", 0.0))) / 4.2, 0.0, 1.0)
+	if gust > 0.0 or beds.has("bed_wind"):
+		bed("bed_wind", sqrt(gust) * 0.28, 0.86 + gust * 0.25)
 
 
 func event_received(event: Dictionary) -> void:

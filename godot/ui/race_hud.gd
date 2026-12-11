@@ -2,6 +2,7 @@ extends Control
 
 const Palette = preload("res://ui/race_theme.gd")
 const Minimap = preload("res://ui/race_minimap.gd")
+const Circ := preload("res://race/circumstances.gd")
 const EQUIPMENT = preload("res://ui/equipment.json").data
 const KEY_HINT := "W/S  Drive / brake     A/D  Steer     Space  Whip     Q/E  Ram     P  Pause"
 const PAD_HINT := "RT/LT  Drive / brake     Left stick  Steer     A  Whip     LB/RB  Ram     View  Pause"
@@ -33,6 +34,9 @@ var setpiece_warning: Label
 var incident_notice: Label
 var opportunity_pop: Label
 var rival_pop: Label
+var circumstance_pops: VBoxContainer
+var wind_arrow: Label
+var circumstance_rivals: Array = []
 var starting_grudges := ""
 var entrants: Dictionary = {}
 var player: Dictionary = {}
@@ -86,6 +90,8 @@ func _ready() -> void:
 	map.custom_minimum_size = Vector2(258, 177)
 	map.mouse_filter = MOUSE_FILTER_IGNORE
 	route.add_child(map)
+	wind_arrow = _add(route, "", 22, Palette.GOLD)
+	wind_arrow.hide()
 
 	var health := _panel(Vector2(28, -288), Vector2(324, 0), Vector2.DOWN)
 	_add(health, "TURNOUT CONDITION", 20, Palette.GOLD)
@@ -119,6 +125,13 @@ func _ready() -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.hide()
+	circumstance_pops = VBoxContainer.new()
+	circumstance_pops.name = "CircumstancePops"
+	circumstance_pops.mouse_filter = MOUSE_FILTER_IGNORE
+	circumstance_pops.add_theme_constant_override("separation", 5)
+	_message_root.add_child(circumstance_pops)
+	_message_root.move_child(circumstance_pops, 1)
+	circumstance_pops.hide()
 
 	_world_labels = Control.new()
 	_world_labels.mouse_filter = MOUSE_FILTER_IGNORE
@@ -136,6 +149,9 @@ func _ready() -> void:
 func setup(ready: Dictionary, course: TrackData) -> void:
 	entrants.clear()
 	profiles.clear()
+	circumstance_rivals.clear()
+	wind_arrow.hide()
+	circumstance_pops.hide()
 	starting_grudges = ""
 	for tag: Label in tags.values():
 		tag.queue_free()
@@ -172,8 +188,36 @@ func setup(ready: Dictionary, course: TrackData) -> void:
 	map.setup(ready.track, course, entrants, player.id)
 
 
+func set_circumstances(ids: Array[String]) -> void:
+	for card in circumstance_pops.get_children():
+		card.free()
+	for id in ids:
+		var card := PanelContainer.new()
+		card.name = id
+		card.mouse_filter = MOUSE_FILTER_IGNORE
+		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		card.custom_minimum_size.x = 680.0
+		card.add_theme_stylebox_override("panel", Palette.box(Palette.SHADE, Palette.BRASS, 6))
+		circumstance_pops.add_child(card)
+		var text := VBoxContainer.new()
+		text.mouse_filter = MOUSE_FILTER_IGNORE
+		card.add_child(text)
+		_add(text, Circ.COPY[id][0], 24, Palette.GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_add(text, Circ.COPY[id][1], 19).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if Circ.RIVAL in ids:
+		for id in profiles:
+			if profiles[id] in ["grudgeMatch", "aggressor"]:
+				circumstance_rivals.append(id)
+
+
 func bind(next: Dictionary, gait: String) -> void:
 	frame = next
+	var gust := float(frame.get("gust", 0.0))
+	wind_arrow.visible = frame.state in ["race", "paused:race"] and gust != 0.0
+	if wind_arrow.visible:
+		# The track normal points toward screen left in the chase view.
+		wind_arrow.text = "←  GUST" if gust > 0.0 else "GUST  →"
+	circumstance_pops.visible = String(frame.state).ends_with("countdown") and circumstance_pops.get_child_count() > 0
 	map.markers = frame.racers
 	map.queue_redraw()
 	for racer: Dictionary in frame.racers:
@@ -245,7 +289,9 @@ func _bind_incidents() -> void:
 		var profile: String = profiles.get(racer.id, "")
 		if racer.get("desperate", false):
 			profile = "desperate"
-		if PROFILES.has(profile) and (profile == "desperate" or int(racer.get("grudge", 0)) > 0):
+		if racer.id in circumstance_rivals:
+			suffix.append("Rival")
+		if PROFILES.has(profile) and (profile == "desperate" or racer.id in circumstance_rivals or int(racer.get("grudge", 0)) > 0):
 			suffix.append(PROFILES[profile])
 		if racer.get("opportunity") is Dictionary:
 			suffix.append("Surging")
