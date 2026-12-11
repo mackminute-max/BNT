@@ -4,6 +4,8 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {ARCADE_CSS,ARCADE_HTML} from './markup.js';
+import {createDirector} from './broadcast-cam.js';
+import {mountBroadcastUI} from './broadcast-ui.js';
 import {ARCADE_THEME_CSS} from './ui-theme.js';
 import {ITEM_ICONS} from './ui-icons.js';
 import {buildPath,shapeFromSetup,TERRAIN,VENUES,BIOMES} from './tracks.js';
@@ -37,6 +39,7 @@ import {strategyLadder,strategyMods,randomPersonality} from './strategies.js';
 export function startArcade(opts) {
 // The race rules run in race-core.js (no screen); this file draws the race and takes the controls.
 // rival difficulty (Easy / Hard / Champion): the career's Series setting, else the saved preference
+let BC = null; // the WBNT broadcast camera director (opts.broadcast), made once the track is known
 const core = createRaceCore({ ...opts, difficulty: opts.difficulty ?? readDifficulty() }, { event: (type, data) => onCoreEvent(type, data) });
 const {COMBAT, beastHp, standings, liveEnd, liveNerve, liveWear, rel, javTarget, wOf, ranged, abOn, LADDER, gap} = core;
 const LANCE_LEN = LANCE.length, COMBAT_LANCE_LEN = LANCE.combatLength, WPN_SWING = SWING.time;
@@ -94,7 +97,7 @@ const tp = PATH.tp;
 const HILLY = !!PATH.hilly && !PATH.arena, PY = (s, d = 0) => (HILLY ? PATH.yAt(s, d) : 0), SY = (x, z) => (HILLY ? PATH.surfY(x, z) : 0);
 const G_ACC = 9.8;
 const terrainAt = (s) => TERRAIN[tp(s).terrain] || TERRAIN.dirt;
-const standRanges = [];
+const standRanges = [], standSides = [];
 
 // ---------------------------------------------------------------- rolling ground
 // The ground around the track rises into hills, dunes or drifts by biome. It stays
@@ -568,7 +571,7 @@ function buildAllStands() {
     let a = s0, z = s1;
     while (a < z && !clear(a, side * (HALF + 18), HALF + 16)) a += 8;
     while (z > a && !clear(z, side * (HALF + 18), HALF + 16)) z -= 8;
-    if (z - a > 40) { buildStands(a, z, i % 2 ? B : A, '#efe2c4', side); standRanges.push([a, z]); }
+    if (z - a > 40) { buildStands(a, z, i % 2 ? B : A, '#efe2c4', side); standRanges.push([a, z]); standSides.push(side); }
   });
 }
 // Venue lettering: each nation's banner uses its own typeface and finish (carved wood or
@@ -1456,6 +1459,11 @@ function rumble(strong, weak, ms) {
 
 // ---------------------------------------------------------------- racers
 // The core makes the turnouts (racer objects); the view gives each its model and animation state.
+// WBNT broadcast cameras (opts.broadcast): a camera director takes the camera; the camera key then
+// cycles Broadcast, Chase and Far chase. It only reads the race, so results never depend on it.
+BC = opts.broadcast ? createDirector({ path: PATH, seed: core.seed, cavern: !!SET.cavern, laps: core.totalLaps, groundAt: (x, z) => Math.max(SY(x, z), heightAt(x, z)), stands: () => standRanges.map(([a, z], i) => ({ a, z, side: standSides[i] })) }) : null; const BCUI = BC ? mountBroadcastUI() : null;
+let bcOn = !!BC, bcSnap = true;
+if (BCUI) BCUI.on(true);
 let camMode = 0, shake = 0, lastPos = 4, msgTimer = 0, endShown = false;
 function attachRacer(r) {
   r.anim = makeAnim(r.hand);
@@ -1464,6 +1472,7 @@ function attachRacer(r) {
 }
 // What the core reports, shown and heard: the view's half of every rule that has a look or a sound.
 function onCoreEvent(type, e) {
+  if (BC) BC.note(type, e);
   switch (type) {
     case 'racer': attachRacer(e.r); break;
     case 'racerRemoved': if (e.r.model) scene.remove(e.r.model.root); break;
@@ -2146,6 +2155,19 @@ function camY(r, ahead, aim) {
   const there = PY(r.s + START_S + ahead, r.d), here = r.wy || 0;
   return aim ? here + (there - here) * 0.7 : Math.max(here, there);
 }
+// The broadcast director's shot, eased into the camera (a cut snaps; static cameras lock their position
+// and pan; chase and aerial shots glide). Reads the race only.
+function broadcastCamera(dt, snap) {
+  const sh = BC.update(dt, { state, racers, raceTime, raceLength: totalLaps * LAP, featuredId: player ? player.id : null });
+  const hard = sh.cut || snap || bcSnap; bcSnap = false;
+  const want = _v.set(sh.pos[0], sh.pos[1], sh.pos[2]), look = new T.Vector3(sh.look[0], sh.look[1], sh.look[2]);
+  if (hard) { camPos.copy(want); camLook.copy(look); } else {
+    camPos.lerp(want, 1 - Math.exp(-dt * sh.rate.pos)); camLook.lerp(look, 1 - Math.exp(-dt * sh.rate.look));
+  }
+  camera.position.copy(camPos); camera.lookAt(camLook);
+  camera.fov += (sh.fov - camera.fov) * (hard ? 1 : 1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix();
+  if (sh.cut && BCUI) BCUI.tag(sh.label);
+}
 function updateCamera(dt, snap) {
   if (state === 'intro') {
     const t = introCam.a ?? performance.now() / 1000 * 0.25;
@@ -2159,6 +2181,7 @@ function updateCamera(dt, snap) {
     return;
   }
   if (camera.view && camera.view.enabled) camera.clearViewOffset();
+  if (bcOn) { broadcastCamera(dt, snap); return; }
   const r = player;
   const p = tp(r.s + START_S);
   // blend the turnout's heading with the track's so the camera does not whip about
@@ -2564,7 +2587,8 @@ function handleEvents() {
   else if (state === 'results') { if (((saved && opts.altLabel) || (!saved && failBack)) && (ev.has('menuUp') || ev.has('menuDown'))) { resFocus = 1 - resFocus; drawRes(); } if (ev.has('ok')) resAction(); else if (ev.has('back') && saved && opts.altLabel) opts.onAlt?.(); }
   else {
     if (ev.has('pause')) setPause(true);
-    if (ev.has('cam')) { camMode = (camMode + 1) % 3; player.model.driver.visible = camMode !== 2; updateCamera(0, true); toast(['Chase view', 'Far chase view', 'Driver view'][camMode]); }
+    if (ev.has('cam') && BC) { if (bcOn) { bcOn = false; camMode = 0; BCUI.on(false); } else if (camMode === 1) { bcOn = true; bcSnap = true; BCUI.on(true); } else camMode = camMode + 1; player.model.driver.visible = true; updateCamera(0, true); toast(bcOn ? 'WBNT broadcast' : ['Chase view', 'Far chase view'][camMode]); }
+    else if (ev.has('cam')) { camMode = (camMode + 1) % 3; player.model.driver.visible = camMode !== 2; updateCamera(0, true); toast(['Chase view', 'Far chase view', 'Driver view'][camMode]); }
   }
 }
 

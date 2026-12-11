@@ -27,6 +27,7 @@ const PLAYER_LEVEL=[['Starter (all 50, a new career)',50,0],['Seasoned (about 62
 const BOON_OPTS=[['','None'],...BOON_IDS.map(id=>[id,BOONS[id].name+' ('+BOONS[id].style+')'])];
 const WEAPON_OPTS=[['mace','Flail-mace (default)'],['lance','Lance (combat, either side)'],['sword','Sword (driver and beasts only)'],['javelin','Javelins (5, hold to aim)'],['crossbow','Crossbow (10 bolts, long range, hold to aim)']];
 const OPTS=[
+ {key:'camera',label:'Camera (C in race)',values:[['chase','Chase (you drive)'],['broadcast','WBNT broadcast (you drive)'],['watch','WBNT broadcast (autopilot, just watch)']]},
  {key:'look',label:'Look (T in race)',values:LOOK_IDS.map(id=>[id,LOOKS[id].name])},
  {key:'tod',label:'Time of day',values:[['random','Random'],...TIME_IDS.map(id=>[id,TIMES[id].name])]},
  {key:'format',label:'Race type',values:[['Pure','Honors Racing (clean: rams, no weapons)'],['Combat','Combat (weapons, wrecks)']]},
@@ -69,7 +70,7 @@ const OPTS=[
  {key:'rivalBoons',label:'Rival Boons and abilities',values:[[0,'None'],[1,'Some (1-2 Boons, 1 ability)'],[2,'Many (3-5 Boons, 2-3 abilities)']]},
 ];
 const STORE='bnt-arcade-test-setup2';
-let cfg={hand:'right',rivalHand:'mixed',practice:'honors',respawn:0,item:'',weapon:'mace',rivalWeapon:'mace',ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',ability2:'',ability3:'',abTier:1,abUses:1,nerve:50,level:0,boon1:'',boon2:'',boon3:'',boonLv:1,boonRarity:'Common',rivalBoons:1,difficulty:readDifficulty()};
+let cfg={camera:'chase',hand:'right',rivalHand:'mixed',practice:'honors',respawn:0,item:'',weapon:'mace',rivalWeapon:'mace',ancestry:'A01',sex:'male',emblem:'wheel',look:'saturday',tod:'day',track:'oval',surface:'',venue:'classic',setting:'wild',coat:0,chariot:'basic',weather:'Clear',format:'Combat',laps:3,rivals:5,skill:1,species:'B01',colour:0,condition:100,ability:'thunder',ability2:'',ability3:'',abTier:1,abUses:1,nerve:50,level:0,boon1:'',boon2:'',boon3:'',boonLv:1,boonRarity:'Common',rivalBoons:1,difficulty:readDifficulty()};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(cfg));}catch{}};
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -168,7 +169,7 @@ function setup(){
   const arenaId=String(cfg.track).startsWith('arena-')?cfg.track.slice(6):null;
   const shape=arenaId?null:shapeFromSetup(testSetup(cfg.track,cfg.surface||null)),path=arenaId?buildArena(arenaId,cfg.surface||(cfg.setting==='urban'?'stone':'dirt')):buildPath(shape);
   const joust=path.kind==='Joust',arena=path.kind==='Arena',practice=path.kind==='Practice';
-  globalThis.__bntArcade=startArcade({entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):practice?practiceField():entrants(),practice:practice?cfg.practice:undefined,laps:path.closed?cfg.laps:1,format:joust||arena?'Combat':cfg.format,difficulty:cfg.difficulty,respawn:arena&&!!+cfg.respawn,weather:cfg.weather,title:arena?'Arena Death Match':joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:path.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:path.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
+  globalThis.__bntArcade=startArcade({broadcast:cfg.camera==='broadcast'||cfg.camera==='watch',autopilot:cfg.camera==='watch',entrants:joust?entrants().filter(e=>e.player).concat(entrants().filter(e=>!e.player).slice(0,1)):practice?practiceField():entrants(),practice:practice?cfg.practice:undefined,laps:path.closed?cfg.laps:1,format:joust||arena?'Combat':cfg.format,difficulty:cfg.difficulty,respawn:arena&&!!+cfg.respawn,weather:cfg.weather,title:arena?'Arena Death Match':joust?'Joust':(cfg.format==='Pure'?'Honors Racing':'Combat race'),trackName:path.name+' · '+settingFor(cfg.venue,cfg.setting).label,banner:path.name,path,venue:cfg.venue,setting:cfg.setting,look:cfg.look,tod:cfg.tod,continueLabel:'Back to setup',savedLabel:'Test race: nothing saved.',
    onFinish:async o=>{globalThis.__bntArcadeOutcome=o;return o;},onContinue:()=>location.reload(),onConfigure:()=>location.reload()});};
  const stops=()=>goIdx()+1;
  const key=e=>{const k=e.key;
