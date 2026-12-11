@@ -1,0 +1,81 @@
+{
+  "abilities": {
+    "thunder": {
+      "name": "Thunder Burst",
+      "duration": [
+        5,
+        7.5,
+        10
+      ]
+    },
+    "secondwind": {
+      "name": "Second Wind",
+      "duration": [
+        8,
+        12,
+        16
+      ]
+    },
+    "brace": {
+      "name": "Brace for Impact",
+      "duration": [
+        6,
+        9,
+        12
+      ]
+    },
+    "perfectline": {
+      "name": "Perfect Line",
+      "duration": [
+        6,
+        9,
+        12
+      ]
+    },
+    "savage": {
+      "name": "Savage Assault",
+      "duration": [
+        5,
+        7.5,
+        10
+      ]
+    },
+    "focus": {
+      "name": "Absolute Focus",
+      "duration": [
+        8,
+        12,
+        16
+      ]
+    },
+    "breath": {
+      "name": "Catch Your Breath",
+      "duration": [
+        1.2,
+        1.2,
+        1.2
+      ]
+    },
+    "steady": {
+      "name": "Steady the Team",
+      "duration": [
+        6,
+        9,
+        12
+      ]
+    }
+  },
+  "items": {
+    "potion": "Healing Potion",
+    "salve": "Animal Salve",
+    "stimulant": "Stimulant",
+    "repair": "Repair Kit"
+  },
+  "weapons": {
+    "mace": "Mace",
+    "lance": "Lance",
+    "sword": "Sword",
+    "javelin": "Javelins",
+    "crossbow": "Crossbow"
+  }
+}

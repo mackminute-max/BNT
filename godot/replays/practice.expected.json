@@ -1,0 +1,39 @@
+{
+ "raceId": "parity-practice",
+ "status": "complete",
+ "outcome": {
+  "version": 1,
+  "practice": {
+   "mode": "combat",
+   "track": "practice",
+   "laps": [
+    17.392
+   ],
+   "best": 17.392,
+   "lapCount": 1,
+   "time": 29.33,
+   "kept": false
+  }
+ },
+ "digest": "486ed6483eea0aea",
+ "steps": 4000,
+ "submits": [
+  {
+   "t": "resultAck",
+   "raceId": "parity-practice",
+   "digest": "486ed6483eea0aea",
+   "accepted": true,
+   "status": "complete",
+   "submitted": true
+  },
+  {
+   "t": "resultAck",
+   "raceId": "parity-practice",
+   "digest": "486ed6483eea0aea",
+   "accepted": true,
+   "duplicate": true,
+   "status": "complete",
+   "submitted": true
+  }
+ ]
+}

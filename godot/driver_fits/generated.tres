@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://driver_fit.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/generated-driver.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+label = "Original generated driver"
+scene = ExtResource("2")
+shoulder = Vector3(0.245, 1.55, 0)
+elbow = Vector3(0.34, 1.28, 0)
+wrist = Vector3(0.38, 0.98, 0.012)
+fingers = Vector3(0.38, 0.83, 0.035)

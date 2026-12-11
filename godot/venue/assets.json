@@ -1,0 +1,23 @@
+{
+  "nr_small_building": {"scenes":["res://assets/terrain/northreach_small_building.tscn"],"height":7},
+  "ts_banner_pole": {"scenes":["res://assets/terrain/northreach_banner_stand.tscn"],"height":5.5},
+  "rk_rocks": {"scenes":["res://assets/terrain/split_block_dry.tscn","res://assets/terrain/leaning_monolith_dry.tscn"],"height":2.8},
+  "vg_tree_pine": {"scenes":["res://assets/terrain/northreach_pine_full.tscn","res://assets/terrain/northreach_pine_leaning.tscn","res://assets/terrain/northreach_pine_spire.tscn","res://assets/terrain/northreach_pine_spreading.tscn","res://assets/terrain/northreach_pine_tiered.tscn","res://assets/terrain/northreach_pine_compact.tscn"],"height":7.5},
+  "stable": {"scenes":["res://assets/terrain/northreach_stable.tscn"],"height":7},
+  "nr_gate": {"scenes":["res://assets/gate_textured_mesh.glb"],"height":6.5,"model":"timber_gate"},
+  "nr_stilt": {"model":"stilt_hall"},
+  "ts_vergepost": {"model":"verge_post"},
+  "ts_barrier": {"model":"fence"},
+  "ts_stand_frame": {"model":"stand"},
+  "cb_crowd": {"model":"crowd"},
+  "vg_tree_oak": {"model":"oak"},
+  "vg_tree_palm": {"model":"palm"},
+  "vg_tree_cypress": {"model":"cypress"},
+  "rk_hill": {"model":"hill"},
+  "tm_road_dirt": {"tile":"packed_dirt_01"},
+  "tm_road_gravel": {"tile":"loose_gravel_01"},
+  "tm_ground_highland": {"tile":"cold_grass_soil_01"},
+  "tm_ground_frost": {"tile":"thin_snow_01"},
+  "tm_road_snow-packed": {"tile":"thin_snow_01"},
+  "tm_road_edge": {"tile":"loose_gravel_01"}
+}

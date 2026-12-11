@@ -1,0 +1,200 @@
+{
+ "raceId": "parity-arena",
+ "status": "complete",
+ "outcome": {
+  "version": 1,
+  "placings": [
+   {
+    "id": "R4",
+    "time": 95.667,
+    "condition": {
+     "driver": 41.48,
+     "chariot": 21.72,
+     "beasts": [
+      {
+       "condition": 30.73,
+       "fatigue": 23.67
+      },
+      {
+       "condition": 6.18,
+       "fatigue": 23.67
+      }
+     ],
+     "strain": 48.17,
+     "wear": 12.63
+    }
+   },
+   {
+    "id": "R0",
+    "time": 96.667,
+    "condition": {
+     "driver": 100,
+     "chariot": 12.95,
+     "beasts": [
+      {
+       "condition": 51.36,
+       "fatigue": 14.88
+      },
+      {
+       "condition": 38.91,
+       "fatigue": 14.88
+      }
+     ],
+     "strain": 23.33,
+     "wear": 14.1
+    }
+   },
+   {
+    "id": "R3",
+    "status": "Retired",
+    "progress": 0.0946,
+    "time": 94.617,
+    "condition": {
+     "driver": 52.51,
+     "chariot": 4.72,
+     "beasts": [
+      {
+       "condition": 31.84,
+       "fatigue": 20.1
+      },
+      {
+       "condition": 43.26,
+       "fatigue": 20.1
+      }
+     ],
+     "strain": 33,
+     "wear": 15.08
+    }
+   },
+   {
+    "id": "P",
+    "status": "Retired",
+    "progress": 0.0892,
+    "time": 89.175,
+    "condition": {
+     "driver": 66.48,
+     "chariot": 3.45,
+     "beasts": [
+      {
+       "condition": 38.04,
+       "fatigue": 20.01
+      },
+      {
+       "condition": 2.91,
+       "fatigue": 20.01
+      }
+     ],
+     "strain": 33.81,
+     "wear": 15.32
+    }
+   },
+   {
+    "id": "R2",
+    "status": "Retired",
+    "progress": 0.0596,
+    "time": 59.567,
+    "condition": {
+     "driver": 91.96,
+     "chariot": 2.85,
+     "beasts": [
+      {
+       "condition": 39.57,
+       "fatigue": 13.74
+      },
+      {
+       "condition": 40.79,
+       "fatigue": 13.74
+      }
+     ],
+     "strain": 26.31,
+     "wear": 15.21
+    }
+   },
+   {
+    "id": "R1",
+    "status": "Retired",
+    "progress": 0.0544,
+    "time": 54.4,
+    "condition": {
+     "driver": 90.69,
+     "chariot": 1.8,
+     "beasts": [
+      {
+       "condition": 34.85,
+       "fatigue": 18.49
+      },
+      {
+       "condition": 37.35,
+       "fatigue": 18.49
+      }
+     ],
+     "strain": 29.34,
+     "wear": 15.29
+    }
+   }
+  ],
+  "arena": {
+   "mode": "lastStanding",
+   "arena": "ring",
+   "kills": [
+    {
+     "id": "R3",
+     "kills": 1,
+     "deaths": 0,
+     "killedBy": "R0"
+    },
+    {
+     "id": "R2",
+     "kills": 0,
+     "deaths": 0,
+     "killedBy": "R3"
+    },
+    {
+     "id": "R4",
+     "kills": 1,
+     "deaths": 0,
+     "killedBy": null
+    },
+    {
+     "id": "R0",
+     "kills": 1,
+     "deaths": 0,
+     "killedBy": null
+    },
+    {
+     "id": "P",
+     "kills": 1,
+     "deaths": 0,
+     "killedBy": "R4"
+    },
+    {
+     "id": "R1",
+     "kills": 0,
+     "deaths": 0,
+     "killedBy": "P"
+    }
+   ]
+  }
+ },
+ "digest": "4ec8f2bd04f82267",
+ "steps": 11900,
+ "submits": [
+  {
+   "t": "resultAck",
+   "raceId": "parity-arena",
+   "digest": "4ec8f2bd04f82267",
+   "accepted": true,
+   "status": "complete",
+   "submitted": true
+  },
+  {
+   "t": "resultAck",
+   "raceId": "parity-arena",
+   "digest": "4ec8f2bd04f82267",
+   "accepted": true,
+   "duplicate": true,
+   "status": "complete",
+   "submitted": true
+  }
+ ]
+}

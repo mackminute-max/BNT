@@ -1,0 +1,106 @@
+{
+  "key": "N1-wild",
+  "label": "Northreach highlands",
+  "nation": "N1",
+  "setting": "wild",
+  "biome": "highland",
+  "cavern": false,
+  "prestige": false,
+  "density": "wild",
+  "terrain": {
+    "ground": "tm_ground_highland",
+    "verge": "tm_road_edge",
+    "roads": {
+      "dirt": {
+        "id": "tm_road_dirt",
+        "tint": "#91714e"
+      },
+      "stone": {
+        "id": "tm_road_paved",
+        "tint": "#a59d8c"
+      },
+      "gravel": {
+        "id": "tm_road_gravel",
+        "tint": "#8d877a"
+      },
+      "sand": {
+        "id": "tm_ground_desert",
+        "tint": "#d9bd84"
+      },
+      "mud": {
+        "id": "tm_road_mud",
+        "tint": "#5e4430"
+      }
+    },
+    "ground_color": "#6f7d4e",
+    "verge_color": "#5e6e40"
+  },
+  "lighting": {
+    "sky": "sk_sky_highland",
+    "sun": "sk_sunmoon",
+    "ambient": "#c6d5ee",
+    "sky_colors": [
+      "#4a6a8e",
+      "#a9bccc",
+      "#d8dcd6"
+    ],
+    "fog": "#c4ccc8",
+    "sun_color": "#fff0d8",
+    "sun_energy": 1.08,
+    "ambient_energy": 0.66
+  },
+  "colors": {
+    "banners": [
+      "#233947",
+      "#d5a447",
+      "#667d75",
+      "#8e2b22"
+    ],
+    "stone": "#9a9488",
+    "awning": [
+      "#233947",
+      "#8e2b22"
+    ],
+    "hills": [
+      "#6c6f66",
+      "#5d6058",
+      "#7a7b70"
+    ],
+    "foliage": "#5e6e40",
+    "crops": []
+  },
+  "trackside": {
+    "barrier": "ts_barrier",
+    "post": "ts_vergepost",
+    "banner": "ts_banner_pole",
+    "gate": "nr_gate",
+    "stand": "ts_stand_frame",
+    "crowd": "cb_crowd",
+    "flags": "ts_banner_pole"
+  },
+  "buildings": [
+    "nr_small_building"
+  ],
+  "vegetation": [
+    "vg_tree_pine"
+  ],
+  "rocks": [
+    "rk_rocks"
+  ],
+  "props": [
+    "rk_rocks",
+    "vg_bushes",
+    "pr_stump",
+    "pr_stump"
+  ],
+  "landmarks": [
+    "nr_stilt",
+    "nr_tower",
+    "rk_standing",
+    "nr_hall",
+    "rk_rocks"
+  ],
+  "skyline": "rk_hill",
+  "field": "",
+  "tree_density": 1.4
+}

@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://f2dmumdvmady"
+
+[deps]
+
+files=["res://assets/venue-glb/index.source.translation", "res://assets/venue-glb/index.nation.translation", "res://assets/venue-glb/index.triangles.translation", "res://assets/venue-glb/index.file.translation"]
+
+source_file="res://assets/venue-glb/index.csv"
+dest_files=["res://assets/venue-glb/index.source.translation", "res://assets/venue-glb/index.nation.translation", "res://assets/venue-glb/index.triangles.translation", "res://assets/venue-glb/index.file.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
