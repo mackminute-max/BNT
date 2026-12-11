@@ -1,13 +1,14 @@
 // WBNT broadcast cameras (Mack 2026-12-11): a spectator race should look like a TV broadcast, not a
-// follow cam. A camera director picks shots the way a broadcast would: static trackside cameras that
-// pan with a turnout as it passes, then hand off to a chase camera, an aerial (blimp) shot, an incident
-// camera, the finish-line gantry, and a grid shot before the start.
+// follow cam. A camera director picks shots the way a broadcast would: fixed trackside cameras that
+// pan with a turnout as it passes and hand off to one another, an aerial (blimp) shot, an incident
+// camera, the finish-line gantry, and a grid shot before the start. No chase camera (Mack
+// 2026-12-11): the aerial is the only shot that travels with the field.
 // Pure data in, pure data out: no THREE, no DOM, no race state is touched. The director has its own
 // seeded stream and its own clock, so it can never change a race result. The browser view
 // (race.js) turns a shot into a camera; Godot builds the same director from docs/broadcast-cameras.md.
 //
 // Shot: { kind, label, cut, pos:[x,y,z], look:[x,y,z], fov, rate:{pos,look} }
-//   kind: grid | static | follow | aerial | incident | finish | results
+//   kind: grid | static | aerial | incident | finish | results
 //   cut: true on the first frame of a new shot (snap there, no easing)
 //   rate: easing per second for the camera position and its aim; Infinity = locked on
 export const BROADCAST = Object.freeze({
@@ -16,7 +17,7 @@ export const BROADCAST = Object.freeze({
   stationHeight: [2.2, 4.8],
   staticAhead: [70, 250], // a static camera is picked this far ahead of the subject
   staticPassed: 38,       // m past the camera the subject is before the shot ends
-  maxHold: { static: 11, follow: 8, aerial: 10, incident: 5.5, finish: 12, grid: 8 },
+  maxHold: { static: 11, aerial: 10, incident: 5.5, finish: 12, grid: 8 },
   minHold: 2.6,           // s before a shot may be ended by ordinary rules
   incidentMin: 5,         // interest an event needs to cut away for it (wrecks, wheels, set pieces; plain hits only feed the battle score)
   incidentMinAge: 1.2,    // s before an incident may cut away from a shot
@@ -25,7 +26,7 @@ export const BROADCAST = Object.freeze({
   featuredBonus: 1.3,     // extra interest in the turnout the viewer backs
   aerialHeight: 52, aerialBack: 22, aerialSide: 16, cavernHeight: 8,
   lensHalfWidth: 13,      // m of the scene the telephoto lens frames at any distance
-  fov: { min: 14, max: 60, follow: 54, aerial: 46, grid: 52, incident: 42 },
+  fov: { min: 14, max: 60, aerial: 46, grid: 52, incident: 42 },
 });
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -135,14 +136,15 @@ export function createDirector({ path, seed = 1, cavern = false, featuredId = nu
   }
   const battleOf = (r, ordered) => ordered.some((o) => o !== r && gap(r, o) < B.battleGap && Math.abs((r.d || 0) - (o.d || 0)) < 9);
 
+  // No chase cameras (Mack 2026-12-11): coverage is fixed trackside cameras plus the aerial view.
   function pickKind(prio, battling) {
-    const wts = battling ? { follow: 0.5, static: 0.35, aerial: 0.15 } : { static: 0.52, follow: 0.2, aerial: 0.28 };
+    const wts = battling ? { static: 0.6, aerial: 0.4 } : { static: 0.7, aerial: 0.3 };
     if (cavern) { wts.aerial *= 0.4; }
-    if (arena) { wts.static *= 0.8; wts.follow *= 0.6; wts.aerial *= 1.3; }
-    // a static shot is followed by a chase or an aerial; the others hand back to a trackside camera
+    if (arena) { wts.static *= 0.8; wts.aerial *= 1.3; }
+    // trackside cameras hand off to one another, with the aerial view in between
     const prev = lastKinds[lastKinds.length - 1];
-    if (prev === 'static') { wts.static *= 0.3; wts.follow *= 1.4; }
-    if (prev === 'follow' || prev === 'aerial') wts.static *= 1.5;
+    if (prev === 'static') wts.static *= 0.5;
+    if (prev === 'aerial') wts.static *= 1.5;
     for (const k of Object.keys(wts)) if (lastKinds.length >= 2 && lastKinds.slice(-2).every((x) => x === k)) wts[k] *= 0.15;
     const tot = Object.values(wts).reduce((a, b) => a + b, 0); let t = rnd() * tot;
     for (const [k, v] of Object.entries(wts)) { if ((t -= v) <= 0) return k; }
@@ -171,9 +173,8 @@ export function createDirector({ path, seed = 1, cavern = false, featuredId = nu
       ev.shown = true;
       const p = ev.type === 'setpiece';
       const near = station(null, (st) => { if (arena) return 1; const d = Math.hypot(st.x - ev.x, st.z - ev.z); return d > 22 && d < (p ? 95 : 80) ? 100 - Math.abs(d - 48) : null; }, recent);
-      const kind = near ? 'static' : 'follow';
       const label = p ? 'ROCKFALL!' : ev.type === 'wreck' ? 'WRECK!' : 'INCIDENT';
-      return start('incident', { prio: p ? 8 : 7, hold: p ? Math.max(6.5, ev.until - clock) : B.maxHold.incident, st: near, site: [ev.x, ev.z], focus: ev.r || null, mode: kind, label, evId: ev.id, aer: !near }, v);
+      return start('incident', { prio: p ? 8 : 7, hold: p ? Math.max(6.5, ev.until - clock) : B.maxHold.incident, st: near, site: [ev.x, ev.z], focus: ev.r || null, label, evId: ev.id, aer: !near }, v);
     }
     // 4. ordinary coverage
     const focus = focusOf(alive, ordered) || leader, batt = focus && battleOf(focus, ordered), kind = pickKind(1, batt || battling);
@@ -183,9 +184,8 @@ export function createDirector({ path, seed = 1, cavern = false, featuredId = nu
       if (st) return start('static', { prio: 1, st, focus, label: 'TRACKSIDE ' + (sts().indexOf(st) + 1), hold: B.maxHold.static }, v);
     }
     if (kind === 'static' && arena) { const st = station(null, () => rnd(), recent); if (st) return start('static', { prio: 1, st, focus, label: 'STAND ' + (sts().indexOf(st) + 1), hold: B.maxHold.static }, v); }
-    if (kind === 'aerial') return start('aerial', { prio: 1, focus, label: cavern ? 'CRANE' : 'BLIMP', hold: B.maxHold.aerial, drift: rnd() * Math.PI * 2 }, v);
-    side = -side;
-    return start('follow', { prio: batt ? 3 : 1, focus, side, label: batt ? 'BATTLE' : 'CHASE', hold: B.maxHold.follow }, v);
+    // the aerial view, also when no trackside camera has the subject coming toward it
+    return start('aerial', { prio: 1, focus, label: cavern ? 'CRANE' : 'BLIMP', hold: B.maxHold.aerial, drift: rnd() * Math.PI * 2 }, v);
   }
 
   function shouldEnd(v, alive, ordered) {
@@ -251,8 +251,10 @@ export function createDirector({ path, seed = 1, cavern = false, featuredId = nu
       case 'incident': {
         const [sx, sz] = c.site, f = c.focus && racers.includes(c.focus) ? c.focus : null, sy = f ? f.wy || 0 : ground(sx, sz);
         if (c.st && !c.aer) { pos = [c.st.x, c.st.y, c.st.z]; look = f && !f.finished ? [f.wx, (f.wy || 0) + 1.5, f.wz] : [sx, sy + 2, sz]; fov = lens(Math.hypot(look[0] - pos[0], look[2] - pos[2])) + 6; rate = { pos: Infinity, look: 8 }; }
-        else if (f) { const [dx, dz] = dirOf(f); { const gx = f.wx - dx * 13 - dz * 5 * (c.evId % 2 ? 1 : -1), gz = f.wz - dz * 13 + dx * 5 * (c.evId % 2 ? 1 : -1); pos = [gx, Math.max((f.wy || 0) + 4.5, ground(gx, gz) + 2.4), gz]; } look = [f.wx, (f.wy || 0) + 1.2, f.wz]; fov = B.fov.incident; rate = { pos: 5, look: 9 }; }
-        else { const H = cavern ? B.cavernHeight : 30; pos = [sx - 18, Math.max(sy + H, ground(sx - 18, sz + 18) + 5), sz + 18]; look = [sx, sy + 1.5, sz]; fov = B.fov.incident + 6; rate = { pos: 3, look: 6 }; }
+        else { // no trackside camera in range: a fixed camera high over the spot
+          const H = cavern ? B.cavernHeight : 30, gy = ground(sx, sz); pos = [sx - 18, Math.max(gy + H, ground(sx - 18, sz + 18) + 5), sz + 18];
+          look = f && !f.finished ? [f.wx, (f.wy || 0) + 1.2, f.wz] : [sx, gy + 1.5, sz]; fov = B.fov.incident + 6; rate = { pos: 3, look: 6 };
+        }
         break;
       }
       case 'aerial': {
@@ -261,12 +263,7 @@ export function createDirector({ path, seed = 1, cavern = false, featuredId = nu
         pos = [m[0] - dx * back - dz * sd, 0, m[2] - dz * back + dx * sd]; pos[1] = Math.max(m[1] + H, ground(pos[0], pos[2]) + (cavern ? 3 : 10)); look = [m[0] + dx * 12, m[1] + 1.2, m[2] + dz * 12]; fov = B.fov.aerial; rate = { pos: 1.7, look: 3 };
         break;
       }
-      default: { // follow: a low chase camera off the shoulder, never straight behind
-        const f = focus, [dx, dz] = f ? dirOf(f) : [1, 0], sg = c.side || 1, big = (v.state === 'race' && f && battleOf(f, ordered));
-        const back = big ? 11 : 14, lat = big ? 5.5 : 4;
-        const gx = f.wx - dx * back - dz * lat * sg, gz = f.wz - dz * back + dx * lat * sg;
-        pos = [gx, Math.max((f.wy || 0) + 3.6, ground(gx, gz) + 2.4), gz]; look = [f.wx + dx * 9, (f.wy || 0) + 1.6, f.wz + dz * 9]; fov = B.fov.follow; rate = { pos: 5, look: 8 };
-      }
+      default: throw new Error(`unknown broadcast shot ${c.kind}`);
     }
     const out = { kind: c.kind === 'incident' && c.st && !c.aer ? 'incident' : c.kind, label: c.label, cut: !!c.cut, pos, look, fov, rate, prio: c.prio, focusId: focus ? focus.id : null };
     c.cut = false;
