@@ -18,6 +18,8 @@ const Cooldown = preload("res://race/cooldown.gd")
 const SpectatorDirector = preload("res://race/spectator_director.gd")
 const BroadcastDirector = preload("res://race/broadcast_director.gd")
 const PRESENTATION_BUFFER := 0.080
+## Race seconds a spectator view stays behind the newest frame, per unit of replay speed.
+const SPECTATOR_LAG := 0.07
 const RIVAL_HORSE_COATS := [-1, 1, 2, 3, -1]
 const FIELD_PALETTES := [
 	["#244b91", "#a3c0d3"], ["#346844", "#f0c76c"], ["#693583", "#ded0aa"],
@@ -52,6 +54,9 @@ var spectator_events: Array = []
 var spectator_intro := 0.0
 var spectator_publish := 0.0
 var spectator_finished := false
+var spectator_clock := -INF
+## False draws only the newest frame, as before 2026-12-11 (spectator_motion_check compares).
+var spectator_smoothing := true
 var chase_director: SpectatorDirector
 var broadcast_director: BroadcastDirector
 var shot_look := Vector3.ZERO
@@ -228,6 +233,7 @@ func _launch() -> void:
 	spectator_intro = 1.8
 	spectator_publish = 0.0
 	spectator_finished = false
+	spectator_clock = -INF
 	shot_kind = ""
 	var executable := OS.get_environment("BNT_PROTOCOL_NODE") if OS.has_environment("BNT_PROTOCOL_NODE") else "node"
 	client.launch(race_id, seed_value, config, ledger_dir, executable)
@@ -446,8 +452,8 @@ func set_spectator_speed(speed: int) -> void:
 func cycle_spectator_camera() -> void:
 	if not chase_director:
 		return
-	spectator_camera = (spectator_camera + 1) % 3
-	chase_director.far = spectator_camera == 2
+	# WBNT broadcast, or the aerial view over the backed turnout.
+	spectator_camera = (spectator_camera + 1) % 2
 	camera_ready = false
 	race_ui.hud.set_spectator_camera(spectator_camera == 0)
 	if not spectator_frame.is_empty():
@@ -481,10 +487,21 @@ func _process_spectator(delta: float) -> void:
 
 
 func _apply_spectator_shot(delta: float) -> void:
-	var view := spectator_frame
+	var view := spectator_frame.duplicate()
 	if spectator_intro > 0.0:
-		view = view.duplicate()
 		view.state = "intro"
+	# Aim at the turnouts where they are drawn, a beat behind the newest frame.
+	var drawn: Array = []
+	for racer: Dictionary in spectator_frame.racers:
+		var outfit: ArenaArt = art if racer.id == player_id else rivals.get(racer.id)
+		if outfit and outfit.turnout.visible:
+			racer = racer.duplicate()
+			var at := outfit.turnout.position
+			racer.x = at.x
+			racer.y = at.y
+			racer.z = at.z
+		drawn.append(racer)
+	view.racers = drawn
 	var shot := broadcast_director.update(delta, view, spectator_events)
 	if spectator_camera != 0:
 		shot = chase_director.update(delta, view, spectator_events)
@@ -662,13 +679,16 @@ func _receive_event(event: Dictionary) -> void:
 
 
 func present_race(delta: float) -> void:
-	var render_time := Time.get_ticks_usec() / 1000000.0 - sample_clock_offset - PRESENTATION_BUFFER
+	var render_time := _spectator_render_time(delta) if spectator else (
+		Time.get_ticks_usec() / 1000000.0 - sample_clock_offset - PRESENTATION_BUFFER)
 	render_time = maxf(render_time, last_display_time)
 	last_display_time = render_time
 	while poses.size() > 2 and float(poses[1].sampleTime) <= render_time:
 		poses.pop_front()
-	var a: Dictionary = poses.back() if spectator else poses[0]
-	var b: Dictionary = poses[1] if not spectator and poses.size() > 1 else a
+	# Spectators interpolate too: Den frames arrive in uneven batches, and drawing only the
+	# newest one made every turnout hop, which the horse rig read as surges in pace.
+	var a: Dictionary = poses[0] if spectator_smoothing or not spectator else poses.back()
+	var b: Dictionary = poses[1] if poses.size() > 1 and (spectator_smoothing or not spectator) else a
 	var span := float(b.sampleTime) - float(a.sampleTime)
 	var blend := clampf((render_time - float(a.sampleTime)) / span, 0.0, 1.0) if span > 0.0 else 0.0
 	var target := art.point([a.x, a.y, a.z]).lerp(art.point([b.x, b.y, b.z]), blend)
@@ -704,6 +724,20 @@ func present_race(delta: float) -> void:
 		_update_camera_shake(delta)
 	if race_ui.hud.visible:
 		race_ui.hud.place_world_labels(camera, rivals, art.turnout)
+
+
+## Race time to draw in a spectator race. It runs at the replay speed a little behind the
+## newest frame, easing toward that lag, so the turnouts move evenly between frames.
+func _spectator_render_time(delta: float) -> float:
+	var latest := float(poses.back().sampleTime)
+	var aim := latest - SPECTATOR_LAG * spectator_speed
+	if not is_finite(spectator_clock) or absf(aim - spectator_clock) > 0.5 + SPECTATOR_LAG * spectator_speed * 3.0:
+		spectator_clock = aim
+	else:
+		spectator_clock += delta * spectator_speed
+		spectator_clock += (aim - spectator_clock) * minf(1.0, delta * 2.0)
+	spectator_clock = clampf(spectator_clock, float(poses[0].sampleTime), latest)
+	return spectator_clock
 
 
 func _update_camera_shake(delta: float) -> void:
