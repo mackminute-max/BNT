@@ -19,6 +19,7 @@ import {stockAtRenewal} from '../renown/upgrades.js';
 // awards do nothing, and wallet() reads the Renown ledger. Kept for the old pages until the interface rebuild.
 const retired = s => { if (s.m6.renown) throw Error('Factions now use Renown: use the Renown actions'); };
 import {fingerprint} from '../cycles/contracts.js';
+import {raceTelemetry} from '../renown/telemetry.js';
 import {WORLD_CONTENT} from './world-content.generated.js';
 
 export const FACTION_RULES = 'bnt-factions-v2';
@@ -245,7 +246,8 @@ export function raceFacts(x) {
   return x.raceResults.map((r, i) => {
     const row = r.rows?.find(w => w.id === x.playerId), ev = x.m6?.competition?.events?.[i] ?? {};
     const kind = ev.geometryKind ?? sched[i]?.course?.kind ?? 'Oval';
-    return {format: sched[i]?.format ?? ev.format, kind, type: trackType(ev.geometryId, kind), started: !!row?.started, finished: row?.status === 'Finished', place: row?.place ?? null, dnf: row?.status === 'DNF'};
+    // tm: the player's race telemetry (renown/telemetry.js), null when the race sent none
+    return {format: sched[i]?.format ?? ev.format, kind, type: trackType(ev.geometryId, kind), started: !!row?.started, finished: row?.status === 'Finished', place: row?.place ?? null, dnf: row?.status === 'DNF', tm: raceTelemetry(x, i)};
   }).filter(r => r.started);
 }
 // After every closed Series: share the Series' Reputation out to the factions

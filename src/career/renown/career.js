@@ -10,7 +10,8 @@ import {initialRenown, placementBase, settleSeries, settleBonus, settleGoal, ove
 import {initialRegions, validateRegions, completeSeries, completeChampionship, completeInvitational, championshipStatus, invitationalStatus, accessible, accessibleRegions, ORDINARY} from './regions.js';
 import {initialUpgrades, validateUpgrades, buy, UPGRADES} from './upgrades.js';
 import {applyService} from './effects.js';
-import {initialGoals, validateGoals, refreshOffers, accept, drop, progress} from './goals.js';
+import {initialGoals, validateGoals, refreshOffers, accept, drop, progress, grantGoal, lapseGoals, GOALS} from './goals.js';
+import {seriesMetrics} from './telemetry.js';
 
 export const RENOWN_STATE_VERSION = 1;
 export const NEMESIS_CAP = 6;
@@ -81,13 +82,15 @@ export function renownAfterSeries(s, x, summary, {races = [], nemesis = 0, lost 
   }
   // Goals: every race of the Series, then the Series itself. Events count once (monotonic sequences).
   const region = summary.nationId, done = [];
-  races.forEach((e, i) => done.push(...progress(r.goals, {kind: 'race', seq: summary.sequence * 100 + i + 1, region, seriesId: x.id, format: e.format, type: e.type, place: e.place, dnf: !e.finished})));
-  if (complete) done.push(...progress(r.goals, {kind: 'series', seq: summary.sequence, region, seriesId: x.id, completed: true, place: summary.placement, dnf: summary.dnf, lost, allRaces: summary.starts === races.length}));
+  races.forEach((e, i) => done.push(...progress(r.goals, {kind: 'race', seq: summary.sequence * 100 + i + 1, region, seriesId: x.id, format: e.format, type: e.type, place: e.place, dnf: !e.finished, tm: e.tm ?? null})));
+  if (complete) done.push(...progress(r.goals, {kind: 'series', seq: summary.sequence, region, seriesId: x.id, completed: true, place: summary.placement, dnf: summary.dnf, lost, allRaces: summary.starts === races.length, sm: seriesMetrics(races, summary, lost)}));
   for (const c of done) {
     settleGoal(l, {seq: c.seq, faction: c.faction, renown: c.renown, bonus: c.bonus, text: c.name});
     s.career.treasury += c.gold;
     notes.push(`Goal complete: ${c.name} (+${c.renown} Renown, +${c.bonus} Reputation, +${c.gold} Gold)`);
   }
+  // Goals with a deadline (event quests) count every closed Series, finished or not
+  for (const c of lapseGoals(r.goals)) notes.push(`Goal lapsed: ${c.name} (no penalty)`);
   if (complete) refreshOffers(r.goals, s.career.id, g.cycle, l, goalFactions(s));
   summary.reputation = l.base + l.bonus - before;
   sync(s);
@@ -110,6 +113,17 @@ export function goalAccept(s, {goalId}) {
   const r = s.m6.renown, tier = s.m6.world?.nations[currentRegion(s)]?.tier ?? 1;
   accept(r.goals, goalId, {renown: r.ledger, region: currentRegion(s), cycle: r.regions.cycle, goldFactor: GOLD_TIER_FACTOR[Math.min(5, tier) - 1] ?? 1});
   return {goalId};
+}
+// The events engine's `quest` effect (M4a hook): ['quest', goalId] on a card choice. rival: the card's rival
+// key (its face in s.m6.rivalry), bound by team name for Goals with bind: 'rival'. Returns the effect line.
+export function questEffect(s, goalId, {rival = null} = {}) {
+  const r = s.m6.renown;
+  if (!r) return null;
+  const d = GOALS[goalId];
+  if (!d) throw Error('Unknown quest Goal ' + goalId);
+  const tier = s.m6.world?.nations[currentRegion(s)]?.tier ?? 1, target = rival ? s.m6.rivalry?.faces?.[rival]?.team ?? null : null;
+  const out = grantGoal(r.goals, goalId, {renown: r.ledger, region: currentRegion(s), cycle: r.regions.cycle, goldFactor: GOLD_TIER_FACTOR[Math.min(5, tier) - 1] ?? 1, target});
+  return out.started ? `Goal taken: ${d.name}` : out.offered ? `${d.name} added to the Goal offers (no free slot)` : `${d.name} declined (${out.reason})`;
 }
 export function goalDrop(s, {goalId}) { between(s); drop(s.m6.renown.goals, goalId); return {goalId}; }
 export const renownWallet = s => ledgerWallet(s.m6.renown.ledger);

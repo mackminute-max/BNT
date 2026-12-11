@@ -6,8 +6,12 @@
 //  - A completed Goal returns its reward bundle once; the caller settles it with the ledger.
 import {GOAL_CATALOG, GOAL_PROFILES} from './goals.generated.js';
 import {factionTotal, NEUTRAL_IDS} from './ledger.js';
+import {QUEST_TEMPLATES} from './quests.js';
+import {raceMetrics, holds} from './telemetry.js';
 
-export const GOALS = Object.freeze(Object.fromEntries(GOAL_CATALOG.map(g => [g.id, g])));
+// The generated catalog plus the hand-written quest templates (quests.js: telemetry conditions, events).
+const CATALOG = [...GOAL_CATALOG, ...QUEST_TEMPLATES];
+export const GOALS = Object.freeze(Object.fromEntries(CATALOG.map(g => [g.id, g])));
 export const OFFERS_PER_FACTION = 3;
 export const ACTIVE_LIMIT = 3;
 export const TIERS = Object.freeze({B: {need: 0, renown: 5, bonus: 4, gold: 50}, S: {need: 0, renown: 10, bonus: 8, gold: 100}, A: {need: 50, renown: 15, bonus: 12, gold: 180}, E: {need: 100, renown: 25, bonus: 20, gold: 300}});
@@ -30,7 +34,7 @@ function weight(g) {
 // career, cycle and faction. Tier gates use the issuing faction's total Renown.
 export function offersFor(careerId, cycle, renown, faction, busy = []) {
   const total = factionTotal(renown, faction);
-  const pool = GOAL_CATALOG.filter(g => g.faction === faction && enabled(g) && total >= TIERS[g.tier].need && !busy.includes(g.id));
+  const pool = CATALOG.filter(g => g.faction === faction && enabled(g) && g.offer !== 'event' && total >= TIERS[g.tier].need && !busy.includes(g.id));
   return pool.map(g => [-Math.log(unit(`${careerId}|${cycle}|${faction}|${g.id}`)) / weight(g), g.id]).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)).slice(0, OFFERS_PER_FACTION).map(x => x[1]);
 }
 // Refresh every faction once per completed Series; the same cycle never rerolls.
@@ -59,9 +63,36 @@ export function accept(g, id, ctx) {
   const c = acceptCheck(g, id, ctx);
   if (!c.ok) throw Error(c.reason);
   const d = GOALS[id], s = d.spec;
-  g.active.push({id, faction: d.faction, cycle: ctx.cycle, region: ctx.region ?? null, goldFactor: ctx.goldFactor ?? 1,
-    count: 0, honors: 0, combat: 0, types: [], series: [], last: {race: 0, series: 0}});
+  push(g, d, ctx);
   g.offers[d.faction] = (g.offers[d.faction] ?? []).filter(x => x !== id);
+}
+function push(g, d, ctx) {
+  g.active.push({id: d.id, faction: d.faction, cycle: ctx.cycle, region: ctx.region ?? null, goldFactor: ctx.goldFactor ?? 1,
+    count: 0, honors: 0, combat: 0, types: [], series: [], last: {race: 0, series: 0},
+    ...(d.bind ? {target: ctx.target} : {}), ...(d.within ? {left: d.within} : {})});
+}
+// Player-facing objective text, with a bound rival's team named.
+export const goalText = (id, a) => (GOALS[id]?.text ?? '').replace('{rival}', a?.target ?? 'a rival');
+
+// The `quest` effect of an event card (M4a): the player took a faction's challenge on the card.
+// It starts at once if a Goal slot is free; otherwise a board Goal joins that faction's offers (replacing
+// the last one) and a bound or event-only Goal lapses. Returns {started, offered, reason}.
+export function grantGoal(g, id, ctx) {
+  const d = GOALS[id];
+  if (!d || !enabled(d)) throw Error('Unknown quest Goal ' + id);
+  if (d.bind === 'rival' && typeof ctx.target !== 'string') return {started: false, offered: false, reason: 'no rival to bind'};
+  if (g.active.some(a => a.id === id)) return {started: false, offered: false, reason: 'already active'};
+  if (g.active.length < ACTIVE_LIMIT) { push(g, d, ctx); g.offers[d.faction] = (g.offers[d.faction] ?? []).filter(x => x !== id); return {started: true, offered: false, reason: ''}; }
+  if (d.offer === 'event') return {started: false, offered: false, reason: 'no free Goal slot'};
+  const list = (g.offers[d.faction] ?? []).filter(x => x !== id);
+  g.offers[d.faction] = [...list.slice(0, OFFERS_PER_FACTION - 1), id];
+  return {started: false, offered: true, reason: 'no free Goal slot'};
+}
+// After every closed Series (complete or not): Goals with a deadline count down; lapsed ones leave quietly.
+export function lapseGoals(g) {
+  const out = [];
+  for (const a of [...g.active]) if (a.left !== undefined && --a.left <= 0) { g.active.splice(g.active.indexOf(a), 1); out.push({id: a.id, name: GOALS[a.id].name}); }
+  return out;
 }
 export function drop(g, id, ctx = {}) {
   if (ctx.inChampionship) throw Error('Drop Goals between Series.');
@@ -94,14 +125,14 @@ export function progress(g, e) {
     a.last[e.kind] = e.seq;
     const s = GOALS[a.id].spec;
     if (e.kind === 'race' && ['race', 'mixed', 'distinctTypes'].includes(s.kind)) {
-      if (s.kind === 'race' && matchRace(s, e) && raceHit(s, e)) { a.count++; if (!a.series.includes(e.seriesId)) a.series.push(e.seriesId); }
+      if (s.kind === 'race' && matchRace(s, e) && raceHit(s, e) && holds(s.when, raceMetrics(e.tm, a.target))) { a.count++; if (!a.series.includes(e.seriesId)) a.series.push(e.seriesId); }
       else if (s.kind === 'mixed' && e.place === 1 && !e.dnf) { if (e.format === 'Pure') a.honors++; if (e.format === 'Combat') a.combat++; }
       else if (s.kind === 'distinctTypes' && e.place === 1 && !e.dnf && e.type && !a.types.includes(e.type)) a.types.push(e.type);
     } else if (e.kind === 'series' && s.kind === 'series' && e.completed) {
       const ok = s.result === 'win' ? e.place === 1 : true;
       const clean = !s.clean || (e.dnf === 0 && !e.lost);
       const noDnf = !s.noDnf || (e.dnf === 0 && e.allRaces);
-      if (ok && clean && noDnf && (!s.distinct || !a.series.includes(e.seriesId))) { a.count++; a.series.push(e.seriesId); }
+      if (ok && clean && noDnf && holds(s.when, e.sm) && (!s.distinct || !a.series.includes(e.seriesId))) { a.count++; a.series.push(e.seriesId); }
     }
     if (done(a)) out.push(complete(g, a));
   }
@@ -117,7 +148,7 @@ export function validateGoals(g) {
   const keys = o => Object.keys(o).sort().join();
   if (!g || keys(g) !== 'active,done,doneIds,offerCycle,offers,version' || g.version !== 1 || !int(g.done) || !Number.isSafeInteger(g.offerCycle)) throw Error('Unsupported Goal state');
   if (g.active.length > ACTIVE_LIMIT || new Set(g.active.map(a => a.id)).size !== g.active.length) throw Error('Too many active Goals');
-  for (const a of g.active) { if (!GOALS[a.id] || !enabled(GOALS[a.id]) || GOALS[a.id].faction !== a.faction || !int(a.count)) throw Error('Invalid active Goal'); }
+  for (const a of g.active) { if (!GOALS[a.id] || !enabled(GOALS[a.id]) || GOALS[a.id].faction !== a.faction || !int(a.count) || (a.target !== undefined && typeof a.target !== 'string') || (a.left !== undefined && !(Number.isInteger(a.left) && a.left >= 1))) throw Error('Invalid active Goal'); }
   for (const [f, ids] of Object.entries(g.offers)) if (ids.length > OFFERS_PER_FACTION || ids.some(id => !GOALS[id] || GOALS[id].faction !== f)) throw Error('Invalid Goal offers');
   return g;
 }

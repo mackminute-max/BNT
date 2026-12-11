@@ -1,6 +1,8 @@
 // The headless arcade race for Godot (src/arcade/race-core.js, headless.js, protocol.js) and its
 // fixtures (scripts/godot/fixtures.js). Chrome-vs-Node parity itself: scripts/godot/parity.mjs.
-import test from 'node:test'; import assert from 'node:assert/strict';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { raceTelemetry } from '../src/career/renown/telemetry.js';
 import { spawn } from 'node:child_process';
 import { FIXTURES, resolveFixture } from '../scripts/godot/fixtures.js';
 import { runNode, runProtocol } from '../scripts/godot/parity.mjs';
@@ -72,6 +74,15 @@ test('headless: a career race packet with Staff and Fittings races headless and 
   assert.equal(n.result.status, 'complete');
   const p = career.packet, packet = career.viewer.execute({ binding: p.binding, channel: 'arcade-viewer', id: 'arcade-result', view: { tick: p.frames.at(-1).tick, time: p.frames.at(-1).time }, action: 'arcade', outcome: n.result.outcome });
   assert.equal(packet.completion?.clearance?.cleared, true);
+  // M4a: the race telemetry is sent with the outcome and published with the official result
+  const t = n.result.outcome.telemetry, playerId = career.career.x.playerId;
+  assert.equal(t.version, 1); assert.equal(t.racers.length, n.result.outcome.placings.length);
+  const mine = t.racers.find((r) => r.id === playerId);
+  assert.ok(mine.grid >= 1 && mine.best <= mine.worst && mine.attacks > 0 && mine.time > 0);
+  career.career.runner.publish('publish-telemetry');
+  const r = career.career.x.raceResults.at(-1), tm = raceTelemetry(career.career.x, r.eventIndex);
+  assert.deepEqual(r.proof.telemetry, t);
+  assert.equal(tm.id, playerId); assert.equal(tm.field, t.racers.length); assert.equal(tm.teams.length, t.racers.length - 1);
 });
 
 test('headless: handshake, versions and bad messages', async () => {
