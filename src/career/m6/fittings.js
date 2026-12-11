@@ -160,6 +160,8 @@ export function fittingBuy(s, {offerId}) {
   note(f, `Bought ${o.name} for ${o.price} Gold.`);
   return {offerId, itemId, cost: o.price};
 }
+// Trackside Events (item effect): a fitting given, not bought (paid 0, so it sells for nothing).
+export function grantFitting(s, defId, src = 'event') { return addItem(need(s), defId, 0, src); }
 function addItem(f, def, paid, src) { const id = 'fit-' + (++f.seq); f.items[id] = {def, chariot: null, enh: null, paid, src}; return id; }
 export const saleValue = (s, itemId) => { const it = fittingsOf(s)?.items[itemId]; return it ? Math.floor(FITTING_TUNE.salePct / 100 * Math.min(it.paid, defOf(it).price)) : 0; };
 // Why a fitting cannot be sold ('' when it can).
@@ -356,7 +358,7 @@ export function validateFittings(s) {
   for (const [id, it] of Object.entries(f.items)) {
     exact(it, ['def', 'chariot', 'enh', 'paid', 'src'], 'fitting');
     const d = FITTINGS[it.def];
-    if (!/^fit-\d+$/.test(id) || Number(id.slice(4)) > f.seq || !d || !Number.isSafeInteger(it.paid) || it.paid < 0 || !['market', 'made'].includes(it.src)) throw Error('Invalid fitting');
+    if (!/^fit-\d+$/.test(id) || Number(id.slice(4)) > f.seq || !d || !Number.isSafeInteger(it.paid) || it.paid < 0 || !['market', 'made', 'event'].includes(it.src)) throw Error('Invalid fitting');
     if (it.enh !== null && !enhanceFits(ENHANCEMENTS[it.enh], d)) throw Error('Invalid fitting enhancement');
     if (it.chariot === null) continue;
     const c = s.management.registries.chariots[it.chariot];
