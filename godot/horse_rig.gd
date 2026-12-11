@@ -70,6 +70,10 @@ var tail := Vector2.ZERO
 var tail_velocity := Vector2.ZERO
 var impact := Vector3.ZERO
 var impact_velocity := Vector3.ZERO
+var incident_head := Vector2.ZERO
+var ears_back := 0.0
+var ear_bones := PackedInt32Array()
+var incident_trip := 0.0
 var trip := 0.0
 var trip_velocity := 0.0
 var rear_time := 2.0
@@ -101,6 +105,11 @@ func _ready() -> void:
 	horse_skin.name = "HorseSkin"
 	horse_skin.mesh = fitted_mesh()
 	if horse_skin.mesh:
+		if mesh_scene == HORSE_MESH:
+			# The shipped mesh has a slightly offset head. Fit each ear at its root.
+			for x: float in [-0.105, 0.065]:
+				ear_bones.append(add_bone("ear_left" if x < 0.0 else "ear_right", names.head,
+					Vector4(x, 1.875, 0.662, 0.035), Vector4(x, 1.953, 0.703, 0.023)))
 		horse_skin.skin = skeleton.create_skin_from_rest_transforms()
 		horse_skin.skeleton = NodePath("..")
 		horse_skin.custom_aabb = horse_skin.mesh.get_aabb().grow(0.9)
@@ -198,7 +207,7 @@ func fitted_mesh() -> ArrayMesh:
 		var a: Vector4 = rows[0]
 		var b: Vector4 = rows[1]
 		support_capsules[names[label]] = [Vector3(a.x, a.y, a.z), Vector3(b.x, b.y, b.z), (a.w + b.w) * 0.5]
-	var result := SkinBuilder.bind(mesh.mesh, transform, heads, tips, radii, skin_groups, support_capsules, names, fit.compact_tail)
+	var result := SkinBuilder.bind(mesh.mesh, transform, heads, tips, radii, skin_groups, support_capsules, names, fit.compact_tail, mesh_scene == HORSE_MESH)
 	source.free()
 	skin_cache[cache_key] = result
 	return result
@@ -475,15 +484,17 @@ func fk(index: int, rotation: Basis, shift := Vector3.ZERO) -> void:
 	pose[index] = pose[parent] * local if parent >= 0 else local
 
 func apply_pose() -> void:
+	var trip_pose := trip + incident_trip
+	var head_motion := neck + incident_head
 	var wave := phase * TAU
 	var m: Vector4 = parameters(gait_mix)[1]
 	var asymmetry := smoothstep(1.0, 2.0, gait_mix)
 	var rock := sin(wave + lerpf(0.6, -0.94, smoothstep(1.6, 3.0, gait_mix)))
 	var bounce := lerpf(-cos(2.0 * wave), sin(wave + lerpf(-0.48, 2.96, smoothstep(1.6, 3.0, gait_mix))), asymmetry)
 	var raise := smoothstep(0.0, 0.40, rear_time) * (1.0 - smoothstep(0.51, 1.12, rear_time))
-	var pitch := motion_gain * rock * m.y + trip * 0.23 - raise * 0.53 - stop_blend * 0.17
+	var pitch := motion_gain * rock * m.y + trip_pose * 0.23 - raise * 0.53 - stop_blend * 0.17
 	var breathing := 0.011 * sin(clock * 2.42)
-	var bob := bounce * m.x * motion_gain * (1.0 - stop_blend) + breathing - trip * 0.16 - stop_blend * 0.18
+	var bob := bounce * m.x * motion_gain * (1.0 - stop_blend) + breathing - trip_pose * 0.16 - stop_blend * 0.18
 	var pelvis: int = names.pelvis
 	fk(pelvis, Basis.from_euler(Vector3(pitch, impact.x * 0.12, impact.x * 0.20)),
 		Vector3(0.017 * sin(clock * 1.5) + impact.x * 0.13,
@@ -494,22 +505,22 @@ func apply_pose() -> void:
 	fk(names.spine_a, Basis(Vector3.RIGHT, flex * 0.62), stretch)
 	fk(names.spine_b, Basis(Vector3.RIGHT, flex * 0.63), stretch)
 	fk(names.chest, Basis(Vector3.RIGHT, -flex * 0.35), stretch)
-	var carriage := species.neck_carriage + neck.x + trip * 0.45 - raise * 0.17 + species.fast_neck * smoothstep(1.25, 3.0, gait_mix)
+	var carriage := species.neck_carriage + head_motion.x + trip_pose * 0.45 - raise * 0.17 + species.fast_neck * smoothstep(1.25, 3.0, gait_mix)
 	# Lift the head with the chest during a rear. Holding the racing
 	# silhouette here would counter-rotate the base of the neck.
 	var racing_neck := racing_pose * (1.0 - raise)
 	var neck_pitch := pose[names.chest].basis.get_euler().x
-	var racing_carriage := 0.81 + neck.x * 0.36 + trip * 0.35 - raise * 0.16 - neck_pitch
+	var racing_carriage := 0.81 + head_motion.x * 0.36 + trip_pose * 0.35 - raise * 0.16 - neck_pitch
 	carriage = lerpf(carriage, racing_carriage, racing_neck)
 	carriage -= stop_blend * 0.36
-	fk(names.neck_a, Basis.from_euler(Vector3(carriage * lerpf(0.43, 0.56, racing_neck), neck.y * 0.40, 0)))
-	fk(names.neck_b, Basis.from_euler(Vector3(carriage * lerpf(0.34, 0.28, racing_neck), neck.y * 0.38, 0)))
+	fk(names.neck_a, Basis.from_euler(Vector3(carriage * lerpf(0.43, 0.56, racing_neck), head_motion.y * 0.40, 0)))
+	fk(names.neck_b, Basis.from_euler(Vector3(carriage * lerpf(0.34, 0.28, racing_neck), head_motion.y * 0.38, 0)))
 	var neck_tip := lerpf(carriage * 0.23, 0.40 - pose[names.neck_b].basis.get_euler().x, racing_neck)
-	fk(names.neck_c, Basis.from_euler(Vector3(neck_tip, neck.y * 0.24, 0)))
-	var head_pitch := neck.x * 0.35 - pitch * 0.47 + impact.z * 0.31
-	var racing_head := -0.36 + neck.x * 0.5 + trip * 0.22 + impact.z * 0.31 - pose[names.neck_c].basis.get_euler().x
+	fk(names.neck_c, Basis.from_euler(Vector3(neck_tip, head_motion.y * 0.24, 0)))
+	var head_pitch := head_motion.x * 0.35 - pitch * 0.47 + impact.z * 0.31
+	var racing_head := -0.36 + head_motion.x * 0.5 + trip_pose * 0.22 + impact.z * 0.31 - pose[names.neck_c].basis.get_euler().x
 	fk(names.head, Basis.from_euler(Vector3(lerpf(head_pitch, racing_head, racing_neck) - stop_blend * 0.12,
-		neck.y * 0.42 + impact.x * 0.28, 0)))
+		head_motion.y * 0.42 + impact.x * 0.28, 0)))
 	fk(names.mane, Basis.from_euler(Vector3(-neck_velocity.x * 0.055, 0, -tail_velocity.y * 0.11)))
 	fk(names.tail_a, Basis.from_euler(Vector3(tail.x, tail.y * 0.65, 0)))
 	fk(names.tail_b, Basis.from_euler(Vector3(tail.x * 0.53 + tail_velocity.x * 0.065, tail.y * 0.48, 0)))
@@ -519,6 +530,8 @@ func apply_pose() -> void:
 		reach_drop = maxf(reach_drop, stance_drop(legs[i], i, raise))
 	for i in range(int(names.mane) + 1):
 		pose[i].origin.y -= reach_drop
+	for ear in ear_bones:
+		fk(ear, Basis(Vector3.RIGHT, -ears_back))
 	for i in 4:
 		pose_leg(legs[i], i, raise)
 	if edits_enabled:

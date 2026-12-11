@@ -140,6 +140,8 @@ func bind(frame: Dictionary, gait: String) -> void:
 			play("whip", racer.id)
 			if horses.get(racer.id) == "B03":
 				play("huff", racer.id, 0.55)
+		if int(racer.get("limp", 0)) != 0 and speed > 2.0:
+			play("scrape", racer.id, minf(0.56, speed / 42.0))
 		if float(racer.skid) > 0.35:
 			play("skid", racer.id, clampf(float(racer.skid), 0.35, 1.0))
 	var ground := surface_at(pose)
@@ -174,6 +176,32 @@ func event_received(event: Dictionary) -> void:
 					play("shout_win", racer)
 		"cheer":
 			play("cheer_ooh" if event.get("ooh", false) else "cheer", racer, clampf(float(event.strength), 0.2, 1.0))
+		"incident.warn":
+			match event.get("kind"):
+				"bolt": play("huff", racer, 0.9)
+				"wobble": play("scrape", racer, 0.45)
+				"fumble": play("brace", racer, 0.6)
+		"incident.start":
+			match event.get("kind"):
+				"bolt": play("howl", racer, 0.55)
+				"stumble": play("ram", racer, 0.8)
+				"tangle": play("brace", racer, 0.85)
+				"wobble": play("scrape", racer, 0.7)
+		"incident.wheelOff":
+			play("wood_break", racer)
+			play("ram_layer", racer, 0.65)
+		"incident.crashAhead":
+			if racer == player:
+				play("horn_lap", null, 0.64)
+		"hazard.hit":
+			play("ram", racer, 0.75)
+		"hazard.fall":
+			var hazard: Dictionary = event.hazard
+			if is_instance_valid(camera) and camera.global_position.distance_squared_to(Vector3(hazard.x, hazard.y, hazard.z)) < 105.0 * 105.0:
+				play("ram_layer", null, 0.45)
+		"opportunity":
+			if racer == player:
+				play("cheer", racer, 0.66)
 		"wreck":
 			play("wood_break", racer)
 			play("ram_layer", racer)

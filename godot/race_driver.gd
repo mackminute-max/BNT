@@ -26,6 +26,8 @@ var pose := Pose.new()
 var gear := Gear.new()
 var signals: Dictionary = {}
 var output: Dictionary = {}
+var rein_incident := 0
+var rein_incident_time := 0.0
 var protocol: Protocol
 var primary_side: float:
 	get:
@@ -168,6 +170,15 @@ func advance(delta: float, gait := NAN) -> void:
 	if is_finite(gait):
 		signals.gait = gait
 	output = pose.sample(signals, delta, primary_side, _measure)
+	if rein_incident > 0:
+		var wave := sin(rein_incident_time * 24.0)
+		var amount := 1.0 if rein_incident == 2 else 0.40
+		var lift := (0.20 + 0.16 * wave) if rein_incident == 2 else -0.09
+		output.primary += Vector3(primary_side * 0.27, lift, 0.10) * amount
+		output.off += Vector3(-primary_side * 0.30, lift - 0.24 * wave, 0.21) * amount
+		output.torso += Vector3(0.08, 0, wave * 0.15) * amount
+		output.anchor_primary = false
+		output.anchor_off = false
 	# Blend the applied transforms around changes in authority state and action
 	# priority. The analytical legs still solve to the same deck points.
 	var weight := 1.0 - exp(-delta * 18.0)

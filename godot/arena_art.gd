@@ -28,6 +28,9 @@ var wheels: Array[Node3D] = []
 var horse_rigs: Array[Dictionary] = []
 var reins: Array[MeshInstance3D] = []
 var dust := GPUParticles3D.new()
+var incident: Dictionary = {}
+var incident_time := 0.0
+var limp_side := 0
 var gait_phase := 0.0
 var previous_animation_speed := 0.0
 var hard_stop_left := 0.0
@@ -409,12 +412,27 @@ func bolt(parent: Node3D, at: Vector3, size: float, color := GOLD) -> void:
 	model(parent, mesh.commit(), at, emblem)
 
 
+func set_incident(racer: Dictionary, time: float) -> void:
+	var state: Variant = racer.get("incident")
+	incident = state if state is Dictionary else {}
+	incident_time = time
+	limp_side = int(racer.get("limp", 0))
+
+
 func animate(delta: float, speed: float, steer: float, active: bool, driver_state := {}, brake := 0.0) -> void:
 	var travel := clampf(speed / 30.0, 0.0, 1.0)
 	var moving := smoothstep(0.15, 4.0, speed)
 	var canter := smoothstep(7.0, 20.0, speed)
 	gait_phase = fmod(gait_phase + delta * (4.9 + speed * 0.47) * moving, TAU)
-	car.rotation.z = lerpf(car.rotation.z, steer * travel * 0.07, minf(delta * 9.0, 1))
+	var kind := String(incident.get("kind", ""))
+	var active_incident: bool = incident.get("phase") == "active"
+	# Turnout local +X matches the track normal, which is race-left.
+	var side_local := float(incident.get("side", 0.0))
+	var wave := sin(incident_time * 20.0)
+	var wobble := (0.58 + 0.42 * wave) * (0.115 if active_incident else 0.041) if kind == "wobble" else 0.0
+	var roll := -side_local * 0.06 if kind == "bolt" and active_incident else 0.0
+	car.position = Vector3(wobble * 0.72, -0.30 * absf(limp_side) + absf(wobble) * 0.65, 0)
+	car.rotation.z = lerpf(car.rotation.z, steer * travel * 0.07 - limp_side * 0.51 + wobble + roll, minf(delta * 16.0, 1))
 	if previous_animation_speed > 5.0 and previous_animation_speed - speed > maxf(2.5, 18.0 * delta):
 		hard_stop_left = .28
 	var brace_weight := smoothstep(.2, 3.0, previous_animation_speed) * (1.0 - .68 * smoothstep(3.0, 14.0, speed))
@@ -422,8 +440,41 @@ func animate(delta: float, speed: float, steer: float, active: bool, driver_stat
 		1.0 if hard_stop_left > 0.0 else 0.0)
 	previous_animation_speed = speed
 	hard_stop_left = maxf(0.0, hard_stop_left - delta)
-	for horse in race_horses:
+	for index in race_horses.size():
+		var horse := race_horses[index]
+		var side := float(index * 2 - 1)
+		# Sample the Turnout's track motion before applying the local animation.
+		horse.position = Vector3.ZERO
+		horse.rotation = Vector3.ZERO
+		horse.incident_head = Vector2.ZERO
+		horse.ears_back = 0.0
+		horse.incident_trip = 0.0
+		var offset := Vector3.ZERO
+		var yaw := 0.0
+		match kind:
+			"bolt":
+				horse.ears_back = 0.98 if active_incident else 0.72
+				horse.incident_head = Vector2(-0.30 + wave * 0.27, side_local * 0.30 if active_incident else wave * 0.18)
+				if active_incident:
+					offset = Vector3(side_local * 0.54, 0.04, 0.50 + 0.18 * wave)
+					yaw = side_local * 0.29
+			"stumble":
+				if side == side_local:
+					horse.incident_trip = (0.98 + 0.25 * wave) if active_incident else 0.27
+					offset.z = -0.41 if active_incident else 0.0
+			"tangle":
+				var stagger := sin(incident_time * 11.0 + index * PI)
+				offset.z = stagger * (0.56 if active_incident else 0.28)
+				horse.incident_head = Vector2(stagger * 0.26, -side * 0.23)
+				if active_incident:
+					offset.x = -side * (0.56 + 0.08 * wave)
+					yaw = -side * 0.46
 		horse.step_on_track(delta, stopping)
+		horse.position = offset
+		horse.rotation.y = yaw
+	if rigged_driver:
+		rigged_driver.rein_incident = (2 if active_incident else 1) if kind == "fumble" else 0
+		rigged_driver.rein_incident_time = incident_time
 	if rigged_driver != null:
 		for index in race_horses.size():
 			var side := -1.0 if index == 0 else 1.0
@@ -464,11 +515,18 @@ func animate(delta: float, speed: float, steer: float, active: bool, driver_stat
 	if rigged_driver == null:
 		driver.rotation.x = -0.12 * travel + sin(gait_phase * 2.0) * travel * 0.045
 		driver.rotation.z = -steer * travel * 0.12
-	for wheel in wheels:
-		wheel.rotate_x(speed * delta / 0.89)
-	if imported_chariot != null:
-		imported_chariot.roll_forward(speed * delta)
-	dust.emitting = active and speed > 7.0
+	var rims := imported_chariot.wheels if imported_chariot != null else wheels
+	var radius := ChariotFit.WHEEL_RADIUS if imported_chariot != null else 0.89
+	for index in rims.size():
+		var wheel: Node3D = rims[index]
+		var side := float(index * 2 - 1)
+		wheel.visible = side != limp_side
+		var spin := fposmod(float(wheel.get_meta("spin", 0.0)) + speed * delta / radius, TAU)
+		wheel.set_meta("spin", spin)
+		var shimmy := wobble if side == side_local else 0.0
+		wheel.basis = Basis.from_euler(Vector3(0, shimmy * 2.8, shimmy * 1.6)) * Basis(Vector3.RIGHT, spin)
+	dust.position.x = limp_side * 0.8
+	dust.emitting = active and (speed > 7.0 or (speed > 1.0 and (limp_side != 0 or active_incident and kind in ["stumble", "wobble"])))
 
 
 func configure_driver_protocol(ready: Dictionary, racer_id: Variant) -> void:
@@ -505,12 +563,15 @@ static func pace_percent(speed: float) -> int:
 
 
 func update_rein(index: int, side: float, bit_position: Vector3, travel: float) -> void:
-	var connected: bool = rigged_driver == null or rigged_driver.output.whip
+	var slack: bool = incident.get("kind") == "fumble"
+	var connected: bool = slack or rigged_driver == null or rigged_driver.output.whip
 	reins[index * 2].visible = connected
 	reins[index * 2 + 1].visible = connected
 	var hand := turnout.to_local(driver_hand_position(side))
 	var bit := turnout.to_local(bit_position)
-	var sag := (hand + bit) * 0.5 - Vector3.UP * lerpf(0.26, 0.09, travel)
+	if slack and incident.get("phase") == "active":
+		hand = turnout.to_local(car.to_global(Vector3(side * 0.39, 1.28, -0.49)))
+	var sag := (hand + bit) * 0.5 - Vector3.UP * (0.69 if slack else lerpf(0.26, 0.09, travel))
 	set_link(reins[index * 2], hand, sag, 0.029)
 	set_link(reins[index * 2 + 1], sag, bit, 0.026)
 

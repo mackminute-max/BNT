@@ -1,0 +1,309 @@
+{
+ "raceId": "parity-crossroads",
+ "status": "complete",
+ "outcome": {
+  "version": 1,
+  "placings": [
+   {
+    "id": "R1",
+    "time": 76.411,
+    "condition": {
+     "driver": 100,
+     "chariot": 12.66,
+     "beasts": [
+      {
+       "condition": 52.88,
+       "fatigue": 16.18
+      },
+      {
+       "condition": 52.5,
+       "fatigue": 16.18
+      }
+     ],
+     "strain": 20.76,
+     "wear": 14.1
+    }
+   },
+   {
+    "id": "R4",
+    "time": 77.171,
+    "condition": {
+     "driver": 63.85,
+     "chariot": 63.59,
+     "beasts": [
+      {
+       "condition": 82.02,
+       "fatigue": 19.66
+      },
+      {
+       "condition": 50.91,
+       "fatigue": 19.66
+      }
+     ],
+     "strain": 23.63,
+     "wear": 6.49
+    }
+   },
+   {
+    "id": "R2",
+    "time": 77.875,
+    "condition": {
+     "driver": 53.66,
+     "chariot": 47.86,
+     "beasts": [
+      {
+       "condition": 51.79,
+       "fatigue": 17.46
+      },
+      {
+       "condition": 30.26,
+       "fatigue": 17.46
+      }
+     ],
+     "strain": 27.91,
+     "wear": 8.87
+    }
+   },
+   {
+    "id": "R3",
+    "time": 79.984,
+    "condition": {
+     "driver": 96.17,
+     "chariot": 53.8,
+     "beasts": [
+      {
+       "condition": 72.81,
+       "fatigue": 11.87
+      },
+      {
+       "condition": 63.06,
+       "fatigue": 11.87
+      }
+     ],
+     "strain": 13.77,
+     "wear": 7.94
+    }
+   },
+   {
+    "id": "R0",
+    "status": "Retired",
+    "progress": 0.6764,
+    "time": 50.042,
+    "condition": {
+     "driver": 82.21,
+     "chariot": 0.54,
+     "beasts": [
+      {
+       "condition": 9.02,
+       "fatigue": 19.85
+      },
+      {
+       "condition": 28.26,
+       "fatigue": 19.85
+      }
+     ],
+     "strain": 36.6,
+     "wear": 15.81
+    }
+   },
+   {
+    "id": "P",
+    "status": "Retired",
+    "progress": 0.6712,
+    "time": 50.517,
+    "condition": {
+     "driver": 56.64,
+     "chariot": 7.08,
+     "beasts": [
+      {
+       "condition": 0,
+       "fatigue": 25.5
+      },
+      {
+       "condition": 9.6,
+       "fatigue": 25.5
+      }
+     ],
+     "strain": 55.56,
+     "wear": 14.85
+    }
+   }
+  ],
+  "telemetry": {
+   "version": 1,
+   "racers": [
+    {
+     "id": "R1",
+     "time": 76.41,
+     "grid": 1,
+     "half": 2,
+     "late": 2,
+     "best": 1,
+     "worst": 2,
+     "lead": 31.8,
+     "attacks": 20,
+     "hits": 18,
+     "taken": 13,
+     "kills": 0,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 3,
+     "debris": 0,
+     "abilities": 1,
+     "items": 0,
+     "chariot": 12,
+     "driver": 100,
+     "end": 83,
+     "nerve": 79,
+     "wear": 85
+    },
+    {
+     "id": "R0",
+     "time": 50.04,
+     "grid": 2,
+     "half": 3,
+     "late": null,
+     "best": 2,
+     "worst": 5,
+     "lead": 0,
+     "attacks": 18,
+     "hits": 18,
+     "taken": 33,
+     "kills": 0,
+     "wrecked": true,
+     "wreckedBy": "R3",
+     "passes": 4,
+     "debris": 0,
+     "abilities": 1,
+     "items": 0,
+     "chariot": 0,
+     "driver": 82,
+     "end": 80,
+     "nerve": 63,
+     "wear": 84
+    },
+    {
+     "id": "R4",
+     "time": 77.17,
+     "grid": 3,
+     "half": 1,
+     "late": 1,
+     "best": 1,
+     "worst": 4,
+     "lead": 24.9,
+     "attacks": 18,
+     "hits": 12,
+     "taken": 13,
+     "kills": 0,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 7,
+     "debris": 0,
+     "abilities": 1,
+     "items": 0,
+     "chariot": 63,
+     "driver": 63,
+     "end": 80,
+     "nerve": 76,
+     "wear": 93
+    },
+    {
+     "id": "P",
+     "time": 50.52,
+     "grid": 4,
+     "half": 5,
+     "late": null,
+     "best": 3,
+     "worst": 6,
+     "lead": 0,
+     "attacks": 1,
+     "hits": 1,
+     "taken": 41,
+     "kills": 0,
+     "wrecked": true,
+     "wreckedBy": null,
+     "passes": 3,
+     "debris": 0,
+     "abilities": 0,
+     "items": 1,
+     "chariot": 7,
+     "driver": 56,
+     "end": 74,
+     "nerve": 44,
+     "wear": 85
+    },
+    {
+     "id": "R3",
+     "time": 79.98,
+     "grid": 5,
+     "half": 6,
+     "late": null,
+     "best": 4,
+     "worst": 6,
+     "lead": 0,
+     "attacks": 13,
+     "hits": 12,
+     "taken": 5,
+     "kills": 1,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 3,
+     "debris": 11,
+     "abilities": 1,
+     "items": 0,
+     "chariot": 53,
+     "driver": 96,
+     "end": 88,
+     "nerve": 86,
+     "wear": 92
+    },
+    {
+     "id": "R2",
+     "time": 77.88,
+     "grid": 6,
+     "half": 4,
+     "late": 3,
+     "best": 3,
+     "worst": 6,
+     "lead": 0,
+     "attacks": 11,
+     "hits": 10,
+     "taken": 18,
+     "kills": 0,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 5,
+     "debris": 0,
+     "abilities": 1,
+     "items": 0,
+     "chariot": 47,
+     "driver": 53,
+     "end": 82,
+     "nerve": 72,
+     "wear": 91
+    }
+   ]
+  }
+ },
+ "digest": "33df4b639113d1d5",
+ "steps": 7261,
+ "submits": [
+  {
+   "t": "resultAck",
+   "raceId": "parity-crossroads",
+   "digest": "33df4b639113d1d5",
+   "accepted": true,
+   "status": "complete",
+   "submitted": true
+  },
+  {
+   "t": "resultAck",
+   "raceId": "parity-crossroads",
+   "digest": "33df4b639113d1d5",
+   "accepted": true,
+   "duplicate": true,
+   "status": "complete",
+   "submitted": true
+  }
+ ]
+}

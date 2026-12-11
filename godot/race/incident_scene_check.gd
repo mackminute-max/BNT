@@ -1,0 +1,261 @@
+extends SceneTree
+## Headless by default. Run with -- --watch=incidents [--follow=R4] for a paced chase replay.
+
+const RaceScene := preload("res://main.tscn")
+const Pipe := preload("res://race/race_transport.gd")
+const FIXTURES := ["incidents", "incident-wheel"]
+const KINDS := ["bolt", "fumble", "stumble", "tangle", "wobble"]
+const WINDOW := 96
+
+var race: Node3D
+var pipe := Pipe.new()
+var fixture := ""
+var todo: Array = []
+var input: FileAccess
+var pending := 0
+var last_reply := 0
+var watching := false
+var budget := 0.0
+var ready := false
+var finished := false
+var failure := ""
+var observed: Dictionary = {}
+var covered: Dictionary = {}
+var follow := ""
+
+
+func _initialize() -> void:
+	todo.assign(FIXTURES)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--watch="):
+			watching = true
+			todo = [arg.trim_prefix("--watch=")]
+		elif arg.begins_with("--follow="):
+			follow = arg.trim_prefix("--follow=")
+	_start.call_deferred()
+
+
+func _start() -> void:
+	fixture = todo.pop_front()
+	if fixture not in ["incidents", "incident-wheel", "contacts", "combat-lance", "cave-collapse"]:
+		_fail("Unknown replay %s." % fixture)
+		return
+	input = FileAccess.open("res://replays/%s.jsonl" % fixture, FileAccess.READ)
+	if not input:
+		_fail("Replay file could not be opened.")
+		return
+	var hello := input.get_line()
+	var setup := input.get_line()
+	var config: Dictionary = JSON.parse_string(setup)
+	race = RaceScene.instantiate()
+	race.replay_mode = true
+	race.replay_focus = follow
+	race.race_id = config.raceId
+	race.config = config.config
+	root.add_child(race)
+	if not watching:
+		Engine.max_fps = 0
+	race.client.race_id = config.raceId
+	race.client.state = "configuring"
+	race.client.failed.connect(_fail)
+	ready = false
+	finished = false
+	observed.clear()
+	pending = 2
+	last_reply = Time.get_ticks_msec()
+	if not pipe.open():
+		_fail(pipe.failure)
+		return
+	pipe.write_bytes(("%s\n%s\n" % [hello, setup]).to_utf8_buffer())
+
+
+func _process(delta: float) -> bool:
+	if not failure.is_empty() or not is_instance_valid(race):
+		return false
+	if finished:
+		if watching:
+			return false
+		_next()
+		return false
+	if ready:
+		var limit := WINDOW
+		if watching:
+			budget = minf(budget + delta * 120.0, 12.0)
+			limit = mini(WINDOW, floori(budget))
+		var batch := ""
+		while pending < limit and not input.eof_reached():
+			var line := input.get_line()
+			if line.is_empty():
+				continue
+			# A viewing/check session has no result submission.
+			var message: Dictionary = JSON.parse_string(line)
+			if message.t not in ["start", "input", "pause", "withdraw", "endPractice"]:
+				continue
+			batch += line + "\n"
+			pending += 1
+			if watching:
+				budget -= 1.0
+		if not batch.is_empty():
+			pipe.write_bytes(batch.to_utf8_buffer())
+	pipe.drain(_reply)
+	if finished or not failure.is_empty():
+		return false
+	if not pipe.failure.is_empty() or not pipe.running() or Time.get_ticks_msec() - last_reply > 15000:
+		_fail("Replay transport stopped: " + pipe.failure)
+	return false
+
+
+func _reply(line: String) -> void:
+	var reply: Dictionary = JSON.parse_string(line)
+	last_reply = Time.get_ticks_msec()
+	match String(reply.t):
+		"welcome":
+			pending -= 1
+		"raceReady":
+			pending -= 1
+			race.client._receive(line)
+			ready = true
+		"frame":
+			pending -= 1
+			race.client._receive(line)
+			if not watching and failure.is_empty():
+				_check_frame(reply)
+		"result":
+			finished = true
+			if watching:
+				race.client.result = reply
+				race._finished(reply.status, reply.digest)
+				race.mark_saved()
+				pipe.close(race.race_id)
+		"error":
+			_fail(str(reply.get("message", reply.get("code", "Protocol error"))))
+
+
+func _check_frame(frame: Dictionary) -> void:
+	var hud: Control = race.race_ui.hud
+	for event: Dictionary in frame.events:
+		var kind := String(event.get("kind", ""))
+		var racer_id: Variant = event.get("r")
+		var outfit: Node3D = race.art if racer_id == race.player_id else race.rivals.get(racer_id)
+		match String(event.type):
+			"incident.warn", "incident.start", "incident.end":
+				if not outfit or kind not in KINDS:
+					_fail("Unexpected Turnout incident in fixture: " + str(event))
+					return
+				var racer: Dictionary = frame.racers.filter(func(row: Dictionary) -> bool: return row.id == racer_id)[0]
+				outfit.turnout.show()
+				outfit.animate(1.0 / 60.0, float(racer.v), float(racer.steer), true)
+				if event.type == "incident.end":
+					_expect(outfit.incident.is_empty() and outfit.rigged_driver.rein_incident == 0,
+						"end/" + kind, frame)
+				else:
+					var phase := "warn" if event.type == "incident.warn" else "active"
+					_expect(outfit.incident.get("phase") == phase and _rig_is_animated(outfit, kind, int(event.side), phase),
+						phase + "/" + kind, frame)
+					if phase == "warn" and kind == "bolt" and not observed.has("bolt ear weights"):
+						_expect(_ears_are_skinned(outfit.race_horses[0]), "bolt ear weights", frame)
+					if racer_id == race.player_id:
+						_expect(hud.warning.is_visible_in_tree(), "HUD/" + kind, frame)
+			"incident.wheelOff":
+				var piece: Node3D = race.incident_visuals.debris.get(event.piece)
+				outfit.animate(1.0 / 60.0, 12.0, 0.0, true)
+				var wheel: Node3D = outfit.imported_chariot.wheels[1 if int(event.side) > 0 else 0]
+				_expect(_has_mesh(piece) and piece.name == "wheel_%s" % int(event.piece) and not wheel.visible
+					and outfit.car.position.y < -0.20, "wheelOff", frame)
+			"incident.crashAhead":
+				if racer_id == race.player_id:
+					_expect(hud.incident_notice.is_visible_in_tree() and "YELLOW FLAG" in hud.incident_notice.text, "yellow flag", frame)
+			"hazard.warn", "hazard.live", "hazard.down":
+				var hazard: Dictionary = frame.hazards.filter(
+					func(row: Dictionary) -> bool: return row.id == event.hazard.id)[0]
+				var node: Node3D = race.incident_visuals.hazards.get(hazard.id)
+				_expect(_has_mesh(node) and node.position.is_equal_approx(Vector3(hazard.x, hazard.y, hazard.z)),
+					"%s/%s" % [hazard.phase, hazard.kind], frame)
+			"hazard.fall":
+				var visible_pieces: bool = not event.debris.is_empty()
+				for id in event.debris:
+					visible_pieces = visible_pieces and _has_mesh(race.incident_visuals.debris.get(id))
+				_expect(visible_pieces and not race.incident_visuals.hazards.has(event.hazard.id), "fall/load", frame)
+			"hazard.clear":
+				_expect(not race.incident_visuals.hazards.has(event.hazard.id),
+					"clear/" + String(event.hazard.kind), frame)
+
+
+func _rig_is_animated(outfit: Node3D, kind: String, side: int, phase: String) -> bool:
+	var horse: Node3D = outfit.race_horses[1 if side > 0 else 0]
+	match kind:
+		"bolt":
+			return _has_mesh(horse) and horse.incident_head.length() > 0.02 and horse.ears_back > 0.6 and (
+				horse.position.z > 0.25 if phase == "active" else is_zero_approx(horse.position.z))
+		"stumble":
+			return _has_mesh(horse) and is_equal_approx(horse.incident_trip, 0.27) if phase == "warn" else (
+				_has_mesh(horse) and horse.incident_trip > 0.60 and horse.position.z < -0.35)
+		"tangle":
+			return _has_mesh(horse) and absf(horse.incident_head.y) > 0.15 and (
+				absf(horse.position.x) > 0.4 if phase == "active" else is_zero_approx(horse.position.x))
+		"wobble":
+			var wheel: Node3D = outfit.imported_chariot.wheels[1 if side > 0 else 0]
+			return _has_mesh(wheel) and absf(wheel.basis.x.z) > 0.01 and outfit.car.position.x > 0.004
+		"fumble":
+			return _has_mesh(outfit.rigged_driver) and outfit.reins[0].visible and (
+				outfit.rigged_driver.rein_incident == (2 if phase == "active" else 1))
+	return false
+
+
+func _ears_are_skinned(horse: Node3D) -> bool:
+	var arrays: Array = horse.horse_skin.mesh.surface_get_arrays(0)
+	var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var weighted_ears: Dictionary = {}
+	for slot in joints.size():
+		if joints[slot] in horse.ear_bones and weights[slot] > 0.20:
+			weighted_ears[joints[slot]] = true
+	return weighted_ears.size() == 2
+
+
+func _has_mesh(node: Node3D) -> bool:
+	if not is_instance_valid(node) or not node.is_visible_in_tree():
+		return false
+	for child: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		if child.mesh and child.is_visible_in_tree():
+			return true
+	return false
+
+
+func _expect(valid: bool, label: String, frame: Dictionary) -> void:
+	if not valid:
+		_fail("%s at %.3fs did not match the scene." % [label, frame.time])
+	elif not observed.has(label):
+		observed[label] = true
+		covered[label] = true
+		print("VISUAL %s %7.3fs  %s" % [fixture, frame.time, label])
+
+
+func _next() -> void:
+	pipe.close(race.race_id)
+	race.free()
+	race = null
+	if not todo.is_empty():
+		_start.call_deferred()
+		return
+	var required := ["wheelOff", "warn/animal", "live/animal", "warn/spectator", "live/spectator",
+		"down/spectator", "warn/load", "fall/load", "clear/animal", "clear/spectator"]
+	for kind in KINDS:
+		for phase in ["warn", "active", "end"]:
+			required.append(phase + "/" + kind)
+	for label in required:
+		if not covered.has(label):
+			_fail("Required replay coverage is missing: " + label)
+			return
+	print("PASS incident visuals across both fixtures (%d required checks)" % required.size())
+	quit()
+
+
+func _fail(problem: String) -> void:
+	if not failure.is_empty():
+		return
+	failure = problem
+	printerr("FAIL ", fixture, ": ", failure)
+	if is_instance_valid(race):
+		pipe.close(race.race_id)
+	quit(1)
