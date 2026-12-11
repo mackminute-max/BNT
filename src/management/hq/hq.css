@@ -219,3 +219,5 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .fac-suspended{border:2px solid #a61924;padding:.6cqw .9cqw;margin:.5cqw 0;background:rgba(166,25,36,.08)}
 #homeStable .fac-suspended h3{margin:0 0 .3cqw;color:#a61924}
 #homeStable .fac-imp{align-items:flex-start;gap:.8cqw}
+/* Pre-balance feedback (Mack 2026-12-11): the race-preparation start button is the page's main action. */
+#homeStable #hs-career-continue.bt-stamp-go{font-size:3.4cqw;padding:.7cqw 2.4cqw .5cqw;margin:.8cqw 0 .8cqw;letter-spacing:.2cqw;border-width:.35cqw}
