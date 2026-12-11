@@ -20,7 +20,7 @@ function arcadeMode(cfg){
 // camera follows the turnout you backed. Nothing is sent back: the Den's betting rail reads this race as it plays.
 function denSpectator(cfg){
  const {opts}=careerRaceOptions(cfg.packet),host=()=>{try{return parent.document;}catch{return null;}};
- globalThis.__bntArcade=startArcade({...opts,seed:cfg.seed,spectator:true,maxTime:cfg.maxTime,follow:cfg.follow,autoStart:1800,difficulty:'easy',
+ globalThis.__bntArcade=startArcade({...opts,seed:cfg.seed,spectator:true,broadcast:true,maxTime:cfg.maxTime,follow:cfg.follow,autoStart:1800,difficulty:'easy',
   continueLabel:'Back to the Den',savedLabel:'Race over. Your tickets settle in the betting rail.',onFinish:async out=>out,
   onContinue:()=>host()?.getElementById('denRaceLeave')?.click(),onLeave:()=>host()?.getElementById('denRaceLeave')?.click()});
 }
