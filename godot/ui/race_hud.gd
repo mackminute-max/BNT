@@ -72,6 +72,15 @@ var impact: Label
 var aim: Label
 var _message_root: VBoxContainer
 var _world_labels: Control
+var spectator := false
+var broadcast := false
+var condition_panel: Control
+var equipment_panel: Control
+var timing_panel: Control
+var standings: Label
+var route_title: Label
+var station_mark: VBoxContainer
+var camera_tag: Label
 
 
 func _ready() -> void:
@@ -79,26 +88,31 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var timing := _panel(Vector2(28, 24), Vector2(318, 0))
+	timing_panel = timing.get_parent()
 	standing = _add(timing, "", 32, Palette.GOLD)
 	timer = _add(timing, "", 25)
 	pace = _add(timing, "", 27)
 	_add_meter(timing, "Stamina")
 
 	var route := _panel(Vector2(-320, 24), Vector2(292, 0), Vector2.RIGHT)
-	_add(route, "COURSE", 21, Palette.GOLD)
+	route_title = _add(route, "COURSE", 21, Palette.GOLD)
 	map = Minimap.new()
 	map.custom_minimum_size = Vector2(258, 177)
 	map.mouse_filter = MOUSE_FILTER_IGNORE
 	route.add_child(map)
 	wind_arrow = _add(route, "", 22, Palette.GOLD)
 	wind_arrow.hide()
+	standings = _add(route, "", 20)
+	standings.hide()
 
 	var health := _panel(Vector2(28, -288), Vector2(324, 0), Vector2.DOWN)
+	condition_panel = health.get_parent()
 	_add(health, "TURNOUT CONDITION", 20, Palette.GOLD)
 	for label in ["Driver", "Chariot", "Beasts", "Endurance", "Nerve", "Wear"]:
 		_add_meter(health, label)
 
 	var kit := _panel(Vector2(-344, -288), Vector2(316, 0), Vector2.ONE)
+	equipment_panel = kit.get_parent()
 	weapon_slot = _add(kit, "", 22)
 	ability_slot = _add(kit, "", 22)
 	item_slot = _add(kit, "", 22)
@@ -143,10 +157,26 @@ func _ready() -> void:
 	impact.rotation = -0.12
 	impact.hide()
 	add_child(impact)
+	station_mark = VBoxContainer.new()
+	_attach(station_mark, Vector2.ZERO, Vector2(28, 18), Vector2(132, 0))
+	var logo := TextureRect.new()
+	logo.texture = preload("res://assets/wbnt-logo.webp")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(132, 88)
+	station_mark.add_child(logo)
+	var live := _add(station_mark, "●  LIVE", 21, Color("#ff6767"))
+	live.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	station_mark.hide()
+	camera_tag = _outlined("CameraTag", 27, Palette.LIGHT)
+	_attach(camera_tag, Vector2.DOWN, Vector2(28, -52), Vector2(300, 0))
+	camera_tag.hide()
 	hide()
 
 
-func setup(ready: Dictionary, course: TrackData) -> void:
+func setup(ready: Dictionary, course: TrackData, followed: Variant = null) -> void:
+	spectator = followed != null
+	player = {}
 	entrants.clear()
 	profiles.clear()
 	circumstance_rivals.clear()
@@ -158,7 +188,7 @@ func setup(ready: Dictionary, course: TrackData) -> void:
 	tags.clear()
 	for entrant: Dictionary in ready.field:
 		entrants[entrant.id] = entrant
-		if entrant.player:
+		if entrant.player or entrant.id == followed:
 			player = entrant
 		else:
 			var tag := _outlined("Rival", 23, Palette.LIGHT)
@@ -186,6 +216,30 @@ func setup(ready: Dictionary, course: TrackData) -> void:
 	format = str(ready.format)
 	laps = int(ready.laps)
 	map.setup(ready.track, course, entrants, player.id)
+
+
+func set_spectator_camera(use_broadcast: bool) -> void:
+	broadcast = use_broadcast
+	station_mark.visible = broadcast
+	timing_panel.position.y = 142.0 if broadcast else 24.0
+	condition_panel.visible = not broadcast
+	pace.visible = not broadcast
+	standing.show()
+	bars.Stamina.get_parent().visible = not broadcast
+	equipment_panel.hide()
+	standings.visible = broadcast
+	route_title.text = "STANDINGS" if broadcast else "COURSE"
+	map.visible = not broadcast
+	hint.get_parent().get_parent().hide()
+
+
+func set_camera_tag(value: String) -> void:
+	camera_tag.text = value
+	camera_tag.visible = not value.is_empty()
+
+
+func show_grid() -> void:
+	_message(banner, "STARTING FIELD", 0.15)
 
 
 func set_circumstances(ids: Array[String]) -> void:
@@ -226,7 +280,7 @@ func bind(next: Dictionary, gait: String) -> void:
 			break
 	if me.is_empty():
 		return
-	var active: bool = frame.state in ["race", "countdown"] or String(frame.state).begins_with("paused:")
+	var active: bool = spectator or frame.state in ["race", "countdown"] or String(frame.state).begins_with("paused:")
 	visible = active
 	if not active:
 		return
@@ -262,6 +316,32 @@ func bind(next: Dictionary, gait: String) -> void:
 	_meter("Beasts", float(beasts.min()) if not beasts.is_empty() else 0.0, "/".join(pair))
 	for key in ["endurance", "nerve", "wear"]:
 		_meter(key.capitalize(), float(me[key]))
+	if spectator:
+		var order: Array = frame.racers.duplicate()
+		var finished: Array = frame.get("finishOrder", [])
+		order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var a_place := finished.find(a.id)
+			var b_place := finished.find(b.id)
+			if a_place >= 0 or b_place >= 0:
+				return a_place >= 0 and (b_place < 0 or a_place < b_place)
+			if a.wrecked != b.wrecked:
+				return not a.wrecked
+			return a.s > b.s)
+		var rows := PackedStringArray()
+		for racer: Dictionary in order:
+			var name := str(entrants[racer.id].get("house", entrants[racer.id].name))
+			rows.append("%s  %s%s" % ["×" if racer.wrecked else str(rows.size() + 1),
+				"◆ " if racer.id == player.id else "", name.left(21)])
+		standings.text = "\n".join(rows)
+		if broadcast and kind not in ["Arena", "Joust"]:
+			standing.text = "LAP %d/%d" % [clampi(int(order[0].lap) + 1, 1, laps), laps]
+		setpiece_warning.visible = not frame.get("setpieces", []).is_empty()
+		if setpiece_warning.visible:
+			var piece: Dictionary = frame.setpieces[0]
+			setpiece_warning.text = String(piece.name).to_upper() if piece.phase == "warn" else "ROCKS ON TRACK"
+		if frame.state == "countdown":
+			_message(banner, str(maxi(1, ceili(float(frame.countdown)))), 1.2)
+		return
 	refresh_hints()
 	_bind_incidents()
 	if not starting_grudges.is_empty():
@@ -354,6 +434,8 @@ func _track_warning() -> void:
 
 
 func refresh_hints() -> void:
+	if spectator:
+		return
 	hint.text = PAD_HINT if pad else KEY_HINT
 	if me.is_empty():
 		return
@@ -391,7 +473,12 @@ func refresh_hints() -> void:
 
 
 func event_received(event: Dictionary) -> void:
-	var own: bool = event.get("r") == player.get("id")
+	var own: bool = not spectator and event.get("r") == player.get("id")
+	if spectator:
+		match String(event.type):
+			"wreck": _message(incident_notice, "WRECK!", 2.0)
+			"incident.wheelOff": _message(incident_notice, "WHEEL GONE!", 2.0)
+			"hazard.hit": _message(incident_notice, "INCIDENT ON TRACK", 2.0)
 	match String(event.type):
 		"go":
 			_message(banner, "THUNDER!", 1.25)
@@ -486,6 +573,8 @@ func event_received(event: Dictionary) -> void:
 
 
 func place_world_labels(camera: Camera3D, outfits: Dictionary, player_model: Node3D) -> void:
+	if spectator:
+		return
 	for id in tags:
 		var model: Node3D = outfits[id].turnout if outfits.has(id) else null
 		_project(tags[id], camera, model, 3.4, 72.0)

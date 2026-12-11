@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validRaceId } from '../bnt/src/arcade/protocol.js';
+import { createHeadlessRace } from '../bnt/src/arcade/headless.js';
 import { createSaveStore, saveDirectory, SAVE_LIMIT } from './save-store.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
@@ -42,6 +43,7 @@ const bootstrap = '<!doctype html><html lang="en"><meta charset="utf-8"><title>B
 const scripts = new Map(['seam.js', 'save-bridge.js'].map(name =>
   ['/' + name, readFileSync(new URL('./' + name, import.meta.url))]));
 let active;
+let den;
 
 function readRecord(path) {
   try { return JSON.parse(readFileSync(path, 'utf8')); }
@@ -59,7 +61,26 @@ function resultFor(race) {
   return record;
 }
 
-function begin({ token, packet, cfg }) {
+function begin({ token, packet, cfg, spectator }) {
+  if (spectator) {
+    const { packet, seed, maxTime, follow } = spectator;
+    if (!packet?.setup || !packet?.frames?.length || !Number.isInteger(seed) || seed <= 0 ||
+        seed > 0xffffffff || !Number.isFinite(maxTime) || maxTime <= 0 || typeof follow !== 'string') {
+      throw Error('The Gambling Den race packet is incomplete.');
+    }
+    const raceId = 'den-' + randomUUID();
+    const config = { kind: 'career', packet, spectator: true, maxTime };
+    if (Buffer.byteLength(JSON.stringify({ t: 'race', raceId, seed, config })) > 65536) {
+      throw Error('The Gambling Den race packet exceeds the v1 line limit.');
+    }
+    const session = randomUUID();
+    // Protocol positions are rounded for rendering. The cashier compares exact
+    // prices, so read unrounded distances at the presented step from the same core.
+    const { core, take } = createHeadlessRace({ raceId, seed, config });
+    core.start();
+    den = { session, core, take };
+    return { session, raceId, seed, follow, config, needsCareer: false, ledger: '' };
+  }
   if (!cfg && (!validRaceId(token) || !/^[\w.-]+$/.test(token) || !packet?.frames?.length)) {
     throw Error('The management race packet or race token is missing.');
   }
@@ -121,6 +142,20 @@ const server = createServer(async (request, response) => {
     const data = await jsonBody(request);
     if (request.url === '/race/open') return json(begin(data));
     if (request.url === '/shell') return json({});
+    if (request.url === '/race/den-close') {
+      if (den?.session === data.session) den = null;
+      return json({});
+    }
+    if (request.url === '/race/den-cursor') {
+      if (!den || den.session !== data.session) return json({ error: 'The Den race has closed.' }, 409);
+      const { core } = den;
+      const { step } = data;
+      if (!Number.isSafeInteger(step) || step < core.step) return json({ error: 'Invalid Den race step.' }, 400);
+      while (core.step < step && ['countdown', 'race'].includes(core.state)) core.stepOnce();
+      den.take();
+      if (core.step !== step) return json({ error: 'The Den race step is unavailable.' }, 409);
+      return json({ step, lapLength: core.LAP, racers: core.racers.map(({ id, s, finishTime }) => ({ id, s, finishTime })) });
+    }
     if (!active || active.session !== data.session || !active.needsCareer) {
       return json({ error: 'The management race session has closed.' }, 409);
     }

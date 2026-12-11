@@ -59,14 +59,14 @@ func _ready() -> void:
 	add_child(setpiece_voice)
 
 
-func setup(ready: Dictionary, listener: Camera3D, packed := false) -> void:
+func setup(ready: Dictionary, listener: Camera3D, packed := false, followed: Variant = null) -> void:
 	reset()
 	camera = listener
 	course = ready.track
 	venue = ready.venue
 	race_laps = int(ready.laps)
 	for racer: Dictionary in ready.field:
-		if racer.player:
+		if racer.player or racer.id == followed:
 			player = racer.id
 		horses[racer.id] = racer.species
 	crowd = "bed_hall" if venue.get("cavern", false) else "bed_crowd"

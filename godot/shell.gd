@@ -1,7 +1,7 @@
 extends Control
 # The WebView hosts the stable while the protocol scene presents the Node race.
-# The WebView is a native window that always draws above Godot, so the two are never
-# blended: Godot hides one and shows the other behind a black fade.
+# The native WebView draws over Godot at the window's origin. During a Den race
+# it occupies only the left rail, with an independent race viewport to its right.
 
 const RaceScene := preload("res://main.tscn")
 const BAR_HEIGHT := 56.0
@@ -43,6 +43,10 @@ var error_quit := Button.new()
 var shell_check := false
 var check_cycles := 0
 var check_pid := -1
+var den_view: SubViewportContainer
+var den_viewport: SubViewport
+var den_active := false
+var den_leaving := false
 
 
 func _ready() -> void:
@@ -157,13 +161,19 @@ func configure_stable_view() -> void:
 
 
 func resize_stable() -> void:
+	var window := get_window()
+	var rail := 0
+	if den_active:
+		rail = roundi(clampf(window.size.x * 0.36, minf(320.0, window.size.x * 0.48), 560.0))
+		var rail_fraction := float(rail) / maxf(1.0, window.size.x)
+		if den_view:
+			den_view.anchor_left = rail_fraction
 	if not is_instance_valid(web) or not web.has_method("resize"):
 		return
 	# The bundled WRY takes raw Control.size as physical child-window pixels.
 	# Its origin is fixed at (0, 0); only the Godot footer uses canvas units.
-	var window := get_window()
 	var footer_pixels := roundi(BAR_HEIGHT * window.get_stretch_transform().get_scale().y)
-	web.size = Vector2(window.size.x, maxi(1, window.size.y - footer_pixels))
+	web.size = Vector2(rail, window.size.y) if den_active else Vector2(window.size.x, maxi(1, window.size.y - footer_pixels))
 	web.call("resize")
 
 
@@ -268,6 +278,7 @@ func recover_stable() -> void:
 	if race:
 		race.queue_free()
 		race = null
+	_clear_den_view()
 	saving = false
 	host_problem = false
 	backdrop.show()
@@ -397,6 +408,16 @@ func on_page_message(text: String) -> void:
 			give_pad_to_page()
 		"race-start":
 			start_race(packet)
+		"den-control":
+			if den_active and race and packet.get("session") == race_session:
+				match packet.get("action"):
+					"speed": race.set_spectator_speed(int(packet.get("speed", 1)))
+					"pause": race.client.pause()
+					"camera": race.cycle_spectator_camera()
+		"den-leave":
+			if den_active and packet.get("session") == race_session:
+				den_leaving = true
+				leave_race()
 		"race-saving":
 			if race and packet.get("session") == race_session:
 				saving = true
@@ -433,13 +454,16 @@ func start_race(packet: Dictionary) -> void:
 		return
 	changing_scene = true
 	last_config = packet.config
+	den_active = bool(last_config.get("spectator", false))
+	den_leaving = false
 	race_session = String(packet.session)
 	needs_career = bool(packet.needsCareer)
 	set_bar_state(true)
 	curtain.color.a = 1.0
-	web.call("eval", "window.__bntSeam?.setPadOwner(true)")
-	web.hide()
-	web.call("focus_parent")
+	if not den_active:
+		web.call("eval", "window.__bntSeam?.setPadOwner(true)")
+		web.hide()
+		web.call("focus_parent")
 	message.hide()
 	backdrop.hide()
 	bar.hide()
@@ -451,20 +475,50 @@ func start_race(packet: Dictionary) -> void:
 	race = RaceScene.instantiate()
 	race.config = last_config
 	race.race_id = String(packet.raceId)
-	race.seed_value = 0
+	race.seed_value = int(packet.get("seed", 0))
+	race.spectator_follow = packet.get("follow")
 	race.ledger_dir = String(packet.ledger)
 	race.embedded = true
 	race.autoplay = shell_check
 	race.leave_requested.connect(leave_race)
 	race.quit_requested.connect(request_quit)
 	race.ledger_ready.connect(on_ledger_ready)
-	add_child(race)
+	if den_active:
+		den_view = SubViewportContainer.new()
+		den_view.stretch = true
+		den_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		den_viewport = SubViewport.new()
+		den_viewport.world_3d = World3D.new()
+		den_viewport.audio_listener_enable_3d = true
+		add_child(den_view)
+		den_view.add_child(den_viewport)
+		resize_stable()
+		race.spectator_view.connect(on_den_view)
+		den_viewport.add_child(race)
+	else:
+		add_child(race)
 	if shell_check:
 		race._headless_fast = true
 		Engine.max_fps = 0
 	stamp("protocol race scene opened")
 	await fade(0.0)
 	changing_scene = false
+	if den_leaving:
+		leave_race()
+
+
+func on_den_view(view: Dictionary) -> void:
+	if den_active and web:
+		view.session = race_session
+		web.call("eval", "window.__bntSeam?.denFrame(%s)" % JSON.stringify(view))
+
+
+func _clear_den_view() -> void:
+	if is_instance_valid(den_view):
+		den_view.queue_free()
+	den_view = null
+	den_viewport = null
+	den_active = false
 
 
 func on_ledger_ready(_digest: String) -> void:
@@ -505,13 +559,18 @@ func leave_race() -> void:
 	race = null
 	leaving.queue_free()
 	await leaving.tree_exited
+	var was_den := den_active
+	_clear_den_view()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Engine.max_fps = 60
 	backdrop.show()
 	if not error_panel.visible:
 		bar.show()
 		show_stable_view()
-		web.call("eval", "window.__bntSeam.resume(%s, %s)" % [str(saved), str(arcade)])
+		if was_den:
+			web.call("eval", "window.__bntSeam.leaveDen(%s)" % JSON.stringify(race_session))
+		else:
+			web.call("eval", "window.__bntSeam.resume(%s, %s)" % [str(saved), str(arcade)])
 		give_pad_to_page()
 	curtain.color.a = 0.0
 	changing_scene = false
