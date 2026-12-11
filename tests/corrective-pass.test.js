@@ -1,3 +1,4 @@
+import './support/levels-open.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {fixture} from '../scripts/e5-d/m4/fixture.mjs';
 import {validateM6} from '../src/career/m6/schema.js';

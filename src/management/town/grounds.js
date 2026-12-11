@@ -1,6 +1,7 @@
 // Racing Grounds (Game Flow Bible v1.0 GF-004.05): Overview, Competitions, Current Series and Tracks. Registration
 // uses the existing e5.register command with the Stable's assembled Turnout. Live racing, Endowment choices and
 // settlement stay on the Race Day screen (the existing Series flow), which the bible keeps separate from the ledger.
+import {seriesGate, seriesShown} from '../../career/renown/levels.js';
 import {esc, stamp, art, kv, gold, empty, item, list, filters, sortBy, overlay} from './common.js';
 import {NATION_NAME} from '../hq/text.js';
 import {formatLabel} from '../format-label.js';
@@ -87,11 +88,11 @@ function qualText(def) {
 }
 export function competitions(c) {
   const {s, v} = c;
-  return (s.e5?.board ?? []).map(def => {
+  return (s.e5?.board ?? []).filter(def => seriesShown(s, def)).map(def => {
     const o = v.offers?.find(o => o.offer.value.templateId === def.id), val = def.offer.value;
     const formats = [...new Set(val.schedule.map(e => formatLabel(e.format)))], kinds = [...new Set((def.m6?.events ?? []).map(e => e.geometryKind).filter(Boolean))];
-    const status = v.active ? 'Unavailable while your Series runs' : !o?.qualified ? 'Restricted' : !o?.canAfford ? 'Not enough Gold' : 'Open';
-    return {id: def.id, def, name: val.name, category: category(def), fee: val.entryFee, races: val.schedule.length, formats, kinds, format: kinds.length > 1 ? 'Mixed' : kinds[0] ?? (formats[0] ?? ''), status, open: status === 'Open', qual: qualText(def), special: def.m6?.special ? SPECIALS[def.m6.special.kind] : null, nation: def.m6?.nationId};
+    const lock = seriesGate(s, def), status = v.active ? 'Unavailable while your Series runs' : lock ? 'Locked' : !o?.qualified ? 'Restricted' : !o?.canAfford ? 'Not enough Gold' : 'Open';
+    return {id: def.id, def, name: val.name, category: category(def), fee: val.entryFee, races: val.schedule.length, formats, kinds, format: kinds.length > 1 ? 'Mixed' : kinds[0] ?? (formats[0] ?? ''), status, lock, open: status === 'Open', qual: qualText(def), special: def.m6?.special ? SPECIALS[def.m6.special.kind] : null, nation: def.m6?.nationId};
   });
 }
 function registrationReasons(c, comp) {
@@ -99,6 +100,7 @@ function registrationReasons(c, comp) {
   if (!a) reasons.push('Assemble a Turnout in the Barn first.');
   else { const team = c.teamRecord(); if (team.driverId !== a.driverId || team.chariotId !== a.chariotId || JSON.stringify(team.beastIds) !== JSON.stringify(a.beastIds)) reasons.push('Your Barn selection does not match the assembled Turnout. Reconfirm it in the Barn.'); const legal = selectionPreview(s, {driverId: a.driverId, beastIds: a.beastIds, chariotId: a.chariotId}, a.id); if (!legal.eligible) reasons.push(...legal.reasons); }
   if (a && comp?.def) { const fw = entryBlock(s, a.chariotId, comp.def.offer.value.schedule.map(e => e.format)); if (fw) reasons.push(fw); }
+  if (comp?.lock) reasons.push(comp.lock);
   if (comp && comp.status === 'Restricted') reasons.push('Qualification unmet: ' + comp.qual + '.');
   if (comp && comp.status === 'Not enough Gold') reasons.push('Not enough Gold for the entry fee.');
   if (v.active) reasons.push('Your Stable is already committed to a Series.');

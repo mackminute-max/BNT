@@ -2,6 +2,7 @@
 // Service District and Racing Grounds in the Simple SMC ledger, like Headquarters and the Gambling Den.
 // Transactions use the career's existing commands (market.acquire, asset.sell, service.apply, m6.gearBuy,
 // m6.gearEquip, e5.register) behind a parchment confirmation. Selection, filters and tabs are presentation only.
+import {gateCommand} from '../../career/renown/level-gates.js';
 import {friendly} from '../help-tips.js';
 import {contextQuote} from '../headquarters/context-actions.js';
 import {activeTeam} from '../headquarters/active-team.js';
@@ -50,6 +51,7 @@ export function createTown(port, {run, navigate, render, openHq = () => navigate
         const q = contextQuote(s, type, payload, 'tw-preview', p);
         let reason = q.quote.canAfford === false ? 'Not enough Gold.' : '';
         if (v.blocked && !regionalAllowed(s, type, payload)) reason = v.active ? 'Unavailable while your Series runs.' : plainReason(v.restriction || 'Unavailable right now.');
+        try { gateCommand(s, {type, payload}); } catch (e) { reason ||= e.message; }   // Renown Level locks
         return {p: q, reason};
       } catch (e) { return {p: null, reason: plainReason(e.message)}; }
     };

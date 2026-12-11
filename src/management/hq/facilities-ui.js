@@ -6,6 +6,7 @@ import {FACILITIES, maxLevel, levelOf, levelInfo, facilityLevels, buildPrice, im
 import {esc, stamp} from './text.js';
 import {art} from './shell.js';
 import {postsBlock} from './staff-ui.js';
+import {opened, lockText, FACILITY_UNLOCK} from '../../career/renown/levels.js';
 
 const kv = (k, v) => `<div class="hq-kv"><span>${esc(k)}</span><b>${v}</b></div>`;
 const PIC = {hq: 'ov-hq', barn: 'ov-barn', workshop: 'ov-workshop', bunkhouse: 'ov-bunk', rock: 'ov-rock', yard: null, infirmary: 'ov-service', hall: null};
@@ -47,7 +48,7 @@ export function facilityDetail(s, f, between) {
     h += postsBlock(s, id, between) || '';
   }
   if (now < top) {
-    const next = d.levels[now], price = buildPrice(s, id, now), why = !between ? 'Improve between Series.' : suspended ? 'Recommission it first.' : s.career.treasury < price ? `Needs ${price} Gold.` : '';
+    const next = d.levels[now], price = buildPrice(s, id, now), why = FACILITY_UNLOCK[id] && !opened(s, FACILITY_UNLOCK[id]) ? lockText(FACILITY_UNLOCK[id]) : !between ? 'Improve between Series.' : suspended ? 'Recommission it first.' : s.career.treasury < price ? `Needs ${price} Gold.` : '';
     const upDelta = next.upkeep - (levelInfo(id, now)?.upkeep ?? 0);
     h += `<h3>${now ? `Next: level ${now + 1}` : 'Build it'}</h3><p>${esc(next.effect)}</p>${kv('Price', `${price < next.cost ? `<s>${next.cost}</s> ` : ''}${price} Gold`)}${kv('Upkeep change', `+${upDelta} Gold per Series`)}${kv('Gold after', s.career.treasury - price)}
       ${stamp(now ? 'Improve' : 'Build', why ? 'off' : 'go', `data-hq-build="${id}"`, !!why)}${why ? `<p class="hq-reason">${esc(why)}</p>` : ''}`;
@@ -55,7 +56,7 @@ export function facilityDetail(s, f, between) {
   const imps = improvementsFor(id);
   if (imps.length) {
     h += '<h3>Improvements</h3>' + imps.map(i => {
-      const have = hasImprovement(s, i.id), why = have ? '' : improvementBlock(s, i.id), price = improvementPrice(s, i.id);
+      const have = hasImprovement(s, i.id), why = have ? '' : FACILITY_UNLOCK[id] && !opened(s, FACILITY_UNLOCK[id]) ? lockText(FACILITY_UNLOCK[id]) : improvementBlock(s, i.id), price = improvementPrice(s, i.id);
       return `<div class="hq-row fac-imp" data-imp="${i.id}"><span><b>${esc(i.name)}</b><br><small>${esc(i.text)} Upkeep +${i.upkeep} Gold per Series.</small>${why ? `<br><small class="hq-reason">${esc(why)}</small>` : ''}</span>${have ? stamp('Installed', 'done', '', true) : why ? `<b>${price}</b>` : stamp(`Build ${price}`, 'go', `data-hq-imp="${i.id}"`)}</div>`;
     }).join('');
   }

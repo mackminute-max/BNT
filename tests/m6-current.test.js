@@ -1,3 +1,4 @@
+import './support/levels-open.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {prepareCreation} from '../src/management/creation/model.js';import {M6CareerStore} from '../src/persistence/m6/store.js';import {readM6} from '../src/persistence/m6/envelope.js';import {validateM6} from '../src/career/m6/schema.js';import {STARTING_PACKAGES} from '../src/career/packages.js';import {actionCommand} from '../src/management/model.js';import {makeE5Command} from '../src/career/championships/e5/contracts.js';
 const request=(packageId='veteran',sex='female')=>({version:5,id:'m6-current-create',slotId:'slot-11111111-1111-1111-1111-111111111111',profileId:'m6-current-owner',careerId:'m6-current-career',ownerName:'Owner',careerName:'Stable',packageId,emblem:'wheel',primary:'#203944',secondary:'#dfb863',recruitIdentities:true,ownerIdentity:{version:1,nationality:'N1',ancestry:'A01',sex,startingNation:'N1'}});

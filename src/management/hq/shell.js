@@ -2,6 +2,7 @@
 // Stable and Town, on full-page artwork with clickable buildings and travel arrows. Persistent information sits
 // upper left; Options is the chariot wheel upper right. Navigation never changes the career or advances time.
 // Facilities not yet rebuilt open their existing pages inside the shell with a return arrow to their location.
+import {levelFor} from '../../career/renown/levels.js';
 import {wallet, overall} from '../../career/renown/ledger.js';
 import {emblemSvg} from '../../presentation/frame/emblems.js';
 import {currentCycle} from '../../career/stable/career.js';
@@ -62,9 +63,10 @@ export function infoBar(s, presentation) {
   if (!s?.m6) return '';
   const p = presentation ?? {}, region = s.m6.world?.currentNation ?? s.m6.owner.startingNation; void region;
   const rep = s.m6.renown ? wallet(s.m6.renown.ledger) : 0, earned = s.m6.renown ? overall(s.m6.renown.ledger) : 0;
-  return `<div class="bt-info" role="group" aria-label="Stable information">
+  const lv = s.m6.renown ? ` data-rl="${levelFor(earned)}" data-rl-base="${s.m6.renown.level?.base ?? levelFor(earned)}" data-rl-series="${s.championshipFoundation.activeId ? 1 : 0}"` : '';
+  return `<div class="bt-info" role="group" aria-label="Stable information"${lv}>
    <span class="bt-info-emblem">${p.emblem ? emblemSvg(p.emblem, p.primary, p.secondary) : ''}</span>
-   <span class="bt-info-text"><strong>${esc(s.career.name)} <i>· Cycle <b>${currentCycle(s)}</b></i></strong>
+   <span class="bt-info-text"><strong>${esc(s.career.name)} <i>· Cycle <b>${currentCycle(s)}</b>${s.m6.renown ? ` · Renown Level <b>${levelFor(earned)}</b>` : ''}</i></strong>
    <span><b>${s.career.treasury}</b> Gold · <b>${earned}</b> Renown · <b>${rep}</b> Reputation</span></span></div>`;
 }
 // Heavy-stroke arrow glyphs (Mack 2026-12-05, item 29): drawn as SVG so the line weight is controlled.

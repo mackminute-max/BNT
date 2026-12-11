@@ -37,7 +37,7 @@ function settle(s, done, notes) {
   for (const c of done) {
     s.career.treasury += c.gold;
     earnMastery(s, c.mp);
-    notes?.push(`Goal achieved: ${c.name} (+${c.gold} Gold, +${c.mp} Mastery Points)`);
+    notes?.push(`Goal achieved: ${c.name} (+${c.gold} Gold${c.mp > 0 ? `, +${c.mp} Mastery Point${c.mp === 1 ? '' : 's'}` : ''})`);
   }
   return done;
 }

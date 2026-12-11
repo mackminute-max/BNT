@@ -1,3 +1,4 @@
+import './support/levels-open.js';
 // Chariot Fittings v1 (Stage 4a): R1 acceptance rows EQ01 to EQ12, EQ19 to EQ22 and the resolver.
 import test from 'node:test';import assert from 'node:assert/strict';
 import {fixture} from '../scripts/e5-d/m4/fixture.mjs';import {validateM6} from '../src/career/m6/schema.js';import {createM6,transactM6} from '../src/career/m6/current.js';import {makeE5Command} from '../src/career/championships/e5/contracts.js';

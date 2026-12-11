@@ -1,3 +1,4 @@
+import './support/levels-open.js';
 // Renown wired into the career (Step 1, 2026-12-03): replaces the old faction quests/favors and the general
 // upgrade trees. These checks run real M6 careers through the real command path.
 import test from 'node:test';import assert from 'node:assert/strict';

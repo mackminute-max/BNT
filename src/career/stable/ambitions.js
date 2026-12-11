@@ -1,3 +1,4 @@
+import {PACE} from '../renown/levels.js';
 // Stable Ambitions: the Long Term and Short Term Goals of Headquarters > Goals (Game Flow Bible v1.0 section 8,
 // BNT_Goal_Catalog.md). One Long Term slot and one Short Term slot; the three Renown slots live in s.m6.renown.
 // Pure engine: the career feeds it events (see stable/career.js) and settles the rewards it returns.
@@ -6,7 +7,8 @@
 //  - Rewards are a design decision of this build (the catalog leaves amounts to gameplay design):
 //    Short Term 100 Gold + 1 Mastery Point, Long Term 400 Gold + 4 Mastery Points.
 export const AMBITION_RULES = 'bnt-ambitions-v1';
-export const REWARDS = Object.freeze({long: {gold: 400, mp: 4}, short: {gold: 100, mp: 1}});
+// Renown Levels (2026-12-11): MP per Goal is tuned in Dev Tools > Progression (Long 1, Short 0).
+export const REWARDS = Object.freeze({long: {gold: 400, mp: PACE.longGoalMp}, short: {gold: 100, mp: PACE.shortGoalMp}});
 
 // need: how many qualifying events complete it. track: 'later' marks a Goal whose event is not measured yet.
 const G = (id, slot, name, text, need, extra = {}) => Object.freeze({id, slot, name, text, need, ...extra});

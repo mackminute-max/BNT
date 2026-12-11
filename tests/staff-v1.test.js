@@ -1,3 +1,4 @@
+import './support/levels-open.js';
 // Staff and Specialists v1 (Stage 3a): R1 runtime acceptance rows the first wave covers.
 import test from 'node:test';import assert from 'node:assert/strict';
 import {fixture} from '../scripts/e5-d/m4/fixture.mjs';import {validateM6} from '../src/career/m6/schema.js';import {createM6,transactM6} from '../src/career/m6/current.js';import {makeE5Command} from '../src/career/championships/e5/contracts.js';

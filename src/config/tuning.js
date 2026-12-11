@@ -20,6 +20,7 @@ export const TUNE_PAGES = Object.freeze([
   {id: 'combat', name: 'Combat', race: true, applies: 'race', blurb: 'Rams, weapons, lances, beast bites and kicks, and race supplies.'},
   {id: 'abilities', name: 'Abilities and Boons', race: true, applies: 'race', blurb: 'Active Ability lengths and effects, Boon (Endowment) strengths, limits and style bonuses.'},
   {id: 'economy', name: 'Economy', race: false, applies: 'reload', blurb: 'Prices, wages, exchange rates and rewards. New prices and rewards only: Gold already earned or spent stays as it is.'},
+  {id: 'progression', name: 'Progression', race: false, applies: 'reload', blurb: 'Renown Levels: the Overall Renown each level needs, the level each system opens at, and Mastery Points from levels, the 9-race Series win and Goals. Focus for the next balance pass: Mastery Point pace (Renown per level after Level 10).'},
   {id: 'den', name: 'Gambling Den', race: false, applies: 'reload', blurb: 'Bookmaker margins, odds limits, stake caps, and the simulation that runs the Den’s spectator races.'},
   {id: 'other', name: 'Other', race: true, applies: 'race', blurb: 'Jousts, Arena Death Matches and the race radio.'},
 ]);
