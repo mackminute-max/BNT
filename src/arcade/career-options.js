@@ -27,6 +27,7 @@ export function careerRaceOptions(packet) {
   difficulty: practice ? undefined : d.arcade?.$difficulty ?? 'easy', weather: p.setup.weather,
   path: arenaId ? buildArena(arenaId, /urban$/.test(setting0) ? 'stone' : 'dirt') : buildPath(shape),
   venue: VENUES[nation] ? nation : 'classic', title: arenaId ? 'Arena Death Match' : d.raceKind ?? 'Race day', banner: d.arcade?.$venue?.series ?? null,
+  circumstances: practice || arenaId ? [] : (d.arcade?.$venue?.circumstances ?? []),
   tod: d.arcade?.$venue?.tod ?? 'random', setting: d.arcade?.$venue?.setting ?? 'wild',
   // a national prestige race (the Ironhold one is certain to get its cave collapse, setpieces.js)
   prestige: !!d.arcade?.$venue?.prestige || (d.arcade?.$venue?.flags?.['setpiece.ironhold-collapse'] ?? 0) > 0,

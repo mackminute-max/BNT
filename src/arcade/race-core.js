@@ -10,6 +10,7 @@ import {ABILITIES,abilityValue} from './abilities.js';
 import {boonState,boonBonus,boonFire,STYLE_COLOURS} from './boons.js';
 import {makeRadio} from './radio.js';
 import {radioCall, circumstanceKey} from './radio-events.js';
+import {circumstanceEffects} from './circumstances.js';
 import {METER_RULES,staminaDrain,nerveLoss,shaken,enduranceTop,enduranceRegen,whipBurst,wearTop,wearTaken} from './meters.js';
 import {beastFightAllowed,beastReach,strikeChance,strikeDamage,BEAST_FIGHT} from './beast-fight.js';
 import {DIFFICULTY,difficultyRules} from '../config/difficulty.js';
@@ -82,6 +83,10 @@ const terrainAt = (s) => TERRAIN[tp(s).terrain] || TERRAIN.dirt;
 // the deep hall is indoors (Mack 2026-12-02): no weather there, whatever was picked
 const WEATHER_PICK = SET.cavern ? 'Clear' : opts.weather;
 const WX = { ...(WEATHER[WEATHER_PICK] || WEATHER.Clear) };
+// pre-race circumstances (plan M5, circumstances.js): the same small nudge for the whole field
+const CIRC = circumstanceEffects(SET.cavern ? [] : opts.circumstances ?? [], WEATHER_PICK);
+WX.grip *= CIRC.grip; WX.fatigue *= CIRC.fatigue; WX.recovery *= CIRC.recovery;
+if (CIRC.wind && !WX.wind) WX.wind = 0.12;
 // in the frozen north the rain comes down as snow (same effect on the race)
 const SNOW = !!WX.rain && BIOME_ID === 'frost';
 if (SNOW) Object.assign(WX, { sky: ['#8a96a4', '#b8c2cc', '#dce2e8'], tint: '#dfe6ea', hiss: 0.02, wet: 0.92 });
@@ -145,7 +150,7 @@ const OPP = createOpportunities({
   rng: ORNG, emit, alert: (t, c, sub) => alert(t, c, sub), gap: (a, b) => gap(a, b),
   on: () => opts.opportunities !== false && !PRACTICE && !JOUST && !ARENA && state === 'race', grudgesOn: () => !PRACTICE && (COMBAT() || JOUST),
   racers: () => racers, player: () => player, raceTime: () => raceTime, raceLength: () => totalLaps * LAP, laps: () => totalLaps, liveEnd: (r) => liveEnd(r), liveNerve: (r) => liveNerve(r),
-  venue: { nation: opts.venue || '', setting: opts.setting || '' },
+  venue: { nation: opts.venue || '', setting: opts.setting || '' }, roarMul: CIRC.roar, urgeMul: CIRC.urge,
 });
 
 function makeRacer(o) {

@@ -52,7 +52,7 @@ export function createOpportunities(ctx) {
     return true;
   }
   // ---- hooks from the core
-  const onLeadPass = (r) => grant(r, 'crowdRoar', { top: T.roarTop, time: T.roarTime });
+  const onLeadPass = (r) => grant(r, 'crowdRoar', { top: T.roarTop * (ctx.roarMul ?? 1), time: T.roarTime * (ctx.roarMul ?? 1) });
   // a hit, a bump or an incident knocked them about: a recovery soon after counts
   const onDisrupt = (r) => { st(r).disruptAt = ctx.raceTime(); };
   const onControlRegained = (r) => { if (ctx.raceTime() - st(r).disruptAt < 4) grant(r, 'perfectRecovery', { nerve: T.nerve }); };
@@ -93,7 +93,7 @@ export function createOpportunities(ctx) {
     }
   }
   // the attack urge a grudge rival puts on the player (a weight on the AI's existing choice)
-  const urge = (r, o) => (o === ctx.player() && r.grudgeProfile === 'grudgeMatch' ? T.grudgeMatch : o === ctx.player() && r.grudgeProfile === 'aggressor' ? T.aggressor : 1);
+  const urge = (r, o) => (o === ctx.player() && r.grudgeProfile === 'grudgeMatch' ? T.grudgeMatch : o === ctx.player() && r.grudgeProfile === 'aggressor' ? T.aggressor : 1) * (o === ctx.player() && r.grudgeProfile ? ctx.urgeMul ?? 1 : 1);
   // desperate: a rival in the back half of the field over the last fifth of the race
   function desperate(r, place, field) {
     if (!ctx.grudgesOn() || r.player || r.finished || r.wrecked) return false;
