@@ -19,7 +19,8 @@ export function careerRaceOptions(packet) {
  if (careerCourse?.reverse) p.setup = {...p.setup, reverse: true};
  if (careerCourse?.length) p.setup = {...p.setup, length: careerCourse.length};
  const arenaId = !practice ? d.arcade?.$venue?.arenaId : null, shape = arenaId ? null : shapeFromSetup(p.setup), nation = d.arcade?.$venue?.nationId, setting0 = d.arcade?.$venue?.setting ?? 'wild';
- const field = arcadeField(p), entrants = practice ? field.filter(e => e.player).concat(practice === 'combat' ? field.filter(e => !e.player).slice(0, 2).map(e => ({...e, sparring: true, weapon: 'mace', item: null, abilities: [], boons: []})) : []) : field;
+ const spooked = d.arcade?.$venue?.flags?.['incident.beast-spooked'] ?? 0;
+ const field = arcadeField(p).map(e => (e.player && spooked ? {...e, spooked} : e)), entrants = practice ? field.filter(e => e.player).concat(practice === 'combat' ? field.filter(e => !e.player).slice(0, 2).map(e => ({...e, sparring: true, weapon: 'mace', item: null, abilities: [], boons: []})) : []) : field;
  const view = {tick: p.frames.at(-1).tick, time: p.frames.at(-1).time};
  const opts = {
   entrants, practice: practice || undefined, laps: practice || arenaId ? 1 : arcadeLapsFor(p.setup, shape), format: practice ? (practice === 'combat' ? 'Combat' : 'Pure') : arenaId ? 'Combat' : p.setup.format,
@@ -28,7 +29,9 @@ export function careerRaceOptions(packet) {
   venue: VENUES[nation] ? nation : 'classic', title: arenaId ? 'Arena Death Match' : d.raceKind ?? 'Race day', banner: d.arcade?.$venue?.series ?? null,
   tod: d.arcade?.$venue?.tod ?? 'random', setting: d.arcade?.$venue?.setting ?? 'wild',
   // a national prestige race (the Ironhold one is certain to get its cave collapse, setpieces.js)
-  prestige: !!d.arcade?.$venue?.prestige,
+  prestige: !!d.arcade?.$venue?.prestige || (d.arcade?.$venue?.flags?.['setpiece.ironhold-collapse'] ?? 0) > 0,
+  // event race keys (events v2 statuses, x.m6.events.flags): -1 shores the cavern tunnels; the spooked beast rides on the player's entrant
+  ...((d.arcade?.$venue?.flags?.['setpiece.ironhold-collapse'] ?? 0) < 0 ? { setPieces: false } : {}),
   trackName: [careerCourse?.name ? (d.trackName ? d.trackName + ' · ' + careerCourse.name : careerCourse.name) : (d.trackName ?? p.base?.track?.name), careerCourse?.reverse ? 'Reverse' : null, RACE_LENGTHS[careerCourse?.length]?.label ? RACE_LENGTHS[careerCourse.length].label + ' race' : null].filter(Boolean).join(' · '),
  };
  // what the Godot side needs to know about the track and venue beyond the path

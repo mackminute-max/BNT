@@ -89,9 +89,12 @@ export function createIncidents(ctx) {
     for (let k = 0; k < n; k++) {
       const r = rs[(from + k) % n];
       if (!eligible(r, now)) continue;
-      if (rng() >= T.rate * 0.5 * incidentRisk(meters(r), T.risk)) continue;
+      if (rng() >= T.rate * 0.5 * incidentRisk(meters(r), T.risk) * (r.spooked > 0 ? 1.5 : 1)) continue;
       if (rng() < T.hazardShare && !hazards.some((h) => h.phase !== 'down')) { if (spawnHazard(r, now)) return; }
-      startIncident(r, pickWeighted(incidentWeights(meters(r)), rng()), now);
+      const w = incidentWeights(meters(r));
+      // an event left a beast spooked (+1: bolts far likelier) or the beasts settled (-1)
+      if (r.spooked) w.bolt *= r.spooked > 0 ? 4 : 0.3;
+      startIncident(r, pickWeighted(w, rng()), now);
       return;
     }
   }
