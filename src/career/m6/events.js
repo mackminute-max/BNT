@@ -4,7 +4,7 @@
 // Gold, Reputation, faction favor, the condition of your stable, and your rivals.
 import {fingerprint} from '../cycles/contracts.js';
 import {addFavor,FACTIONS} from './factions.js';
-import {bonusReputation} from '../renown/career.js';
+import {bonusReputation, questEffect} from '../renown/career.js';
 import {GRUDGES} from './rivalry.js';
 
 export const EVENT_RULES = 'bnt-events-v1';
@@ -168,6 +168,8 @@ function apply(s, [kind, a, b], p, title) {
     }
     case 'rivalForm': if (!face) return null; face.form = Math.max(-8, Math.min(10, face.form + a)); return `${face.team} form ${a}`;
     case 'rivalOut': if (!face) return null; face.out = Math.max(face.out, 1); return `${face.driver} sits out a Series`;
+    // ['quest', goalId]: offer the faction quest (a Goal) named on the card; a card with a rival binds it (M4a)
+    case 'quest': return questEffect(s, a, {rival: p.rival ?? null});
     case 'grudge': if (!face) return null; face.grudge = Math.max(0, Math.min(3, face.grudge + a)); return `${face.team}: ${GRUDGES[face.grudge]}`;
     default: return null;
   }
