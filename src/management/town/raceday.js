@@ -72,6 +72,21 @@ function choices(s, x, offer, scope) {
   return `<div data-bt-focus="reward-${scope}-${x.raceIndex}">${cards.join('')}${reroll}</div>`;
 }
 
+// Mack 2026-12-12: the post-race screen leads with the whole Turnout, member by member: who they are, condition, injury,
+// endurance and integrity, and a plain note that tiredness only slows a Turnout (it never stops it racing).
+function turnoutPanel(s, x) {
+  const e = x.entrants.find(q => q.player), cs = e && x.conditionState?.[e.id];
+  if (!e || !cs) return '';
+  const a = s.management?.registries?.assignments?.[x.lockedSelection?.assignmentId], reg = s.management?.registries ?? {};
+  const nm = (kind, id, fallback) => reg[kind]?.[id]?.name ?? fallback;
+  const bar = v => { const n = Math.max(0, Math.min(100, Math.round(v))); return `<span class="rd-bar" style="display:inline-block;width:6rem;height:.55rem;background:#3a2a22;border:1px solid #6a4a3a;vertical-align:middle;margin:0 .4rem"><i style="display:block;height:100%;width:${n}%;background:${n >= 60 ? '#6fae5a' : n >= 30 ? '#d9a441' : '#c0452f'}"></i></span>${n}`; };
+  const row = (role, name, cond, extra) => `<div class="hq-kv"><span><b>${esc(role)}</b> ${esc(name)}</span><span>Condition ${bar(cond)}${extra ? ' · ' + extra : ''}</span></div>`;
+  const rows = [row('Driver', nm('personnel', a?.driverId, 'Driver'), e.native.driver.condition, esc(cs.driver.injury))];
+  e.native.beasts.forEach((q, i) => rows.push(row('Beast ' + (i + 1), nm('beasts', a?.beastIds?.[i], 'Beast ' + (i + 1)), q.condition, 'Endurance ' + Math.round(100 - q.fatigue) + (cs.beasts?.[i]?.injury && cs.beasts[i].injury !== 'Healthy' ? ' · ' + esc(cs.beasts[i].injury) : ''))));
+  rows.push(row('Chariot', nm('chariots', a?.chariotId, 'Chariot'), e.native.chariot.condition, 'Integrity ' + Math.round(cs.chariot.integrity)));
+  const tired = e.native.beasts.some(q => 100 - q.fatigue < 70);
+  return `<section class="rd-turnout" style="border:2px solid #d9a441;background:rgba(40,20,10,.35);padding:.5rem .8rem;margin:.4rem 0"><h3 style="margin:.1rem 0 .3rem">Your Turnout</h3>${rows.join('')}${tired ? '<p class="hq-muted">Tired beasts run slower in later races. They do not stop your Turnout from racing.</p>' : ''}</section>`;
+}
 function conditionRows(s, x, who, only) {
   return x.entrants.filter(e => !only || e.player).map(e => `<div class="rd-cond"><b>${esc(who(e.id))}</b>
     ${kv('Driver', `${e.native.driver.condition.toFixed(0)}${x.conditionState[e.id].driver.injury !== 'Healthy' ? ' · ' + esc(x.conditionState[e.id].driver.injury) : ''}`)}
@@ -150,7 +165,7 @@ function post(c, tab) {
   }
   const order = r.rows.map(q => `<div class="hq-kv ${q.id === x.playerId ? 'tw-me' : ''}"><span>${q.place ?? '—'}. ${esc(who(q.id))}${q.place ? '' : ' (' + esc(q.status) + ')'}</span><b>${timeOf(q) ? esc(timeOf(q)) + ' · ' : ''}${pts(q.id)} pts</b></div>`).join('');
   const left = `${data}<h2 class="hq-title">Race ${r.eventIndex + 1} Settlement</h2><p class="hq-muted" style="text-align:center">${esc(venue)}</p>
-    <div class="hq-scroll"><p><b>${esc(r.kind === 'NoStarters' ? 'No starters: no places were awarded.' : me?.place ? `You finished ${ord(me.place)}.` : `Your Turnout: ${me?.status ?? 'did not finish'}.`)}</b></p>${order}
+    <div class="hq-scroll">${turnoutPanel(s, x)}<p><b>${esc(r.kind === 'NoStarters' ? 'No starters: no places were awarded.' : me?.place ? `You finished ${ord(me.place)}.` : `Your Turnout: ${me?.status ?? 'did not finish'}.`)}</b></p>${order}
     <h3>Betting</h3>${wager ? `<p>${wagerLine(wager)}</p>` : '<p class="hq-muted">You placed no wager on this race.</p>'}
     <h3>Turnout Condition</h3>${conditionRows(s, x, who, true)}
     ${earned.length ? `<h3>Earned this race</h3>${awards(earned)}<p class="hq-muted">Awards are credited once at final Series settlement.</p>` : ''}</div>`;

@@ -940,6 +940,12 @@ function endJoust(s) {
   // On points the loser rides off second; after a wreck it is already out.
   if (v.reason === "points" && v.loser.status === "Racing") { out(v.loser); v.loser.finishTime = s.time + 5; }
 }
+// A finisher still in its run-off, held behind a wreck, leaves the track when the race ends: its result is locked, and a
+// race left with a unit in Clearing could never be cleared for the career (withdrawn-Series dead end, Mack 2026-12-12).
+function exitFinishers(s) {
+  for (const r of sorted(s))
+    if (r.physical === "Clearing" && r.status !== "Racing") { r.physical = "Exited"; r.speed = 0; }
+}
 function endIfDone(s) {
   if (isJoust(s)) endJoust(s);
   if (
@@ -948,6 +954,7 @@ function endIfDone(s) {
     // race open until the stall safeguard; the official result is already locked.
     s.entrants.every((r) => r.physical !== "Clearing" || (s.config.schema >= 2 && r.blocked))
   ) {
+    exitFinishers(s);
     s.status = "Ended";
     emit(s, "RACE_ENDED", [], { classification: classification(s) });
   } else if (
@@ -961,6 +968,7 @@ function endIfDone(s) {
     // race, not an engine stall. The trapped units retire and the race ends.
     for (const r of sorted(s))
       if (r.status === "Racing") retire(s, r, "Trapped behind wreckage");
+    exitFinishers(s);
     s.status = "Ended";
     emit(s, "RACE_ENDED", [], { classification: classification(s) });
   } else if (
