@@ -35,7 +35,7 @@ fs.mkdirSync(out, {recursive: true});
     for (let i = 0; i < 4; i++) {
       if (await p.locator('#m2-ownerName').isVisible()) await p.fill('#m2-ownerName', 'Test Owner');
       if (await p.locator('#m2-careerName').isVisible()) await p.fill('#m2-careerName', 'Ironwheel Stables');
-      await click('#m2-next');
+      if (await p.locator('#m2-next').isVisible()) await click('#m2-next');
     }
     await click('#m2-confirm');
     await p.waitForSelector('#homeStable .bt-landing-stable', {timeout: 60000}); await p.waitForTimeout(800);

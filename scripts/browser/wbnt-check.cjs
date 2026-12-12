@@ -17,7 +17,7 @@ fs.mkdirSync(out, {recursive: true});
   await click('#m1-new', 1200);
   sum.creation = await open(); await shot('01-creation');
   await click('#wbnt .wbnt-close'); sum.creationClosed = (await open()) === null;
-  for (let i = 0; i < 4; i++) { if (await p.locator('#m2-ownerName').isVisible()) await p.fill('#m2-ownerName', 'Test Owner'); if (await p.locator('#m2-careerName').isVisible()) await p.fill('#m2-careerName', 'Ironwheel'); await click('#m2-next'); }
+  for (let i = 0; i < 4; i++) { if (await p.locator('#m2-ownerName').isVisible()) await p.fill('#m2-ownerName', 'Test Owner'); if (await p.locator('#m2-careerName').isVisible()) await p.fill('#m2-careerName', 'Ironwheel'); if (await p.locator('#m2-next').isVisible()) await click('#m2-next'); }
   await click('#m2-confirm');
   await p.waitForSelector('#homeStable .bt-landing-stable', {timeout: 60000}); await p.waitForTimeout(1500);
   sum.stable = await open(); await shot('02-stable');
