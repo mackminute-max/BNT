@@ -8,8 +8,6 @@ const WINDOW_SIZES := [Vector2i(1920, 1080), Vector2i(1120, 630), Vector2i(1024,
 const ANGLES := [PI, PI * 1.5, TAU, TAU]
 const SPEEDS := [0.0, 20.0, 40.0, 60.0]
 const STAMINA := [100.0, 76.0, 40.0, 5.5]
-const PLACEHOLDER_COUNTS := [10, 7, 4, 0]
-const PLACEHOLDER_REFILLS := [0.0, 0.6, 0.0, 0.55]
 
 var failures := 0
 
@@ -50,7 +48,6 @@ func _run() -> void:
 			for index in SPEEDS.size():
 				var racer: Dictionary = sample.racers[-1]
 				racer.v = SPEEDS[index]
-				racer.whip = index % 2 == 1
 				racer.stamina = STAMINA[index]
 				var state := "countdown" if index == 0 else "race"
 				hud.bind({"state": state, "countdown": 2.0, "time": 66.14, "racers": sample.racers,
@@ -60,22 +57,13 @@ func _run() -> void:
 				var pace: Pace = hud.new_hud.pace
 				_expect(is_equal_approx(pace.needle_angle(), ANGLES[index]),
 					"Dial binding failed at %s m/s." % racer.v)
-				_expect(pace.surge_max == 10 and pace.surge_count == PLACEHOLDER_COUNTS[index]
-					and is_equal_approx(pace.surge_refill, PLACEHOLDER_REFILLS[index])
-					and pace.boost_left == (2.0 if racer.whip else 0.0),
-					"Surge placeholder binding failed for stamina %s, whip %s." % [racer.stamina, racer.whip])
-				if racer.whip:
-					_expect(pace.press_left > 0.0, "A new held-whip state did not flash.")
-					pace._process(0.21)
-					hud.bind(hud.frame, "gallop")
-					_expect(pace.press_left == 0.0, "A repeated held-whip frame retriggered the flash.")
 				_check_rects(hud, window)
 			var list: Control = hud.new_hud.positions
 			_expect(list.order.size() - list.first_row == mini(8, count) and list.order[-1].id == count - 1,
 				"The player is missing from the trimmed standings.")
-			print("HUD %s, %d rows (%d displayed), speeds %s, whip held/released, long event and house names" %
+			print("HUD %s, %d rows (%d displayed), speeds %s, long event and house names" %
 				[window, count, mini(8, count), SPEEDS])
-		await _check_surge(hud, window)
+		_check_surge(hud, window)
 	if failures == 0:
 		print("HUD LAYOUT PASS | no overlaps or off-screen zones")
 	quit(int(failures > 0))
@@ -83,28 +71,50 @@ func _run() -> void:
 
 func _check_surge(hud: HUD, window: Vector2i) -> void:
 	var pace: Pace = hud.new_hud.pace
+	var race_frame := hud.frame.duplicate(true)
+	var racer: Dictionary = race_frame.racers[-1]
+	var rival: Dictionary = race_frame.racers[0]
+	racer.whip = true
+	race_frame.events = []
 	for max_ticks in [4, 6, 8, 10]:
+		racer.surgeMax = max_ticks
 		for count in range(max_ticks + 1):
 			for refill: float in [0.0, 0.5]:
-				hud.set_surge(count, max_ticks, refill, 0.0)
-				await process_frame
-				var fill := float(count) + (refill if count < max_ticks else 0.0)
+				racer.surge = count
+				racer.surgeRefill = refill
+				hud.bind(race_frame, "gallop")
+				var next_tick_fill := refill if count < max_ticks else 0.0
 				_expect(pace.surge_count == count and pace.surge_max == max_ticks
-					and is_equal_approx(pace.surge_fill_end(), 125.0 + 77.0 * fill),
+					and is_equal_approx(pace.surge_refill, next_tick_fill)
+					and is_equal_approx(pace.surge_fill_end(), 125.0 + 77.0 * (count + next_tick_fill)),
 					"Incorrect Surge fill at %d/%d with refill %s." % [count, max_ticks, refill])
 				_expect(pace.surge_ready() == (count > 0), "Incorrect ready state at %d/%d." % [count, max_ticks])
-		hud.set_surge(max_ticks - 1, max_ticks, 1.0, 2.0)
-		hud.whip_pressed()
-		_expect(pace.press_left > 0.0 and not pace.surge_ready(), "Boost did not start with a press flash.")
+		racer.surge = max_ticks - 1
+		racer.surgeRefill = 1.0
+		racer.boostLeft = 2.0
+		race_frame.events = [{"type": "surge", "r": rival.id, "left": rival.surge, "max": rival.surgeMax,
+			"time": race_frame.time}]
+		hud.bind(race_frame, "gallop")
+		_expect(pace.press_left == 0.0, "A rival Surge event or held whip triggered the player flash.")
+		race_frame.events = [{"type": "surge", "r": racer.id, "left": racer.surge, "max": racer.surgeMax,
+			"time": race_frame.time}]
+		hud.bind(race_frame, "gallop")
+		_expect(pace.press_left > 0.0 and pace.boost_left == 2.0 and not pace.surge_ready(),
+			"The player's Surge event did not start the boost with a press flash.")
 		_expect(is_equal_approx(pace.surge_fill_end(), 125.0 + 77.0 * max_ticks),
 			"A completed refill did not reach the final gutter.")
-		for seconds in [2.0, 1.0, 0.25, 0.0]:
-			hud.set_surge(max_ticks - 1, max_ticks, 0.5, seconds)
-			await process_frame
-			_expect(pace.boost_left == seconds and pace.surge_ready() == (seconds == 0.0),
-				"Boost countdown or readiness failed at %s seconds." % seconds)
+		race_frame.events = []
+		racer.surgeRefill = 0.5
 		pace._process(0.21)
 		_expect(pace.press_left == 0.0, "Press flash did not clear.")
+		for seconds in [1.0, 0.25, 0.0]:
+			race_frame.time += racer.boostLeft - seconds
+			racer.boostLeft = seconds
+			hud.bind(race_frame, "gallop")
+			_expect(pace.boost_left == seconds and pace.surge_ready() == (seconds == 0.0),
+				"Boost countdown or readiness failed at %s seconds." % seconds)
+			_expect(pace.press_left == 0.0, "A later frame without a Surge event retriggered the flash.")
+		race_frame.time += 0.25
 		var frame := pace.surge_frame_rect()
 		var expected_width: float = 476.0 - (10 - max_ticks) * 77.0 * 365.0 / 1024.0
 		_expect(is_equal_approx(frame.size.x, expected_width), "Surge frame width failed for %d ticks." % max_ticks)
@@ -126,6 +136,7 @@ func _field(count: int) -> Dictionary:
 				[{"id": "thunder", "uses": 3, "tier": 3}, {"id": "focus", "uses": 1, "tier": 1}]})
 		racers.append({"id": i, "s": 99 - i, "x": 99 - 8 * i, "z": 0, "v": 0.0, "lap": 0,
 			"finished": false, "wrecked": false, "whip": false, "stamina": 100.0,
+			"surge": 3, "surgeMax": 4, "surgeRefill": 0.0, "boostLeft": 0.0,
 			"hp": {"driver": 24, "chariot": 100, "beasts": [72, 86]}, "nerve": 80, "wear": 92,
 			"endurance": 50, "item": "potion", "ability": null, "javs": 7, "swingCooldown": 1.25,
 			"aim": 0, "lance": 0})

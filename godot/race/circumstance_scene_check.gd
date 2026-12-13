@@ -43,8 +43,13 @@ func _check_frame(frame: Dictionary) -> void:
 			if not card or not effect:
 				_fail("Missing card or effect for " + id)
 				return
-			var copy := card.get_child(0)
-			_expect(copy.get_child(0).text == Circ.COPY[id][0] and copy.get_child(1).text == Circ.COPY[id][1]
+			var copy_ok := false
+			if card is Label:
+				copy_ok = card.text == "%s\n%s" % [Circ.COPY[id][0], Circ.COPY[id][1]]
+			else:
+				var copy := card.get_child(0)
+				copy_ok = copy.get_child(0).text == Circ.COPY[id][0] and copy.get_child(1).text == Circ.COPY[id][1]
+			_expect(copy_ok
 				and effect.is_inside_tree() and _has_effect(id, view, hud), "card and effect " + id, frame)
 	if frame.state != "race":
 		return

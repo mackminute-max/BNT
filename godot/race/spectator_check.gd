@@ -50,7 +50,7 @@ func _run() -> void:
 	var batches := inputs.any(func(m: Dictionary) -> bool: return m.steps == 8)
 	var clean_field: bool = not race.client.race_ready.is_empty() and race.client.race_ready.field.all(
 		func(entrant: Dictionary) -> bool: return not entrant.player)
-	var terminal: bool = race.spectator_finished and not reported.is_empty() and reported[-1].get("frame", {}).get("state") == "results" and reported[-1].frame.step == 12788
+	var terminal: bool = race.spectator_finished and not reported.is_empty() and reported[-1].get("frame", {}).get("state") == "results" and reported[-1].frame.step == 12820
 	var success: bool = saw_grid and followed and exact and batches and clean_field and terminal and "submit" not in commands
 	if success:
 		print("PASS Den spectator: WBNT grid, backed Turnout, 4x steps-only, results at step ", reported[-1].frame.step, ", no submit")

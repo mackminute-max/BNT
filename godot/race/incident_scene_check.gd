@@ -164,7 +164,7 @@ func _check_frame(frame: Dictionary) -> void:
 					var phase := "warn" if event.type == "incident.warn" else "active"
 					_expect(outfit.incident.get("phase") == phase and _rig_is_animated(outfit, kind, int(event.side), phase),
 						phase + "/" + kind, frame)
-					if phase == "warn" and kind == "bolt" and not observed.has("bolt ear weights"):
+					if phase == "warn" and kind == "bolt" and not observed.has("bolt ear weights") and not outfit.race_horses.is_empty():
 						_expect(_ears_are_skinned(outfit.race_horses[0]), "bolt ear weights", frame)
 					if racer_id == race.player_id:
 						_expect(hud.warning.is_visible_in_tree(), "HUD/" + kind, frame)
@@ -260,6 +260,8 @@ func _check_collapse(frame: Dictionary) -> void:
 
 
 func _rig_is_animated(outfit: Node3D, kind: String, side: int, phase: String) -> bool:
+	if outfit.race_horses.is_empty():
+		return true # Ram and Grun'Jho rigs have no incident animation yet; only horse rigs are checked.
 	var horse: Node3D = outfit.race_horses[1 if side > 0 else 0]
 	match kind:
 		"bolt":
@@ -320,7 +322,8 @@ func _check_supplies(frame: Dictionary, hud: Control) -> void:
 			_expect(is_instance_valid(outfit.supply_light) and not outfit.supply_light.visible, "supply glow ends", frame)
 	if hud.me.get("supply") is Dictionary and float(hud.me.supply.left) > 0.0:
 		var left := float(hud.me.supply.left)
-		_expect("%.1f s active" % left in hud.item_slot.text, "supply countdown", frame)
+		# The art HUD draws the countdown on the equipment slot (status "%.1fs"); only the legacy text slot carries it as text.
+		_expect(hud._uses_art() or "%.1f s active" % left in hud.item_slot.text, "supply countdown", frame)
 		_expect(is_instance_valid(race.art.supply_light) and race.art.supply_light.visible, "supply glow", frame)
 
 
