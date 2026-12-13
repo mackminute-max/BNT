@@ -202,7 +202,7 @@ func _receive(line: String) -> void:
 				var colors: Array = []
 				if entrant.colors is Dictionary and entrant.colors.get("p") is String and entrant.colors.get("s") is String:
 					colors = [entrant.colors.p, entrant.colors.s]
-				_field.append({"id": entrant.id, "player": entrant.player, "colors": colors})
+				_field.append({"id": entrant.id, "player": entrant.player, "colors": colors, "species": str(entrant.get("species", "B01"))})
 			if spectator and not _field.is_empty():
 				if not _field.any(func(entrant: Dictionary) -> bool: return entrant.id == followed_id):
 					followed_id = _field[0].id

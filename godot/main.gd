@@ -153,7 +153,7 @@ func _ready() -> void:
 		config = {"kind": "fixture", "opts": {"track": track, "laps": 3 if grunjho_playtest else 1, "format": format,
 			"venue": venue, "setting": setting, "tod": _argument(args, "--tod=", ""),
 			"surface": _argument(args, "--surface=", ""),
-			"autopilot": autoplay or _test_races > 0, "pick": {"format": format, "difficulty": "easy"}}}
+			"autopilot": autoplay or _test_races > 0, "pick": {"format": format, "difficulty": "easy", "species": _argument(args, "--species=", "B01")}}}
 		if ram_playtest:
 			config.opts.laps = 3
 		var demo_seed := _argument(args, "--incident-demo=", "")
@@ -406,6 +406,8 @@ func _configure_turnout(outfit: Node, entrant: Dictionary, index: int) -> void:
 	# Beast model by species: B05 Racing Ram and B06 Grun'Jho have their own rigs; every other
 	# species without a model yet falls back to the rigged horse (prototype B).
 	var species := str(entrant.get("species", "B01"))
+	if "--beast-log" in args:
+		print("BEAST ", entrant.get("id"), " ", species)
 	outfit.use_ram_pair = ram_playtest or species == "B05"
 	outfit.use_grunjho_pair = not outfit.use_ram_pair and ((grunjho_playtest and index < 0) or species == "B06")
 	outfit.use_t_pose_driver = true
