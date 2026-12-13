@@ -76,6 +76,9 @@ export function racerFrame(r, core) {
     opportunity: r.opp?.t > 0 ? { kind: r.opp.used, left: r3(r.opp.t) } : null,
     // 1.3 (C1): a race supply's ward or brace running now ({kind, left}), and whether the item was used
     supply: supplyFrame(core.supplies?.racerState(r)), itemUsed: !!r.itemUsed, grudge: r.grudgeProfile ?? null, desperate: !!r.desperate,
+    // 1.4 (item 22c): Surge, the whip presses: how many are in hand now and the species' most, seconds
+    // left on the one running (0 when none; whip is true while it runs), progress to the next (0..1)
+    surge: r.surge ?? 0, surgeMax: r.surgeMax ?? 0, boostLeft: r3(Math.max(0, r.surgeT || 0)), surgeRefill: r3(r.surgeFill || 0),
   };
 }
 const supplyFrame = (st) => (st ? { kind: st.kind, left: r3(st.left) } : null);

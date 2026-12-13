@@ -22,7 +22,8 @@ test('incident odds rise as Endurance, Nerve and Wear fall; wobbles lead on a wo
 
 test('incidents: warned first, at most the budget per turnout, spaced, same rules for everyone', () => {
   let total = 0, wheels = 0;
-  for (let seed = 1; seed <= 8; seed++) {
+  // seed 13 re-pinned for Surge (item 22c): the one-press whip moved the field, and seeds 1-8 no longer shed a wheel
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 13]) {
     const { core, events } = race(seed, worn);
     const warned = new Set(), per = {}, last = {};
     for (const e of events) {

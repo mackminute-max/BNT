@@ -27,10 +27,33 @@ export const DRIVE = tuneGroup('racing', 'drive', 'Speed, whip and steering', {
 export const STAMINA = tuneGroup('racing', 'stamina', 'In-race stamina (the wind bar)', {
   whipDrain: 22, regen: 7, tiredBelow: 20, tiredFloor: 0.88, startPerFatigue: 0.5, startMin: 30,
 }, [
-  ['whipDrain', 'Whip stamina cost per second', 0, 60, 0.5], ['regen', 'Stamina regained per second', 0, 20, 0.1],
+  ['whipDrain', 'Stamina worth of one second of whip (sets the Surge refill pace)', 0, 60, 0.5], ['regen', 'Stamina regained per second', 0, 20, 0.1],
   ['tiredBelow', 'Beasts tire below stamina', 0, 60, 1], ['tiredFloor', 'Top speed when stamina is empty (x)', 0.5, 1, 0.01],
   ['startPerFatigue', 'Starting stamina lost per point of career fatigue', 0, 1.5, 0.05], ['startMin', 'Starting stamina never below', 0, 100, 1],
 ]);
+// Surge (pending item 22c, Mack 2026-12-13): the whip is one press, not held. Each press spends one
+// Surge for `time` seconds of whip speed (DRIVE.whipTop / whipAccel). Surges come back one at a time
+// at the pace stamina would: one for every whip-press worth of stamina regained (whipDrain x time).
+// How many a pair of beasts carries is set by species, the reverse of their staying power: the
+// horse is the balanced median, sprinters get more, distance and endurance beasts fewer.
+export const SURGE_SPECIES = [
+  ['B01', 'Horse', 'balanced median: the yardstick'],
+  ['B02', 'Storm Elk', 'long bounding stride, built for distance'],
+  ['B03', 'Crown Boar', 'rapid forceful strides, short hard bursts'],
+  ['B04', 'Meadowstrider', 'light elastic sprinter, quick feet'],
+  ['B05', 'Racing Ram', 'short explosive strides, the hardest burster'],
+  ['B06', "Grun'Jho", 'heavy rolling gallop, sudden acceleration but a big frame to carry'],
+  ['B07', 'Dire Wolf', 'pack runner, a distance trotter'],
+  ['B08', 'Wingless Drake', 'cold-blooded bounder, explosive but quick to tire'],
+  ['B09', 'Sunhorn', 'long efficient desert stride, the endurance beast'],
+];
+export const SURGE = tuneGroup('racing', 'surge', 'Surge (whip presses)', {
+  time: 2, B01: 4, B02: 3, B03: 5, B04: 5, B05: 6, B06: 4, B07: 3, B08: 6, B09: 2,
+}, [
+  ['time', 'Seconds of whip speed per Surge', 0.5, 6, 0.1],
+  ...SURGE_SPECIES.map(([id, name]) => [id, name + ': Surges', 1, 10, 1]),
+]);
+export const surgeMax = (species) => Math.max(1, Math.round(SURGE[species] ?? SURGE.B01));
 // Weather effects, softened a little for live racing (the WX factors), plus what you see and hear.
 export const WEATHER = {
   Clear: {grip: 1, vis: 1, fatigue: 1, recovery: 1, rolling: 1},

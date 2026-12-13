@@ -6,7 +6,7 @@ import { raceTelemetry } from '../src/career/renown/telemetry.js';
 import { spawn } from 'node:child_process';
 import { FIXTURES, resolveFixture } from '../scripts/godot/fixtures.js';
 import { runNode, runProtocol } from '../scripts/godot/parity.mjs';
-import { createRaceSession, createResultLedger, createHeadlessRace } from '../src/arcade/headless.js';
+import { createRaceSession, createResultLedger, createHeadlessRace, racerFrame } from '../src/arcade/headless.js';
 import { readControls, negotiate } from '../src/arcade/protocol.js';
 import * as DM from '../src/arcade/dmath.js';
 import { careerRaceOptions } from '../src/arcade/career-options.js';
@@ -154,4 +154,35 @@ test('headless: protocol 1.1 adds pedals, swing timing, lance hold and the finis
   assert.equal(res.order.length, 6); assert.deepEqual(res.order.map((r) => r.place), [1, 2, 3, 4, 5, 6]);
   assert.deepEqual(order, res.order.filter((r) => r.finished).map((r) => r.id));
   assert.deepEqual(res.order.map((r) => r.id), res.outcome.placings.map((p) => p.id));
+});
+
+// Surge (pending item 22c): the whip is one press for a 2 s boost, per-species stock, refills like stamina
+test('Surge: one press spends one, held does not repeat, refills over time, sent in frames (protocol 1.4)', async () => {
+  const { SURGE, surgeMax } = await import('../src/arcade/race-rules.js');
+  const { PROTOCOL_MINOR } = await import('../src/arcade/protocol.js');
+  assert.equal(PROTOCOL_MINOR, 4);
+  assert.equal(surgeMax('B01'), 4, 'the horse is the median');
+  const all = ['B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'B07', 'B08', 'B09'].map(surgeMax).sort((a, b) => a - b);
+  assert.equal(all[4], surgeMax('B01'));
+  assert.ok(surgeMax('B05') > surgeMax('B01') && surgeMax('B09') < surgeMax('B01'), 'sprinters more, endurance beasts fewer');
+  const h = createHeadlessRace({ raceId: 'surge', seed: 11, config: { kind: 'fixture', opts: { track: 'oval', laps: 2, format: 'Pure', pick: { species: 'B01', format: 'Pure' } } } });
+  h.core.start();
+  const me = h.core.racers.find((x) => x.player);
+  while (h.core.state !== 'race') h.core.stepOnce({ throttle: 1 });
+  h.take();
+  const start = me.surge, stam = me.stamina;
+  assert.equal(me.surgeMax, 4); assert.ok(start >= 1);
+  for (let i = 0; i < 120; i++) h.core.stepOnce({ throttle: 1, whip: true }); // held for a second
+  assert.equal(me.surge, start - 1, 'held: one Surge only'); assert.ok(me.whip, 'boost running');
+  assert.ok(me.stamina >= stam - 0.01, 'the whip no longer drains stamina');
+  const fr = racerFrame(me, h.core);
+  assert.equal(fr.surge, start - 1); assert.equal(fr.surgeMax, 4); assert.ok(fr.boostLeft > 0.9 && fr.boostLeft <= SURGE.time);
+  for (let i = 0; i < 130; i++) h.core.stepOnce({ throttle: 1, whip: true }); // still held past the end
+  assert.equal(me.whip, false, 'the boost ends after SURGE.time'); assert.equal(me.surge, start - 1);
+  h.core.stepOnce({ throttle: 1 }); h.core.stepOnce({ throttle: 1, whip: true });
+  assert.equal(me.surge, start - 2, 'a new press spends another');
+  assert.equal(h.take().filter((e) => e.type === 'surge' && e.r === me.id).length, 2, 'one surge event per press');
+  const before = me.surge;
+  for (let i = 0; i < 120 * 12; i++) h.core.stepOnce({ throttle: 1 });
+  assert.ok(me.surge > before, 'Surges come back over time');
 });
