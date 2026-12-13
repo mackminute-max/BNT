@@ -296,7 +296,7 @@ function aiInput(r) {
   // Surge (item 22c): the old stamina threshold now says how many Surges to keep in hand (startAt as a
   // share of the beasts' Surges); a full stock is never left to waste, and the last lap spends freely
   const keep = Math.floor(r.surgeMax * clamp(startAt, 0, 100) / 100);
-  const whip = !r.finished && !r.wrecked && kA === 0 && r.lance <= 0 && !r.whip && r.surge >= 1 && (r.surge > keep || r.surge >= r.surgeMax); // a press, this step only
+  const whip = !r.finished && !r.wrecked && kA === 0 && r.lance <= 0 && !r.whip && r.surge >= 1 && (r.surge > keep || r.surge >= r.surgeMax) && r.stamina > startAt * 0.6; // a press, this step only (and wind to spare, as the old whip threshold)
   const want = Math.min(r.top * ter.top / WX_DRAG * (r.expert ? 1.02 : r.pace + AI.paceAdd + r.dk.pace) * (1 + bb(r, 'speed')) * band * (1 + r.draft * 0.08 * r.mods.draft) * (whip || r.whip ? 1.12 : 1) * r.mods.top * (1 - 0.06 * r.strain) * (r.desperate ? 1 + OPPORTUNITY.desperatePace : 1), safe);
   const throttle = whip || r.whip ? 1 : r.v < want ? 1 : r.v < want + 1 ? 0.3 : 0;
   const brake = Math.max(r.v > want + 3 ? 0.5 : 0, hazBrake);
@@ -939,14 +939,17 @@ function stepRacer(r, inp, dt) {
   // at the pace stamina regains a whip-press worth (weather, strategy and Second Wind as before).
   const press = !!inp.whip && !r.whipPrev; r.whipPrev = !!inp.whip;
   if (r.surgeT > 0) r.surgeT = Math.max(0, r.surgeT - dt);
-  if (press && r.surgeT <= 0 && r.surge >= 1 && !r.finished) { r.surge--; r.surgeT = SURGE.time; r.surges++; emit('surge', { r, left: r.surge, max: r.surgeMax, time: SURGE.time }); }
+  if (press && r.surgeT <= 0 && r.surge >= 1 && r.stamina > 0 && !r.finished) { r.surge--; r.surgeT = SURGE.time; r.surges++; emit('surge', { r, left: r.surge, max: r.surgeMax, time: SURGE.time }); }
   r.whip = r.surgeT > 0;
-  if (r.whip) r.whipTime += dt;
-  if (r.lance <= 0 && !(r.clance > 0)) {
+  // a running Surge tires the beasts exactly as the held whip did (Mack 2026-12-13): same stamina drain
+  // per second, no stamina back while it runs; only the use changes, bursts instead of continuous
+  // winded beasts give no more: an empty stamina bar ends the Surge early, as it stopped the held whip
+  if (r.whip) { r.stamina = Math.max(0, r.stamina - STAMINA.whipDrain * WX_DRAIN * (abOn(r, 'secondwind') ? AB_FX.secondWind : 1) * r.mods.drain * dt); r.whipTime += dt; if (r.stamina <= 0) r.surgeT = 0; }
+  else if (r.lance <= 0 && !(r.clance > 0)) {
     const regen = r.regen * enduranceRegen(r.endUsed) * WX_REGEN * r.mods.regen * dt;
     r.stamina = Math.min(100, r.stamina + regen);
     if (r.surge >= r.surgeMax) r.surgeFill = 0;
-    else if (!r.whip) {
+    else {
       r.surgeFill += regen / Math.max(0.01, STAMINA.whipDrain * SURGE.time * WX_DRAIN * (abOn(r, 'secondwind') ? AB_FX.secondWind : 1) * r.mods.drain);
       if (r.surgeFill >= 1) { r.surge++; r.surgeFill = r.surge < r.surgeMax ? r.surgeFill - 1 : 0; }
     }

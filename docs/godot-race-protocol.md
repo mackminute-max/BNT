@@ -187,8 +187,9 @@ Still `version: 1`; `welcome.minor: 4`. Rules: `src/arcade/race-core.js` (pendin
   the rules fire on its **rising edge** only. One press spends one Surge for 2 s of whip speed (the
   same top-speed and acceleration boost and Endurance cost per second as the old held whip). A press
   while one runs, or with no Surge in hand, does nothing; holding the button gives one Surge, not more.
-- The whip no longer drains `stamina`. Stamina still feeds weapons, the lance and skids, and still
-  slows tired beasts.
+- A running Surge drains `stamina` exactly as the held whip did (same per second, no stamina back while
+  it runs), so tired beasts slow as before. Only the use changes: bursts instead of continuous.
+  A press needs some stamina, and an empty stamina bar ends the Surge early (the Surge is still spent).
 - Surges come back one at a time at the pace stamina regains (beast Endurance rating, fatigue, weather,
   strategy and Second Wind as before): one for every whip-press worth of stamina (STAMINA.whipDrain x 2 s,
   about 6 s for an average turnout). No refill while a Surge runs or the lance is held.

@@ -174,7 +174,7 @@ test('Surge: one press spends one, held does not repeat, refills over time, sent
   assert.equal(me.surgeMax, 4); assert.ok(start >= 1);
   for (let i = 0; i < 120; i++) h.core.stepOnce({ throttle: 1, whip: true }); // held for a second
   assert.equal(me.surge, start - 1, 'held: one Surge only'); assert.ok(me.whip, 'boost running');
-  assert.ok(me.stamina >= stam - 0.01, 'the whip no longer drains stamina');
+  assert.ok(me.stamina < stam - 10, 'a running Surge drains stamina as the held whip did');
   const fr = racerFrame(me, h.core);
   assert.equal(fr.surge, start - 1); assert.equal(fr.surgeMax, 4); assert.ok(fr.boostLeft > 0.9 && fr.boostLeft <= SURGE.time);
   for (let i = 0; i < 130; i++) h.core.stepOnce({ throttle: 1, whip: true }); // still held past the end
