@@ -147,6 +147,11 @@ func bind(frame: Dictionary, gait: String) -> void:
 			var progress := 1.0 - float(piece.left) / maxf(float(piece.warn), 0.01)
 			setpiece_voice.set_meta("gain", lerpf(0.27, 0.83, progress * progress))
 			_apply_gain(setpiece_voice)
+	# One whip crack per accepted press (protocol 1.4 surge event), not while the boost runs.
+	var whipped := {}
+	for event: Dictionary in frame.get("events", []):
+		if event.get("type") == "surge":
+			whipped[event.get("r")] = true
 	for racer: Dictionary in frame.racers:
 		if racer.finished or racer.wrecked:
 			continue
@@ -158,7 +163,7 @@ func bind(frame: Dictionary, gait: String) -> void:
 		if phase >= 1.0:
 			play("hoof_" + ground, racer.id, 0.45 + 0.55 * clampf(speed / 30.0, 0.0, 1.0))
 		strides[racer.id] = fmod(phase, 1.0)
-		if racer.whip:
+		if whipped.has(racer.id):
 			play("whip", racer.id)
 			if horses.get(racer.id) == "B03":
 				play("huff", racer.id, 0.55)

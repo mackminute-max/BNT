@@ -453,19 +453,17 @@ func _bind_player_art(gait: String, lap: int) -> void:
 	new_hud.positions.bind(frame.racers, frame.get("finishOrder", []))
 	new_hud.condition.bind(me)
 	new_hud.pace.bind(float(me.v), gait)
-	_bind_surge_placeholder()
+	_bind_surge()
 
 
-# PLACEHOLDER until pending item 22c (Surge) is built
-func _bind_surge_placeholder() -> void:
-	# Replace with racer surge, surgeMax, surgeRefill, boostLeft and an accepted whip-press event.
-	var ticks := clampf(float(me.stamina), 0.0, 100.0) / 10.0
-	var count := floori(ticks)
-	var held := bool(me.whip)
-	if held and new_hud.pace.boost_left == 0.0:
-		whip_pressed()
-	set_surge(count, 10, ticks - count, 2.0 if held else 0.0)
-
+# Surge (protocol 1.4): ticks from the racer's surge and surgeMax, the next tick filling by surgeRefill,
+# the running one draining by boostLeft; the accepted-press event flashes the whip once.
+func _bind_surge() -> void:
+	for event: Dictionary in frame.get("events", []):
+		if event.get("type") == "surge" and event.get("r") == me.get("id"):
+			whip_pressed()
+	var ticks := clampi(int(me.get("surgeMax", 6)), 1, 10)
+	set_surge(clampi(int(me.get("surge", 0)), 0, ticks), ticks, float(me.get("surgeRefill", 0.0)), float(me.get("boostLeft", 0.0)))
 
 func _bind_legacy_condition() -> void:
 	var stamina := float(me.stamina)

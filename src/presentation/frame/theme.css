@@ -228,6 +228,11 @@ body.m2-creation-open #m1-wheel{display:none}
 #m2-creation .m2-brand{margin:10px 0}
 /* Title and menu scenes include their logos. Align menu controls to the contained artwork. */
 #bt-splash.bt-splash-art{background:var(--bt-art-splash) center/contain no-repeat,#1a0c18}
+#bt-splash.bt-splash-art #bt-start{
+ right:calc(50vw - min(100vw, 100vh * 16 / 9) * .475);
+ bottom:calc(50vh - min(100vh, 56.25vw) * .45);
+ padding-inline:clamp(16px, 1.55vw, 24px)
+}
 #m1-title{--scene-width:min(100vw,calc(100vh * 16 / 9));--scene-height:min(100vh,56.25vw);background:var(--bt-art-menu,none) center/contain no-repeat,var(--bt-ink)}
 #m1-title .bt-menu-curtain{position:absolute;left:calc((100vw - var(--scene-width)) / 2);top:calc(50vh - var(--scene-height) * .165);width:max(10rem,calc(var(--scene-width) * .29));max-height:calc(50vh + var(--scene-height) * .165);box-sizing:border-box;background:none;border:0;box-shadow:none;padding:0 1.25vw 2vh 2.5vw;overflow-y:auto;justify-content:flex-start}
 #m1-title .bt-menu-logo,#m1-title .bt-menu-scene{display:none}
