@@ -403,8 +403,11 @@ func _apply_driver_frame(frame: Dictionary, acknowledged_controls: Dictionary) -
 func _configure_turnout(outfit: Node, entrant: Dictionary, index: int) -> void:
 	var args := OS.get_cmdline_user_args()
 	outfit.use_rigged_horses = true
-	outfit.use_grunjho_pair = grunjho_playtest and index < 0
-	outfit.use_ram_pair = ram_playtest
+	# Beast model by species: B05 Racing Ram and B06 Grun'Jho have their own rigs; every other
+	# species without a model yet falls back to the rigged horse (prototype B).
+	var species := str(entrant.get("species", "B01"))
+	outfit.use_ram_pair = ram_playtest or species == "B05"
+	outfit.use_grunjho_pair = not outfit.use_ram_pair and ((grunjho_playtest and index < 0) or species == "B06")
 	outfit.use_t_pose_driver = true
 	outfit.use_driver_team_colors = "--t-pose-driver" not in args
 	outfit.use_zarashi_driver = outfit.use_rigged_horses and index <= 0
