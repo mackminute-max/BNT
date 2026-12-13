@@ -1,6 +1,9 @@
 extends Control
 
 const USE_NEW_HUD := true
+# WBNT radio captions are hidden until text-to-speech is added. Set true to show them again.
+const SHOW_RADIO_CAPTIONS := false
+var last_radio := ""
 const PlayerHUD = preload("res://ui/hud/player_hud.gd")
 const HUDMessages = preload("res://ui/hud/messages.gd")
 const HUDArt = preload("res://ui/hud/art.gd")
@@ -662,7 +665,10 @@ func event_received(event: Dictionary) -> void:
 			var sub: Variant = event.get("sub")
 			_message(alert, str(event.text) + ("  •  " + str(sub) if sub else ""), 3.5)
 		"radio":
-			_message(radio, "%s  /  %s" % [str(event.get("who", "WBNT")), str(event.text)], 4.8)
+			# The data still arrives; it is only kept, not drawn, until text-to-speech exists.
+			last_radio = "%s  /  %s" % [str(event.get("who", "WBNT")), str(event.text)]
+			if SHOW_RADIO_CAPTIONS:
+				_message(radio, last_radio, 4.8)
 		"incident.end":
 			if own and INCIDENT_COPY.has(event.get("kind")):
 				var icon := "Icon_Incident_%sActive" % str(event.kind).capitalize()
