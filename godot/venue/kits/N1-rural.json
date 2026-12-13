@@ -84,7 +84,9 @@
   },
   "buildings": [
     "nr_small_building",
+    "nr_forge_shelter",
     "nr_cottage",
+    "nr_lodge",
     "barn",
     "stable"
   ],

@@ -81,7 +81,7 @@
   hold.textContent = '#wbnt{visibility:hidden !important}';
 
   function tellShell(message) {
-    if (message.type === 'race-start' && inShell()) {
+    if (message.type === 'race-start' && inShell() && !message.config?.spectator) {
       document.head.append(hold);
       document.body.append(curtain);
       requestAnimationFrame(() => { curtain.style.opacity = '1'; });
@@ -92,9 +92,133 @@
   }
 
   let retry, practice;
+  let den;
+  async function denPost(path, body) {
+    const reply = await fetch('/race/den-' + path, { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(5000) });
+    if (!reply.ok) throw Error('The Den race feed is unavailable.');
+    return reply.json();
+  }
+  function closeDen(session) {
+    if (den?.session !== session) return;
+    den.observer.disconnect();
+    den.style.remove();
+    den = null;
+    denPost('close', { session }).catch(() => {});
+  }
+
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   window.__bntSeam = {
     tellShell,
+    openDen(opened, iframe) {
+      if (!inShell() || den || !iframe?.isConnected) return null;
+      const { session } = opened;
+      const root = iframe.closest('.den-race');
+      if (!root) return null;
+      const style = document.createElement('style');
+      style.textContent = `
+        .den-race .den-race-body { display:flex !important; flex:1; min-height:0; }
+        .den-race #careerRaceFrame { position:absolute !important; width:0 !important; height:0 !important; visibility:hidden; }
+        .den-race #denRail { flex:1; min-width:0; max-width:none; width:100%; overflow:auto; }
+        .den-race .den-toolbar { flex-wrap:wrap; }
+        .den-race #careerRaceStatus { flex: 1 0 100%; }
+        .den-race .den-board { font-size:clamp(.72rem, 3vw, 1rem); }
+        .den-race .den-board td { overflow-wrap:anywhere; }
+      `;
+      document.head.append(style);
+      const sendControl = payload => send({ type: 'den-control', session, ...payload });
+      const pause = document.createElement('button'), camera = document.createElement('button');
+      pause.type = camera.type = 'button';
+      pause.textContent = 'Pause'; camera.textContent = 'Camera';
+      camera.title = 'Cycle Broadcast, Chase and Far chase (C)';
+      pause.onclick = () => sendControl({ action: 'pause' });
+      camera.onclick = () => sendControl({ action: 'camera' });
+      root.querySelector('#denRaceLeave').before(pause, camera);
+      let latest = null, shown = null, betting = false, pending = null, reading = false, ended = false;
+      async function readCursor() {
+        reading = true;
+        while (pending && !ended && den?.session === session) {
+          const view = pending;
+          pending = null;
+          try {
+            const cursor = await denPost('cursor', { session, step: view.step });
+            if (ended || den?.session !== session || cursor.step !== view.step) break;
+            const exact = new Map(cursor.racers.map(racer => [racer.id, racer]));
+            latest = { ...view, LAP: cursor.lapLength,
+              racers: view.racers.map(racer => ({ ...racer, ...exact.get(racer.id) })) };
+          } catch {
+            // Retry on the next presented frame. Do not offer a rounded price.
+          }
+        }
+        reading = false;
+      }
+      // The existing host reads core when repainting. Pin that same view during the
+      // click so the displayed price and the worker's step always travel together.
+      root.addEventListener('click', event => {
+        if (!event.target.closest('#denLiveBet')) return;
+        betting = true;
+        queueMicrotask(() => { betting = false; });
+      }, true);
+      const arcade = {
+        speed: 1,
+        setSpeed(speed) {
+          if (![1, 2, 4].includes(speed)) return;
+          arcade.speed = speed;
+          sendControl({ action: 'speed', speed });
+        },
+        get core() { return betting ? shown : (shown = latest); },
+      };
+      root.addEventListener('keydown', event => {
+        if (event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+            event.target.closest('input, select, textarea, [contenteditable]')) return;
+        switch (event.code) {
+          case 'KeyC': camera.click(); break;
+          case 'KeyP': pause.click(); break;
+          case 'Digit1': case 'Digit2': case 'Digit4': arcade.setSpeed(Number(event.code.at(-1))); break;
+          default: return;
+        }
+        event.preventDefault();
+      });
+      const observer = new MutationObserver(() => {
+        if (root.isConnected) return;
+        closeDen(session);
+        send({ type: 'den-leave', session });
+      });
+      observer.observe(document.body, { childList: true });
+      den = { session, style, observer, arcade, update(data) {
+        if (data.error) {
+          ended = true;
+          latest = shown = null;
+          pause.disabled = camera.disabled = true;
+          const bet = root.querySelector('#denLiveBet');
+          if (bet) bet.disabled = true;
+          root.querySelector('#careerRaceStatus').textContent = data.error;
+          return;
+        }
+        pause.textContent = data.paused ? 'Resume' : 'Pause';
+        if (data.speed) arcade.speed = data.speed;
+        if (!data.frame) return;
+        const { step, state, racers, finishOrder } = data.frame;
+        const view = { step, state, racers, finishOrder: finishOrder.map(id => ({ id })),
+          totalLaps: data.laps, LAP: data.lapLength };
+        if (state === 'results') {
+          ended = true;
+          latest = view;
+          pause.disabled = true;
+        } else {
+          pending = view;
+          if (!reading) void readCursor();
+        }
+      } };
+      tellShell({ type: 'race-start', ...opened });
+      return arcade;
+    },
+    denFrame(data) { if (den?.session === data.session) den.update(data); },
+    leaveDen(session) {
+      if (den?.session !== session) return;
+      document.querySelector('#denRaceLeave')?.click();
+      closeDen(session);
+    },
     flush: () => saves.flush(),
     async quit() {
       try {

@@ -23,13 +23,13 @@ func prototype(id: String, variant: int) -> Dictionary:
 	if not inventory.has(id):
 		return {}
 	var spec: Dictionary = registry.get(id, {})
-	var scenes: Array = spec.get("scenes", [])
+	var regional_scenes: Dictionary = spec.get("nation_scenes", {})
+	var scenes: Array = regional_scenes.get(kit.data.nation, spec.get("scenes", []))
 	var scene_path := ""
 	var model: String = spec.get("model", "")
 	var export_spec: Dictionary
-	# The Northreach banner is national. Gate slot zero is the modular entry wing.
-	if (not scenes.is_empty() and (id != "ts_banner_pole" or kit.data.nation == "N1")
-			and (id != "nr_gate" or variant != 0)):
+	# The Northreach banner is national.
+	if not scenes.is_empty() and (id != "ts_banner_pole" or kit.data.nation == "N1"):
 		scene_path = scenes[variant % scenes.size()]
 	elif id not in AUTHORED_FIRST:
 		export_spec = _export_for(id, variant)
@@ -52,6 +52,13 @@ func prototype(id: String, variant: int) -> Dictionary:
 		generated.build(id, inventory[id], model, kit.data, variant)
 		source = generated
 	host.add_child(source)
+	var boxes: Array[Dictionary] = []
+	if imported and spec.get("placement_collision", false):
+		for node in source.find_children("*", "CollisionShape3D", true, false):
+			var collider := node as CollisionShape3D
+			if not collider.disabled and collider.shape is BoxShape3D:
+				boxes.append({"size": collider.shape.size,
+					"transform": _host_transform(collider)})
 	var parts: Array = []
 	var bounds := AABB()
 	var procedural_batches: Dictionary
@@ -62,7 +69,7 @@ func prototype(id: String, variant: int) -> Dictionary:
 		var instance := node as MeshInstance3D
 		if instance.mesh == null or not instance.visible:
 			continue
-		var transform := host.global_transform.affine_inverse() * instance.global_transform
+		var transform := _host_transform(instance)
 		if export_spec.has("yaw"):
 			transform = Transform3D(Basis(Vector3.UP, deg_to_rad(export_spec.yaw)), Vector3.ZERO) * transform
 		var mesh := instance.mesh
@@ -86,7 +93,9 @@ func prototype(id: String, variant: int) -> Dictionary:
 	if parts.is_empty() or bounds.size.y <= 0.0:
 		push_error("No visible mesh for venue asset %s" % id)
 		return {}
-	var scale_factor := float(spec.height) / bounds.size.y if imported and spec.has("height") else 1.0
+	var heights: Array = spec.get("scene_heights", [])
+	var target_height: float = spec.get("height", 0.0) if heights.is_empty() else heights[variant % heights.size()]
+	var scale_factor := target_height / bounds.size.y if imported and target_height > 0.0 else 1.0
 	var pivot := bounds.get_center()
 	pivot.y = bounds.position.y
 	if not export_spec.is_empty():
@@ -95,10 +104,10 @@ func prototype(id: String, variant: int) -> Dictionary:
 		pivot.y = maxf(pivot.y, 0.0)
 	var normalize := Transform3D(Basis.from_scale(Vector3.ONE * scale_factor), -pivot * scale_factor)
 	# Keep compatible origins for the two parts of a stand module.
-	if id in ["ts_stand_frame", "cb_crowd"]:
+	if id in ["ts_stand_frame", "cb_crowd"] or spec.get("preserve_origin", false):
 		normalize = Transform3D.IDENTITY
 	var result := {
-		"parts": parts, "bounds": normalize * bounds, "normalize": normalize,
+		"parts": parts, "bounds": normalize * bounds, "normalize": normalize, "boxes": boxes,
 		"placeholder": not imported and model.is_empty(),
 		"scene": scene_path if imported else "",
 		"triangles": parts.reduce(func(sum: int, part: Dictionary) -> int:
@@ -109,6 +118,15 @@ func prototype(id: String, variant: int) -> Dictionary:
 	else:
 		cached_prototypes[key] = result
 	return result
+
+
+func _host_transform(node: Node3D) -> Transform3D:
+	var pose := node.transform
+	var parent := node.get_parent_node_3d()
+	while parent != host:
+		pose = parent.transform * pose
+		parent = parent.get_parent_node_3d()
+	return pose
 
 
 func _export_for(id: String, variant: int) -> Dictionary:

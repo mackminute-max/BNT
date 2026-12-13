@@ -44,15 +44,70 @@
      "wear": 3.96
     }
    }
-  ]
+  ],
+  "telemetry": {
+   "version": 1,
+   "racers": [
+    {
+     "id": "P",
+     "time": 180,
+     "grid": 2,
+     "half": null,
+     "late": null,
+     "best": 2,
+     "worst": 2,
+     "lead": 0,
+     "attacks": 0,
+     "hits": 0,
+     "taken": 0,
+     "kills": 0,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 0,
+     "debris": 0,
+     "abilities": 0,
+     "items": 0,
+     "chariot": 100,
+     "driver": 100,
+     "end": 96,
+     "nerve": 100,
+     "wear": 96
+    },
+    {
+     "id": "R4",
+     "time": 185,
+     "grid": 1,
+     "half": null,
+     "late": null,
+     "best": 1,
+     "worst": 1,
+     "lead": 180,
+     "attacks": 0,
+     "hits": 0,
+     "taken": 0,
+     "kills": 0,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 0,
+     "debris": 0,
+     "abilities": 0,
+     "items": 0,
+     "chariot": 100,
+     "driver": 100,
+     "end": 79,
+     "nerve": 100,
+     "wear": 96
+    }
+   ]
+  }
  },
- "digest": "6f9a20824faed3d8",
+ "digest": "3c09cc724aa07498",
  "steps": 22380,
  "submits": [
   {
    "t": "resultAck",
    "raceId": "parity-joust",
-   "digest": "6f9a20824faed3d8",
+   "digest": "3c09cc724aa07498",
    "accepted": true,
    "status": "complete",
    "submitted": true
@@ -60,7 +115,7 @@
   {
    "t": "resultAck",
    "raceId": "parity-joust",
-   "digest": "6f9a20824faed3d8",
+   "digest": "3c09cc724aa07498",
    "accepted": true,
    "duplicate": true,
    "status": "complete",

@@ -7,7 +7,7 @@ const DIFFUSION_STEPS := 32
 
 static func bind(source: Mesh, transform: Transform3D, heads: PackedVector3Array,
 		tips: PackedVector3Array, radii: PackedFloat32Array, groups: PackedInt32Array,
-		supports: Dictionary, names: Dictionary, compact_tail: bool) -> ArrayMesh:
+		supports: Dictionary, names: Dictionary, compact_tail: bool, horse_ears := false) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var surfaces: Array[Array] = []
 	var vertices := PackedVector3Array()
@@ -208,6 +208,27 @@ static func bind(source: Mesh, transform: Transform3D, heads: PackedVector3Array
 		weights[slot + 1] = (1.0 - control.z) * rib_blend
 		weights[slot + 2] = control.z * (1.0 - joint_blend)
 		weights[slot + 3] = control.z * joint_blend
+
+	if horse_ears:
+		for id in vertices.size():
+			var point := vertices[id]
+			var influence := smoothstep(1.872, 1.928, point.y)
+			influence *= smoothstep(0.625, 0.666, point.z)
+			influence *= smoothstep(0.027, 0.057, absf(point.x + 0.020))
+			if influence <= 0.0:
+				continue
+			var head_slot := -1
+			var free_slot := -1
+			for slot in range(id * 4, id * 4 + 4):
+				if joints[slot] == names.head and weights[slot] > 0.0:
+					head_slot = slot
+				elif is_zero_approx(weights[slot]):
+					free_slot = slot
+			if head_slot >= 0 and free_slot >= 0:
+				# At rest the ear and head skin transforms match. Keep the existing fit.
+				joints[free_slot] = bone_count + int(point.x > -0.020)
+				weights[free_slot] = weights[head_slot] * influence
+				weights[head_slot] -= weights[free_slot]
 
 	for surface in surfaces.size():
 		var arrays := surfaces[surface]

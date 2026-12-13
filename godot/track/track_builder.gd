@@ -3,8 +3,14 @@ extends RefCounted
 
 const Ground := preload("res://track/track_ground.gd")
 const SnowGround := preload("res://track/snow_ground.gdshader")
+const Assets := preload("res://venue/venue_assets.gd")
 const TILE_PATH := "res://assets/terrain-textures/BNT_Terrain_Starter/terrain/bnt_starter/terrain_"
 const GRID_CELL := 32.0
+const GATE_POST := 19.0
+const GATE_UNDERSIDE := 7.3
+const FLAG_WIDTH := 3.6
+const FLAG_HEIGHT := 2.4
+const CHECK_COLORS := [Color("#ece6d3"), Color("#262834")]
 const SURFACE_TILES := {
 	"dirt": ["packed_dirt_01", Color.WHITE],
 	"gravel": ["loose_gravel_01", Color.WHITE],
@@ -25,6 +31,7 @@ var footbridge_stations := PackedFloat32Array()
 var level_crossing_station := -1.0
 var overpass_station := -1.0
 var minimum_headroom := INF
+var indicator_sites: Array[Vector3] = [] # x and z mark the site, y is its exclusion radius
 
 var _footprints: Array[PackedVector2Array] = []
 var _neighbors: Array[PackedInt32Array] = []
@@ -47,8 +54,11 @@ func build(data: TrackData, options: TrackSettings = null) -> Node3D:
 	_footprints.clear()
 	_neighbors.clear()
 	_grid.clear()
+	indicator_sites.clear()
 	_root = Node3D.new()
 	_root.name = "BuiltTrack"
+	if not track.arena.is_empty():
+		return _root
 	_index_road()
 	_find_crossings()
 	ground = Ground.new()
@@ -64,14 +74,24 @@ func build(data: TrackData, options: TrackSettings = null) -> Node3D:
 	_build_road()
 	_build_edges()
 	_build_footbridges()
+	var kit := VenueKit.get_kit(settings.venue_key if not settings.venue_key.is_empty() else track.venue_key)
+	var assets := Assets.new(_root, kit)
+	_build_indicator("StartIndicator", track.start_s, assets)
 	if not track.closed:
-		_marker(track.start_s, Color("#f5d892"))
-		_marker(track.finish_s, Color("#d9e6e6"))
+		_build_indicator("FinishIndicator", track.finish_s, assets)
 	return _root
 
 
 func ground_height(p: Vector3) -> float:
 	return ground.height_at(_xz(p)) if track.arena.is_empty() else -0.16
+
+
+func set_stock_footbridge_visible(value: bool) -> void:
+	if is_instance_valid(_root):
+		for name_: String in ["Footbridges", "FootbridgeRails"]:
+			var part := _root.get_node_or_null(name_) as MeshInstance3D
+			if part:
+				part.visible = value
 
 
 # Treat every layer of the road as a keep-out, including the underside of bridges.
@@ -411,21 +431,210 @@ func _place_footbridge(first: int, remaining: Dictionary, structure: SurfaceTool
 		_beam(structure, bottom_step, near - side * along * 1.26, 1.8, 0.32)
 
 
-func _marker(s: float, color: Color) -> void:
-	var surface := _surface(_solid(color))
+func _build_indicator(label: String, s: float, assets: Assets) -> void:
+	s = fposmod(s, track.path_length) if track.closed else clampf(s, 0.0, track.path_length)
+	var marker := Node3D.new()
+	marker.name = label
+	marker.position = track.position(s)
+	marker.set_meta("station", s)
+	marker.add_to_group("start_finish_indicator")
+	_root.add_child(marker)
+	if not _build_gantry(marker, s, assets):
+		_build_checkered_flags(marker, s)
+	var surface := track.surfaces[int(track.section(s).x)]
+	if surface in ["stone", "dirt", "gravel"] and not (surface == "dirt" and settings.snowy_dirt):
+		_build_checkered_line(marker, s)
+
+
+func _build_gantry(marker: Node3D, s: float, assets: Assets) -> bool:
+	# Use the same slim flag treatment for the joust lane and self-crossing
+	# layouts, so their overhead structures read as bridges or tunnels.
+	if track.id == "joust" or level_crossing_station >= 0.0 or overpass_station >= 0.0:
+		return false
+	if track.tangent(s - 4.0).angle_to(track.tangent(s + 4.0)) > 0.087:
+		return false
+	var center := marker.position
+	var normal := track.normal(s)
+	var tangent := track.tangent(s)
+	var half := track.width * 0.5 + settings.verge_width + 4.0
+	var across := normal * (half + 2.0)
+	var along := tangent * 3.0
+	var footprint := _flatten(PackedVector3Array([center - across - along, center + across - along,
+		center + across + along, center - across + along]))
+	var peak := center.y
+	var checked: Dictionary[int, bool] = {}
+	for cell in _cells(_bounds(footprint)):
+		for i in _grid.get(cell, PackedInt32Array()):
+			if checked.has(i):
+				continue
+			checked[i] = true
+			var overlap := Geometry2D.intersect_polygons(footprint, _footprints[i])
+			if overlap.is_empty():
+				continue
+			if deck.has(i) or crossing_spans.has(i) or _station_gap(s, i) > track.width * 0.82:
+				return false
+			for p in road_sections[i]:
+				peak = maxf(peak, p.y)
+	var scale_ := Vector3(half / GATE_POST, 1.0, 1.0)
+	var radius := Vector2(1.15 * scale_.x, 1.105).length()
+	var sites: Array[Vector3] = []
+	var footing := INF
+	for side: float in [-1.0, 1.0]:
+		var support := center + normal * side * half
+		if not scenery_clear(_xz(support), radius, settings.verge_width):
+			return false
+		sites.append(Vector3(support.x, radius, support.z))
+		for x: float in [-1.15, 1.15]:
+			for z: float in [-1.105, 1.105]:
+				footing = minf(footing, ground_height(support + normal * x * scale_.x + tangent * z) - 0.10)
+	var prototype := assets.prototype("ts_gantry", 0)
+	if prototype.is_empty() or prototype.placeholder:
+		return false
+	# Preserve the regional gate proportions unless extra clearance is needed.
+	scale_.y = maxf(1.0, (peak + 6.25 - footing) / GATE_UNDERSIDE)
+	var front := -tangent
+	var pose: Transform3D = Transform3D(Basis(Vector3.UP, atan2(front.x, front.z)).scaled_local(scale_),
+		Vector3.UP * (footing - center.y)) * prototype.normalize
+	var gate := StaticBody3D.new()
+	gate.name = "Gantry"
+	gate.set_meta("asset", "ts_gantry")
+	gate.set_meta("scene", prototype.scene)
+	marker.add_child(gate)
+	for part: Dictionary in prototype.parts:
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = part.mesh
+		mesh.transform = pose * part.transform
+		gate.add_child(mesh)
+	for box: Dictionary in prototype.boxes:
+		var transform: Transform3D = pose * box.transform
+		var shape := BoxShape3D.new()
+		shape.size = box.size * transform.basis.get_scale()
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		collider.transform = transform.orthonormalized()
+		gate.add_child(collider)
+	indicator_sites.append_array(sites)
+	return true
+
+
+func _station_gap(s: float, segment: int) -> float:
+	var first := track.distances[segment]
+	var last := track.end_distance(segment)
+	var gap := maxf(first - s, s - last)
+	if track.closed:
+		gap = minf(gap, minf(first + track.path_length - s, s + track.path_length - last))
+	return maxf(0.0, gap)
+
+
+func _build_checkered_flags(marker: Node3D, s: float) -> void:
+	var center := marker.position
+	var normal := track.normal(s)
+	var road_top := maxf(track.road_height(s, -track.width * 0.5), track.road_height(s, track.width * 0.5))
+	var poles := Node3D.new()
+	poles.name = "FlagPoles"
+	marker.add_child(poles)
+	for side: float in [-1.0, 1.0]:
+		var outward := normal * side
+		var distance := track.width * 0.5 + settings.verge_width + 1.4
+		var foot := center + outward * distance
+		var cloth_center := foot + outward * FLAG_WIDTH * 0.5
+		# Crossings can put a second road beside the verge. Search sideways
+		# along the same start/finish plane until both the pole and flag clear it.
+		while (not scenery_clear(_xz(foot), 0.65, settings.verge_width)
+				or not scenery_clear(_xz(cloth_center), FLAG_WIDTH * 0.5 + 0.15, 0.0)):
+			distance += 0.75
+			foot = center + outward * distance
+			cloth_center = foot + outward * FLAG_WIDTH * 0.5
+		indicator_sites.append(Vector3(cloth_center.x, FLAG_WIDTH * 0.5 + 0.65, cloth_center.z))
+		var base := ground_height(foot) - 0.12
+		var top := maxf(base + 9.0, road_top + 8.9)
+		var bottom := Vector3(foot.x, base, foot.z) - center
+		var tip := Vector3(foot.x, top, foot.z) - center
+		var post := _surface(_solid(Color("#423631"), true))
+		_beam(post, bottom, tip, 0.22, 0.22)
+		var fitting := _surface(_solid(Color("#a18047"), true))
+		_beam(fitting, bottom, bottom + Vector3.UP * 0.7, 0.68, 0.68)
+		_beam(fitting, tip - Vector3.UP * 0.15, tip + Vector3.UP * 0.28, 0.37, 0.37)
+		var pole := Node3D.new()
+		pole.name = "LeftPole" if side < 0.0 else "RightPole"
+		pole.position = bottom
+		poles.add_child(pole)
+		for part: SurfaceTool in [post, fitting]:
+			var mesh := MeshInstance3D.new()
+			mesh.mesh = part.commit()
+			mesh.position = -bottom
+			pole.add_child(mesh)
+		var cloth := [_surface(_solid(CHECK_COLORS[0], true)), _surface(_solid(CHECK_COLORS[1], true))]
+		for row in 4:
+			for column in 6:
+				var a := tip - bottom + outward * (FLAG_WIDTH * column / 6.0) - Vector3.UP * (0.22 + FLAG_HEIGHT * row / 4.0)
+				var b := a + outward * (FLAG_WIDTH / 6.0)
+				a += track.tangent(s) * (0.12 * sin(column * 1.2))
+				b += track.tangent(s) * (0.12 * sin((column + 1) * 1.2))
+				var drop := Vector3.DOWN * (FLAG_HEIGHT / 4.0)
+				_quad(cloth[(row + column) % 2], a, a + drop, b + drop, b)
+		var flag := MeshInstance3D.new()
+		flag.name = "CheckeredFlag"
+		flag.add_to_group("start_finish_flag")
+		var mesh := ArrayMesh.new()
+		for squares: SurfaceTool in cloth:
+			squares.commit(mesh)
+		flag.mesh = mesh
+		pole.add_child(flag)
+
+
+func _build_checkered_line(marker: Node3D, s: float) -> void:
+	var squares := [_surface(_solid(CHECK_COLORS[0], true)), _surface(_solid(CHECK_COLORS[1], true))]
 	var half := track.width * 0.5
-	var left := track.normal(s)
-	var along := track.tangent(s)
-	var a := track.position(s) - left * half
-	var b := track.position(s) + left * half
-	a.y = track.road_height(s, -half) + 0.028
-	b.y = track.road_height(s, half) + 0.028
-	_quad(surface, a + along * 0.35, a - along * 0.35, b - along * 0.35, b + along * 0.35)
-	for p in [a - left * 0.62, b + left * 0.62]:
-		var bottom := Vector3(p.x, ground_height(p) - 0.17, p.z)
-		_beam(surface, bottom, p + Vector3.UP * 2.5, 0.25, 0.25)
-		_beam(surface, p + Vector3.UP * 1.93, p + Vector3.UP * 2.58, 0.6, 0.6)
-	_commit("CourseMarker", surface)
+	var columns := maxi(2, roundi(track.width / 1.0))
+	# Intersect each square with the road in its station/lateral coordinates,
+	# then project onto the same two triangles used by the road mesh.
+	for center: float in ([s - track.path_length, s, s + track.path_length] if track.closed else [s]):
+		var low := maxf(center - 1.0, 0.0)
+		var high := minf(center + 1.0, track.path_length)
+		if low >= high:
+			continue
+		for i in range(int(track.section(low).x), track.segment_count()):
+			var start := track.distances[i]
+			if start >= high:
+				break
+			var end := track.end_distance(i)
+			var corners := PackedVector2Array([Vector2(-half, start), Vector2(-half, end),
+				Vector2(half, end), Vector2(half, start)])
+			for k in [0, 2]:
+				var uv := PackedVector2Array([corners[k], corners[1], corners[3]])
+				var road := _road_triangle(i, k)
+				for row in 2:
+					var a := maxf(low, center - 1.0 + row)
+					var b := minf(high, center + row)
+					if a >= b:
+						continue
+					for column in columns:
+						var left := lerpf(-half, half, float(column) / columns)
+						var right := lerpf(-half, half, float(column + 1) / columns)
+						var tile := PackedVector2Array([Vector2(left, a), Vector2(right, a),
+							Vector2(right, b), Vector2(left, b)])
+						for polygon in Geometry2D.intersect_polygons(tile, uv):
+							var vertices := PackedVector3Array()
+							var v := uv[1] - uv[0]
+							var w := uv[2] - uv[0]
+							var area := v.cross(w)
+							for point in polygon:
+								var d := point - uv[0]
+								vertices.append(road[0] + (road[1] - road[0]) * (d.cross(w) / area)
+									+ (road[2] - road[0]) * (v.cross(d) / area) - marker.position + Vector3.UP * 0.035)
+							var indices := Geometry2D.triangulate_polygon(polygon)
+							for j in range(0, indices.size(), 3):
+								_triangle(squares[(row + column) % 2], vertices[indices[j]], vertices[indices[j + 1]],
+									vertices[indices[j + 2]], Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+	var paint := MeshInstance3D.new()
+	paint.name = "CheckeredLine"
+	paint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mesh := ArrayMesh.new()
+	for square: SurfaceTool in squares:
+		square.commit(mesh)
+	paint.mesh = mesh
+	marker.add_child(paint)
 
 
 static func _xz(p: Vector3) -> Vector2:

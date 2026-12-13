@@ -6,18 +6,18 @@
   "placings": [
    {
     "id": "e2-be4c4c25",
-    "time": 32.825,
+    "time": 33.575,
     "condition": {
      "driver": 100,
      "chariot": 100,
      "beasts": [
       {
        "condition": 100,
-       "fatigue": 5.01
+       "fatigue": 4.74
       },
       {
        "condition": 100,
-       "fatigue": 5.01
+       "fatigue": 4.74
       }
      ],
      "strain": 0,
@@ -26,18 +26,18 @@
    },
    {
     "id": "e2-4f391f6c",
-    "time": 33.95,
+    "time": 34.242,
     "condition": {
      "driver": 100,
      "chariot": 100,
      "beasts": [
       {
        "condition": 100,
-       "fatigue": 5.51
+       "fatigue": 5.84
       },
       {
        "condition": 100,
-       "fatigue": 5.51
+       "fatigue": 5.84
       }
      ],
      "strain": 0,
@@ -46,53 +46,158 @@
    },
    {
     "id": "e2-e536d082",
-    "time": 34.8,
+    "time": 34.392,
     "condition": {
      "driver": 100,
-     "chariot": 96.46,
+     "chariot": 92.63,
      "beasts": [
       {
-       "condition": 97.53,
-       "fatigue": 4.81
+       "condition": 94.91,
+       "fatigue": 5.95
       },
       {
-       "condition": 98.97,
-       "fatigue": 4.81
+       "condition": 97.8,
+       "fatigue": 5.95
       }
      ],
-     "strain": 0.69,
-     "wear": 1.47
+     "strain": 1.44,
+     "wear": 2.04
     }
    },
    {
     "id": "e2-f26212da",
-    "time": 35.083,
+    "time": 35.092,
     "condition": {
      "driver": 100,
-     "chariot": 96.46,
+     "chariot": 92.63,
      "beasts": [
       {
-       "condition": 98.95,
-       "fatigue": 5.81
+       "condition": 97.75,
+       "fatigue": 6.26
       },
       {
-       "condition": 97.47,
-       "fatigue": 5.81
+       "condition": 94.79,
+       "fatigue": 6.26
       }
      ],
-     "strain": 0.73,
-     "wear": 1.47
+     "strain": 1.51,
+     "wear": 2.04
     }
    }
-  ]
+  ],
+  "telemetry": {
+   "version": 1,
+   "racers": [
+    {
+     "id": "e2-f26212da",
+     "time": 35.09,
+     "grid": 1,
+     "half": 3,
+     "late": 4,
+     "best": 1,
+     "worst": 4,
+     "lead": 0,
+     "attacks": 1,
+     "hits": 1,
+     "taken": 2,
+     "kills": 0,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 0,
+     "debris": 0,
+     "abilities": 0,
+     "items": 0,
+     "chariot": 92,
+     "driver": 100,
+     "end": 93,
+     "nerve": 98,
+     "wear": 97
+    },
+    {
+     "id": "e2-be4c4c25",
+     "time": 33.58,
+     "grid": 2,
+     "half": 1,
+     "late": 1,
+     "best": 1,
+     "worst": 2,
+     "lead": 33.6,
+     "attacks": 12,
+     "hits": 0,
+     "taken": 0,
+     "kills": 0,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 0,
+     "debris": 0,
+     "abilities": 0,
+     "items": 0,
+     "chariot": 100,
+     "driver": 100,
+     "end": 95,
+     "nerve": 100,
+     "wear": 99
+    },
+    {
+     "id": "e2-e536d082",
+     "time": 34.39,
+     "grid": 3,
+     "half": 4,
+     "late": 3,
+     "best": 3,
+     "worst": 4,
+     "lead": 0,
+     "attacks": 1,
+     "hits": 1,
+     "taken": 2,
+     "kills": 0,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 1,
+     "debris": 0,
+     "abilities": 0,
+     "items": 0,
+     "chariot": 92,
+     "driver": 100,
+     "end": 94,
+     "nerve": 98,
+     "wear": 97
+    },
+    {
+     "id": "e2-4f391f6c",
+     "time": 34.24,
+     "grid": 4,
+     "half": 2,
+     "late": 2,
+     "best": 2,
+     "worst": 4,
+     "lead": 0,
+     "attacks": 0,
+     "hits": 0,
+     "taken": 0,
+     "kills": 0,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 2,
+     "debris": 0,
+     "abilities": 0,
+     "items": 0,
+     "chariot": 100,
+     "driver": 100,
+     "end": 94,
+     "nerve": 100,
+     "wear": 99
+    }
+   ]
+  }
  },
- "digest": "a1b663f47f740e0a",
- "steps": 4719,
+ "digest": "52f257e4781a2886",
+ "steps": 4809,
  "submits": [
   {
    "t": "resultAck",
    "raceId": "parity-fittings",
-   "digest": "a1b663f47f740e0a",
+   "digest": "52f257e4781a2886",
    "accepted": true,
    "status": "complete",
    "submitted": true
@@ -100,7 +205,7 @@
   {
    "t": "resultAck",
    "raceId": "parity-fittings",
-   "digest": "a1b663f47f740e0a",
+   "digest": "52f257e4781a2886",
    "accepted": true,
    "duplicate": true,
    "status": "complete",

@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/venue-glb/ts_tunnel_03_cavern.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="Box_0"]
+size = Vector3(6.15000, 6.42000, 1.69000)
+
+[sub_resource type="BoxShape3D" id="Box_1"]
+size = Vector3(0.88000, 6.82000, 2.00000)
+
+[sub_resource type="BoxShape3D" id="Box_2"]
+size = Vector3(6.15000, 6.42000, 1.69000)
+
+[sub_resource type="BoxShape3D" id="Box_3"]
+size = Vector3(0.88000, 6.82000, 2.00000)
+
+[sub_resource type="BoxShape3D" id="Box_4"]
+size = Vector3(0.98150, 6.20000, 4.18000)
+
+[node name="ts_tunnel_03_cavern" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1")]
+
+[node name="StaticCollision" type="StaticBody3D" parent="."]
+
+[node name="Shape0" type="CollisionShape3D" parent="StaticCollision"]
+transform = Transform3D(0.00000, 0.00000, 1.00000, -1.00000, 0.00000, 0.00000, 0.00000, -1.00000, 0.00000, -19.25500, 3.07500, 0.00000)
+shape = SubResource("Box_0")
+
+[node name="Shape1" type="CollisionShape3D" parent="StaticCollision"]
+transform = Transform3D(0.00000, 0.00000, 1.00000, -1.00000, 0.00000, 0.00000, 0.00000, -1.00000, 0.00000, -19.25500, 0.44000, 0.00000)
+shape = SubResource("Box_1")
+
+[node name="Shape2" type="CollisionShape3D" parent="StaticCollision"]
+transform = Transform3D(0.00000, 0.00000, 1.00000, -1.00000, 0.00000, 0.00000, 0.00000, -1.00000, 0.00000, 19.25500, 3.07500, 0.00000)
+shape = SubResource("Box_2")
+
+[node name="Shape3" type="CollisionShape3D" parent="StaticCollision"]
+transform = Transform3D(0.00000, 0.00000, 1.00000, -1.00000, 0.00000, 0.00000, 0.00000, -1.00000, 0.00000, 19.25500, 0.44000, 0.00000)
+shape = SubResource("Box_3")
+
+[node name="Shape4" type="CollisionShape3D" parent="StaticCollision"]
+transform = Transform3D(0.00000, 0.00000, 1.00000, -1.00000, 0.00000, 0.00000, 0.00000, -1.00000, 0.00000, 0.00000, 25.35970, 0.00000)
+shape = SubResource("Box_4")

@@ -2,10 +2,42 @@ extends Control
 
 const Palette = preload("res://ui/race_theme.gd")
 const Minimap = preload("res://ui/race_minimap.gd")
+const Circ := preload("res://race/circumstances.gd")
 const EQUIPMENT = preload("res://ui/equipment.json").data
 const KEY_HINT := "W/S  Drive / brake     A/D  Steer     Space  Whip     Q/E  Ram     P  Pause"
 const PAD_HINT := "RT/LT  Drive / brake     Left stick  Steer     A  Whip     LB/RB  Ram     View  Pause"
 
+const INCIDENT_COPY := {
+	"bolt": ["BEASTS SPOOKED", "BEASTS BOLTING", "Lift off or rein in"],
+	"stumble": ["BEAST FALTERING", "BEAST STUMBLING", "Lift off or rein in"],
+	"tangle": ["PAIR OUT OF STEP", "TRACES TANGLED", "Lift off or rein in. Don't whip"],
+	"wobble": ["WHEEL SHIMMY", "WHEEL WOBBLE", "Ease below 80% pace"],
+	"fumble": ["REINS SLIPPING", "REINS DROPPED", "Lift off or rein in"],
+}
+const PROFILES := {
+	"grudgeMatch": "Grudge match", "aggressor": "Aggressor",
+	"reconciled": "Reconciled", "desperate": "Desperate rival",
+}
+const INCIDENT_ALERTS := [
+	"BEASTS SPOOKED!", "BEASTS BOLTING!", "BEAST FALTERING!", "STUMBLE!",
+	"TRACES TWISTING!", "TANGLED!", "WHEEL WOBBLE!", "NERVES!", "REINS DROPPED!",
+	"WHEEL GONE!", "CRASH AHEAD!", "ANIMAL ON TRACK!", "SPECTATOR ON TRACK!", "LOOK OUT!",
+	"RAN OVER THE BODY", "HIT A SPECTATOR!", "CROWD ROAR!", "LAST-LAP RALLY!",
+	"RIVAL MISTAKE!", "PERFECT RECOVERY", "DIVINE FAVOR",
+	"THE ROOF IS GOING!", "ROCKFALL!",
+]
+
+var profiles: Dictionary = {}
+var warning: Label
+var hazard_warning: Label
+var setpiece_warning: Label
+var incident_notice: Label
+var opportunity_pop: Label
+var rival_pop: Label
+var circumstance_pops: VBoxContainer
+var wind_arrow: Label
+var circumstance_rivals: Array = []
+var starting_grudges := ""
 var entrants: Dictionary = {}
 var player: Dictionary = {}
 var frame: Dictionary = {}
@@ -26,7 +58,6 @@ var pad := false
 var standing: Label
 var timer: Label
 var pace: Label
-var strategy: Label
 var hint: Label
 var weapon_slot: Label
 var ability_slot: Label
@@ -41,6 +72,15 @@ var impact: Label
 var aim: Label
 var _message_root: VBoxContainer
 var _world_labels: Control
+var spectator := false
+var broadcast := false
+var condition_panel: Control
+var equipment_panel: Control
+var timing_panel: Control
+var standings: Label
+var route_title: Label
+var station_mark: VBoxContainer
+var camera_tag: Label
 
 
 func _ready() -> void:
@@ -48,36 +88,31 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var timing := _panel(Vector2(28, 24), Vector2(318, 0))
+	timing_panel = timing.get_parent()
 	standing = _add(timing, "", 32, Palette.GOLD)
 	timer = _add(timing, "", 25)
 	pace = _add(timing, "", 27)
-	strategy = _add(timing, "", 23)
+	_add_meter(timing, "Stamina")
 
 	var route := _panel(Vector2(-320, 24), Vector2(292, 0), Vector2.RIGHT)
-	_add(route, "COURSE", 21, Palette.GOLD)
+	route_title = _add(route, "COURSE", 21, Palette.GOLD)
 	map = Minimap.new()
 	map.custom_minimum_size = Vector2(258, 177)
 	map.mouse_filter = MOUSE_FILTER_IGNORE
 	route.add_child(map)
+	wind_arrow = _add(route, "", 22, Palette.GOLD)
+	wind_arrow.hide()
+	standings = _add(route, "", 20)
+	standings.hide()
 
 	var health := _panel(Vector2(28, -288), Vector2(324, 0), Vector2.DOWN)
+	condition_panel = health.get_parent()
 	_add(health, "TURNOUT CONDITION", 20, Palette.GOLD)
 	for label in ["Driver", "Chariot", "Beasts", "Endurance", "Nerve", "Wear"]:
-		var row := HBoxContainer.new()
-		health.add_child(row)
-		var title := _add(row, label, 22)
-		title.custom_minimum_size.x = 118
-		var bar := ProgressBar.new()
-		bar.show_percentage = false
-		bar.mouse_filter = MOUSE_FILTER_IGNORE
-		bar.custom_minimum_size = Vector2(125, 10)
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		bar.add_theme_stylebox_override("background", Palette.box(Color("#4d3637"), Palette.BRASS, 0, 0))
-		row.add_child(bar)
-		bars[label] = bar
-		meter_values[label] = _add(row, "", 22)
+		_add_meter(health, label)
 
 	var kit := _panel(Vector2(-344, -288), Vector2(316, 0), Vector2.ONE)
+	equipment_panel = kit.get_parent()
 	weapon_slot = _add(kit, "", 22)
 	ability_slot = _add(kit, "", 22)
 	item_slot = _add(kit, "", 22)
@@ -93,11 +128,24 @@ func _ready() -> void:
 	banner = _outlined("Banner", 68, Palette.GOLD)
 	radio = _outlined("Radio", 27, Palette.LIGHT)
 	alert = _outlined("Alert", 32, Palette.GOLD)
-	for label in [banner, alert, radio]:
+	warning = _outlined("TurnoutWarning", 32, Palette.GOLD)
+	hazard_warning = _outlined("HazardDirection", 28, Palette.GOLD)
+	setpiece_warning = _outlined("SetPieceWarning", 36, Color("#ffcd72"))
+	incident_notice = _outlined("IncidentNotice", 28, Palette.GOLD)
+	opportunity_pop = _outlined("Opportunity", 27, Color("#a7ebb1"))
+	rival_pop = _outlined("RivalProfile", 26, Palette.LIGHT)
+	for label in [banner, setpiece_warning, warning, hazard_warning, incident_notice, opportunity_pop, rival_pop, alert, radio]:
 		_message_root.add_child(label)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.hide()
+	circumstance_pops = VBoxContainer.new()
+	circumstance_pops.name = "CircumstancePops"
+	circumstance_pops.mouse_filter = MOUSE_FILTER_IGNORE
+	circumstance_pops.add_theme_constant_override("separation", 5)
+	_message_root.add_child(circumstance_pops)
+	_message_root.move_child(circumstance_pops, 1)
+	circumstance_pops.hide()
 
 	_world_labels = Control.new()
 	_world_labels.mouse_filter = MOUSE_FILTER_IGNORE
@@ -109,17 +157,38 @@ func _ready() -> void:
 	impact.rotation = -0.12
 	impact.hide()
 	add_child(impact)
+	station_mark = VBoxContainer.new()
+	_attach(station_mark, Vector2.ZERO, Vector2(28, 18), Vector2(132, 0))
+	var logo := TextureRect.new()
+	logo.texture = preload("res://assets/wbnt-logo.webp")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(132, 88)
+	station_mark.add_child(logo)
+	var live := _add(station_mark, "●  LIVE", 21, Color("#ff6767"))
+	live.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	station_mark.hide()
+	camera_tag = _outlined("CameraTag", 27, Palette.LIGHT)
+	_attach(camera_tag, Vector2.DOWN, Vector2(28, -52), Vector2(300, 0))
+	camera_tag.hide()
 	hide()
 
 
-func setup(ready: Dictionary, course: TrackData) -> void:
+func setup(ready: Dictionary, course: TrackData, followed: Variant = null) -> void:
+	spectator = followed != null
+	player = {}
 	entrants.clear()
+	profiles.clear()
+	circumstance_rivals.clear()
+	wind_arrow.hide()
+	circumstance_pops.hide()
+	starting_grudges = ""
 	for tag: Label in tags.values():
 		tag.queue_free()
 	tags.clear()
 	for entrant: Dictionary in ready.field:
 		entrants[entrant.id] = entrant
-		if entrant.player:
+		if entrant.player or entrant.id == followed:
 			player = entrant
 		else:
 			var tag := _outlined("Rival", 23, Palette.LIGHT)
@@ -127,6 +196,12 @@ func setup(ready: Dictionary, course: TrackData) -> void:
 			_world_labels.add_child(tag)
 			tag.hide()
 			tags[entrant.id] = tag
+	var introductions := PackedStringArray()
+	for grudge: Dictionary in ready.get("rules", {}).get("grudges", []):
+		if tags.has(grudge.id) and PROFILES.has(grudge.profile):
+			profiles[grudge.id] = grudge.profile
+			introductions.append("%s / %s" % [str(entrants[grudge.id].name).left(24), PROFILES[grudge.profile]])
+	starting_grudges = "   |   ".join(introductions)
 	abilities = player.get("abilities", []).duplicate(true)
 	ability_index = 0
 	ability_until = 0.0
@@ -135,7 +210,7 @@ func setup(ready: Dictionary, course: TrackData) -> void:
 	frame = {}
 	me = {}
 	messages.clear()
-	for label in [banner, alert, radio, impact, aim]:
+	for label in [banner, alert, radio, impact, aim, warning, hazard_warning, setpiece_warning, incident_notice, opportunity_pop, rival_pop]:
 		label.hide()
 	kind = str(ready.track.kind)
 	format = str(ready.format)
@@ -143,8 +218,60 @@ func setup(ready: Dictionary, course: TrackData) -> void:
 	map.setup(ready.track, course, entrants, player.id)
 
 
+func set_spectator_camera(use_broadcast: bool) -> void:
+	broadcast = use_broadcast
+	station_mark.visible = broadcast
+	timing_panel.position.y = 142.0 if broadcast else 24.0
+	condition_panel.visible = not broadcast
+	pace.visible = not broadcast
+	standing.show()
+	bars.Stamina.get_parent().visible = not broadcast
+	equipment_panel.hide()
+	standings.visible = broadcast
+	route_title.text = "STANDINGS" if broadcast else "COURSE"
+	map.visible = not broadcast
+	hint.get_parent().get_parent().hide()
+
+
+func set_camera_tag(value: String) -> void:
+	camera_tag.text = value
+	camera_tag.visible = not value.is_empty()
+
+
+func show_grid() -> void:
+	_message(banner, "STARTING FIELD", 0.15)
+
+
+func set_circumstances(ids: Array[String]) -> void:
+	for card in circumstance_pops.get_children():
+		card.free()
+	for id in ids:
+		var card := PanelContainer.new()
+		card.name = id
+		card.mouse_filter = MOUSE_FILTER_IGNORE
+		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		card.custom_minimum_size.x = 680.0
+		card.add_theme_stylebox_override("panel", Palette.box(Palette.SHADE, Palette.BRASS, 6))
+		circumstance_pops.add_child(card)
+		var text := VBoxContainer.new()
+		text.mouse_filter = MOUSE_FILTER_IGNORE
+		card.add_child(text)
+		_add(text, Circ.COPY[id][0], 24, Palette.GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_add(text, Circ.COPY[id][1], 19).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if Circ.RIVAL in ids:
+		for id in profiles:
+			if profiles[id] in ["grudgeMatch", "aggressor"]:
+				circumstance_rivals.append(id)
+
+
 func bind(next: Dictionary, gait: String) -> void:
 	frame = next
+	var gust := float(frame.get("gust", 0.0))
+	wind_arrow.visible = frame.state in ["race", "paused:race"] and gust != 0.0
+	if wind_arrow.visible:
+		# The track normal points toward screen left in the chase view.
+		wind_arrow.text = "←  GUST" if gust > 0.0 else "GUST  →"
+	circumstance_pops.visible = String(frame.state).ends_with("countdown") and circumstance_pops.get_child_count() > 0
 	map.markers = frame.racers
 	map.queue_redraw()
 	for racer: Dictionary in frame.racers:
@@ -153,7 +280,7 @@ func bind(next: Dictionary, gait: String) -> void:
 			break
 	if me.is_empty():
 		return
-	var active: bool = frame.state in ["race", "countdown"] or String(frame.state).begins_with("paused:")
+	var active: bool = spectator or frame.state in ["race", "countdown"] or String(frame.state).begins_with("paused:")
 	visible = active
 	if not active:
 		return
@@ -178,7 +305,8 @@ func bind(next: Dictionary, gait: String) -> void:
 	if kind == "Practice" and is_finite(practice_best):
 		timer.text += "   Best %s" % _time(practice_best)
 	pace.text = "%s   %.1f m/s" % [gait.capitalize(), float(me.v)]
-	strategy.text = "Strategy   %s" % str(me.strategy if me.strategy != null else "Neutral")
+	var stamina := float(me.stamina)
+	_meter("Stamina", stamina, "", me.whip)
 	for key in ["driver", "chariot"]:
 		_meter(key.capitalize(), float(me.hp[key]))
 	var beasts: Array = me.hp.beasts
@@ -188,12 +316,126 @@ func bind(next: Dictionary, gait: String) -> void:
 	_meter("Beasts", float(beasts.min()) if not beasts.is_empty() else 0.0, "/".join(pair))
 	for key in ["endurance", "nerve", "wear"]:
 		_meter(key.capitalize(), float(me[key]))
+	if spectator:
+		var order: Array = frame.racers.duplicate()
+		var finished: Array = frame.get("finishOrder", [])
+		order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var a_place := finished.find(a.id)
+			var b_place := finished.find(b.id)
+			if a_place >= 0 or b_place >= 0:
+				return a_place >= 0 and (b_place < 0 or a_place < b_place)
+			if a.wrecked != b.wrecked:
+				return not a.wrecked
+			return a.s > b.s)
+		var rows := PackedStringArray()
+		for racer: Dictionary in order:
+			var name := str(entrants[racer.id].get("house", entrants[racer.id].name))
+			rows.append("%s  %s%s" % ["×" if racer.wrecked else str(rows.size() + 1),
+				"◆ " if racer.id == player.id else "", name.left(21)])
+		standings.text = "\n".join(rows)
+		if broadcast and kind not in ["Arena", "Joust"]:
+			standing.text = "LAP %d/%d" % [clampi(int(order[0].lap) + 1, 1, laps), laps]
+		setpiece_warning.visible = not frame.get("setpieces", []).is_empty()
+		if setpiece_warning.visible:
+			var piece: Dictionary = frame.setpieces[0]
+			setpiece_warning.text = String(piece.name).to_upper() if piece.phase == "warn" else "ROCKS ON TRACK"
+		if frame.state == "countdown":
+			_message(banner, str(maxi(1, ceili(float(frame.countdown)))), 1.2)
+		return
 	refresh_hints()
+	_bind_incidents()
+	if not starting_grudges.is_empty():
+		_message(rival_pop, starting_grudges, 4.0)
+		starting_grudges = ""
 	if String(frame.state).ends_with("countdown"):
 		_message(banner, str(maxi(1, ceili(float(frame.countdown)))), 1.2)
 
 
+func _bind_incidents() -> void:
+	var incident: Variant = me.get("incident")
+	var info: Array = INCIDENT_COPY.get(incident.get("kind") if incident is Dictionary else "", [])
+	warning.visible = not info.is_empty()
+	if warning.visible:
+		var index := 0 if incident.phase == "warn" else 1
+		var answer: String = info[2]
+		if incident.get("eased", false):
+			answer = "Hold the reduced pace" if incident.kind == "wobble" else (
+				"Keep easing. Don't whip" if incident.kind == "tangle" else "Keep easing")
+		warning.text = "%s   /   %s" % [info[index], answer]
+	for racer: Dictionary in frame.racers:
+		if not tags.has(racer.id):
+			continue
+		var suffix := PackedStringArray()
+		var profile: String = profiles.get(racer.id, "")
+		if racer.get("desperate", false):
+			profile = "desperate"
+		if racer.id in circumstance_rivals:
+			suffix.append("Rival")
+		if PROFILES.has(profile) and (profile == "desperate" or racer.id in circumstance_rivals or int(racer.get("grudge", 0)) > 0):
+			suffix.append(PROFILES[profile])
+		if racer.get("opportunity") is Dictionary:
+			suffix.append("Surging")
+		tags[racer.id].text = str(entrants[racer.id].name).left(36) + (
+			"\n" + "  /  ".join(suffix) if not suffix.is_empty() else "")
+	_track_warning()
+	_setpiece_warning()
+
+
+func _setpiece_warning() -> void:
+	setpiece_warning.hide()
+	for piece: Dictionary in frame.get("setpieces", []):
+		var gap := float(piece.s0) - float(me.s)
+		var warning_phase: bool = piece.phase == "warn"
+		if float(me.s) > float(piece.s1) + 3.0 or (not warning_phase and gap > 135.0):
+			continue
+		var left := float(piece.lane[0]) + float(piece.lane[1]) > float(piece.band[0]) + float(piece.band[1])
+		var direction := "« KEEP LEFT" if left else "KEEP RIGHT »"
+		var headline := String(piece.name).to_upper()
+		if piece.kind == "caveCollapse" and not warning_phase:
+			headline = "ROCKS ON TRACK"
+		setpiece_warning.text = "%s   /   %s   /   %d m" % [headline, direction, maxi(0, roundi(gap))]
+		setpiece_warning.show()
+		return
+
+
+func _track_warning() -> void:
+	var closest: Dictionary = {}
+	var distance := 105.0
+	var title := ""
+	for hazard: Dictionary in frame.get("hazards", []):
+		var gap := float(hazard.s) - float(me.s)
+		if gap < -2.0 or gap >= distance or hazard.kind not in ["animal", "spectator", "load"]:
+			continue
+		closest = hazard
+		distance = gap
+		title = "Spectator down" if hazard.phase == "down" else str(hazard.variant).capitalize()
+	for piece: Dictionary in frame.get("debris", []):
+		var gap := float(piece.s) - float(me.s)
+		var piece_kind := String(piece.get("kind", "wreck"))
+		if gap < -2.0 or gap >= distance or piece_kind not in ["wheel", "load", "wreck"]:
+			continue
+		# Keep warnings for scattered planks and wheels relevant to the chase view.
+		if piece_kind == "wreck" and (gap > 48.0 or absf(float(piece.d) - float(me.d)) > 4.0):
+			continue
+		closest = piece
+		distance = gap
+		title = "Loose wheel" if piece_kind == "wheel" else (
+			str(piece.get("variant", "Debris")).capitalize() if piece_kind == "load" else "Wreck debris")
+	hazard_warning.visible = not closest.is_empty()
+	if hazard_warning.visible:
+		var lateral := float(closest.d) - float(me.d)
+		var cue := "? LEFT" if lateral > 1.4 else ("RIGHT ?" if lateral < -1.4 else "? AHEAD")
+		var answer := "Ease off. Give it room"
+		if closest.get("kind") == "load":
+			var room_left := float(closest.d) < 0.0
+			answer = "Keep left" if room_left else "Keep right"
+		hazard_warning.text = "%s  /  %s  /  %d m  /  %s" % [
+			cue, title, maxi(0, roundi(distance)), answer]
+
+
 func refresh_hints() -> void:
+	if spectator:
+		return
 	hint.text = PAD_HINT if pad else KEY_HINT
 	if me.is_empty():
 		return
@@ -222,23 +464,63 @@ func refresh_hints() -> void:
 		ability_slot.text = "%s   %s\n%s%s" % ["Y" if pad else "F", _name("abilities", str(selected.id)),
 			state, ("  •  ← Cycle" if pad else "  •  Tab Cycle") if abilities.size() > 1 else ""]
 	var item: Variant = player.get("item")
-	item_slot.text = "%s   %s\n%s" % ["→" if pad else "X",
-		_name("items", str(item)) if item != null else "Item",
-		"1 use" if me.item != null else ("Spent" if item != null else "None equipped")]
+	var supply: Variant = me.get("supply")
+	var item_status := "1 use" if me.get("item") != null else ("Spent" if item != null else "None equipped")
+	if supply is Dictionary and float(supply.get("left", 0.0)) > 0.0:
+		item_status = "%.1f s active" % float(supply.left)
+	item_slot.text = "%s   %s\n%s" % ["→" if pad else "H / X",
+		_name("items", str(item)) if item != null else "Race supply", item_status]
 
 
 func event_received(event: Dictionary) -> void:
-	var own: bool = event.get("r") == player.get("id")
+	var own: bool = not spectator and event.get("r") == player.get("id")
+	if spectator:
+		match String(event.type):
+			"wreck": _message(incident_notice, "WRECK!", 2.0)
+			"incident.wheelOff": _message(incident_notice, "WHEEL GONE!", 2.0)
+			"hazard.hit": _message(incident_notice, "INCIDENT ON TRACK", 2.0)
 	match String(event.type):
 		"go":
 			_message(banner, "THUNDER!", 1.25)
 		"banner":
 			_message(banner, str(event.text), float(event.get("ms", 1600)) / 1000.0)
 		"alert":
+			if event.text in INCIDENT_ALERTS or String(event.text).begins_with("HIT THE "):
+				return
 			var sub: Variant = event.get("sub")
 			_message(alert, str(event.text) + ("  •  " + str(sub) if sub else ""), 3.5)
 		"radio":
 			_message(radio, "%s  /  %s" % [str(event.get("who", "WBNT")), str(event.text)], 4.8)
+		"incident.end":
+			if own and INCIDENT_COPY.has(event.get("kind")):
+				match event.get("outcome"):
+					"recovered": _message(incident_notice, "Turnout steady", 1.8)
+					"failed":
+						var aftermath := "Turnout unsettled"
+						match event.kind:
+							"wobble": aftermath = "Bent rim"
+							"fumble": aftermath = "Steering lost"
+						_message(incident_notice, aftermath, 1.8)
+		"incident.wheelOff":
+			if own:
+				_message(incident_notice, "WHEEL GONE   /   Ease off and steer gently", 3.5)
+		"incident.crashAhead":
+			if own:
+				_message(incident_notice, "?  YELLOW FLAG   /   Wreck %d m ahead. Slow down and steer clear" % roundi(float(event.dist)), 3.0)
+		"hazard.hit":
+			if own:
+				_message(incident_notice, "Hit %s   /   Ease off and steady the Turnout" % str(event.hazard.variant), 2.0)
+		"setpiece.hit":
+			if own:
+				_message(incident_notice, "%s hit the Turnout" % String(event.setpiece.name), 2.0)
+		"opportunity":
+			if own:
+				_message(opportunity_pop, "%s   /   Pace boost" % str(event.name), minf(float(event.time), 4.0))
+		"rival.profile":
+			var profile := String(event.get("profile", ""))
+			if tags.has(event.get("r")) and PROFILES.has(profile) and profiles.get(event.r) != profile:
+				profiles[event.r] = profile
+				_message(rival_pop, "%s   /   %s" % [str(entrants[event.r].name), PROFILES[profile]], 4.0)
 		"abilitySelect":
 			if own and not abilities.is_empty():
 				ability_index = clampi(int(event.index), 0, abilities.size() - 1)
@@ -255,6 +537,13 @@ func event_received(event: Dictionary) -> void:
 		"item":
 			if own:
 				_message(alert, "%s used" % _name("items", str(event.item)), 2.5)
+				if event.get("cured") != null:
+					var incident: Variant = me.get("incident")
+					if incident is Dictionary and incident.get("kind") == event.cured:
+						warning.hide()
+		"item.refused":
+			if own:
+				_message(alert, "%s • Nothing to answer yet" % _name("items", str(event.item)), 2.5)
 		"boon":
 			if own:
 				var names := PackedStringArray()
@@ -284,6 +573,8 @@ func event_received(event: Dictionary) -> void:
 
 
 func place_world_labels(camera: Camera3D, outfits: Dictionary, player_model: Node3D) -> void:
+	if spectator:
+		return
 	for id in tags:
 		var model: Node3D = outfits[id].turnout if outfits.has(id) else null
 		_project(tags[id], camera, model, 3.4, 72.0)
@@ -334,7 +625,23 @@ func _project(label: Label, camera: Camera3D, model: Node3D, height: float, dist
 	return label.visible
 
 
-func _meter(key: String, value: float, readout := "") -> void:
+func _add_meter(panel: VBoxContainer, label: String) -> void:
+	var row := HBoxContainer.new()
+	panel.add_child(row)
+	var title := _add(row, label, 22)
+	title.custom_minimum_size.x = 118
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.mouse_filter = MOUSE_FILTER_IGNORE
+	bar.custom_minimum_size = Vector2(125, 10)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_theme_stylebox_override("background", Palette.box(Color("#4d3637"), Palette.BRASS, 0, 0))
+	row.add_child(bar)
+	bars[label] = bar
+	meter_values[label] = _add(row, "", 22)
+
+
+func _meter(key: String, value: float, readout := "", whipping := false) -> void:
 	var bar: ProgressBar = bars[key]
 	bar.value = value
 	var band := 2 if value > 67 else (1 if value > 33 else 0)
@@ -343,6 +650,10 @@ func _meter(key: String, value: float, readout := "") -> void:
 		bar.add_theme_stylebox_override("fill", Palette.box(fills[band], Color.TRANSPARENT, 0, 0))
 		bar.set_meta("band", band)
 	meter_values[key].text = str(roundi(value)) if readout.is_empty() else readout
+	if key == "Stamina":
+		var color := Color("#e87954") if value <= 33.0 else Palette.LIGHT
+		bar.modulate = Color("#ffdc8c") if whipping else Color.WHITE
+		meter_values[key].add_theme_color_override("font_color", Color("#ffdc8c") if whipping else color)
 
 
 func _panel(offset: Vector2, minimum: Vector2, anchor := Vector2.ZERO) -> VBoxContainer:

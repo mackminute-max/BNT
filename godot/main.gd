@@ -3,6 +3,7 @@ extends Node3D
 signal leave_requested
 signal ledger_ready(digest: String)
 signal quit_requested
+signal spectator_view(view: Dictionary)
 
 const ArenaArt = preload("res://arena_art.gd")
 const RaceClient = preload("res://race/race_client.gd")
@@ -10,7 +11,12 @@ const SceneryEditor = preload("res://scenery_editor.gd")
 const RaceUI = preload("res://ui/race_ui.gd")
 const RaceSound = preload("res://audio/race_sound.gd")
 const Palette = preload("res://ui/race_theme.gd")
+const IncidentVisuals := preload("res://race/incident_visuals.gd")
+const Circumstances := preload("res://race/circumstances.gd")
+const CircumstanceVisuals := preload("res://race/circumstance_visuals.gd")
 const Cooldown = preload("res://race/cooldown.gd")
+const SpectatorDirector = preload("res://race/spectator_director.gd")
+const BroadcastDirector = preload("res://race/broadcast_director.gd")
 const PRESENTATION_BUFFER := 0.080
 const RIVAL_HORSE_COATS := [-1, 1, 2, 3, -1]
 const FIELD_PALETTES := [
@@ -19,13 +25,12 @@ const FIELD_PALETTES := [
 ]
 const BUTTONS := {
 	KEY_Q: "ramL", KEY_E: "ramR", KEY_Z: "wpnL", KEY_C: "wpnR", KEY_F: "ability",
-	KEY_X: "item", KEY_TAB: "abCycle", KEY_PAGEUP: "stratUp", KEY_PAGEDOWN: "stratDown",
+	KEY_H: "item", KEY_X: "item", KEY_TAB: "abCycle",
 }
 const PAD_BUTTONS := {
 	JOY_BUTTON_LEFT_SHOULDER: "ramL", JOY_BUTTON_RIGHT_SHOULDER: "ramR",
 	JOY_BUTTON_X: "wpnL", JOY_BUTTON_B: "wpnR", JOY_BUTTON_Y: "ability",
 	JOY_BUTTON_DPAD_LEFT: "abCycle", JOY_BUTTON_DPAD_RIGHT: "item",
-	JOY_BUTTON_DPAD_UP: "stratUp", JOY_BUTTON_DPAD_DOWN: "stratDown",
 }
 
 var config: Dictionary = {}
@@ -34,6 +39,28 @@ var seed_value := 101
 var ledger_dir := ""
 var embedded := false
 var autoplay := false
+var replay_mode := false
+var replay_focus := ""
+var replay_collapse_view := false
+var spectator := false
+var spectator_follow: Variant
+var spectator_speed := 1
+var spectator_camera := 0
+var spectator_target: Variant
+var spectator_frame: Dictionary = {}
+var spectator_events: Array = []
+var spectator_intro := 0.0
+var spectator_publish := 0.0
+var spectator_finished := false
+var chase_director: SpectatorDirector
+var broadcast_director: BroadcastDirector
+var shot_look := Vector3.ZERO
+var shot_tag_time := 0.0
+var shot_kind := ""
+var incident_visuals := IncidentVisuals.new()
+var circumstance_visuals: CircumstanceVisuals
+var incident_shake := 0.0
+var incident_clock := 0.0
 var result_saved := false
 var retry_action: Callable
 var client := RaceClient.new()
@@ -104,8 +131,23 @@ func _ready() -> void:
 			"venue": venue, "setting": setting, "tod": _argument(args, "--tod=", "day"),
 			"surface": _argument(args, "--surface=", ""),
 			"autopilot": autoplay or _test_races > 0, "pick": {"format": format, "difficulty": "easy"}}}
+		var demo_seed := _argument(args, "--incident-demo=", "")
+		if demo_seed.is_valid_int():
+			seed_value = int(demo_seed)
+			autoplay = true
+			config.opts = {"track": "oval", "laps": 2, "format": "Combat", "autopilot": true,
+				"incidents": true, "grudge": 3, "meters": {"wear": 70, "strain": 70, "fatigue": 70}}
+		if "--den-demo" in args:
+			var demo := FileAccess.open("res://replays/den-spectator.jsonl", FileAccess.READ)
+			demo.get_line()
+			var packet: Dictionary = JSON.parse_string(demo.get_line())
+			config = packet.config
+			seed_value = int(packet.seed)
+			spectator_follow = config.get("follow", config.packet.display.entries[0].id)
 	if race_id.is_empty():
 		race_id = "race-%d" % Time.get_ticks_usec()
+	spectator = bool(config.get("spectator", false))
+	client.followed_id = spectator_follow
 	var world := WorldEnvironment.new()
 	var sky := Sky.new()
 	sky_paint.ground_bottom_color = Color("#60566c")
@@ -127,10 +169,12 @@ func _ready() -> void:
 	camera.current = true
 	add_child(camera)
 	add_child(race_sound)
+	add_child(incident_visuals)
 	add_child(race_ui)
-	race_ui.start_requested.connect(client.start)
-	race_ui.pause_requested.connect(client.pause)
-	race_ui.end_requested.connect(client.end_race)
+	if not replay_mode:
+		race_ui.start_requested.connect(client.start)
+		race_ui.pause_requested.connect(client.pause)
+		race_ui.end_requested.connect(client.end_race)
 	race_ui.continue_requested.connect(_return_to_stable)
 	race_ui.exit_requested.connect(_return_to_stable)
 	race_ui.retry_requested.connect(_retry)
@@ -146,7 +190,8 @@ func _ready() -> void:
 	client.submitted.connect(_submitted)
 	client.failed.connect(show_error)
 	add_child(client)
-	_launch()
+	if not replay_mode:
+		_launch()
 
 
 func _argument(args: PackedStringArray, prefix: String, fallback: String) -> String:
@@ -172,8 +217,18 @@ func _launch() -> void:
 	race_sound.reset()
 	error_layer.hide()
 	finish_places.clear()
+	incident_shake = 0.0
+	incident_visuals.hide()
+	if is_instance_valid(circumstance_visuals):
+		circumstance_visuals.free()
 	live_finish_order = []
 	race_ui.loading()
+	spectator_frame = {}
+	spectator_events.clear()
+	spectator_intro = 1.8
+	spectator_publish = 0.0
+	spectator_finished = false
+	shot_kind = ""
 	var executable := OS.get_environment("BNT_PROTOCOL_NODE") if OS.has_environment("BNT_PROTOCOL_NODE") else "node"
 	client.launch(race_id, seed_value, config, ledger_dir, executable)
 
@@ -190,7 +245,7 @@ func _prepare_course(course: TrackData, field: Array) -> void:
 	for entrant: Dictionary in client.race_ready.field:
 		turnout_names[entrant.id] = str(entrant.name)
 	for entrant in field:
-		if entrant.player:
+		if entrant.player or (spectator and entrant.id == client.followed_id):
 			player = entrant
 	player_id = player.id
 	_configure_turnout(art, player, -1)
@@ -205,9 +260,11 @@ func _prepare_course(course: TrackData, field: Array) -> void:
 	else:
 		kit.light(atmosphere, sun, course.time_of_day)
 	art.course(course, kit, client.actual_seed)
+	incident_visuals.reset(course, art.imported_chariot.wheels[1] if art.imported_chariot != null else null)
+	incident_visuals.show()
 	art.set_outlines(frostgate_course and comic_outlines)
 	for entrant in field:
-		if entrant.player:
+		if entrant.id == player_id:
 			continue
 		var outfit := ArenaArt.new()
 		var index := rivals.size()
@@ -222,8 +279,29 @@ func _prepare_course(course: TrackData, field: Array) -> void:
 	camera.position = course.start - forward * 11.0 + Vector3.UP * 5.2
 	camera.look_at(course.start + Vector3.UP * 1.5)
 	art.turnout.hide()
-	race_ui.intro(client.race_ready, course, config)
-	race_sound.setup(client.race_ready, camera)
+	var circumstance_ids := Circumstances.ids_for(config, client.race_ready)
+	circumstance_visuals = CircumstanceVisuals.new()
+	circumstance_visuals.name = "Race Circumstances"
+	add_child(circumstance_visuals)
+	circumstance_visuals.build(circumstance_ids, client.race_ready, course, art, rivals, atmosphere, sun)
+	if spectator:
+		chase_director = SpectatorDirector.new(player_id)
+		var stands: Array = []
+		if art.venue_dressing:
+			for row in art.venue_dressing.records:
+				if String(row.key).begins_with("stand:"):
+					var nearest := course.nearest_point(Vector2(row.position.x, row.position.z))
+					stands.append({"s": nearest.x, "side": signf(nearest.y), "radius": row.radius})
+		var ground := Callable(art.track_builder, "ground_height") if art.track_builder else Callable()
+		broadcast_director = BroadcastDirector.new(course, client.race_ready, player_id, ground, stands)
+		race_ui.hud.setup(client.race_ready, course, player_id)
+		race_ui.hud.set_spectator_camera(spectator_camera == 0)
+		race_ui.close()
+	else:
+		race_ui.intro(client.race_ready, course, config)
+	race_ui.hud.set_circumstances(circumstance_ids)
+	race_sound.setup(client.race_ready, camera, Circumstances.CROWD in circumstance_ids,
+		player_id if spectator else null)
 	if asset_inspect:
 		frame_inspected_gate()
 		race_ui.inspection()
@@ -234,14 +312,26 @@ func _prepare_course(course: TrackData, field: Array) -> void:
 			editor.open(camera, art, course)
 		elif art.venue_dressing:
 			editor.open_venue(camera, art.venue_dressing)
-	if autoplay or _test_races > 0 or _test_crash:
+	# The protocol exposes real grid positions in the first start frame. Hold that
+	# frame for the intro before sending any steps or opening the live market.
+	if not replay_mode and (spectator or autoplay or _test_races > 0 or _test_crash):
 		client.start()
 
 
 func _apply_driver_frame(frame: Dictionary, acknowledged_controls: Dictionary) -> void:
 	if not _course_ready:
 		return
+	if spectator:
+		spectator_frame = frame
+		spectator_events.append_array(frame.events)
 	art.apply_driver_frame(frame, acknowledged_controls)
+	incident_visuals.bind(frame)
+	circumstance_visuals.bind(frame, player_id)
+	for racer: Dictionary in frame.racers:
+		var outfit: ArenaArt = art if racer.id == player_id else rivals.get(racer.id)
+		if outfit:
+			outfit.set_incident(racer, float(frame.step) / 120.0)
+			outfit.set_supply(racer.get("supply"))
 	for outfit in rivals.values():
 		outfit.apply_driver_frame(frame)
 	var gait: String = art.race_horses[0].gait_label()
@@ -249,7 +339,8 @@ func _apply_driver_frame(frame: Dictionary, acknowledged_controls: Dictionary) -
 		race_ui.close()
 	if not asset_inspect:
 		race_ui.hud.bind(frame, gait)
-		race_sound.bind(frame, gait)
+		if not spectator or spectator_intro <= 0.0:
+			race_sound.bind(frame, gait)
 	if not client.result.is_empty():
 		return
 	if frame.has("finishOrder"):
@@ -302,6 +393,9 @@ func _process(delta: float) -> void:
 		move_inspection_camera(delta)
 	if not _course_ready or _failing or asset_inspect:
 		return
+	if spectator:
+		_process_spectator(delta)
+		return
 	if _test_crash and _test_pid < 0 and client.state == "race":
 		_test_pid = client.transport.pid
 		OS.kill(_test_pid)
@@ -310,7 +404,16 @@ func _process(delta: float) -> void:
 		follow_camera(art.turnout.position, cooldown_heading(), delta)
 	elif not race_paused and not poses.is_empty():
 		present_race(delta)
-	client.tick(0.25 if _headless_fast else delta, _controls(pad))
+	if not race_paused:
+		incident_visuals.advance(delta)
+		var heading := art.turnout.global_basis.z if art.turnout.visible else course_data.tangent(course_data.start_s)
+		var target := art.turnout.global_position if art.turnout.visible else course_data.start
+		if rivals.has(replay_focus) and not replay_focus.is_empty():
+			target = rivals[replay_focus].turnout.global_position
+			heading = rivals[replay_focus].turnout.global_basis.z
+		circumstance_visuals.advance(delta, target, heading)
+	if not replay_mode:
+		client.tick(0.25 if _headless_fast else delta, _controls(pad))
 
 
 func _controls(pad: int) -> Dictionary:
@@ -334,6 +437,75 @@ func _controls(pad: int) -> Dictionary:
 		"holdL": hold_left, "holdR": hold_right, "whip": whip}
 
 
+func set_spectator_speed(speed: int) -> void:
+	if speed in [1, 2, 4]:
+		spectator_speed = speed
+		spectator_view.emit({"paused": race_paused, "speed": speed})
+
+
+func cycle_spectator_camera() -> void:
+	if not chase_director:
+		return
+	spectator_camera = (spectator_camera + 1) % 3
+	chase_director.far = spectator_camera == 2
+	camera_ready = false
+	race_ui.hud.set_spectator_camera(spectator_camera == 0)
+	if not spectator_frame.is_empty():
+		_apply_spectator_shot(0.0)
+
+
+func _process_spectator(delta: float) -> void:
+	if spectator_frame.is_empty() or poses.is_empty() or race_paused:
+		return
+	if spectator_intro > 0.0:
+		race_ui.hud.show_grid()
+		present_race(delta)
+		spectator_intro -= 1.8 if _headless_fast else delta
+		return
+	present_race(delta)
+	incident_visuals.advance(delta)
+	circumstance_visuals.advance(delta, art.turnout.position, art.turnout.basis.z)
+	spectator_publish -= delta
+	if spectator_publish <= 0.0 or (spectator_frame.state == "results" and spectator_publish != INF):
+		var racers: Array = []
+		for racer: Dictionary in spectator_frame.racers:
+			racers.append({"id": racer.id, "s": racer.s, "lap": racer.lap,
+				"finished": racer.finished, "wrecked": racer.wrecked})
+		var view := {"step": spectator_frame.step, "state": spectator_frame.state,
+			"racers": racers, "finishOrder": spectator_frame.finishOrder}
+		spectator_view.emit({"frame": view, "paused": false, "laps": client.race_ready.laps,
+			"lapLength": client.race_ready.track.lap})
+		spectator_publish = INF if spectator_frame.state == "results" else 0.25
+	if not spectator_finished:
+		client.tick((1.0 / 60.0 if _headless_fast else delta) * spectator_speed, {})
+
+
+func _apply_spectator_shot(delta: float) -> void:
+	var view := spectator_frame
+	if spectator_intro > 0.0:
+		view = view.duplicate()
+		view.state = "intro"
+	var shot := broadcast_director.update(delta, view, spectator_events)
+	if spectator_camera != 0:
+		shot = chase_director.update(delta, view, spectator_events)
+	spectator_events.clear()
+	if shot.is_empty():
+		return
+	spectator_target = shot.focus_id
+	var cut: bool = not camera_ready or shot.get("cut", false) or shot.kind != shot_kind
+	var pos_mix := 1.0 if cut or is_inf(shot.pos_rate) else 1.0 - exp(-delta * float(shot.pos_rate))
+	var aim_mix := 1.0 if cut else 1.0 - exp(-delta * float(shot.look_rate))
+	camera.position = camera.position.lerp(shot.pos, pos_mix)
+	shot_look = shot_look.lerp(shot.look, aim_mix)
+	if not camera.position.is_equal_approx(shot_look):
+		camera.look_at(shot_look)
+	camera.fov = lerpf(camera.fov, shot.fov, 1.0 if cut else 1.0 - exp(-delta * 4.0))
+	camera_ready = true
+	shot_kind = shot.kind
+	shot_tag_time = 2.6 if cut else maxf(0.0, shot_tag_time - delta)
+	race_ui.hud.set_camera_tag(shot.label if shot_tag_time > 0.0 else "")
+
+
 func _input(event: InputEvent) -> void:
 	var keyboard: bool = event is InputEventKey and event.pressed
 	var controller: bool = (event is InputEventJoypadButton and event.pressed) or (
@@ -348,7 +520,17 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _failing:
+	if replay_mode or _failing:
+		return
+	if spectator:
+		if event is InputEventKey and event.pressed and not event.echo:
+			match event.physical_keycode:
+				KEY_P: client.pause()
+				KEY_C: cycle_spectator_camera()
+				KEY_1: set_spectator_speed(1)
+				KEY_2: set_spectator_speed(2)
+				KEY_4: set_spectator_speed(4)
+				KEY_ESCAPE: _return_to_stable()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: int = event.physical_keycode
@@ -392,8 +574,12 @@ func _notification(what: int) -> void:
 
 func apply_race_pause(paused: bool) -> void:
 	race_paused = paused
-	race_ui.set_paused(paused)
+	if spectator:
+		spectator_view.emit({"paused": paused})
+	else:
+		race_ui.set_paused(paused)
 	race_sound.freeze(paused)
+	circumstance_visuals.freeze(paused)
 	if paused:
 		chase_transform = camera.global_transform
 	else:
@@ -444,6 +630,35 @@ func _receive_event(event: Dictionary) -> void:
 	if not asset_inspect:
 		race_ui.hud.event_received(event)
 		race_sound.event_received(event)
+	var type := String(event.get("type", ""))
+	if type == "item" and event.get("cured") != null:
+		var cured_outfit: ArenaArt = art if event.get("r") == player_id else rivals.get(event.get("r"))
+		if cured_outfit:
+			cured_outfit.clear_cured_incident(String(event.cured))
+	if type in ["setpiece.fall", "setpiece.hit"] or (type == "debrisHit" and event.get("piece", {}).get("kind") == "rubble"):
+		incident_visuals.setpiece_event(event, camera.global_position)
+		if event.get("r") == player_id:
+			incident_shake = 0.29
+		return
+	if type in ["incident.wheelOff", "hazard.hit", "incident.start"] and (type != "incident.start" or event.get("kind") in ["stumble", "wobble", "bolt"]):
+		var own: bool = event.get("r") == player_id
+		var outfit: ArenaArt = art if own else rivals.get(event.get("r"))
+		if not outfit:
+			return
+		var side := float(event.get("side", 0))
+		var local := Vector3(side * 0.80, 0.35, -1.28 if type == "incident.wheelOff" or event.get("kind") == "wobble" else 2.8)
+		if type != "incident.start" or event.get("kind") == "wobble":
+			var hazard: Dictionary = event.get("hazard", {})
+			var at := outfit.turnout.to_global(local) if hazard.is_empty() else Vector3(hazard.x, hazard.y, hazard.z)
+			if camera.global_position.distance_squared_to(at) < 95.0 * 95.0:
+				incident_visuals.burst_at(at)
+		if own:
+			incident_shake = 0.23 if type != "incident.start" else 0.14
+	elif type == "hazard.fall":
+		var hazard: Dictionary = event.hazard
+		var at := Vector3(hazard.x, hazard.y, hazard.z)
+		if camera.global_position.distance_squared_to(at) < 105.0 * 105.0:
+			incident_visuals.burst_at(at)
 
 
 func present_race(delta: float) -> void:
@@ -452,8 +667,8 @@ func present_race(delta: float) -> void:
 	last_display_time = render_time
 	while poses.size() > 2 and float(poses[1].sampleTime) <= render_time:
 		poses.pop_front()
-	var a := poses[0]
-	var b := poses[1] if poses.size() > 1 else a
+	var a: Dictionary = poses.back() if spectator else poses[0]
+	var b: Dictionary = poses[1] if not spectator and poses.size() > 1 else a
 	var span := float(b.sampleTime) - float(a.sampleTime)
 	var blend := clampf((render_time - float(a.sampleTime)) / span, 0.0, 1.0) if span > 0.0 else 0.0
 	var target := art.point([a.x, a.y, a.z]).lerp(art.point([b.x, b.y, b.z]), blend)
@@ -463,17 +678,42 @@ func present_race(delta: float) -> void:
 	art.turnout.show()
 	art.turnout.position = target
 	art.turnout.basis = turnout_basis(a, b, blend, heading)
-	follow_camera(target, heading, delta)
 	# No fresh samples means nothing is moving, so wheels and legs must not either.
-	var stalled := render_time - float(b.sampleTime) > 0.25
+	var stalled := not spectator and render_time - float(b.sampleTime) > 0.25
 	if stalled:
 		speed = 0.0
 	art.animate(delta, speed, steer,
 		not snapshot.finished and not snapshot.wrecked, {}, float(b.brake) if b.braking else 0.0)
 	present_rivals(a.racers, b.racers, blend, delta, stalled)
-
+	var collapse := incident_visuals.setpiece
+	if spectator:
+		_apply_spectator_shot(delta)
+	elif replay_collapse_view and not free_camera and not collapse.piece.is_empty() and (
+			collapse.piece.phase == "warn" or collapse.fall_age < 4.0):
+		var data: Dictionary = collapse.piece
+		var along := float(data.s0) + course_data.start_s
+		var side := (float(data.lane[0]) + float(data.lane[1])) * 0.5
+		camera.position = course_data.position(along - 24.0) + course_data.normal(along - 24.0) * side + Vector3.UP * 4.6
+		camera.look_at(Vector3(data.x, course_data.road_height(along, 0.0) + 4.4, data.z))
+	elif not replay_focus.is_empty() and rivals.has(replay_focus):
+		var focus: Node3D = rivals[replay_focus].turnout
+		follow_camera(focus.position, atan2(focus.basis.z.x, focus.basis.z.z), delta)
+	else:
+		follow_camera(target, heading, delta)
+	if not spectator:
+		_update_camera_shake(delta)
 	if race_ui.hud.visible:
 		race_ui.hud.place_world_labels(camera, rivals, art.turnout)
+
+
+func _update_camera_shake(delta: float) -> void:
+	incident_clock += delta
+	incident_shake = move_toward(incident_shake, 0.0, delta * 0.6)
+	if not free_camera:
+		var sustained := 0.055 if art.incident.get("kind") == "wobble" and art.incident.get("phase") == "active" else 0.0
+		var amplitude := incident_shake + sustained + incident_visuals.setpiece.camera_shake(camera.position)
+		camera.position += camera.basis.x * sin(incident_clock * 59.0) * amplitude
+		camera.position.y += cos(incident_clock * 49.0) * amplitude * 0.53
 
 
 func follow_camera(target: Vector3, heading: float, delta: float) -> void:
@@ -537,6 +777,11 @@ func present_rivals(from: Array, to: Array, blend: float, delta: float, stalled 
 
 
 func _finished(status: String, _digest: String) -> void:
+	if spectator:
+		spectator_finished = true
+		race_sound.stop_race()
+		client.stop()
+		return
 	if race_paused:
 		apply_race_pause(false)
 	_terminal = status
@@ -605,6 +850,12 @@ func _retry() -> void:
 
 
 func _return_to_stable() -> void:
+	if spectator:
+		if embedded:
+			leave_requested.emit()
+		else:
+			get_tree().quit()
+		return
 	client.stop()
 	if embedded:
 		leave_requested.emit()
@@ -629,9 +880,14 @@ func show_error(message: String) -> void:
 	race_ui.close()
 	race_ui.hud.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	error_message.text = message + "\nChoose Retry, Return to stable, or Quit."
 	error_layer.show()
-	retry_button.grab_focus()
+	if spectator and embedded:
+		spectator_view.emit({"error": message})
+		error_message.text = message + "\nReturn to the Den to reopen the race."
+		retry_button.hide()
+	else:
+		error_message.text = message + "\nChoose Retry, Return to stable, or Quit."
+		retry_button.grab_focus()
 	printerr(message)
 	if _test_crash and _test_pid > 0:
 		if not error_layer.visible or OS.is_process_running(_test_pid):

@@ -12,6 +12,8 @@ signal failed(message: String)
 
 var frostgate_preview := false
 var actual_seed := 0
+var followed_id: Variant
+var spectator := false
 var race_ready: Dictionary = {}
 var _pending_controls: Dictionary = {}
 var _acknowledged_controls: Dictionary = {}
@@ -49,6 +51,7 @@ func launch(id: String, seed_value: int, config: Dictionary, ledger: String, exe
 	race_id = id
 	_seed = seed_value
 	_config = config
+	spectator = bool(config.get("spectator", false))
 	_step = -1
 	_seq = 0
 	_last_seq = -2
@@ -121,6 +124,9 @@ func tick(delta: float, controls: Dictionary) -> void:
 	_accumulator -= steps
 	_seq += 1
 	_await_seq = _seq
+	if spectator:
+		_send({"t": "input", "seq": _seq, "steps": steps})
+		return
 	_pending_controls = controls.duplicate()
 	_send({"t": "input", "seq": _seq, "steps": steps, "presses": presses,
 		"steer": controls.steer, "throttle": controls.throttle, "brake": controls.brake,
@@ -128,7 +134,7 @@ func tick(delta: float, controls: Dictionary) -> void:
 
 
 func press(key: String) -> void:
-	if state in ["race", "countdown"] and not _pause_pending and key in PRESS_KEYS:
+	if not spectator and state in ["race", "countdown"] and not _pause_pending and key in PRESS_KEYS:
 		presses[key] = int(presses.get(key, 0)) + 1
 
 
@@ -139,13 +145,13 @@ func pause() -> void:
 
 
 func end_race() -> void:
-	if not _terminal_pending and (state in ["race", "countdown"] or state.begins_with("paused:")):
+	if not spectator and not _terminal_pending and (state in ["race", "countdown"] or state.begins_with("paused:")):
 		_terminal_pending = true
 		_send({"t": "endPractice" if practice else "withdraw"})
 
 
 func submit() -> void:
-	if result.get("status") == "complete":
+	if not spectator and result.get("status") == "complete":
 		_send({"t": "submit"})
 
 
@@ -197,6 +203,10 @@ func _receive(line: String) -> void:
 				if entrant.colors is Dictionary and entrant.colors.get("p") is String and entrant.colors.get("s") is String:
 					colors = [entrant.colors.p, entrant.colors.s]
 				_field.append({"id": entrant.id, "player": entrant.player, "colors": colors})
+			if spectator and not _field.is_empty():
+				if not _field.any(func(entrant: Dictionary) -> bool: return entrant.id == followed_id):
+					followed_id = _field[0].id
+				_player = followed_id
 			practice = message.practice != null
 			actual_seed = int(message.seed)
 			var course := preload("res://track/protocol_course.gd").adapt(message.track,

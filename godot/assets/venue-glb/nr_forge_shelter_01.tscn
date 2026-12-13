@@ -1,0 +1,72 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/venue-glb/nr_forge_shelter_01.glb" id="1_mesh"]
+
+[sub_resource type="BoxShape3D" id="Box_post"]
+size = Vector3(0.31, 2.45, 0.32)
+
+[sub_resource type="BoxShape3D" id="Box_foot"]
+size = Vector3(0.72, 0.38, 0.68)
+
+[sub_resource type="BoxShape3D" id="Box_sill"]
+size = Vector3(1.53, 0.28, 1.84)
+
+[sub_resource type="BoxShape3D" id="Box_back"]
+size = Vector3(1.44, 1.44, 0.34)
+
+[sub_resource type="BoxShape3D" id="Box_jamb"]
+size = Vector3(0.34, 1.44, 1.4)
+
+[node name="NorthreachForgeShelter" type="Node3D"]
+
+[node name="Visuals" parent="." instance=ExtResource("1_mesh")]
+
+[node name="StaticCollision" type="StaticBody3D" parent="."]
+
+[node name="Post1" type="CollisionShape3D" parent="StaticCollision"]
+position = Vector3(-1.71, 1.225, -1.76)
+shape = SubResource("Box_post")
+
+[node name="Footing1" type="CollisionShape3D" parent="StaticCollision"]
+position = Vector3(-1.71, 0.19, -1.76)
+shape = SubResource("Box_foot")
+
+[node name="Post2" type="CollisionShape3D" parent="StaticCollision"]
+position = Vector3(-1.71, 1.225, 1.76)
+shape = SubResource("Box_post")
+
+[node name="Footing2" type="CollisionShape3D" parent="StaticCollision"]
+position = Vector3(-1.71, 0.19, 1.76)
+shape = SubResource("Box_foot")
+
+[node name="Post3" type="CollisionShape3D" parent="StaticCollision"]
+position = Vector3(1.71, 1.225, -1.76)
+shape = SubResource("Box_post")
+
+[node name="Footing3" type="CollisionShape3D" parent="StaticCollision"]
+position = Vector3(1.71, 0.19, -1.76)
+shape = SubResource("Box_foot")
+
+[node name="Post4" type="CollisionShape3D" parent="StaticCollision"]
+position = Vector3(1.71, 1.225, 1.76)
+shape = SubResource("Box_post")
+
+[node name="Footing4" type="CollisionShape3D" parent="StaticCollision"]
+position = Vector3(1.71, 0.19, 1.76)
+shape = SubResource("Box_foot")
+
+[node name="HearthSill" type="CollisionShape3D" parent="StaticCollision"]
+position = Vector3(0.87, 0.14, -1.24)
+shape = SubResource("Box_sill")
+
+[node name="HearthBack" type="CollisionShape3D" parent="StaticCollision"]
+position = Vector3(0.87, 1.0, -1.84)
+shape = SubResource("Box_back")
+
+[node name="HearthLeft" type="CollisionShape3D" parent="StaticCollision"]
+position = Vector3(0.28, 1.0, -1.29)
+shape = SubResource("Box_jamb")
+
+[node name="HearthRight" type="CollisionShape3D" parent="StaticCollision"]
+position = Vector3(1.46, 1.0, -1.29)
+shape = SubResource("Box_jamb")

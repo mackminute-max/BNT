@@ -55,11 +55,13 @@ func build(id: String, category: String, model: String, kit: Dictionary, variant
 			stand(kit.prestige, kit.density)
 			return
 		"crowd":
+			var width: float = [10.4, 16.2, 22.8, 14.4, 9.4, 13.2][variant % 6]
+			var seats := maxi(4, floori(width / 1.22) - 1)
 			for row in 5:
-				for seat in 14:
+				for seat in seats:
 					if (seat * 7 + row * 3) % 13 < 2:
 						continue
-					var at := Vector3((seat - 6.5) * 1.2, 1.0 + row * 0.59, 2.6 - row * 1.12)
+					var at := Vector3((seat - (seats-1)*.5) * 1.2, 1.0 + row * 0.59, 2.6 - row * 1.12)
 					pillar(0.29, 0.34, 0.43, at, Color(colors.banners[(seat + row * 2) % 4]), 5)
 					pillar(0.15, 0.17, 0.24, at + Vector3.UP * 0.32, Color("#bf8b62").darkened((seat % 4) * 0.13), 6)
 			return

@@ -37,10 +37,11 @@ func _check() -> void:
 			continue
 		var choices := keys if item.id in MATRIX else PackedStringArray([keys[total % keys.size()]])
 		var builder := TrackBuilder.new()
-		var track_mesh := builder.build(course)
-		track_mesh.free()
 		for key in choices:
-			_check_pair(course, builder, VenueKit.get_kit(key))
+			var kit := VenueKit.get_kit(key)
+			var track_mesh := builder.build(course, kit.track_settings())
+			_check_pair(course, builder, kit)
+			track_mesh.free()
 	_check_overrides()
 	_check_registry()
 	_check_export_imports()
@@ -64,17 +65,28 @@ func _check_pair(course: TrackData, builder: TrackBuilder, kit: VenueKit) -> voi
 	_expect(first.records.size() >= 8, label + " has too few instances")
 	_expect(first.records == repeat.records, label + " is nondeterministic")
 	_expect(first.records != changed.records, label + " ignores the seed")
-	_expect(first.find_children("*", "CollisionObject3D", true, false).is_empty(), label + " has collision")
 	_expect(not first.find_children("*", "MultiMeshInstance3D", true, false).is_empty(), label + " has no batches")
+	var assets := Assets.new(first, kit)
+	var collision_by_key: Dictionary
+	for body: StaticBody3D in first.find_children("*", "StaticBody3D", true, false):
+		var key: String = body.get_meta("venue_record", "")
+		_expect(not key.is_empty() and not collision_by_key.has(key), label + " has unexpected collision")
+		collision_by_key[key] = body.get_child_count()
 	var logical_keys: Dictionary
 	for row in first.records:
 		var p: Vector3 = row.position
 		_expect(Assets.inventory.has(row.asset), label + " has unknown asset " + str(row.asset))
 		_expect(not logical_keys.has(row.key), label + " has duplicate key " + str(row.key))
 		_expect(p.is_finite() and row.radius > 0.0 and row.height > 0.0, label + " has invalid bounds")
-		_expect(builder.scenery_clear(Vector2(p.x, p.z), row.radius, VenueDressing.CAMERA_MARGIN),
-			label + " footprint violates the road, chase lane or bridge: " + str(row.key))
+		if row.get("track_structure", false):
+			_expect(row.asset in ["ts_bridge_timber", "ts_tunnel"],
+				label + " unexpected course structure: " + str(row.key))
+		else:
+			_expect(builder.scenery_clear(Vector2(p.x, p.z), row.radius, VenueDressing.CAMERA_MARGIN),
+				label + " footprint violates the road, chase lane or bridge: " + str(row.key))
 		logical_keys[row.key] = true
+		_expect(collision_by_key.get(row.key, 0) == assets.prototype(row.asset, row.variant).boxes.size(),
+			label + " has incomplete collision for " + str(row.key))
 		seen[row.asset] = true
 		if row.placeholder:
 			placed_placeholders[row.asset] = true
@@ -101,7 +113,7 @@ func _check_overrides() -> void:
 	_expect(TrackData.from_packet(packet).venue_key == "N4-cwild", "Explicit venue style precedence failed")
 	var kit := VenueKit.get_kit("N1-rural")
 	var builder := TrackBuilder.new()
-	builder.build(course).free()
+	builder.build(course, kit.track_settings()).free()
 	var base := _dress(course, builder, kit, 917)
 	var row: Dictionary = base.records[0]
 	var cart_index := base.records.find_custom(func(record: Dictionary) -> bool: return record.asset == "pr_cart")

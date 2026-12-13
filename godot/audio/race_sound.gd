@@ -20,6 +20,7 @@ var player: Variant
 var camera: Camera3D
 var wheel := ""
 var crowd := ""
+var packed_grandstand := false
 var previous_time := 0.0
 var race_laps := -1
 var pose: Dictionary = {}
@@ -27,6 +28,9 @@ var active := false
 var frozen := false
 var tone: AudioStreamWAV
 var music: AudioStreamPlayer
+var setpiece_voice: AudioStreamPlayer
+var rumble: AudioStreamWAV
+var collapse: AudioStreamWAV
 
 
 ## Volumes carry over between races and launches. Music starts off.
@@ -51,19 +55,24 @@ func _ready() -> void:
 	tone = Countdown.beep()
 	music = AudioStreamPlayer.new()
 	add_child(music)
+	setpiece_voice = AudioStreamPlayer.new()
+	add_child(setpiece_voice)
 
 
-func setup(ready: Dictionary, listener: Camera3D) -> void:
+func setup(ready: Dictionary, listener: Camera3D, packed := false, followed: Variant = null) -> void:
 	reset()
 	camera = listener
 	course = ready.track
 	venue = ready.venue
 	race_laps = int(ready.laps)
 	for racer: Dictionary in ready.field:
-		if racer.player:
+		if racer.player or racer.id == followed:
 			player = racer.id
 		horses[racer.id] = racer.species
 	crowd = "bed_hall" if venue.get("cavern", false) else "bed_crowd"
+	packed_grandstand = packed
+	if ready.get("rules", {}).get("setPieces", false) and venue.get("cavern", false):
+		_prepare_setpiece_cues()
 	if ready.get("practice") != null:
 		crowd = ""
 
@@ -85,6 +94,7 @@ func set_volume(channel: String, value: float) -> void:
 		_apply_gain(voice)
 	for bed in beds.values():
 		_apply_gain(bed)
+	_apply_gain(setpiece_voice)
 	if channel != "Effects":
 		_update_music()
 
@@ -95,6 +105,7 @@ func freeze(value: bool) -> void:
 		voice.stream_paused = value and not voice.get_meta("menu", false)
 	for bed in beds.values():
 		bed.stream_paused = value
+	setpiece_voice.stream_paused = value
 	_update_music()
 
 
@@ -109,6 +120,7 @@ func stop_race() -> void:
 		bed.queue_free()
 	beds.clear()
 	music.stop()
+	setpiece_voice.stop()
 
 
 func bind(frame: Dictionary, gait: String) -> void:
@@ -125,6 +137,15 @@ func bind(frame: Dictionary, gait: String) -> void:
 	var now := float(frame.time)
 	var span := clampf(now - previous_time, 0.0, 0.25)
 	previous_time = now
+	for piece: Dictionary in frame.get("setpieces", []):
+		if piece.phase == "warn" and "rumble" in piece.vfx:
+			_prepare_setpiece_cues()
+			if setpiece_voice.stream != rumble or not setpiece_voice.playing:
+				setpiece_voice.stream = rumble
+				setpiece_voice.play()
+			var progress := 1.0 - float(piece.left) / maxf(float(piece.warn), 0.01)
+			setpiece_voice.set_meta("gain", lerpf(0.27, 0.83, progress * progress))
+			_apply_gain(setpiece_voice)
 	for racer: Dictionary in frame.racers:
 		if racer.finished or racer.wrecked:
 			continue
@@ -140,6 +161,8 @@ func bind(frame: Dictionary, gait: String) -> void:
 			play("whip", racer.id)
 			if horses.get(racer.id) == "B03":
 				play("huff", racer.id, 0.55)
+		if int(racer.get("limp", 0)) != 0 and speed > 2.0:
+			play("scrape", racer.id, minf(0.56, speed / 42.0))
 		if float(racer.skid) > 0.35:
 			play("skid", racer.id, clampf(float(racer.skid), 0.35, 1.0))
 	var ground := surface_at(pose)
@@ -151,7 +174,11 @@ func bind(frame: Dictionary, gait: String) -> void:
 	wheel = next_wheel
 	bed(wheel, pow(speed_gain, 0.8) * 0.65, 0.7 + speed_gain * 0.7)
 	if not crowd.is_empty():
-		bed(crowd, 0.15 if course.kind == "Arena" else 0.09, 1.0)
+		var crowd_gain := 0.15 if course.kind == "Arena" else 0.09
+		bed(crowd, crowd_gain * (1.4 if packed_grandstand else 1.0), 1.0)
+	var gust := clampf(absf(float(frame.get("gust", 0.0))) / 4.2, 0.0, 1.0)
+	if gust > 0.0 or beds.has("bed_wind"):
+		bed("bed_wind", sqrt(gust) * 0.28, 0.86 + gust * 0.25)
 
 
 func event_received(event: Dictionary) -> void:
@@ -174,6 +201,42 @@ func event_received(event: Dictionary) -> void:
 					play("shout_win", racer)
 		"cheer":
 			play("cheer_ooh" if event.get("ooh", false) else "cheer", racer, clampf(float(event.strength), 0.2, 1.0))
+		"incident.warn":
+			match event.get("kind"):
+				"bolt": play("huff", racer, 0.9)
+				"wobble": play("scrape", racer, 0.45)
+				"fumble": play("brace", racer, 0.6)
+		"incident.start":
+			match event.get("kind"):
+				"bolt": play("howl", racer, 0.55)
+				"stumble": play("ram", racer, 0.8)
+				"tangle": play("brace", racer, 0.85)
+				"wobble": play("scrape", racer, 0.7)
+		"incident.wheelOff":
+			play("wood_break", racer)
+			play("ram_layer", racer, 0.65)
+		"incident.crashAhead":
+			if racer == player:
+				play("horn_lap", null, 0.64)
+		"hazard.hit":
+			play("ram", racer, 0.75)
+		"hazard.fall":
+			var hazard: Dictionary = event.hazard
+			if is_instance_valid(camera) and camera.global_position.distance_squared_to(Vector3(hazard.x, hazard.y, hazard.z)) < 105.0 * 105.0:
+				play("ram_layer", null, 0.45)
+		"setpiece.fall":
+			setpiece_voice.stop()
+			if "rocks" in event.setpiece.vfx:
+				_prepare_setpiece_cues()
+				setpiece_voice.stream = collapse
+				setpiece_voice.set_meta("gain", 1.0)
+				_apply_gain(setpiece_voice)
+				setpiece_voice.play()
+		"setpiece.hit":
+			play("ram", racer, 0.95)
+		"opportunity":
+			if racer == player:
+				play("cheer", racer, 0.66)
 		"wreck":
 			play("wood_break", racer)
 			play("ram_layer", racer)
@@ -208,7 +271,7 @@ func event_received(event: Dictionary) -> void:
 		"boon":
 			play("ui_ok", racer)
 		"item":
-			play("pickup", racer)
+			play("horn_lap" if event.get("item") == "horn" else "pickup", racer)
 		"abilitySelect":
 			if racer == player:
 				click()
@@ -216,6 +279,12 @@ func event_received(event: Dictionary) -> void:
 
 func click() -> void:
 	play("ui_click", null, 1.0, true)
+
+
+func _prepare_setpiece_cues() -> void:
+	if rumble == null:
+		rumble = Countdown.rockfall(false)
+		collapse = Countdown.rockfall(true)
 
 
 func surface_at(racer: Dictionary) -> String:

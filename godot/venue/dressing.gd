@@ -19,6 +19,8 @@ var _rng := RandomNumberGenerator.new()
 var _assets: Assets
 var _center: Vector3
 var _occupied: Array[Vector3] = []
+var _stand_obstacles: Array[PackedVector2Array] = []
+var _stand_views: Array[PackedVector2Array] = []
 var _markers: Node3D
 var _rendered: Node3D
 
@@ -84,24 +86,38 @@ func override_document(operations: Array) -> Dictionary:
 
 func _structures() -> void:
 	var items: Dictionary = kit.data.trackside
-	# Two banks of modules define the entrance without a beam in the chase corridor.
-	for side: float in [-1, 1]:
-		for offset in [0.0, 4.0, -4.0, 9.0, -9.0, 18.0, -18.0]:
-			var station := track.start_s + float(offset)
-			if _along("gate:%s" % side, items.gate, station, side, 0.0, 0, 1.0, true):
-				break
+	for site: Vector3 in builder.indicator_sites:
+		var bounds := AABB(Vector3(-site.y, 0.0, -site.y), Vector3(site.y * 2.0, 1.0, site.y * 2.0))
+		_stand_obstacles.append(_footprint(bounds, Transform3D(Basis.IDENTITY, Vector3(site.x, 0.0, site.z))))
+	if items.gate != "ts_gantry":
+		for side: float in [-1, 1]:
+			for offset in [0.0, 4.0, -4.0, 9.0, -9.0, 18.0, -18.0, 27.0, -27.0]:
+				var station := track.start_s + float(offset)
+				if _along("gate:%s" % side, items.gate, station, side, 0.0, 0, 1.0, true):
+					break
 	if kit.data.nation == "N1":
 		_along("paddock-gate", items.gate, track.start_s + 22.0, _outside(track.start_s), 11.0, 1, 1.0, true)
+	_track_structures()
 	# Windows with the lowest integrated heading change are tried in order of length.
 	var stand_index := 0
-	for s: float in _straight_stations():
+	for s: float in _stand_stations():
 		var side := _outside(s)
-		if not _along("stand:%d" % stand_index, items.stand, s, side, 3.8, 0, 1.0, true):
-			continue
+		var slot: int = {"wild": 0, "rural": 1, "urban": 2}.get(kit.data.density, 1)
+		if kit.data.prestige:
+			slot = [5, 2, 3, 4, 1][stand_index]
+		if not _along("stand:%d" % stand_index, items.stand, s, side, 3.8, slot, 1.0, true):
+			if not _along("stand:%d" % stand_index, items.stand, s, side, 3.8, 4, 1.0, true):
+				continue
+			slot = 4
 		var stand_row: Dictionary = records.back()
-		var crowd := _make("crowd:%d" % stand_index, items.crowd, 0, stand_row.position, stand_row.yaw, Vector3.ONE)
+		var crowd := _make("crowd:%d" % stand_index, items.crowd, slot, stand_row.position, stand_row.yaw, Vector3.ONE)
 		crowd["attached"] = stand_row.key
 		records.append(crowd)
+		if items.stand == "ts_stand_frame":
+			var skin := _make("stand-skin:%d" % stand_index, "ts_stand_skin", 0, stand_row.position,
+				stand_row.yaw, Vector3.ONE)
+			skin["attached"] = stand_row.key
+			records.append(skin)
 		stand_index += 1
 		if stand_index >= (5 if kit.data.prestige else 1):
 			break
@@ -115,6 +131,113 @@ func _structures() -> void:
 			@warning_ignore("integer_division")
 			_along("fence:%d" % i, items.barrier, s + 11.0, side, 1.8, i / 2, 1.0, true)
 	_entry_dressing()
+
+
+func _track_structures() -> void:
+	var start := track.start_s
+	var quarry := track.id.contains("quarry")
+	if quarry or kit.data.cavern:
+		var variant := 0 if quarry else (1 if kit.data.density == "urban" else 2)
+		for station: float in _straight_stations():
+			var separation := absf(station - start)
+			if track.closed:
+				separation = minf(separation, track.path_length - separation)
+			else:
+				separation = minf(separation, absf(station - track.finish_s))
+			if separation > 65.0 and _span("tunnel-portal", "ts_tunnel", variant, station, 19.4, 8.0, 13.7):
+				break
+	var width := track.width
+	var footbridges: Array[Dictionary] = []
+	for i in builder.footbridge_stations.size():
+		var s := builder.footbridge_stations[i]
+		var p := track.position(s)
+		p.y = maxf(track.road_height(s,-width*.5),track.road_height(s,width*.5)) + builder.settings.footbridge_clearance + .58
+		var normal := track.normal(s)
+		var scale_ := Vector3(1.0, 0.82, (width+2.0*builder.settings.verge_width+1.7)/35.7)
+		var approach := normal * 26.1 * scale_.z
+		var side_a := builder.ground_height(p+approach)
+		var side_b := builder.ground_height(p-approach)
+		if absf(side_a-side_b) > .80:
+			continue
+		scale_.y = (p.y-minf(side_a,side_b)+.10)/7.42
+		var row := _make("timber-footbridge:%d" % i, "ts_bridge_timber", 1, p, atan2(normal.x,normal.z), scale_)
+		row["track_structure"] = true
+		footbridges.append(row)
+	if footbridges.size() == builder.footbridge_stations.size():
+		records.append_array(footbridges)
+	if kit.data.nation in ["N1","N3"]:
+		for segment in builder.overpasses:
+			var stations: Vector2 = builder.overpasses[segment]
+			if track.tangent(stations.x-6.0).angle_to(track.tangent(stations.x+6.0)) > .096:
+				continue
+			var scale_ := Vector3((width+1.18)/26.8, 1.0, 1.0)
+			var p := track.position(stations.x)
+			for offset: float in [-6.0,0.0,6.0]:
+				p.y = minf(p.y, minf(track.road_height(stations.x+offset,-width*.5),
+					track.road_height(stations.x+offset,width*.5)))
+			p.y -= .065
+			var lower := maxf(track.road_height(stations.y,-width*.5),track.road_height(stations.y,width*.5))
+			if p.y - .65 - lower < builder.settings.bridge_headroom:
+				continue
+			var tangent := track.tangent(stations.x)
+			var row := _make("timber-race-span:%d" % segment, "ts_bridge_timber", 0, p,
+				atan2(tangent.x,tangent.z), scale_)
+			row["track_structure"] = true
+			records.append(row)
+
+
+func _span(key: String, id: String, variant: int, s: float, nominal: float,
+		reserve: float, height: float) -> bool:
+	s = fposmod(s, track.path_length) if track.closed else clampf(s, 0.0, track.path_length)
+	var segment := int(track.section(s).x)
+	if builder.deck.has(segment) or builder.crossing_spans.has(segment):
+		return false
+	if track.tangent(s-6.0).angle_to(track.tangent(s+6.0)) > .087:
+		return false
+	var p := track.position(s)
+	var normal := track.normal(s)
+	var front := -track.tangent(s)
+	var half := track.width*.5 + builder.settings.verge_width + reserve
+	var scale_ := Vector3(half/nominal, 1.0, 1.0)
+	var sites: Array[Vector2] = []
+	var shoulders: Array[Vector3] = []
+	var support_radius := 4.45 * maxf(scale_.x, 1.0)
+	var footing := p.y
+	for side: float in [-1.0,1.0]:
+		var support := p + normal*side*half
+		var at := Vector2(support.x,support.z)
+		if not builder.scenery_clear(at,support_radius,CAMERA_MARGIN) or not _indicator_clear(at, support_radius):
+			return false
+		for occupied in _occupied:
+			if at.distance_to(Vector2(occupied.x,occupied.z)) < support_radius + occupied.y*.63:
+				return false
+		if id == "ts_tunnel":
+			# Sample both ends of each shoulder to protect neighboring course legs.
+			var radius := Vector2(3.6 * scale_.x, 2.8).length()
+			for depth: float in [-5.4, 0.0, 5.4]:
+				var shoulder := p + normal * side * 27.0 * scale_.x + front * depth
+				var footprint := Vector2(shoulder.x, shoulder.z)
+				if not builder.scenery_clear(footprint, radius, 0.5) or not _indicator_clear(footprint, radius):
+					return false
+				for occupied in _occupied:
+					if footprint.distance_to(Vector2(occupied.x, occupied.z)) < radius + occupied.y * .63:
+						return false
+				shoulders.append(Vector3(footprint.x, radius, footprint.y))
+		footing = minf(footing,builder.ground_height(support) - .08)
+		sites.append(at)
+	# Raise the overhead portion when foundations sit below the banked road.
+	var peak := maxf(track.road_height(s,-track.width*.5),track.road_height(s,track.width*.5))
+	scale_.y = 1.0 + maxf(0.0,peak-footing)/height
+	p.y = footing
+	var row := _make(key,id,variant,p,atan2(front.x,front.z),scale_)
+	if row.is_empty():
+		return false
+	row["track_structure"] = true
+	records.append(row)
+	for site in sites:
+		_occupied.append(Vector3(site.x,support_radius,site.y))
+	_occupied.append_array(shoulders)
+	return true
 
 
 func _entry_dressing() -> void:
@@ -164,6 +287,17 @@ func _straight_stations() -> Array:
 	return result
 
 
+func _stand_stations() -> Array:
+	var primary := _straight_stations()
+	var stations := primary.duplicate()
+	for s: float in primary:
+		for offset: float in [-12.0, 12.0, -24.0, 24.0]:
+			var nearby := s + offset
+			if track.tangent(nearby - 5.0).angle_to(track.tangent(nearby + 5.0)) < 0.073:
+				stations.append(nearby)
+	return stations
+
+
 func _corners() -> void:
 	var id: String = kit.data.trackside.post
 	for s in range(6, int(track.path_length), 14):
@@ -172,7 +306,10 @@ func _corners() -> void:
 		var bend := before.signed_angle_to(after, Vector3.UP)
 		var corner := absf(bend) > 0.092
 		var side := signf(bend) if corner else _outside(s)
-		_along("post:%d" % s, id, s, side, 0.0, int(corner), 1.0, true)
+		var variant := int(corner)
+		if not corner and (s - 6) % 70 == 0:
+			variant = 2
+		_along("post:%d" % s, id, s, side, 0.0, variant, 1.0, true)
 
 
 func _scatter() -> void:
@@ -184,6 +321,8 @@ func _scatter() -> void:
 	_zone("building", data.buildings, length, 26.0 if urban else 79.0 if rural else 215.0,
 		4.0 if urban else 11.0, 11.0 if urban else 25.0, 0.92, 1.25)
 	_zone("near", data.props, length, 22.0 if urban or rural else 33.0, 2.2, 8.2, 0.8, 1.18)
+	if data.nation in ["N2","N3","N4","N7"] and data.density != "wild":
+		_zone("stone-crossing", ["ts_bridge_stone"], minf(length,180.0), 180.0, 13.0, 27.0, 1.0, 1.0)
 	_zone("rock", data.rocks, length, 63.0 if urban else 41.0, 7.0, 40.0, 0.63, 1.43)
 	_zone("grove", data.vegetation, length, 15.0 / maxf(0.2, data.tree_density),
 		6.0, 56.0, 0.74, 1.62)
@@ -200,6 +339,8 @@ func _zone(zone: String, ids: Array, length: float, spacing: float, near: float,
 		var variant := _rng.randi_range(0, 5)
 		if id == "nr_gate":
 			variant = 1
+		elif id == "ts_bridge_stone":
+			variant = {"N2": 0, "N3": 0, "N4": 1, "N7": 2}.get(kit.data.nation, 0)
 		for attempt in 5:
 			var s := (i + _rng.randf_range(0.18, 0.82)) * track.path_length / count
 			var side := -1.0 if _rng.randf() < 0.5 else 1.0
@@ -220,12 +361,45 @@ func _along(key: String, id: String, s: float, side: float, setback: float, vari
 	if key.begins_with("gate:"):
 		var front := -track.tangent(s)
 		yaw = atan2(front.x, front.z)
+	elif id == "ts_vergepost" and variant != 0:
+		var front := -normal - track.tangent(s)
+		yaw = atan2(front.x, front.z)
 	var at := track.position(s)
 	var row := _make(key, id, variant, at, yaw, Vector3.ONE * scale_factor)
 	if row.is_empty():
 		return false
 	at += normal * (track.width * 0.5 + CAMERA_MARGIN + float(row.radius) + setback + 0.3)
-	return _seat(row, at)
+	var is_gate: bool = id == kit.data.trackside.gate
+	var is_stand := key.begins_with("stand:")
+	if not is_gate and not is_stand:
+		return _seat(row, at)
+	var bounds: AABB = _assets.prototype(id, variant).bounds
+	var pose := Transform3D(Basis(Vector3.UP, yaw).scaled_local(row.scale), at)
+	if is_stand:
+		var road_edge := track.position(s) + normal * track.width * 0.5
+		var depth := at.distance_to(road_edge) / scale_factor
+		bounds = AABB(Vector3(bounds.position.x - 0.3, 0.0, 0.0),
+			Vector3(bounds.size.x + 0.6, 1.0, depth))
+	var footprint := _footprint(bounds, pose)
+	var forbidden := _stand_obstacles if is_stand else _stand_views
+	for other in forbidden:
+		if not Geometry2D.intersect_polygons(footprint, other).is_empty():
+			return false
+	if not _seat(row, at):
+		return false
+	var reserved := _stand_views if is_stand else _stand_obstacles
+	reserved.append(footprint)
+	return true
+
+
+static func _footprint(bounds: AABB, pose: Transform3D) -> PackedVector2Array:
+	var polygon := PackedVector2Array()
+	for corner: Vector2 in [Vector2(bounds.position.x, bounds.position.z),
+			Vector2(bounds.end.x, bounds.position.z), Vector2(bounds.end.x, bounds.end.z),
+			Vector2(bounds.position.x, bounds.end.z)]:
+		var p := pose * Vector3(corner.x, 0.0, corner.y)
+		polygon.append(Vector2(p.x, p.z))
+	return polygon
 
 
 func _outside(s: float) -> float:
@@ -265,6 +439,8 @@ func _skyline(bounds: AABB) -> void:
 
 
 func _make(key: String, id: String, variant: int, p: Vector3, yaw: float, scale_: Vector3) -> Dictionary:
+	if id == "ts_gantry":
+		return {}
 	var prototype := _assets.prototype(id, variant)
 	if prototype.is_empty():
 		return {}
@@ -276,7 +452,16 @@ func _make(key: String, id: String, variant: int, p: Vector3, yaw: float, scale_
 
 
 func _clear(row: Dictionary, at: Vector3) -> bool:
-	return not row.is_empty() and builder.scenery_clear(Vector2(at.x, at.z), row.radius, CAMERA_MARGIN)
+	var centre := Vector2(at.x, at.z)
+	return (not row.is_empty() and builder.scenery_clear(centre, row.radius, CAMERA_MARGIN)
+		and _indicator_clear(centre, row.radius))
+
+
+func _indicator_clear(centre: Vector2, radius: float) -> bool:
+	for site: Vector3 in builder.indicator_sites:
+		if centre.distance_to(Vector2(site.x, site.z)) < radius + site.y:
+			return false
+	return true
 
 
 func _seat(row: Dictionary, at: Vector3, background := false) -> bool:
@@ -336,7 +521,11 @@ func _apply_overrides(file: Dictionary) -> void:
 			continue
 		var at := Vector3(position[0], position[1], position[2])
 		var asset := str(value.get("asset", "")) if operation == "add" else str(old.asset)
-		var row := _make(key, asset, int(old.get("variant", 0)), at, deg_to_rad(degrees), Vector3.ONE * float(factor))
+		var variant: Variant = old.get("variant", value.get("variant", 0))
+		if not _finite_number(variant) or float(variant) != floorf(float(variant)) or variant < 0 or variant > 31:
+			rejected_overrides.append("Invalid override variant: " + key)
+			continue
+		var row := _make(key, asset, int(variant), at, deg_to_rad(degrees), Vector3.ONE * float(factor))
 		if not _clear(row, at):
 			rejected_overrides.append("Unknown asset or unsafe footprint: " + key)
 			continue
@@ -364,14 +553,19 @@ func _render() -> void:
 	add_child(_markers)
 	var groups: Dictionary
 	var lava_lights := 0
+	var covered_footbridges := 0
 	for row in records:
 		var prototype := _assets.prototype(row.asset, row.variant)
+		if not prototype.boxes.is_empty():
+			_place_collision(row, prototype)
 		var key: Array = [row.asset, row.variant if prototype.scene.is_empty() else prototype.scene]
 		if _uses_lod(row, prototype):
 			key.append(_lod_cell(row.position))
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append(row)
+		if row.asset == "ts_bridge_timber" and row.variant == 1 and row.get("track_structure", false):
+			covered_footbridges += 1
 		if kit.data.cavern and row.asset == "ih_lava" and lava_lights < 8:
 			var glow := OmniLight3D.new()
 			glow.position = row.position + Vector3.UP * 1.65
@@ -389,6 +583,7 @@ func _render() -> void:
 			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			label.visibility_range_end = 130.0
 			_markers.add_child(label)
+	builder.set_stock_footbridge_visible(covered_footbridges == 0 or covered_footbridges != builder.footbridge_stations.size())
 	for key in groups:
 		var rows: Array = groups[key]
 		var prototype := _assets.prototype(key[0], rows[0].variant)
@@ -438,3 +633,18 @@ static func _lod_cell(point: Vector3) -> Vector3i:
 
 static func _lod_origin(cell: Vector3i) -> Vector3:
 	return (Vector3(cell) + Vector3.ONE * 0.5) * LOD_CELL
+
+
+func _place_collision(row: Dictionary, prototype: Dictionary) -> void:
+	var body := StaticBody3D.new()
+	body.set_meta("venue_record", row.key)
+	_rendered.add_child(body)
+	var pose := Transform3D(Basis(Vector3.UP, row.yaw).scaled_local(row.scale), row.position)
+	for box: Dictionary in prototype.boxes:
+		var transform: Transform3D = pose * prototype.normalize * box.transform
+		var shape := BoxShape3D.new()
+		shape.size = box.size * transform.basis.get_scale()
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		collider.transform = transform.orthonormalized()
+		body.add_child(collider)

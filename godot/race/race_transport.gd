@@ -34,7 +34,8 @@ func open(results_dir := "", executable := "node") -> bool:
 
 
 func send(message: Dictionary) -> bool:
-	return write_bytes((JSON.stringify(message) + "\n").to_utf8_buffer())
+	var exact_packet: bool = message.t == "race" and bool(message.config.get("spectator", false))
+	return write_bytes((JSON.stringify(message, "", not exact_packet, exact_packet) + "\n").to_utf8_buffer())
 
 
 func write_bytes(bytes: PackedByteArray) -> bool:

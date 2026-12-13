@@ -68,6 +68,8 @@ func asset_ids() -> Array:
 func track_settings(time_of_day := "day") -> TrackSettings:
 	var settings := TrackSettings.new()
 	var terrain: Dictionary = data.terrain
+	settings.venue_key = data.key
+	settings.snowy_dirt = data.biome == "frost" and not data.cavern
 	var registry := read_json("res://venue/assets.json")
 	settings.ground_material = _terrain_material(registry, terrain.ground, Color(terrain.ground_color), 0.68)
 	settings.verge_material = _terrain_material(registry, terrain.verge, Color(terrain.verge_color), 0.58)

@@ -1,0 +1,215 @@
+{
+ "raceId": "parity-den-spectator",
+ "status": "complete",
+ "outcome": {
+  "version": 1,
+  "placings": [
+   {
+    "id": "m6-spectator-a9d899b1d01b7841f083bd24edac541e",
+    "time": 90.792,
+    "condition": {
+     "driver": 100,
+     "chariot": 81.34,
+     "beasts": [
+      {
+       "condition": 85.8,
+       "fatigue": 11.99
+      },
+      {
+       "condition": 94.24,
+       "fatigue": 11.99
+      }
+     ],
+     "strain": 6.6,
+     "wear": 4.98
+    }
+   },
+   {
+    "id": "m6-spectator-e9caed3dc52ab1344b0d056ed0ec0f51",
+    "time": 90.95,
+    "condition": {
+     "driver": 100,
+     "chariot": 87.58,
+     "beasts": [
+      {
+       "condition": 93.92,
+       "fatigue": 9.09
+      },
+      {
+       "condition": 91.92,
+       "fatigue": 9.09
+      }
+     ],
+     "strain": 12.6,
+     "wear": 4.13
+    }
+   },
+   {
+    "id": "m6-spectator-cf1c3b24c6bf7506880ff5198eb12013",
+    "time": 91.125,
+    "condition": {
+     "driver": 100,
+     "chariot": 89.81,
+     "beasts": [
+      {
+       "condition": 96.82,
+       "fatigue": 11.03
+      },
+      {
+       "condition": 93.2,
+       "fatigue": 11.03
+      }
+     ],
+     "strain": 2.08,
+     "wear": 3.77
+    }
+   },
+   {
+    "id": "m6-spectator-8818b2f050164d3ff7b423165184fb5d",
+    "time": 100.067,
+    "condition": {
+     "driver": 100,
+     "chariot": 100,
+     "beasts": [
+      {
+       "condition": 100,
+       "fatigue": 15.96
+      },
+      {
+       "condition": 100,
+       "fatigue": 15.96
+      }
+     ],
+     "strain": 0,
+     "wear": 2.27
+    }
+   }
+  ],
+  "telemetry": {
+   "version": 1,
+   "racers": [
+    {
+     "id": "m6-spectator-e9caed3dc52ab1344b0d056ed0ec0f51",
+     "time": 90.95,
+     "grid": 1,
+     "half": 1,
+     "late": 1,
+     "best": 1,
+     "worst": 2,
+     "lead": 83.7,
+     "attacks": 1,
+     "hits": 1,
+     "taken": 3,
+     "kills": 0,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 1,
+     "debris": 0,
+     "abilities": 0,
+     "items": 0,
+     "chariot": 87,
+     "driver": 100,
+     "end": 90,
+     "nerve": 87,
+     "wear": 95
+    },
+    {
+     "id": "m6-spectator-8818b2f050164d3ff7b423165184fb5d",
+     "time": 100.07,
+     "grid": 2,
+     "half": 4,
+     "late": 4,
+     "best": 2,
+     "worst": 4,
+     "lead": 0,
+     "attacks": 0,
+     "hits": 0,
+     "taken": 0,
+     "kills": 0,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 0,
+     "debris": 0,
+     "abilities": 0,
+     "items": 0,
+     "chariot": 100,
+     "driver": 100,
+     "end": 84,
+     "nerve": 100,
+     "wear": 97
+    },
+    {
+     "id": "m6-spectator-a9d899b1d01b7841f083bd24edac541e",
+     "time": 90.79,
+     "grid": 3,
+     "half": 2,
+     "late": 2,
+     "best": 1,
+     "worst": 4,
+     "lead": 7.2,
+     "attacks": 2,
+     "hits": 2,
+     "taken": 6,
+     "kills": 0,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 8,
+     "debris": 0,
+     "abilities": 0,
+     "items": 0,
+     "chariot": 81,
+     "driver": 100,
+     "end": 88,
+     "nerve": 93,
+     "wear": 95
+    },
+    {
+     "id": "m6-spectator-cf1c3b24c6bf7506880ff5198eb12013",
+     "time": 91.13,
+     "grid": 4,
+     "half": 3,
+     "late": 3,
+     "best": 2,
+     "worst": 4,
+     "lead": 0,
+     "attacks": 3,
+     "hits": 3,
+     "taken": 3,
+     "kills": 0,
+     "wrecked": false,
+     "wreckedBy": null,
+     "passes": 5,
+     "debris": 0,
+     "abilities": 0,
+     "items": 0,
+     "chariot": 89,
+     "driver": 100,
+     "end": 88,
+     "nerve": 97,
+     "wear": 96
+    }
+   ]
+  }
+ },
+ "digest": "dd70df60a8b46942",
+ "steps": 12788,
+ "submits": [
+  {
+   "t": "resultAck",
+   "raceId": "parity-den-spectator",
+   "digest": "dd70df60a8b46942",
+   "accepted": true,
+   "status": "complete",
+   "submitted": true
+  },
+  {
+   "t": "resultAck",
+   "raceId": "parity-den-spectator",
+   "digest": "dd70df60a8b46942",
+   "accepted": true,
+   "duplicate": true,
+   "status": "complete",
+   "submitted": true
+  }
+ ]
+}

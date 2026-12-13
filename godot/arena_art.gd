@@ -5,6 +5,8 @@ const BRASS := "#b77b37"
 const GOLD := "#f0be60"
 const INK := "#211f2a"
 const SLATE := "#3b3d4b"
+const SUPPLY_COLORS := {"calming": Color("#73b6ff"), "grease": Color("#ffb75e"),
+	"harness": Color("#86d8b0"), "horn": Color("#f2d378"), "straps": Color("#c4cbd4"), "charm": Color("#b88aff")}
 
 var turnout := Node3D.new()
 var car := Node3D.new()
@@ -28,6 +30,11 @@ var wheels: Array[Node3D] = []
 var horse_rigs: Array[Dictionary] = []
 var reins: Array[MeshInstance3D] = []
 var dust := GPUParticles3D.new()
+var wheel_weather := false
+var incident: Dictionary = {}
+var incident_time := 0.0
+var supply_light: OmniLight3D
+var limp_side := 0
 var gait_phase := 0.0
 var previous_animation_speed := 0.0
 var hard_stop_left := 0.0
@@ -40,14 +47,7 @@ static var meshes: Dictionary = {}
 static var outline_shader: Shader
 static var outline_materials: Dictionary = {}
 var outline_meshes: Dictionary = {}
-var painted_gate_ink: Array[MeshInstance3D] = []
-var outline_proxies: Array[MeshInstance3D] = []
 var frostgate_mount: Node3D
-var uses_imported_gate := false
-var uses_painted_gate := false
-var uses_painted_model_gate := false
-const ImportedGate := preload("res://imported_frostgate.gd")
-const ModeledGate := preload("res://frostgate_gate.gd")
 const NorthreachSmallBuilding := preload("res://assets/terrain/northreach_small_building.tscn")
 const NorthreachBannerStand := preload("res://assets/terrain/northreach_banner_stand.tscn")
 const NorthreachStable := preload("res://assets/terrain/northreach_stable.tscn")
@@ -81,10 +81,6 @@ func _ready() -> void:
 func set_outlines(enabled: bool) -> void:
 	for mesh_instance in outline_meshes:
 		mesh_instance.material_overlay = comic_outline(outline_meshes[mesh_instance]) if enabled else null
-	for mesh_instance in painted_gate_ink:
-		mesh_instance.material_overlay = comic_outline(3.0, ModeledGate.PAINTED_OUTLINE_WIDTH) if enabled else null
-	for proxy in outline_proxies:
-		proxy.visible = enabled
 
 
 func comic_outline(pixels: float, width := 0.038) -> ShaderMaterial:
@@ -409,12 +405,48 @@ func bolt(parent: Node3D, at: Vector3, size: float, color := GOLD) -> void:
 	model(parent, mesh.commit(), at, emblem)
 
 
+func set_incident(racer: Dictionary, time: float) -> void:
+	var state: Variant = racer.get("incident")
+	incident = state if state is Dictionary else {}
+	incident_time = time
+	limp_side = int(racer.get("limp", 0))
+
+
+func clear_cured_incident(kind: String) -> void:
+	if incident.get("kind") == kind:
+		incident = {}
+
+
+func set_supply(supply: Variant) -> void:
+	var kind := String(supply.get("kind", "")) if supply is Dictionary else ""
+	if not SUPPLY_COLORS.has(kind) or float(supply.get("left", 0.0)) <= 0.0:
+		if supply_light:
+			supply_light.hide()
+		return
+	if not supply_light:
+		supply_light = OmniLight3D.new()
+		supply_light.position = Vector3(0, 1.8, 0.7)
+		supply_light.omni_range = 4.0
+		supply_light.light_energy = 0.8
+		turnout.add_child(supply_light)
+	supply_light.light_color = SUPPLY_COLORS[kind]
+	supply_light.show()
+
+
 func animate(delta: float, speed: float, steer: float, active: bool, driver_state := {}, brake := 0.0) -> void:
 	var travel := clampf(speed / 30.0, 0.0, 1.0)
 	var moving := smoothstep(0.15, 4.0, speed)
 	var canter := smoothstep(7.0, 20.0, speed)
 	gait_phase = fmod(gait_phase + delta * (4.9 + speed * 0.47) * moving, TAU)
-	car.rotation.z = lerpf(car.rotation.z, steer * travel * 0.07, minf(delta * 9.0, 1))
+	var kind := String(incident.get("kind", ""))
+	var active_incident: bool = incident.get("phase") == "active"
+	# Turnout local +X matches the track normal, which is race-left.
+	var side_local := float(incident.get("side", 0.0))
+	var wave := sin(incident_time * 20.0)
+	var wobble := (0.58 + 0.42 * wave) * (0.115 if active_incident else 0.041) if kind == "wobble" else 0.0
+	var roll := -side_local * 0.06 if kind == "bolt" and active_incident else 0.0
+	car.position = Vector3(wobble * 0.72, -0.30 * absf(limp_side) + absf(wobble) * 0.65, 0)
+	car.rotation.z = lerpf(car.rotation.z, steer * travel * 0.07 - limp_side * 0.51 + wobble + roll, minf(delta * 16.0, 1))
 	if previous_animation_speed > 5.0 and previous_animation_speed - speed > maxf(2.5, 18.0 * delta):
 		hard_stop_left = .28
 	var brace_weight := smoothstep(.2, 3.0, previous_animation_speed) * (1.0 - .68 * smoothstep(3.0, 14.0, speed))
@@ -422,8 +454,41 @@ func animate(delta: float, speed: float, steer: float, active: bool, driver_stat
 		1.0 if hard_stop_left > 0.0 else 0.0)
 	previous_animation_speed = speed
 	hard_stop_left = maxf(0.0, hard_stop_left - delta)
-	for horse in race_horses:
+	for index in race_horses.size():
+		var horse := race_horses[index]
+		var side := float(index * 2 - 1)
+		# Sample the Turnout's track motion before applying the local animation.
+		horse.position = Vector3.ZERO
+		horse.rotation = Vector3.ZERO
+		horse.incident_head = Vector2.ZERO
+		horse.ears_back = 0.0
+		horse.incident_trip = 0.0
+		var offset := Vector3.ZERO
+		var yaw := 0.0
+		match kind:
+			"bolt":
+				horse.ears_back = 0.98 if active_incident else 0.72
+				horse.incident_head = Vector2(-0.30 + wave * 0.27, side_local * 0.30 if active_incident else wave * 0.18)
+				if active_incident:
+					offset = Vector3(side_local * 0.54, 0.04, 0.50 + 0.18 * wave)
+					yaw = side_local * 0.29
+			"stumble":
+				if side == side_local:
+					horse.incident_trip = (0.98 + 0.25 * wave) if active_incident else 0.27
+					offset.z = -0.41 if active_incident else 0.0
+			"tangle":
+				var stagger := sin(incident_time * 11.0 + index * PI)
+				offset.z = stagger * (0.56 if active_incident else 0.28)
+				horse.incident_head = Vector2(stagger * 0.26, -side * 0.23)
+				if active_incident:
+					offset.x = -side * (0.56 + 0.08 * wave)
+					yaw = -side * 0.46
 		horse.step_on_track(delta, stopping)
+		horse.position = offset
+		horse.rotation.y = yaw
+	if rigged_driver:
+		rigged_driver.rein_incident = (2 if active_incident else 1) if kind == "fumble" else 0
+		rigged_driver.rein_incident_time = incident_time
 	if rigged_driver != null:
 		for index in race_horses.size():
 			var side := -1.0 if index == 0 else 1.0
@@ -464,11 +529,18 @@ func animate(delta: float, speed: float, steer: float, active: bool, driver_stat
 	if rigged_driver == null:
 		driver.rotation.x = -0.12 * travel + sin(gait_phase * 2.0) * travel * 0.045
 		driver.rotation.z = -steer * travel * 0.12
-	for wheel in wheels:
-		wheel.rotate_x(speed * delta / 0.89)
-	if imported_chariot != null:
-		imported_chariot.roll_forward(speed * delta)
-	dust.emitting = active and speed > 7.0
+	var rims := imported_chariot.wheels if imported_chariot != null else wheels
+	var radius := ChariotFit.WHEEL_RADIUS if imported_chariot != null else 0.89
+	for index in rims.size():
+		var wheel: Node3D = rims[index]
+		var side := float(index * 2 - 1)
+		wheel.visible = side != limp_side
+		var spin := fposmod(float(wheel.get_meta("spin", 0.0)) + speed * delta / radius, TAU)
+		wheel.set_meta("spin", spin)
+		var shimmy := wobble if side == side_local else 0.0
+		wheel.basis = Basis.from_euler(Vector3(0, shimmy * 2.8, shimmy * 1.6)) * Basis(Vector3.RIGHT, spin)
+	dust.position.x = limp_side * 0.8
+	dust.emitting = active and (speed > (3.5 if wheel_weather else 7.0) or (speed > 1.0 and (limp_side != 0 or active_incident and kind in ["stumble", "wobble"])))
 
 
 func configure_driver_protocol(ready: Dictionary, racer_id: Variant) -> void:
@@ -505,12 +577,15 @@ static func pace_percent(speed: float) -> int:
 
 
 func update_rein(index: int, side: float, bit_position: Vector3, travel: float) -> void:
-	var connected: bool = rigged_driver == null or rigged_driver.output.whip
+	var slack: bool = incident.get("kind") == "fumble"
+	var connected: bool = slack or rigged_driver == null or rigged_driver.output.whip
 	reins[index * 2].visible = connected
 	reins[index * 2 + 1].visible = connected
 	var hand := turnout.to_local(driver_hand_position(side))
 	var bit := turnout.to_local(bit_position)
-	var sag := (hand + bit) * 0.5 - Vector3.UP * lerpf(0.26, 0.09, travel)
+	if slack and incident.get("phase") == "active":
+		hand = turnout.to_local(car.to_global(Vector3(side * 0.39, 1.28, -0.49)))
+	var sag := (hand + bit) * 0.5 - Vector3.UP * (0.69 if slack else lerpf(0.26, 0.09, travel))
 	set_link(reins[index * 2], hand, sag, 0.029)
 	set_link(reins[index * 2 + 1], sag, bit, 0.026)
 
@@ -551,6 +626,7 @@ func build_dust() -> void:
 	shader.code = """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 dust_tint = vec3(0.60, 0.39, 0.23);
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
 		INV_VIEW_MATRIX[0] * length(MODEL_MATRIX[0].xyz),
@@ -560,7 +636,7 @@ void vertex() {
 void fragment() {
 	vec2 q = (UV - vec2(0.5)) * 2.0;
 	float r = length(q + vec2(sin(q.y * 11.0), cos(q.x * 9.0)) * 0.035);
-	ALBEDO = vec3(0.60, 0.39, 0.23);
+	ALBEDO = dust_tint;
 	ALPHA = (1.0 - smoothstep(0.12, 0.98, r)) * COLOR.a * 0.88;
 }
 """
@@ -568,6 +644,26 @@ void fragment() {
 	puff.material = mist
 	dust.draw_pass_1 = puff
 	turnout.add_child(dust)
+
+
+func style_wheel_dust(wet: bool) -> void:
+	wheel_weather = true
+	var plume := dust.process_material as ParticleProcessMaterial
+	var paint := dust.draw_pass_1.material as ShaderMaterial
+	if wet:
+		paint.set_shader_parameter("dust_tint", Vector3(0.53, 0.64, 0.71))
+		dust.lifetime = 0.46
+		plume.emission_box_extents = Vector3(1.15, 0.025, 0.18)
+		plume.direction = Vector3(0.0, 0.65, -1.0)
+		plume.gravity = Vector3.DOWN * 8.0
+		plume.initial_velocity_min = 3.0
+		plume.initial_velocity_max = 6.8
+		plume.scale_min = 0.11
+		plume.scale_max = 0.42
+	else:
+		paint.set_shader_parameter("dust_tint", Vector3(0.84, 0.71, 0.52))
+		plume.scale_min = 0.32
+		plume.scale_max = 0.91
 
 
 func point(sample: Array) -> Vector3:
@@ -668,6 +764,8 @@ func course(data: TrackData, kit: VenueKit = null, seed_value := 0) -> void:
 	var settings := kit.track_settings(data.time_of_day) if kit and not data.frostgate else TrackSettings.new()
 	if data.frostgate:
 		# Keep the existing Frostgate scenery seats close to their authored datum.
+		if kit:
+			settings.venue_key = kit.data.key
 		settings.noise_height = 0.08
 		settings.natural_height = data.start.y - absf(data.start_bank) * data.width * 0.5 - 0.11
 	track_builder = builder
@@ -679,7 +777,9 @@ func course(data: TrackData, kit: VenueKit = null, seed_value := 0) -> void:
 	if data.frostgate:
 		var half := data.width * 0.5
 		var verge := Vector3(half + 0.78, half + 16.0, settings.natural_height)
-		build_frostgate(data.scenery_samples(), data.scenery_start(), half, verge, data, builder)
+		# Retain the inspection camera's start-line anchor.
+		frostgate_mount = anchor(data.scenery_start(), 0.0, 0.0, 0.0)
+		build_frostgate(data.scenery_samples(), half, verge, data)
 	elif kit:
 		var dressing := VenueDressing.new()
 		add_child(dressing)
@@ -687,42 +787,7 @@ func course(data: TrackData, kit: VenueKit = null, seed_value := 0) -> void:
 		dressing.build(data, builder, kit, seed_value, "--asset-labels" in OS.get_cmdline_user_args())
 
 
-func build_frostgate(samples: Array, start: Array, half: float, verge: Vector3, data: TrackData, builder: TrackBuilder) -> void:
-	var imported := data.imported_gate
-	var repaint := data.painted_gate
-	var painted_model := data.painted_model_gate
-	var mount := anchor(start, 0, 0, 0)
-	frostgate_mount = mount
-	var width := half + (ImportedGate.POST_SETBACK if imported else 2.2)
-	var feet := Vector2(builder.ground_height(edge(start, -width, 0)),
-		builder.ground_height(edge(start, width, 0))) - Vector2.ONE * mount.position.y
-	var clearance := 5.1 + absf(float(start[5])) * half
-	var imported_mesh: MeshInstance3D = null
-	if imported:
-		imported_mesh = ImportedGate.build(mount, half, clearance, feet, repaint)
-	uses_imported_gate = imported_mesh != null
-	uses_painted_gate = uses_imported_gate and repaint
-	if uses_imported_gate:
-		outline_meshes[imported_mesh] = 3.5
-		for wrap in imported_mesh.get_children():
-			outline_meshes[wrap] = 1.35
-	else:
-		var gate := ModeledGate.new()
-		mount.add_child(gate)
-		if painted_model:
-			uses_painted_model_gate = gate.use_painted_materials()
-		var slopes := Vector2(
-			builder.ground_height(edge(start, -width + 0.5, 0)) - builder.ground_height(edge(start, -width - 0.5, 0)),
-			builder.ground_height(edge(start, width + 0.5, 0)) - builder.ground_height(edge(start, width - 0.5, 0)))
-		gate.build(half, clearance, feet, slopes, "Frostgate Arena")
-		if uses_painted_model_gate:
-			painted_gate_ink.assign(gate.ink.keys())
-			if gate.footing_outline:
-				gate.footing_outline.material_override = comic_outline(3.0, ModeledGate.PAINTED_OUTLINE_WIDTH)
-				outline_proxies.append(gate.footing_outline)
-		else:
-			outline_meshes.merge(gate.ink)
-		outline_proxies.append_array(gate.sign_outlines)
+func build_frostgate(samples: Array, half: float, verge: Vector3, data: TrackData) -> void:
 	var center := Vector3.ZERO
 	for sample in samples:
 		center += point(sample)
