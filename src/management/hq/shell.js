@@ -26,8 +26,7 @@ export const PAGE_TITLES = Object.freeze({roster: 'Barn', workshop: 'Workshop', 
   markets: 'Marketplace', services: 'Service District', gambling: 'Gambling Den', championships: 'Racing Grounds', square: 'Town Square',
   recruitment: 'Recruitment Hall', yard: 'Training Yard', practice: 'Practice Track', world: 'Nations', continental: 'Continental Racing', rivals: 'Rival Stables', finances: 'Treasury', saves: 'Save and Load'});
 
-// Buildings on each landing: [key, label, page, overlay art, left %, top %, width %]. Positions follow the approved
-// composites (Stable Home v01 layout, Town Landing v02), overlays scaled from their standalone artwork.
+// Buildings on each landing: [key, label, page, overlay art, left %, top %, width %].
 const STABLE = [
   ['barn', 'Barn', 'roster', 'ov-barn', 2, 13, 38],
   ['hq', 'Headquarters', 'overview', 'ov-hq', 37.5, 5, 37],
@@ -35,13 +34,16 @@ const STABLE = [
   ['rock', 'Rock of Legend', 'records', 'ov-rock', 44, 49, 12],
   ['bunk', 'Bunk House', 'facilities', 'ov-bunk', 5, 50, 36],
 ];
+const townX = px => px / 3840 * 100;
+const townY = px => px / 2160 * 100;
+// Town Landing v04 manifest order, with the Racing Grounds hit area over the baked-in arena.
 const TOWN = [
   ['racing', 'Racing Grounds', 'championships', null, 35, 2, 51, 33],
-  ['recruit', 'Recruitment Hall', 'recruitment', 'ov-recruit', 5.5, 22, 34],
-  ['service', 'Service District', 'services', 'ov-service', 65, 28.5, 36],
-  ['square', 'Town Square', 'square', 'ov-square', 40, 49, 20],
-  ['market', 'Marketplace', 'markets', 'ov-market', -1, 51, 39],
-  ['den', 'Gambling Den', 'gambling', 'ov-den', 64, 54, 37],
+  ['recruit', 'Recruitment Hall', 'recruitment', 'ov-recruit', townX(212), townY(708), townX(1098)],
+  ['service', 'Service District', 'services', 'ov-service', townX(2488), townY(510), townX(1317)],
+  ['square', 'Town Square', 'square', 'ov-square', townX(1511), townY(1038), townX(1060)],
+  ['market', 'Marketplace', 'markets', 'ov-market', townX(0), townY(1057), townX(1484)],
+  ['den', 'Gambling Den', 'gambling', 'ov-den', townX(2407), townY(1090), townX(1379)],
 ];
 // Training Grounds (GF-002.05): Training Yard left, Practice Track right, Stable button bottom centre.
 const TRAINING = [

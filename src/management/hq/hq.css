@@ -30,6 +30,7 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 /* Landings */
 #homeStable .bt-landing{position:absolute;inset:0;display:grid;place-items:center;background:#120b07}
 #homeStable .bt-stage{position:relative;width:min(100vw,calc(100vh * 1.775));aspect-ratio:1670/941;background:center/cover no-repeat;container-type:inline-size}
+#homeStable .bt-landing-stable .bt-stage{width:min(100vw,calc(100vh * 1671 / 941));aspect-ratio:1671/941;background-size:contain}
 #homeStable .bt-bld{all:unset;position:absolute;cursor:pointer;display:block;line-height:0}
 #homeStable .bt-bld img{width:100%;height:auto;display:block;transition:filter .15s,transform .15s;pointer-events:none}
 #homeStable .bt-bld:hover img,#homeStable .bt-bld:focus-visible img{filter:drop-shadow(0 0 .4cqw #ffbc19) drop-shadow(0 0 .4cqw #ffbc19) brightness(1.06);transform:translateY(-.2cqw)}
@@ -42,7 +43,7 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable button.bt-bld-area:hover:enabled,#homeStable button.bt-bld-area:focus-visible{box-shadow:inset 0 0 0 .3cqw #ffbc19,0 0 2cqw #ffbc1977}
 #homeStable .bt-sign{position:absolute;line-height:0;pointer-events:none}
 #homeStable .bt-sign img{width:100%;height:auto}
-#homeStable .bt-sign-name{position:absolute;left:17%;right:17%;top:34%;height:26%;display:grid;place-items:center;text-align:center;font:2.4cqw/1.05 Bangers,Impact,sans-serif;color:#3a1f0e;text-shadow:0 1px 0 #d9a25b;letter-spacing:.1cqw;overflow:hidden}
+#homeStable .bt-sign-name{position:absolute;left:20%;right:20%;top:39%;height:25%;display:grid;place-items:center;text-align:center;font:2.2cqw/1.05 Bangers,Impact,sans-serif;color:#3a1f0e;text-shadow:0 1px 0 #d9a25b;letter-spacing:.1cqw;overflow:hidden;overflow-wrap:anywhere}
 #homeStable .bt-travel{all:unset;position:absolute;z-index:6;bottom:2.2vh;display:flex;align-items:center;gap:10px;padding:8px 22px 8px 8px;cursor:pointer;font:clamp(18px,2.1vw,34px)/1 Bangers,Impact,sans-serif;letter-spacing:1.5px;color:#f4d39b;background:linear-gradient(180deg,#7a1622,#4a0b13);border:3px solid #ffbc19;border-radius:999px;box-shadow:0 4px 0 #2a0608,0 6px 14px #000a}
 #homeStable .bt-travel-left{left:1.6vw}
 #homeStable .bt-travel-right{right:1.6vw;flex-direction:row-reverse;padding:8px 8px 8px 22px}
@@ -60,11 +61,11 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 /* Paper sheet under the ledger: Headquarters and the Gambling Den only (Mack 2026-12-05). */
 #homeStable[data-paper="1"] .hq{background-image:var(--bt-art-paper)}
 /* Headquarters ledger */
-#homeStable .hq{position:absolute;inset:0;display:grid;place-items:center;background:#2a1208 var(--bt-art-table) center/cover no-repeat;overflow:hidden}
+#homeStable .hq{position:absolute;inset:0;display:grid;place-items:center;background:#2a1208 var(--bt-art-table) center/contain no-repeat;overflow:hidden}
 #homeStable .hq-book{--bw:min(73vw,calc((100vh - 16px) * 1.6667));position:relative;width:var(--bw);justify-self:start;margin-left:calc((100vw - 14px - 1.155 * var(--bw)) / 2);aspect-ratio:5/3;background:center/100% 100% no-repeat;container-type:inline-size;color:var(--ink);font:1.08cqw/1.35 Georgia,'Times New Roman',serif}
-#homeStable .hq-page{position:absolute;top:14.2%;height:66.2%;overflow:hidden}
-#homeStable .hq-left{left:10.2%;width:33.4%}
-#homeStable .hq-right{left:57.2%;width:33.4%}
+#homeStable .hq-page{position:absolute;top:13.5%;height:68.5%;overflow:hidden}
+#homeStable .hq-left{left:8.5%;width:36%}
+#homeStable .hq-right{left:55.5%;width:36%}
 #homeStable .hq-page-inner{height:100%;display:flex;flex-direction:column;gap:.35cqw;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#a61924 transparent}
 #homeStable .hq-page-inner>*{flex-shrink:0}
 #homeStable .hq-page-inner>.hq-scroll{flex-shrink:1}
@@ -94,7 +95,7 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .hq-swatch{display:inline-block;width:1.6cqw;height:1cqw;margin-left:.3cqw;border:.1cqw solid var(--ink);vertical-align:middle}
 #homeStable .hq-mark{color:#7d0f1a;font-weight:700}
 #homeStable .hq-slot{position:relative;padding:.45cqw .6cqw;margin:.25cqw 0;border:.12cqw solid #8a6a4a88;border-radius:.35cqw;background:#fff3cc66}
-#homeStable .hq-slot-h{display:inline-block;padding:.08cqw .7cqw;margin-bottom:.2cqw;background:#7d0f1a;color:#f6dc9c;font:1.15cqw/1.2 Bangers,Impact,sans-serif;letter-spacing:.08cqw;border-radius:.2cqw}
+#homeStable .hq-slot-h{display:inline-block;padding:.08cqw .7cqw;margin-bottom:.2cqw;background:#e8c76a;color:#7d0f1a;font:1.15cqw/1.2 Bangers,Impact,sans-serif;letter-spacing:.08cqw;border-radius:.2cqw}
 #homeStable .hq-slot b{display:block}
 #homeStable .hq-reward{font-size:.95cqw;color:#5b4030}
 #homeStable .hq-status{font-size:.95cqw;color:var(--st-nav)}
@@ -124,10 +125,14 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .hq-pair{display:flex;flex-direction:column;gap:.2cqw;font-size:1.2cqw}
 #homeStable .hq-select{display:flex;align-items:center;gap:.6cqw;margin:.3cqw 0;color:var(--ink-soft)}
 #homeStable .hq-select select,#homeStable .hq-select input{flex:1;font:inherit;color:var(--ink);background:#fff3cc;border:.1cqw solid #8a6a4a;border-radius:.2cqw;padding:.15cqw .3cqw}
+#homeStable .hq-page .ir-row .ir-btn{background:color-mix(in srgb,#fff3cc 76%,var(--ir-bg));color:var(--ink);text-shadow:none}
+#homeStable .hq-page .ir-row .ir-btn:is(:hover,:focus-visible,:active):enabled{background:#f6dc9c;color:var(--ink)}
+#homeStable .hq-page .ir-row .ir-btn::after{background:#fff3cc;color:var(--ink);border-color:#8a6a4a}
+#homeStable #hs-content :is(.hq-page,.hq-ov-sheet) button:disabled{background:#e3d2af!important;color:#665647!important}
 #homeStable .hq-filters{display:flex;gap:.4cqw}
 #homeStable button.hq-filter{all:unset;cursor:pointer;padding:.1cqw .8cqw;border:.1cqw solid #8a6a4a;border-radius:.25cqw;font:1cqw Bangers,Impact,sans-serif;letter-spacing:.06cqw}
 #homeStable button.hq-filter.hq-sel{background:#e8c76a}
-#homeStable .hq-fac-art{display:block;max-width:80%;max-height:9cqw;margin:.4cqw auto}
+#homeStable .hq-fac-art{display:block;max-width:80%;max-height:9cqw;margin:.4cqw auto;object-fit:contain}
 /* Ink stamps */
 #homeStable .bt-stamp{all:unset;box-sizing:border-box;display:inline-block;margin:.35cqw .3cqw .2cqw 0;padding:.25cqw .9cqw .15cqw;font:1.25cqw/1.1 Bangers,Impact,sans-serif;letter-spacing:.12cqw;text-transform:uppercase;border:.22cqw solid currentColor;border-radius:.4cqw;box-shadow:inset 0 0 0 .12cqw #f6dc9c,inset 0 0 0 .22cqw currentColor;transform:rotate(-1.5deg);cursor:pointer;background:#ffffff22}
 #homeStable .bt-stamp-go{color:var(--st-go)}
@@ -141,6 +146,7 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .bt-stamp-nav:hover:enabled,#homeStable .bt-stamp-nav:focus-visible:enabled{background:var(--st-nav)!important;color:#fff3cc!important}
 #homeStable .bt-stamp-cond:hover:enabled,#homeStable .bt-stamp-cond:focus-visible:enabled{background:var(--st-cond)!important;color:#fff3cc!important}
 #homeStable .bt-stamp-urgent:hover:enabled,#homeStable .bt-stamp-urgent:focus-visible:enabled{background:var(--st-red)!important;color:#fff3cc!important}
+#homeStable :is(.hq-book,.hq-ov-sheet) button.bt-stamp:is(:hover,:focus-visible,:active):enabled{background:#e8c76a!important;color:var(--ink)!important;text-shadow:none}
 #homeStable .bt-stamp:focus-visible{outline:.2cqw solid #244B83;outline-offset:.15cqw}
 /* Physical tabs and ribbon bookmarks */
 #homeStable .hq-tabs{position:absolute;left:calc(100% + (100vw - 14px - 1.155 * var(--bw)) / 2);top:11%;width:15.5cqw;display:flex;flex-direction:column;gap:.8cqw}
@@ -153,11 +159,16 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable button.hq-mark-btn{all:unset;cursor:pointer;padding:.35cqw 1.4cqw .9cqw;font:1.25cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#f6dc9c;background:#7d0f1a;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
 #homeStable button.hq-mark-btn.hq-mark-on{background:#e0a514;color:#3a1a08}
 #homeStable button.hq-mark-btn:hover,#homeStable button.hq-mark-btn:focus-visible{filter:brightness(1.2)}
+#homeStable .hq-book button:is(.hq-tab,.hq-mark-btn){background:#f6dc9c;color:var(--ink);text-shadow:none}
+#homeStable .hq-book button:is(.hq-tab,.hq-mark-btn):is(:hover,:focus-visible,:active):enabled,#homeStable .hq-book button:is(.hq-tab-on,.hq-mark-on){background:#e8c76a;color:var(--ink)}
+#homeStable .hq-book .hq-tab .hq-tab-ico{background:#e8c76a;color:#4a0b13}
+#homeStable .hq-book .hq-tab.hq-tab-on .hq-tab-ico{background:#fff3cc}
 /* Overlays (Mastery Presets and Exchange) */
 #homeStable .hq-overlay{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:#0009}
 #homeStable .hq-ov-sheet{position:relative;width:min(900px,92vw);max-height:86vh;overflow:auto;padding:22px 26px;background:#f6dc9c;color:var(--ink);border:6px double #b88742;border-radius:10px;box-shadow:0 10px 40px #000c;font:15px/1.4 Georgia,serif;container-type:inline-size}
 #homeStable .hq-ov-title{margin:0 0 10px;color:#a61924;font:34px/1 Bangers,Impact,sans-serif;letter-spacing:2px}
-#homeStable button.hq-ov-close{all:unset;position:absolute;top:10px;right:14px;cursor:pointer;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#a61924;color:#fff;border:3px solid #ffbc19;font:18px/1 sans-serif}
+#homeStable button.hq-ov-close{all:unset;position:absolute;top:10px;right:14px;cursor:pointer;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#f6dc9c;color:#7d0f1a;border:3px solid #a61924;font:18px/1 sans-serif}
+#homeStable button.hq-ov-close:is(:hover,:focus-visible,:active):enabled{background:#e8c76a}
 #homeStable .hq-ov-cols{display:grid;grid-template-columns:1fr 1.2fr;gap:22px}
 #homeStable .hq-ov-sheet .bt-stamp{font-size:17px;padding:4px 12px 2px;border-width:3px}
 #homeStable .hq-ov-sheet .hq-item small{font-size:13px}
@@ -212,9 +223,9 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 /* Item 29: bold arrow glyphs */
 #homeStable .bt-travel-ico svg{width:1.05em;height:1.05em;display:block}
 #homeStable .bt-return svg{width:26px;height:26px;display:block}
-/* Town landing (item 56): buildings may extend past the edge; the foreground layer sits over everything */
-#homeStable .bt-landing-town .bt-stage{overflow:hidden;isolation:isolate}
-#homeStable .bt-fg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:8}
+/* Town layers share the manifest's 16:9 canvas. */
+#homeStable .bt-landing-town .bt-stage{width:min(100vw,calc(100vh * 16 / 9));aspect-ratio:16/9;background-size:contain;overflow:hidden;isolation:isolate}
+#homeStable .bt-fg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:8}
 #homeStable .fac-pips{letter-spacing:.2em;color:#6b3f12}
 #homeStable .fac-suspended{border:2px solid #a61924;padding:.6cqw .9cqw;margin:.5cqw 0;background:rgba(166,25,36,.08)}
 #homeStable .fac-suspended h3{margin:0 0 .3cqw;color:#a61924}

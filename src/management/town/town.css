@@ -11,7 +11,7 @@
 #homeStable .tw-sub{text-align:left!important}
 #homeStable .hq-item.tw-off b{color:#6d5643}
 #homeStable .tw-glyph{display:grid;place-items:center;background:#fff3cc;color:#7d0f1a;font-size:1.8cqw;line-height:1}
-#homeStable .tw-initials{display:grid;place-items:center;background:#7d0f1a;color:#f6dc9c;font:1.3cqw/1 Bangers,Impact,sans-serif}
+#homeStable .tw-initials{display:grid;place-items:center;background:#e8c76a;color:#7d0f1a;font:1.3cqw/1 Bangers,Impact,sans-serif}
 #homeStable .tw-prof{display:flex;gap:1cqw;align-items:flex-start;flex:none}
 #homeStable .tw-prof>div{flex:1;min-width:0}
 #homeStable .tw-art{width:10cqw;height:10cqw;object-fit:cover;border:.25cqw solid #7d0f1a;border-radius:.3cqw;flex:none}

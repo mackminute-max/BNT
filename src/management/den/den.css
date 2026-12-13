@@ -3,7 +3,7 @@
 #homeStable .den-book :is(td,th,b,small,em,label,select,option,input,ol,li){color:inherit}
 #homeStable .den-book td,#homeStable .den-book .den-odds td b{color:var(--ink)!important}
 #homeStable .den-book select,#homeStable .den-book input{color:var(--ink)!important;background:#fff3cc!important}
-#homeStable .den-tavern{display:block;max-width:58%;max-height:11cqw;margin:.2cqw auto .4cqw}
+#homeStable .den-tavern{display:block;max-width:58%;max-height:11cqw;margin:.2cqw auto .4cqw;object-fit:contain}
 #homeStable .den-help{font-size:.95cqw;color:var(--ink-soft);margin:.3cqw 0!important}
 #homeStable .den-num{display:inline-flex;width:1.6cqw;height:1.6cqw;border-radius:50%;align-items:center;justify-content:center;font-weight:700;color:#111!important;margin-right:.4cqw;font-size:.9cqw;vertical-align:middle;border:.08cqw solid #2b1a10}
 #homeStable .den-odds{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:.2cqw 0 .5cqw}
