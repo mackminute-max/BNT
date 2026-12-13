@@ -56,6 +56,7 @@ func intro(ready: Dictionary, course: TrackData, config: Dictionary) -> void:
 	hud.setup(ready, course)
 	var display: Dictionary = config.get("packet", {}).get("display", {})
 	var series: Variant = display.get("arcade", {}).get("$venue", {}).get("series")
+	hud.set_event_title(str(series) if series else str(display.get("trackName", course.title)))
 	var title := str(display.get("raceKind") if display.get("raceKind") else course.title)
 	if course.arena.is_empty() == false:
 		title = "Arena Death Match"

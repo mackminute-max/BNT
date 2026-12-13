@@ -1,5 +1,10 @@
 extends Control
 
+const USE_NEW_HUD := true
+const PlayerHUD = preload("res://ui/hud/player_hud.gd")
+const HUDMessages = preload("res://ui/hud/messages.gd")
+const HUDArt = preload("res://ui/hud/art.gd")
+
 const Palette = preload("res://ui/race_theme.gd")
 const Minimap = preload("res://ui/race_minimap.gd")
 const Circ := preload("res://race/circumstances.gd")
@@ -54,6 +59,11 @@ var tags: Dictionary = {}
 var messages: Dictionary = {}
 var impact_id: Variant
 var pad := false
+var new_hud: PlayerHUD
+var route_panel: Control
+var max_ability_uses: Array[int] = []
+var ability_active_id := ""
+var ability_duration := 0.0
 
 var standing: Label
 var timer: Label
@@ -72,6 +82,7 @@ var impact: Label
 var aim: Label
 var _message_root: VBoxContainer
 var _world_labels: Control
+var driving_hint: Label
 var spectator := false
 var broadcast := false
 var condition_panel: Control
@@ -95,6 +106,7 @@ func _ready() -> void:
 	_add_meter(timing, "Stamina")
 
 	var route := _panel(Vector2(-320, 24), Vector2(292, 0), Vector2.RIGHT)
+	route_panel = route.get_parent()
 	route_title = _add(route, "COURSE", 21, Palette.GOLD)
 	map = Minimap.new()
 	map.custom_minimum_size = Vector2(258, 177)
@@ -146,6 +158,14 @@ func _ready() -> void:
 	_message_root.add_child(circumstance_pops)
 	_message_root.move_child(circumstance_pops, 1)
 	circumstance_pops.hide()
+	if USE_NEW_HUD:
+		driving_hint = _outlined("DrivingHint", 24, Palette.LIGHT)
+		driving_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		driving_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		driving_hint.add_theme_constant_override("outline_size", 2)
+		_message_root.add_child(driving_hint)
+		HUDMessages.dress(driving_hint, true, "GeneralAlert")
+		driving_hint.hide()
 
 	_world_labels = Control.new()
 	_world_labels.mouse_filter = MOUSE_FILTER_IGNORE
@@ -157,6 +177,12 @@ func _ready() -> void:
 	impact.rotation = -0.12
 	impact.hide()
 	add_child(impact)
+	if USE_NEW_HUD:
+		new_hud = PlayerHUD.new()
+		new_hud.name = "PlayerHUD"
+		add_child(new_hud)
+		move_child(new_hud, 0)
+		new_hud.hide()
 	station_mark = VBoxContainer.new()
 	_attach(station_mark, Vector2.ZERO, Vector2(28, 18), Vector2(132, 0))
 	var logo := TextureRect.new()
@@ -176,6 +202,7 @@ func _ready() -> void:
 
 func setup(ready: Dictionary, course: TrackData, followed: Variant = null) -> void:
 	spectator = followed != null
+	_configure_art()
 	player = {}
 	entrants.clear()
 	profiles.clear()
@@ -193,6 +220,10 @@ func setup(ready: Dictionary, course: TrackData, followed: Variant = null) -> vo
 		else:
 			var tag := _outlined("Rival", 23, Palette.LIGHT)
 			tag.text = str(entrant.name).left(36)
+			if _uses_art():
+				HUDMessages.dress(tag, true, "Name", true)
+				tag.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				tag.custom_minimum_size.x = 294
 			_world_labels.add_child(tag)
 			tag.hide()
 			tags[entrant.id] = tag
@@ -205,6 +236,11 @@ func setup(ready: Dictionary, course: TrackData, followed: Variant = null) -> vo
 	abilities = player.get("abilities", []).duplicate(true)
 	ability_index = 0
 	ability_until = 0.0
+	ability_active_id = ""
+	ability_duration = 0.0
+	max_ability_uses.clear()
+	for ability: Dictionary in abilities:
+		max_ability_uses.append(int(ability.uses))
 	practice_best = INF
 	practice_last = 0.0
 	frame = {}
@@ -215,10 +251,76 @@ func setup(ready: Dictionary, course: TrackData, followed: Variant = null) -> vo
 	kind = str(ready.track.kind)
 	format = str(ready.format)
 	laps = int(ready.laps)
-	map.setup(ready.track, course, entrants, player.id)
+	if player.is_empty():
+		hide()
+		return
+	if _uses_art():
+		new_hud.setup(ready, course, entrants, player.id)
+	else:
+		map.setup(ready.track, course, entrants, player.id)
+
+
+func set_event_title(value: String) -> void:
+	if _uses_art() and not value.strip_edges().is_empty():
+		new_hud.positions.event_title = value
+		new_hud.positions.queue_redraw()
+
+
+func set_surge(count: int, max_ticks: int, refill_fraction: float, boost_seconds_left: float) -> void:
+	if _uses_art():
+		new_hud.pace.set_surge(count, max_ticks, refill_fraction, boost_seconds_left)
+
+
+func whip_pressed() -> void:
+	if _uses_art():
+		new_hud.pace.whip_pressed()
+
+
+func _uses_art() -> bool:
+	return USE_NEW_HUD and not spectator
+
+
+func _configure_art() -> void:
+	var styled := _uses_art()
+	if is_instance_valid(driving_hint):
+		driving_hint.hide()
+		driving_hint.modulate.a = 1.0
+	if is_instance_valid(new_hud):
+		new_hud.visible = styled
+	timing_panel.visible = not styled
+	route_panel.visible = not styled
+	condition_panel.visible = not styled
+	equipment_panel.visible = not styled
+	station_mark.hide()
+	camera_tag.hide()
+	broadcast = false
+	timing_panel.position.y = 24
+	pace.show()
+	bars.Stamina.get_parent().show()
+	map.show()
+	route_title.text = "COURSE"
+	standings.hide()
+	hint.get_parent().get_parent().visible = not styled
+	var width := 800.0 if styled else 976.0
+	_message_root.custom_minimum_size.x = width
+	_message_root.offset_left = -width * 0.5
+	_message_root.offset_right = width * 0.5
+	_message_root.offset_top = 123 if styled else 40
+	_message_root.add_theme_constant_override("separation", 4)
+	for label in [banner, setpiece_warning, warning, hazard_warning, incident_notice, opportunity_pop, rival_pop, alert, radio]:
+		HUDMessages.dress(label, styled, HUDMessages.PLATES[label.name])
+		label.add_theme_constant_override("outline_size", (4 if label == banner else 2) if styled else (13 if label == banner or label == setpiece_warning else 8))
+	HUDMessages.dress(impact, styled, "Burst", true)
+	if styled:
+		aim.add_theme_font_override("font", HUDArt.DISPLAY)
+	else:
+		aim.remove_theme_font_override("font")
+
 
 
 func set_spectator_camera(use_broadcast: bool) -> void:
+	if not spectator:
+		return
 	broadcast = use_broadcast
 	station_mark.visible = broadcast
 	timing_panel.position.y = 142.0 if broadcast else 24.0
@@ -246,6 +348,15 @@ func set_circumstances(ids: Array[String]) -> void:
 	for card in circumstance_pops.get_children():
 		card.free()
 	for id in ids:
+		if _uses_art():
+			var caption := _outlined(id, 25, HUDArt.CREAM)
+			caption.text = "%s\n%s" % [Circ.COPY[id][0], Circ.COPY[id][1]]
+			caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			caption.add_theme_constant_override("outline_size", 2)
+			circumstance_pops.add_child(caption)
+			HUDMessages.dress(caption, true, "Circumstance")
+			continue
 		var card := PanelContainer.new()
 		card.name = id
 		card.mouse_filter = MOUSE_FILTER_IGNORE
@@ -265,6 +376,8 @@ func set_circumstances(ids: Array[String]) -> void:
 
 
 func bind(next: Dictionary, gait: String) -> void:
+	if player.is_empty():
+		return
 	frame = next
 	var gust := float(frame.get("gust", 0.0))
 	wind_arrow.visible = frame.state in ["race", "paused:race"] and gust != 0.0
@@ -272,8 +385,11 @@ func bind(next: Dictionary, gait: String) -> void:
 		# The track normal points toward screen left in the chase view.
 		wind_arrow.text = "←  GUST" if gust > 0.0 else "GUST  →"
 	circumstance_pops.visible = String(frame.state).ends_with("countdown") and circumstance_pops.get_child_count() > 0
-	map.markers = frame.racers
-	map.queue_redraw()
+	var live_map: Control = new_hud.map if _uses_art() else map
+	live_map.markers = frame.racers
+	live_map.gust = gust if frame.state in ["race", "paused:race"] else 0.0
+	live_map.queue_redraw()
+	me = {}
 	for racer: Dictionary in frame.racers:
 		if racer.id == player.id:
 			me = racer
@@ -305,6 +421,50 @@ func bind(next: Dictionary, gait: String) -> void:
 	if kind == "Practice" and is_finite(practice_best):
 		timer.text += "   Best %s" % _time(practice_best)
 	pace.text = "%s   %.1f m/s" % [gait.capitalize(), float(me.v)]
+	if _uses_art():
+		_bind_player_art(gait, lap)
+	else:
+		_bind_legacy_condition()
+	if spectator:
+		_bind_spectator()
+		return
+	refresh_hints()
+	_bind_incidents()
+	if not starting_grudges.is_empty():
+		_message(rival_pop, starting_grudges, 4.0)
+		starting_grudges = ""
+	if String(frame.state).ends_with("countdown"):
+		_message(banner, str(maxi(1, ceili(float(frame.countdown)))), 1.2)
+
+
+func _bind_player_art(gait: String, lap: int) -> void:
+	var heading := "LAP %d/%d" % [lap, laps]
+	match kind:
+		"Practice":
+			heading = "LAP %d / OPEN" % (int(me.lap) + 1)
+		"Arena":
+			heading = "%d STANDING" % frame.racers.filter(func(r: Dictionary) -> bool: return not r.wrecked).size()
+		"Joust":
+			heading = "JOUST / DUEL"
+	new_hud.timing.bind(heading, timer.text)
+	new_hud.positions.bind(frame.racers, frame.get("finishOrder", []))
+	new_hud.condition.bind(me)
+	new_hud.pace.bind(float(me.v), gait)
+	_bind_surge_placeholder()
+
+
+# PLACEHOLDER until pending item 22c (Surge) is built
+func _bind_surge_placeholder() -> void:
+	# Replace with racer surge, surgeMax, surgeRefill, boostLeft and an accepted whip-press event.
+	var ticks := clampf(float(me.stamina), 0.0, 100.0) / 10.0
+	var count := floori(ticks)
+	var held := bool(me.whip)
+	if held and new_hud.pace.boost_left == 0.0:
+		whip_pressed()
+	set_surge(count, 10, ticks - count, 2.0 if held else 0.0)
+
+
+func _bind_legacy_condition() -> void:
 	var stamina := float(me.stamina)
 	_meter("Stamina", stamina, "", me.whip)
 	for key in ["driver", "chariot"]:
@@ -316,38 +476,32 @@ func bind(next: Dictionary, gait: String) -> void:
 	_meter("Beasts", float(beasts.min()) if not beasts.is_empty() else 0.0, "/".join(pair))
 	for key in ["endurance", "nerve", "wear"]:
 		_meter(key.capitalize(), float(me[key]))
-	if spectator:
-		var order: Array = frame.racers.duplicate()
-		var finished: Array = frame.get("finishOrder", [])
-		order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			var a_place := finished.find(a.id)
-			var b_place := finished.find(b.id)
-			if a_place >= 0 or b_place >= 0:
-				return a_place >= 0 and (b_place < 0 or a_place < b_place)
-			if a.wrecked != b.wrecked:
-				return not a.wrecked
-			return a.s > b.s)
-		var rows := PackedStringArray()
-		for racer: Dictionary in order:
-			var name := str(entrants[racer.id].get("house", entrants[racer.id].name))
-			rows.append("%s  %s%s" % ["×" if racer.wrecked else str(rows.size() + 1),
-				"◆ " if racer.id == player.id else "", name.left(21)])
-		standings.text = "\n".join(rows)
-		if broadcast and kind not in ["Arena", "Joust"]:
-			standing.text = "LAP %d/%d" % [clampi(int(order[0].lap) + 1, 1, laps), laps]
-		setpiece_warning.visible = not frame.get("setpieces", []).is_empty()
-		if setpiece_warning.visible:
-			var piece: Dictionary = frame.setpieces[0]
-			setpiece_warning.text = String(piece.name).to_upper() if piece.phase == "warn" else "ROCKS ON TRACK"
-		if frame.state == "countdown":
-			_message(banner, str(maxi(1, ceili(float(frame.countdown)))), 1.2)
-		return
-	refresh_hints()
-	_bind_incidents()
-	if not starting_grudges.is_empty():
-		_message(rival_pop, starting_grudges, 4.0)
-		starting_grudges = ""
-	if String(frame.state).ends_with("countdown"):
+
+
+func _bind_spectator() -> void:
+	var order: Array = frame.racers.duplicate()
+	var finished: Array = frame.get("finishOrder", [])
+	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var a_place := finished.find(a.id)
+		var b_place := finished.find(b.id)
+		if a_place >= 0 or b_place >= 0:
+			return a_place >= 0 and (b_place < 0 or a_place < b_place)
+		if a.wrecked != b.wrecked:
+			return not a.wrecked
+		return a.s > b.s)
+	var rows := PackedStringArray()
+	for racer: Dictionary in order:
+		var name := str(entrants[racer.id].get("house", entrants[racer.id].name))
+		rows.append("%s  %s%s" % ["×" if racer.wrecked else str(rows.size() + 1),
+			"◆ " if racer.id == player.id else "", name.left(21)])
+	standings.text = "\n".join(rows)
+	if broadcast and kind not in ["Arena", "Joust"]:
+		standing.text = "LAP %d/%d" % [clampi(int(order[0].lap) + 1, 1, laps), laps]
+	setpiece_warning.visible = not frame.get("setpieces", []).is_empty()
+	if setpiece_warning.visible:
+		var piece: Dictionary = frame.setpieces[0]
+		setpiece_warning.text = String(piece.name).to_upper() if piece.phase == "warn" else "ROCKS ON TRACK"
+	if frame.state == "countdown":
 		_message(banner, str(maxi(1, ceili(float(frame.countdown)))), 1.2)
 
 
@@ -362,6 +516,7 @@ func _bind_incidents() -> void:
 			answer = "Hold the reduced pace" if incident.kind == "wobble" else (
 				"Keep easing. Don't whip" if incident.kind == "tangle" else "Keep easing")
 		warning.text = "%s   /   %s" % [info[index], answer]
+		HUDMessages.set_icon(warning, "Icon_Incident_" + str(incident.kind).capitalize() + ("Warn" if index == 0 else "Active"))
 	for racer: Dictionary in frame.racers:
 		if not tags.has(racer.id):
 			continue
@@ -394,6 +549,7 @@ func _setpiece_warning() -> void:
 		if piece.kind == "caveCollapse" and not warning_phase:
 			headline = "ROCKS ON TRACK"
 		setpiece_warning.text = "%s   /   %s   /   %d m" % [headline, direction, maxi(0, roundi(gap))]
+		HUDMessages.set_icon(setpiece_warning, "Icon_Incident_Rockfall")
 		setpiece_warning.show()
 		return
 
@@ -423,6 +579,8 @@ func _track_warning() -> void:
 			str(piece.get("variant", "Debris")).capitalize() if piece_kind == "load" else "Wreck debris")
 	hazard_warning.visible = not closest.is_empty()
 	if hazard_warning.visible:
+		var hazard_icon: String = {"animal": "Animal", "spectator": "Spectator", "load": "FallingLoad"}.get(closest.get("kind"), "Debris")
+		HUDMessages.set_icon(hazard_warning, "Icon_Incident_" + hazard_icon)
 		var lateral := float(closest.d) - float(me.d)
 		var cue := "? LEFT" if lateral > 1.4 else ("RIGHT ?" if lateral < -1.4 else "? AHEAD")
 		var answer := "Ease off. Give it room"
@@ -435,6 +593,20 @@ func _track_warning() -> void:
 
 func refresh_hints() -> void:
 	if spectator:
+		return
+	if _uses_art():
+		driving_hint.text = PAD_HINT if pad else KEY_HINT
+		var elapsed := float(frame.get("time", 0.0))
+		driving_hint.visible = frame.get("state") == "race" and elapsed < 6.0
+		driving_hint.modulate.a = clampf(6.0 - elapsed, 0.0, 1.0)
+		new_hud.equipment.pad = pad
+		new_hud.pace.pad = pad
+		new_hud.pace.queue_redraw()
+		if not me.is_empty():
+			var left := maxf(0.0, ability_until - float(frame.time)) if me.ability != null else 0.0
+			var uses := max_ability_uses[ability_index] if not max_ability_uses.is_empty() else 0
+			new_hud.equipment.bind(player, me, format != "Pure" or kind == "Joust", kind == "Joust",
+				abilities, ability_index, uses, ability_active_id, left, ability_duration)
 		return
 	hint.text = PAD_HINT if pad else KEY_HINT
 	if me.is_empty():
@@ -493,6 +665,8 @@ func event_received(event: Dictionary) -> void:
 			_message(radio, "%s  /  %s" % [str(event.get("who", "WBNT")), str(event.text)], 4.8)
 		"incident.end":
 			if own and INCIDENT_COPY.has(event.get("kind")):
+				var icon := "Icon_Incident_%sActive" % str(event.kind).capitalize()
+				HUDMessages.set_icon(incident_notice, icon)
 				match event.get("outcome"):
 					"recovered": _message(incident_notice, "Turnout steady", 1.8)
 					"failed":
@@ -503,18 +677,28 @@ func event_received(event: Dictionary) -> void:
 						_message(incident_notice, aftermath, 1.8)
 		"incident.wheelOff":
 			if own:
+				HUDMessages.set_icon(incident_notice, "Icon_Incident_WheelGone")
 				_message(incident_notice, "WHEEL GONE   /   Ease off and steer gently", 3.5)
 		"incident.crashAhead":
 			if own:
+				HUDMessages.set_icon(incident_notice, "Icon_Incident_YellowFlag")
 				_message(incident_notice, "?  YELLOW FLAG   /   Wreck %d m ahead. Slow down and steer clear" % roundi(float(event.dist)), 3.0)
 		"hazard.hit":
 			if own:
+				var icon: String = {"animal": "Animal", "spectator": "Spectator", "load": "FallingLoad"}.get(event.hazard.kind, "Debris")
+				HUDMessages.set_icon(incident_notice, "Icon_Incident_" + icon)
 				_message(incident_notice, "Hit %s   /   Ease off and steady the Turnout" % str(event.hazard.variant), 2.0)
 		"setpiece.hit":
 			if own:
+				HUDMessages.set_icon(incident_notice, "Icon_Incident_Rockfall")
 				_message(incident_notice, "%s hit the Turnout" % String(event.setpiece.name), 2.0)
 		"opportunity":
 			if own:
+				var key := str(event.get("kind", event.name)).to_lower().replace(" ", "").replace("-", "")
+				var icon: String = {"crowdroar": "CrowdRoar", "lastlaprally": "LastLapRally",
+					"rivalmistake": "RivalMistake", "perfectrecovery": "PerfectRecovery",
+					"divinefavor": "DivineFavor", "divinefavour": "DivineFavor"}.get(key, "")
+				HUDMessages.set_icon(opportunity_pop, "Icon_Opportunity_" + icon if not icon.is_empty() else "")
 				_message(opportunity_pop, "%s   /   Pace boost" % str(event.name), minf(float(event.time), 4.0))
 		"rival.profile":
 			var profile := String(event.get("profile", ""))
@@ -524,6 +708,7 @@ func event_received(event: Dictionary) -> void:
 		"abilitySelect":
 			if own and not abilities.is_empty():
 				ability_index = clampi(int(event.index), 0, abilities.size() - 1)
+				refresh_hints()
 		"ability":
 			if own:
 				for ability: Dictionary in abilities:
@@ -532,7 +717,10 @@ func event_received(event: Dictionary) -> void:
 						break
 				var durations: Array = EQUIPMENT.abilities.get(event.id, {}).get("duration", [0, 0, 0])
 				var elapsed := float(frame.get("time", 0.0)) - maxf(0.0, float(frame.get("step", event.step)) - float(event.step)) / 120.0
-				ability_until = elapsed + float(durations[clampi(int(event.tier) - 1, 0, 2)])
+				ability_active_id = str(event.id)
+				ability_duration = float(durations[clampi(int(event.tier) - 1, 0, 2)])
+				ability_until = elapsed + ability_duration
+				refresh_hints()
 				_message(alert, str(event.name), 2.4)
 		"item":
 			if own:
@@ -566,14 +754,17 @@ func event_received(event: Dictionary) -> void:
 				_message(alert, "Wall contact", 1.4)
 		"blow", "ramHit", "beastStrike", "debrisHit":
 			var defender: Variant = event.get("def", event.get("r"))
-			if own or defender == player.id or event.get("att") == player.id:
+			if not player.is_empty() and (own or defender == player.id or event.get("att") == player.id):
 				impact_id = defender
 				var word: String = {"blow": "POW!", "ramHit": "CRASH!", "beastStrike": "WHAM!", "debrisHit": "CLATTER!"}[event.type]
+				var burst: String = {"blow": "BlowBurst", "ramHit": "RamBurst",
+					"beastStrike": "BeastStrike", "debrisHit": "DebrisBurst"}[event.type]
+				HUDMessages.set_icon(impact, "World_" + burst)
 				_message(impact, word, 0.8)
 
 
 func place_world_labels(camera: Camera3D, outfits: Dictionary, player_model: Node3D) -> void:
-	if spectator:
+	if spectator or player.is_empty():
 		return
 	for id in tags:
 		var model: Node3D = outfits[id].turnout if outfits.has(id) else null
@@ -619,8 +810,13 @@ func _project(label: Label, camera: Camera3D, model: Node3D, height: float, dist
 	if camera.is_position_behind(point) or camera.global_position.distance_squared_to(point) > distance * distance:
 		label.hide()
 		return false
-	var at := camera.unproject_position(point) - Vector2(label.get_minimum_size().x / 2.0, 20.0)
-	label.visible = Rect2(Vector2(24, 20), size - Vector2(180, 65)).has_point(at)
+	if _uses_art():
+		label.reset_size()
+	var at := camera.unproject_position(point) - Vector2(label.size.x * 0.5 if _uses_art() else label.get_minimum_size().x * 0.5, 20.0)
+	if _uses_art():
+		label.visible = Rect2(Vector2(48, 48), size - Vector2(96, 96)).encloses(Rect2(at, label.size))
+	else:
+		label.visible = Rect2(Vector2(24, 20), size - Vector2(180, 65)).has_point(at)
 	label.position = at
 	return label.visible
 
@@ -698,4 +894,6 @@ func _name(group: String, id: String) -> String:
 
 
 static func _time(seconds: float) -> String:
-	return "%d:%05.2f" % [floori(seconds / 60.0), fmod(seconds, 60.0)]
+	var centiseconds := roundi(maxf(0.0, seconds) * 100.0)
+	return "%d:%02d.%02d" % [floori(centiseconds / 6000.0),
+		floori((centiseconds % 6000) / 100.0), centiseconds % 100]

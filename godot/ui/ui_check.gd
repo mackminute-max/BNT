@@ -46,6 +46,9 @@ func _run() -> void:
 		ui.intro(ready, course, {})
 		sound.setup(ready, camera)
 		_expect(ui.screen == "intro" and ui.buttons.size() == 1, file + ": intro card")
+		if not ready.field.any(func(entrant: Dictionary) -> bool: return entrant.player):
+			ui.hud.setup(ready, course, ready.field[0].id)
+			ui.hud.set_spectator_camera(true)
 		ui.close()
 		var frames := 0
 		var shown := 0
@@ -73,13 +76,13 @@ func _run() -> void:
 			_expect(ui.continue_button.disabled, file + ": continue enabled before the save")
 			ui.save_state(false, "Disk is full.", true)
 			_expect(ui.retry_button.visible, file + ": no retry after a failed save")
-				_expect(not ui.continue_button.disabled and ui.continue_button.text == "Return to stable", file + ": a failed save must not trap the player on the results card")
+			_expect(not ui.continue_button.disabled and ui.continue_button.text == "Return to stable", file + ": a failed save must not trap the player on the results card")
 			ui.save_state(true)
 		_expect(not ui.continue_button.disabled, file + ": cannot leave results")
 		sound.stop_race()
 		print("UI %s | %d frames | HUD \"%s\"" % [file, frames, ui.hud.standing.text])
 		await process_frame
-	_expect(checked == 11, "Expected 11 replays, found %d" % checked)
+	_expect(checked == 20, "Expected 20 replays, found %d" % checked)
 	var types := _event_types.keys()
 	types.sort()
 	print("Event types handled: ", ", ".join(PackedStringArray(types)))
@@ -96,8 +99,8 @@ func _walk_pause(ui: CanvasLayer, file: String) -> void:
 	for button: Button in ui.buttons:
 		labels.append(button.text)
 	var last := "End Practice" if ui.practice else "Leave race"
-	_expect(labels == PackedStringArray(["Resume", "Controls", "Sound volumes", "Credits", last]), file + ": pause menu " + str(labels))
-	var screens := ["controls", "sound", "credits"]
+	_expect(labels == PackedStringArray(["Resume", "Controls", "Sound volumes", "Graphics", "Credits", last]), file + ": pause menu " + str(labels))
+	var screens := ["controls", "sound", "graphics", "credits"]
 	for index in screens.size():
 		ui.pause()
 		for press in index + 1:
@@ -113,7 +116,7 @@ func _walk_pause(ui: CanvasLayer, file: String) -> void:
 		_expect(ui.screen == "pause", file + ": B did not go back from " + screens[index])
 	if not ui.practice:
 		ui.pause()
-		for press in 4:
+		for press in 5:
 			_press(ui, JOY_BUTTON_DPAD_DOWN)
 		_press(ui, JOY_BUTTON_A)
 		_expect(ui.screen == "leave", file + ": no leave confirmation")
