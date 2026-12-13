@@ -1,6 +1,6 @@
 /* Step 2 navigation shell and Headquarters (Game Flow Bible v1.0). Scoped to #homeStable so the older theme
    rules for management buttons do not reach the ledger, the landings or the stamps. */
-#homeStable{--ink:#2b1a10;--ink-soft:#5b4030;--paper:#f6dc9c;--st-go:#386047;--st-nav:#244B83;--st-cond:#997022;--st-off:#81776A;--st-red:#A61924;--sel:#e8c76a}
+#homeStable{--ink:#2b1a10;--ink-soft:#5b4030;--paper:#f6dc9c;--st-go:#386047;--st-nav:#244B83;--st-cond:#997022;--st-off:#81776A;--st-red:#A61924;--sel:#e8c76a;--bt-info-clearance:132px}
 .bt-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* Parchment text: the older theme paints paragraphs ivory; on parchment everything inherits the ink. */
 #homeStable :is(.hq-book,.hq-ov-sheet,.mt-detail) :where(p,span,li,small,b,strong,label,h3,h4,div,em,i){color:inherit}
@@ -10,7 +10,7 @@ html body #bt-guide-btn{top:62px!important;bottom:auto!important;right:auto!impo
 html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important}
 /* Shell chrome: header and the old nav bar are replaced by the location screens. */
 #homeStable .hs-header,#homeStable #hs-nav{display:none!important}
-#homeStable[data-shell=page]{padding-top:64px}
+#homeStable[data-shell=page]{padding-top:calc(var(--bt-info-clearance) + 40px)}
 #homeStable[data-shell=landing] #bt-subtabs,#homeStable[data-shell=hq] #bt-subtabs,#homeStable[data-shell=tree] #bt-subtabs{display:none}
 #homeStable[data-shell=landing] #hs-content,#homeStable[data-shell=hq] #hs-content,#homeStable[data-shell=tree] #hs-content{position:fixed!important;inset:0;z-index:5;padding:0!important;border:0!important;outline:0!important;background:#140c08!important;overflow:hidden!important;display:block!important}
 #homeStable #hs-feedback{position:fixed;z-index:60;top:12px;left:50%;transform:translateX(-50%);max-width:46vw;margin:0;padding:4px 14px;border-radius:6px;background:#1c120cdd;color:#f4d39b;font:600 14px/1.3 Georgia,serif;pointer-events:none}
@@ -19,14 +19,14 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable #hs-restriction{position:fixed;z-index:60;bottom:8px;left:50%;transform:translateX(-50%);margin:0;max-width:60vw}
 #homeStable #hs-restriction:empty{display:none}
 #homeStable .a1-footer{display:none}
-/* Persistent information, upper left */
-#homeStable .bt-info{position:fixed;z-index:50;top:10px;right:14px;left:auto;display:flex;align-items:center;gap:10px;padding:6px 20px 6px 8px;max-width:min(34vw,520px);background:linear-gradient(180deg,#7a1622,#4a0b13);border:3px solid #ffbc19;border-radius:14px;box-shadow:0 4px 0 #2a0608,0 6px 14px #000a;color:#f4d39b;font:17px/1.2 Bangers,Impact,sans-serif;letter-spacing:.06em;text-shadow:1px 1px 0 #3a060c}
-#homeStable .bt-info-emblem svg{width:38px;height:38px;display:block}
+/* Persistent information, upper right */
+#homeStable .bt-info{position:fixed;z-index:50;top:10px;right:14px;left:auto;display:flex;align-items:center;gap:20px;padding:12px 40px 12px 16px;max-width:min(68vw,1040px);background:linear-gradient(180deg,#7a1622,#4a0b13);border:3px solid #ffbc19;border-radius:14px;box-shadow:0 4px 0 #2a0608,0 6px 14px #000a;color:#f4d39b;font:34px/1.2 Bangers,Impact,sans-serif;letter-spacing:.06em;text-shadow:1px 1px 0 #3a060c}
+#homeStable .bt-info-emblem svg{width:76px;height:76px;display:block}
 #homeStable .bt-info-text{display:flex;flex-direction:column;min-width:0}
-#homeStable .bt-info-text strong i{font:inherit;color:#f4d39b;letter-spacing:.5px}
-#homeStable .bt-info-text strong{font:22px/1 Bangers,Impact,sans-serif;letter-spacing:1px;color:#ffbc19;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#homeStable .bt-info-text strong i{font:inherit;color:#f4d39b;letter-spacing:1px}
+#homeStable .bt-info-text strong{font:44px/1 Bangers,Impact,sans-serif;letter-spacing:2px;color:#ffbc19;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #homeStable .bt-info b{color:#ffbc19;font-weight:400}
-#homeStable .bt-page-title{position:fixed;z-index:40;top:14px;left:50%;transform:translateX(-50%);margin:0;font:34px/1 Bangers,Impact,sans-serif;letter-spacing:2px;color:#ffbc19;text-shadow:2px 2px 0 #540f19}
+#homeStable .bt-page-title{position:fixed;z-index:40;top:var(--bt-info-clearance);left:50%;transform:translateX(-50%);margin:0;font:34px/1 Bangers,Impact,sans-serif;letter-spacing:2px;color:#ffbc19;text-shadow:2px 2px 0 #540f19}
 /* Landings */
 #homeStable .bt-landing{position:absolute;inset:0;display:grid;place-items:center;background:#120b07}
 #homeStable .bt-stage{position:relative;width:min(100vw,calc(100vh * 1.775));aspect-ratio:1670/941;background:center/cover no-repeat;container-type:inline-size}
@@ -37,7 +37,10 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .bt-bld-area{border-radius:1.2cqw}
 #homeStable .bt-bld-area:hover,#homeStable .bt-bld-area:focus-visible{box-shadow:inset 0 0 0 .3cqw #ffbc19,0 0 2cqw #ffbc1977}
 #homeStable .bt-bld-name{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);padding:.35cqw 1.1cqw;font:1.9cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#ffbc19;background:#2a120ce6;border:.18cqw solid #ffbc19;border-radius:.5cqw;white-space:nowrap;opacity:0;transition:opacity .15s;pointer-events:none;line-height:1.1}
-#homeStable .bt-bld:hover .bt-bld-name,#homeStable .bt-bld:focus-visible .bt-bld-name{opacity:1}
+#homeStable .bt-bld:is(:hover,:focus-visible) .bt-bld-name{opacity:1}
+#homeStable .bt-landing-training .bt-bld:is(:hover,:focus-visible){z-index:6}
+/* Raise the active tag above the scene while keeping the buildings in draw order. */
+#homeStable :is(.bt-landing-stable,.bt-landing-town) .bt-bld:is(:hover,:focus-visible) .bt-bld-name{z-index:9;pointer-events:auto}
 #homeStable .bt-bld:focus-visible{outline:none}
 #homeStable button.bt-bld:hover:enabled,#homeStable button.bt-bld:focus-visible{background:none;border:0;box-shadow:none}
 #homeStable button.bt-bld-area:hover:enabled,#homeStable button.bt-bld-area:focus-visible{box-shadow:inset 0 0 0 .3cqw #ffbc19,0 0 2cqw #ffbc1977}
@@ -149,7 +152,7 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable :is(.hq-book,.hq-ov-sheet) button.bt-stamp:is(:hover,:focus-visible,:active):enabled{background:#e8c76a!important;color:var(--ink)!important;text-shadow:none}
 #homeStable .bt-stamp:focus-visible{outline:.2cqw solid #244B83;outline-offset:.15cqw}
 /* Physical tabs and ribbon bookmarks */
-#homeStable .hq-tabs{position:absolute;left:calc(100% + (100vw - 14px - 1.155 * var(--bw)) / 2);top:11%;width:15.5cqw;display:flex;flex-direction:column;gap:.8cqw}
+#homeStable .hq-tabs{position:absolute;left:calc(100% + (100vw - 14px - 1.155 * var(--bw)) / 2);top:max(11%,calc(var(--bt-info-clearance) - (100vh - 100%) / 2));width:15.5cqw;display:flex;flex-direction:column;gap:.8cqw}
 #homeStable button.hq-tab{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:.7cqw;padding:.35cqw 1.4cqw .35cqw .4cqw;font:1.55cqw/1 Bangers,Impact,sans-serif;letter-spacing:.1cqw;color:#f4d39b;background:linear-gradient(180deg,#7a1622,#4a0b13);border:.2cqw solid #ffbc19;border-radius:999px;box-shadow:0 .25cqw 0 #2a0608,0 .4cqw .9cqw #000a;text-shadow:.1cqw .1cqw 0 #3a060c}
 #homeStable .hq-tab-ico{display:grid;place-items:center;flex:none;width:2.3cqw;height:2.3cqw;border-radius:50%;background:#ffbc19;color:#4a0b13;font:1.3cqw/1 Georgia,'Segoe UI Symbol',serif;text-shadow:none}
 #homeStable button.hq-tab:hover,#homeStable button.hq-tab:focus-visible{filter:brightness(1.2);transform:translateY(-.1cqw)}
@@ -217,15 +220,18 @@ html body:has(#homeStable[data-shell=tree]) #bt-guide-btn{display:none!important
 #homeStable .mt-detail .hq-kv{min-width:16cqw}
 #homeStable .mt-draft{display:flex;align-items:center;gap:1cqw;font-weight:700;color:#7d0f1a}
 #homeStable .mt-detail .bt-stamp{margin:.15cqw .2cqw}
-#homeStable .bt-bld-recruit .bt-bld-name{left:76%}
-#homeStable .bt-bld:hover,#homeStable .bt-bld:focus-visible{z-index:6}
-
 /* Item 29: bold arrow glyphs */
 #homeStable .bt-travel-ico svg{width:1.05em;height:1.05em;display:block}
 #homeStable .bt-return svg{width:26px;height:26px;display:block}
 /* Town layers share the manifest's 16:9 canvas. */
-#homeStable .bt-landing-town .bt-stage{width:min(100vw,calc(100vh * 16 / 9));aspect-ratio:16/9;background-size:contain;overflow:hidden;isolation:isolate}
+#homeStable .bt-landing-town .bt-stage{width:min(100vw,calc(100vh * 16 / 9));aspect-ratio:16/9;background-size:contain;overflow:visible;isolation:isolate}
 #homeStable .bt-fg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:8}
+#homeStable .bt-bld-recruit .bt-bld-name{left:44%;bottom:43%}
+#homeStable :is(.bt-bld-service,.bt-bld-den) .bt-bld-name{left:44%}
+#homeStable .bt-bld-service .bt-bld-name{bottom:58%}
+/* Let the Service District and Town Square receive pointer input around the Den's roof and awning. */
+#homeStable .bt-bld-den{pointer-events:none}
+#homeStable .bt-bld-den::before{content:"";position:absolute;inset:0;pointer-events:auto;clip-path:polygon(2% 60%,17% 49%,35% 21%,74% 29%,74% 10%,100% 10%,100% 100%,2% 100%)}
 #homeStable .fac-pips{letter-spacing:.2em;color:#6b3f12}
 #homeStable .fac-suspended{border:2px solid #a61924;padding:.6cqw .9cqw;margin:.5cqw 0;background:rgba(166,25,36,.08)}
 #homeStable .fac-suspended h3{margin:0 0 .3cqw;color:#a61924}
