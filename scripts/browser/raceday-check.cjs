@@ -14,7 +14,7 @@ fs.mkdirSync(out, {recursive: true});
   const click = async (sel, w = 600) => { await p.locator(sel).first().click(); await p.waitForTimeout(w); };
   if (await p.locator('#bt-start').isVisible()) await click('#bt-start');
   await click('#m1-new', 1000); if (await p.locator('#wbnt .wbnt-close').count()) await click('#wbnt .wbnt-close');
-  for (let i = 0; i < 4; i++) { if (await p.locator('#m2-ownerName').isVisible()) await p.fill('#m2-ownerName', 'Test Owner'); if (await p.locator('#m2-careerName').isVisible()) await p.fill('#m2-careerName', 'Ironwheel Stables'); await click('#m2-next', 300); }
+  for (let i = 0; i < 4; i++) { if (await p.locator('#m2-ownerName').isVisible()) await p.fill('#m2-ownerName', 'Test Owner'); if (await p.locator('#m2-careerName').isVisible()) await p.fill('#m2-careerName', 'Ironwheel Stables'); if (await p.locator('#m2-next').isVisible()) await click('#m2-next', 300); }
   await click('#m2-confirm');
   await p.waitForSelector('#homeStable .bt-landing-stable', {timeout: 60000}); await p.waitForTimeout(800);
   for (let i = 0; i < 3 && await p.locator('#wbnt .wbnt-close').count(); i++) await click('#wbnt .wbnt-close', 300);

@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),path=require('path');
 const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)process.exitCode=1;};const w=ms=>p.waitForTimeout(ms);
 await p.addInitScript(()=>localStorage.setItem('bnt.wbnt.off','1'));await p.goto('file://'+path.resolve('dist/blood-and-thunder-arcade.html'));await w(1500);
 if(await p.locator('#bt-start').isVisible())await p.locator('#bt-start').click();await p.locator('#m1-new').click();await w(500);
-for(let i=0;i<4;i++){if(await p.locator('#m2-ownerName').isVisible())await p.fill('#m2-ownerName','T');if(await p.locator('#m2-careerName').isVisible())await p.fill('#m2-careerName','Iron');await p.locator('#m2-next').click();await w(400);}
+for(let i=0;i<4;i++){if(await p.locator('#m2-ownerName').isVisible())await p.fill('#m2-ownerName','T');if(await p.locator('#m2-careerName').isVisible())await p.fill('#m2-careerName','Iron');if (await p.locator('#m2-next').isVisible()) await p.locator('#m2-next').click();await w(400);}
 await p.locator('#m2-confirm').click();await p.waitForSelector('#homeStable .bt-landing-stable',{timeout:60000});await w(1000);
 await p.locator('.bt-travel-right').first().click();await w(600);
 await p.locator('.bt-bld-recruit').first().click();await w(800);

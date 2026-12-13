@@ -18,7 +18,7 @@ async function career(b, tune, tag, sum, errors) {
   const closeAll = async () => { for (let i = 0; i < 4 && await open(); i++) await click('#wbnt .wbnt-close', 700); };
   if (await p.locator('#bt-start').isVisible()) await click('#bt-start');
   await click('#m1-new', 1200); await closeAll();
-  for (let i = 0; i < 4; i++) { if (await p.locator('#m2-ownerName').isVisible()) await p.fill('#m2-ownerName', 'Test Owner'); if (await p.locator('#m2-careerName').isVisible()) await p.fill('#m2-careerName', 'Ironwheel'); await click('#m2-next'); }
+  for (let i = 0; i < 4; i++) { if (await p.locator('#m2-ownerName').isVisible()) await p.fill('#m2-ownerName', 'Test Owner'); if (await p.locator('#m2-careerName').isVisible()) await p.fill('#m2-careerName', 'Ironwheel'); if (await p.locator('#m2-next').isVisible()) await click('#m2-next'); }
   await click('#m2-confirm');
   await p.waitForSelector('#homeStable .bt-landing-stable', {timeout: 60000}); await p.waitForTimeout(1500);
   const r = sum[tag] = {};

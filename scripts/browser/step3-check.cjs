@@ -15,7 +15,7 @@ fs.mkdirSync(out, {recursive: true});
   try {
     if (await p.locator('#bt-start').isVisible()) await click('#bt-start');
     await click('#m1-new', 1000);
-    for (let i = 0; i < 4; i++) { if (await p.locator('#m2-ownerName').isVisible()) await p.fill('#m2-ownerName', 'Test Owner'); if (await p.locator('#m2-careerName').isVisible()) await p.fill('#m2-careerName', 'Ironwheel'); await click('#m2-next'); }
+    for (let i = 0; i < 4; i++) { if (await p.locator('#m2-ownerName').isVisible()) await p.fill('#m2-ownerName', 'Test Owner'); if (await p.locator('#m2-careerName').isVisible()) await p.fill('#m2-careerName', 'Ironwheel'); if (await p.locator('#m2-next').isVisible()) await click('#m2-next'); }
     await click('#m2-confirm');
     await p.waitForSelector('#homeStable .bt-landing-stable', {timeout: 60000}); await p.waitForTimeout(1000);
     sum.arrowSvg = await p.locator('.bt-travel-ico svg').count(); await shot('01-stable');
