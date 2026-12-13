@@ -1,9 +1,13 @@
 extends RefCounted
 ## Directors read the latest presented protocol frame and its events. A shot supplies
 ## focus_id, world position, aim, vertical FOV and optional smoothing rates / cut.
+## This one is the viewer's own camera in a Den race: an aerial view high over the
+## turnout they backed. It is the only camera that follows a turnout (Mack, 2026-12-11).
+
+const HEIGHT := 34.0
+const BACK := 26.0
 
 var featured_id: Variant
-var far := false
 
 
 func _init(follow: Variant) -> void:
@@ -19,9 +23,10 @@ func update(_delta: float, frame: Dictionary, _events: Array) -> Dictionary:
 		if racer.id == featured_id:
 			target = racer
 			break
-	var forward := Vector3(target.dx, 0, target.dz).normalized()
+	var forward := Vector3(target.dx, 0, target.dz)
+	forward = Vector3.FORWARD if forward.is_zero_approx() else forward.normalized()
 	var at := Vector3(target.x, target.y, target.z)
-	return {"focus_id": target.id, "kind": "follow", "label": "FAR CHASE" if far else "CHASE",
-		"pos": at - forward * (20.0 if far else 9.5) + Vector3.UP * (8.5 if far else 4.45),
-		"look": at + forward * 6.1 + Vector3.UP * 1.25, "fov": 57.0,
-		"pos_rate": 18.0, "look_rate": 18.0}
+	return {"focus_id": target.id, "kind": "aerial", "label": "AERIAL",
+		"pos": at - forward * BACK + Vector3.UP * HEIGHT,
+		"look": at + forward * 10.0 + Vector3.UP * 1.0, "fov": 48.0,
+		"pos_rate": 2.2, "look_rate": 4.0}

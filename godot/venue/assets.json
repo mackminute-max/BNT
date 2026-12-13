@@ -5,7 +5,7 @@
   "vg_tree_pine": {"scenes":["res://assets/terrain/northreach_pine_full.tscn","res://assets/terrain/northreach_pine_leaning.tscn","res://assets/terrain/northreach_pine_spire.tscn","res://assets/terrain/northreach_pine_spreading.tscn","res://assets/terrain/northreach_pine_tiered.tscn","res://assets/terrain/northreach_pine_compact.tscn"],"height":7.5},
   "stable": {"scenes":["res://assets/terrain/northreach_stable.tscn"],"height":7,"nation_scenes":{"N1":["res://assets/venue-glb/stable_01_paddock.tscn","res://assets/venue-glb/stable_02_team.tscn"]},"placement_collision":true},
   "nr_forge_shelter": {"scenes":["res://assets/venue-glb/nr_forge_shelter_01.tscn"],"placement_collision":true},
-  "nr_gate": {"scenes":["res://assets/venue-glb/nr_gate_01.tscn","res://assets/gate_textured_mesh.glb"],"scene_heights":[0,6.5],"model":"timber_gate","placement_collision":true},
+  "nr_gate": {"scenes":["res://assets/venue-glb/nr_gate_01.tscn"],"scene_heights":[0],"model":"timber_gate","placement_collision":true},
   "nr_stilt": {"scenes":["res://assets/venue-glb/nr_stilt_01_compact.tscn","res://assets/venue-glb/nr_stilt_02_long.tscn"],"model":"stilt_hall","placement_collision":true},
   "ts_vergepost": {"scenes":["res://assets/venue-glb/ts_vergepost_01_verge.tscn","res://assets/venue-glb/ts_vergepost_02_corner.tscn","res://assets/venue-glb/ts_vergepost_03_distance.tscn"],"model":"verge_post","placement_collision":true},
   "ts_barrier": {"model":"fence"},

@@ -12,6 +12,10 @@ var turnout := Node3D.new()
 var car := Node3D.new()
 const ChariotFit := preload("res://chariot_fit.gd")
 const HorseRig := preload("res://horse_rig.gd")
+const GrunjhoRig := preload("res://grunjho_rig.gd")
+const RamRig := preload("res://ram_rig.gd")
+const RAM_OUTLINE := preload("res://ram_outline.gdshader")
+const RAM_ROOT_Z := 2.67 + .78 * (RamRig.SIZE - 1.0)
 const DriverModel := preload("res://race_driver.gd")
 const DriverAppearance := preload("res://generated_driver.gd")
 
@@ -23,6 +27,16 @@ var horse_coat := -1
 var use_orc_driver := false
 var use_zarashi_driver := false
 var race_horses: Array[HorseRig] = []
+var use_grunjho_pair := false
+var race_grunjho: Array[GrunjhoRig] = []
+var grunjho_bridles: Array[Array] = []
+var grunjho_yoke_straps: Array[MeshInstance3D] = []
+var use_ram_pair := false
+var race_ram: Array[RamRig] = []
+var ram_bridles: Array[Array] = []
+var ram_yoke_straps: Array[MeshInstance3D] = []
+var ram_rein_guides: Array[MeshInstance3D] = []
+var ram_outline: ShaderMaterial
 var rigged_driver: DriverModel
 var imported_chariot: ChariotFit
 static var shaft_material: StandardMaterial3D
@@ -31,6 +45,8 @@ var horse_rigs: Array[Dictionary] = []
 var reins: Array[MeshInstance3D] = []
 var dust := GPUParticles3D.new()
 var wheel_weather := false
+var wheel_wet := false
+var current_dust := Color.TRANSPARENT
 var incident: Dictionary = {}
 var incident_time := 0.0
 var supply_light: OmniLight3D
@@ -81,16 +97,27 @@ func _ready() -> void:
 func set_outlines(enabled: bool) -> void:
 	for mesh_instance in outline_meshes:
 		mesh_instance.material_overlay = comic_outline(outline_meshes[mesh_instance]) if enabled else null
+	if use_ram_pair:
+		if not ram_outline:
+			ram_outline = ShaderMaterial.new()
+			ram_outline.shader = RAM_OUTLINE
+			ram_outline.set_shader_parameter("width", OUTLINE_WIDTH)
+		for beast in race_ram:
+			beast.beast_skin.material_overlay = ram_outline if enabled else null
 
 
-func comic_outline(pixels: float, width := 0.038) -> ShaderMaterial:
+# Mack 2026-12-12: the driver and chariot outline matches the beasts' (RAM_OUTLINE width 0.023), not the old 0.038.
+const OUTLINE_WIDTH := 0.023
+
+
+func comic_outline(pixels: float, width := OUTLINE_WIDTH) -> ShaderMaterial:
 	if not outline_shader:
 		outline_shader = Shader.new()
 		outline_shader.code = """
 shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_never, world_vertex_coords, shadows_disabled;
 uniform float pixels = 1.5;
-uniform float width = 0.038;
+uniform float width = 0.023;
 
 void vertex() {
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -203,14 +230,33 @@ func build_turnout() -> void:
 			imported_chariot = null
 	if imported_chariot == null:
 		build_placeholder_chariot(wood)
+		if use_ram_pair:
+			build_ram_draft_gear(leather)
 	else:
 		build_draft_gear(leather)
 	for side: float in [-1.0, 1.0]:
+		if use_ram_pair:
+			build_ram_beast(side, leather)
+			continue
 		var root := Node3D.new()
-		root.position.x = side * 0.92
+		root.position.x = side * (1.02 if use_grunjho_pair else 0.92)
 		root.position.z = 2.67
 		turnout.add_child(root)
-		if use_rigged_horses:
+		if use_grunjho_pair:
+			var beast := GrunjhoRig.new()
+			beast.name = "GrunjhoLeft" if side < 0.0 else "GrunjhoRight"
+			beast.phase_offset = 0.06 if side < 0.0 else 0.22
+			beast.manual = true
+			root.add_child(beast)
+			race_grunjho.append(beast)
+			outline_meshes[beast.beast_skin] = 1.75
+			var bridle: Array[MeshInstance3D] = []
+			for segment in 8:
+				bridle.append(link(turnout, Vector3.ZERO, Vector3.UP, .029, leather, 1.0))
+			grunjho_bridles.append(bridle)
+			update_grunjho_bridle(race_grunjho.size() - 1)
+			update_grunjho_yoke(race_grunjho.size() - 1)
+		elif use_rigged_horses:
 			var horse := HorseRig.new()
 			horse.scale = Vector3.ONE * 1.44
 			horse.phase_offset = fposmod((0.13 if side < 0.0 else 0.47) + (get_instance_id() % 37) * 0.021, 1.0)
@@ -229,6 +275,9 @@ func build_turnout() -> void:
 	driver.position = Vector3(0, 0.94, -1.03)
 	if imported_chariot != null:
 		driver.position = imported_chariot.position + imported_chariot.standing_point()
+	if use_ram_pair:
+		# Shift the driving stance on the deck to fit the shorter reach to the bit.
+		driver.position.z -= RamRig.RAM.bit.z * .13 / RamRig.SIZE
 	if use_t_pose_driver:
 		var fit := DriverModel.ZARASHI if use_zarashi_driver else (DriverModel.ORC if use_orc_driver else DriverModel.FROSTGATE)
 		if build_rigged_driver(fit):
@@ -300,12 +349,18 @@ func build_placeholder_chariot(wood: String) -> void:
 	cylinder(car, 0.34, 0.34, Vector3(0, 1.26, -2.19), 0.10, BRASS, 8).rotation.x = TAU * 0.25
 	cylinder(car, 0.26, 0.26, Vector3(0, 1.26, -2.25), 0.07, INK, 8).rotation.x = TAU * 0.25
 	bolt(car, Vector3(0, 1.26, -2.295), 0.25, trim_color)
+	if use_ram_pair:
+		return
 	link(turnout, Vector3(0, 0.94, -0.32), Vector3(0, 1.34, 3.48), 0.085, wood)
 	link(turnout, Vector3(-1.22, 1.39, 3.35), Vector3(1.22, 1.39, 3.35), 0.077, BRASS, 1.0)
 
 func build_draft_gear(leather: String) -> void:
+	if use_ram_pair:
+		build_ram_draft_gear(leather)
+		return
 	var shaft := link(turnout, Vector3(0, .78, -.69), Vector3(0, 1.42, 3.43), .081, "#795033", .72)
-	var yoke := link(turnout, Vector3(-1.12, 1.42, 3.43), Vector3(1.12, 1.42, 3.43), .071, "#795033", 1.0)
+	var yoke_half := 1.55 if use_grunjho_pair else 1.12
+	var yoke := link(turnout, Vector3(-yoke_half, 1.42, 3.43), Vector3(yoke_half, 1.42, 3.43), .071, "#795033", 1.0)
 	if shaft_material == null:
 		shaft_material = paint("#795033").duplicate() as StandardMaterial3D
 		shaft_material.albedo_color = Color.WHITE
@@ -322,6 +377,10 @@ func build_draft_gear(leather: String) -> void:
 	shaft.material_override = shaft_material
 	yoke.material_override = shaft_material
 	for side: float in [-1.0, 1.0]:
+		if use_grunjho_pair:
+			grunjho_yoke_straps.append(link(turnout, Vector3.ZERO, Vector3.UP, .055, leather, 1.0))
+			grunjho_yoke_straps.append(link(turnout, Vector3.ZERO, Vector3.UP, .055, leather, 1.0))
+			continue
 		link(turnout, Vector3(side * 1.09, 1.42, 3.43), Vector3(side * 1.02, 1.52, 3.23),
 			.045, leather, 1.0)
 		link(turnout, Vector3(side * .77, 1.42, 3.43), Vector3(side * .81, 1.53, 3.21),
@@ -486,6 +545,34 @@ func animate(delta: float, speed: float, steer: float, active: bool, driver_stat
 		horse.step_on_track(delta, stopping)
 		horse.position = offset
 		horse.rotation.y = yaw
+	for index in race_ram.size():
+		var beast := race_ram[index]
+		var side := float(index*2-1)
+		beast.incident_trip = .55 if active_incident and kind == "stumble" and side == side_local else 0.0
+		beast.ears_back = .74 if active_incident and kind == "bolt" else 0.0
+		beast.incident_head = Vector2(-.14, side_local*.16) if beast.ears_back > 0.0 else Vector2.ZERO
+		var left_planted := beast.legs[1].contact
+		var right_planted := beast.legs[3].contact
+		beast.step_on_track(delta, stopping, active and speed > .15, speed)
+		update_ram_harness(index)
+		if rigged_driver:
+			rigged_driver.gear.beast_targets[index] = rigged_driver.to_local(beast.bit_position(-side))
+		if active and speed > RamRig.RAM.strides[2].w * RamRig.SIZE:
+			if not left_planted and beast.legs[1].contact:
+				ram_hoof_dust(beast.to_global(beast.hoof_position(1)))
+			if not right_planted and beast.legs[3].contact:
+				ram_hoof_dust(beast.to_global(beast.hoof_position(3)))
+	for index in race_grunjho.size():
+		var beast := race_grunjho[index]
+		var side := -1.0 if index == 0 else 1.0
+		beast.incident_trip = 0.85 if active_incident and kind == "stumble" and side == side_local else 0.0
+		beast.ears_back = 0.74 if active_incident and kind == "bolt" else 0.0
+		beast.incident_head = Vector2(-.21, side_local*.20) if beast.ears_back > 0.0 else Vector2.ZERO
+		beast.step_on_track(delta, stopping, active and speed > .15, speed)
+		update_grunjho_bridle(index)
+		update_grunjho_yoke(index)
+		if rigged_driver:
+			rigged_driver.gear.beast_targets[index] = rigged_driver.to_local(beast.bit_position(-side))
 	if rigged_driver:
 		rigged_driver.rein_incident = (2 if active_incident else 1) if kind == "fumble" else 0
 		rigged_driver.rein_incident_time = incident_time
@@ -496,7 +583,17 @@ func animate(delta: float, speed: float, steer: float, active: bool, driver_stat
 		if not rigged_driver.protocol:
 			rigged_driver.signals = driver_state.merged({"speed": speed, "lean": steer, "gait": gait_phase}, false)
 		var driver_gait := gait_phase if race_horses.is_empty() or moving < .05 else race_horses[0].phase * TAU
+		if not race_grunjho.is_empty() and moving >= .05:
+			driver_gait = race_grunjho[0].phase * TAU
+		if not race_ram.is_empty() and moving >= .05:
+			driver_gait = race_ram[0].phase * TAU
 		rigged_driver.advance(delta, driver_gait)
+	for index in race_grunjho.size():
+		var side := -1.0 if index == 0 else 1.0
+		update_rein(index, side, race_grunjho[index].bit_position(side), travel)
+	for index in race_ram.size():
+		var side := float(index*2-1)
+		update_ram_rein(index, side, travel)
 	for i in horse_rigs.size():
 		var rig := horse_rigs[i]
 		var phase := gait_phase + float(i) * 0.71
@@ -540,7 +637,7 @@ func animate(delta: float, speed: float, steer: float, active: bool, driver_stat
 		var shimmy := wobble if side == side_local else 0.0
 		wheel.basis = Basis.from_euler(Vector3(0, shimmy * 2.8, shimmy * 1.6)) * Basis(Vector3.RIGHT, spin)
 	dust.position.x = limp_side * 0.8
-	dust.emitting = active and (speed > (3.5 if wheel_weather else 7.0) or (speed > 1.0 and (limp_side != 0 or active_incident and kind in ["stumble", "wobble"])))
+	dust.emitting = active and (speed > (14.0 if wheel_wet else (3.5 if wheel_weather else 7.0)) or (speed > 1.0 and (limp_side != 0 or active_incident and kind in ["stumble", "wobble"])))
 
 
 func configure_driver_protocol(ready: Dictionary, racer_id: Variant) -> void:
@@ -576,9 +673,124 @@ static func pace_percent(speed: float) -> int:
 	return clampi(roundi(speed * 2.4), 0, 100)
 
 
+func gait_label() -> String:
+	if not race_ram.is_empty():
+		return race_ram[0].gait_label()
+	if not race_grunjho.is_empty():
+		return race_grunjho[0].gait_label()
+	return race_horses[0].gait_label() if not race_horses.is_empty() else "Idle"
+
+
+func ram_pair_half_spacing() -> float:
+	var horn_pivot: Vector4 = RamRig.RAM.torso.horns
+	return horn_pivot.w * 2.40 * RamRig.SIZE
+
+
+func ram_yoke_pin(side: float, offset: float) -> Vector3:
+	var shoulder: Vector4 = RamRig.RAM.fore[1]
+	return Vector3(side*ram_pair_half_spacing()+offset, (shoulder.y+.73)*RamRig.SIZE,
+		RAM_ROOT_Z+(shoulder.z-.15)*RamRig.SIZE)
+
+
+func build_ram_draft_gear(leather: String) -> void:
+	var span := (RamRig.RAM.fore[1].x + RamRig.RAM.torso.chest.w*.27) * RamRig.SIZE
+	link(turnout, Vector3(0, .78, -.69), ram_yoke_pin(0, 0), .048 * RamRig.SIZE, "#795033", .72)
+	link(turnout, ram_yoke_pin(-1, -span), ram_yoke_pin(1, span), .043 * RamRig.SIZE, "#795033", 1.0)
+	for i in 4:
+		ram_yoke_straps.append(link(turnout, Vector3.ZERO, Vector3.UP, .026 * RamRig.SIZE, leather, 1.0))
+
+
+func build_ram_beast(side: float, leather: String) -> void:
+	var beast := RamRig.new()
+	beast.name = "RamLeft" if side < 0.0 else "RamRight"
+	beast.position = Vector3(side*ram_pair_half_spacing(), 0, RAM_ROOT_Z)
+	beast.phase_offset = fposmod((.08 if side < 0.0 else .26) + float(get_instance_id()%31)*.027, 1.0)
+	beast.right_lead = side > 0.0
+	beast.manual = true
+	turnout.add_child(beast)
+	race_ram.append(beast)
+	var bridle: Array[MeshInstance3D] = []
+	for i in 8:
+		bridle.append(link(turnout, Vector3.ZERO, Vector3.UP, .016 * RamRig.SIZE, leather, 1.0))
+	ram_bridles.append(bridle)
+	ram_rein_guides.append(link(turnout, Vector3.ZERO, Vector3.UP, .009 * RamRig.SIZE, "#594035", 1.0))
+	for i in 2:
+		reins.append(link(turnout, Vector3.ZERO, Vector3.UP, .010 * RamRig.SIZE, "#594035", 1.0))
+	update_ram_harness(race_ram.size()-1)
+
+
+func update_ram_harness(index: int) -> void:
+	var side := float(index*2-1)
+	var beast := race_ram[index]
+	var span := (RamRig.RAM.fore[1].x + RamRig.RAM.torso.chest.w*.21) * RamRig.SIZE
+	for strap in 2:
+		var shoulder_side := side if strap == 0 else -side
+		var pin := ram_yoke_pin(side, shoulder_side*span)
+		var shoulder := turnout.to_local(beast.shoulder(shoulder_side))
+		set_link(ram_yoke_straps[index*2+strap], pin, shoulder, .026 * RamRig.SIZE)
+	var bit := RamRig.RAM.bit
+	var ring_center := Vector3(0, bit.y+.036, bit.z+.012)
+	var segments := ram_bridles[index]
+	for i in segments.size():
+		var a := TAU*i/segments.size()
+		var b := TAU*(i+1)/segments.size()
+		var from := ring_center + Vector3(cos(a)*bit.x*1.15, sin(a)*.103, -sin(a)*.043)
+		var to := ring_center + Vector3(cos(b)*bit.x*1.15, sin(b)*.103, -sin(b)*.043)
+		set_link(segments[i], turnout.to_local(beast.muzzle(from)), turnout.to_local(beast.muzzle(to)), .016 * RamRig.SIZE)
+
+
+func update_ram_rein(index: int, side: float, travel: float) -> void:
+	var slack: bool = incident.get("kind") == "fumble"
+	var bit := turnout.to_local(race_ram[index].bit_position(side))
+	var hand := turnout.to_local(driver_hand_position(side))
+	if slack and incident.get("phase") == "active":
+		hand = turnout.to_local(car.to_global(Vector3(side*.34, 1.2, -.49 + .10 * (RamRig.SIZE - 1.0))))
+	var beast := race_ram[index]
+	var outside := beast.position.x + side * (RamRig.RAM.torso.chest.w + .12) * RamRig.SIZE
+	var sag := (.30 if slack else lerpf(.075, .025, travel)) * RamRig.SIZE
+	var rear := Vector3(outside, maxf(hand.y, bit.y+.34*RamRig.SIZE)-sag,
+		beast.position.z + RamRig.RAM.torso.pelvis.z * RamRig.SIZE)
+	var cheek := Vector3(outside - side*.06*RamRig.SIZE, bit.y - sag*.40, bit.z - .12*RamRig.SIZE)
+	set_link(reins[index*2], hand, rear, .010 * RamRig.SIZE)
+	set_link(ram_rein_guides[index], rear, cheek, .009 * RamRig.SIZE)
+	set_link(reins[index*2+1], cheek, bit, .008 * RamRig.SIZE)
+
+
+func ram_hoof_dust(at: Vector3) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var lift := (turnout.global_basis.y*.52 - turnout.global_basis.z*.46) * RamRig.SIZE
+	dust.emit_particle(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.34*RamRig.SIZE), at), lift,
+		Color.WHITE, Color.TRANSPARENT, GPUParticles3D.EMIT_FLAG_POSITION |
+		GPUParticles3D.EMIT_FLAG_ROTATION_SCALE | GPUParticles3D.EMIT_FLAG_VELOCITY)
+
+
+func update_grunjho_yoke(index: int) -> void:
+	if grunjho_yoke_straps.size() < (index + 1) * 2:
+		return
+	var beast := race_grunjho[index]
+	var side := -1.0 if index == 0 else 1.0
+	for strap in 2:
+		var shoulder_side := side if strap == 0 else -side
+		var pin := Vector3(side * (1.49 if strap == 0 else .56), 1.42, 3.43)
+		var shoulder := turnout.to_local(beast.shoulder(shoulder_side))
+		set_link(grunjho_yoke_straps[index * 2 + strap], pin, shoulder, .055)
+
+
+func update_grunjho_bridle(index: int) -> void:
+	var beast := race_grunjho[index]
+	var segments := grunjho_bridles[index]
+	for i in segments.size():
+		var a := TAU * i / segments.size()
+		var b := TAU * (i + 1) / segments.size()
+		var start := beast.muzzle(Vector3(cos(a) * .225, 1.30 + sin(a) * .162, 1.74 - sin(a) * .07))
+		var finish := beast.muzzle(Vector3(cos(b) * .225, 1.30 + sin(b) * .162, 1.74 - sin(b) * .07))
+		set_link(segments[i], turnout.to_local(start), turnout.to_local(finish), .029)
+
+
 func update_rein(index: int, side: float, bit_position: Vector3, travel: float) -> void:
 	var slack: bool = incident.get("kind") == "fumble"
-	var connected: bool = slack or rigged_driver == null or rigged_driver.output.whip
+	var connected: bool = use_grunjho_pair or slack or rigged_driver == null or rigged_driver.output.whip
 	reins[index * 2].visible = connected
 	reins[index * 2 + 1].visible = connected
 	var hand := turnout.to_local(driver_hand_position(side))
@@ -586,6 +798,9 @@ func update_rein(index: int, side: float, bit_position: Vector3, travel: float) 
 	if slack and incident.get("phase") == "active":
 		hand = turnout.to_local(car.to_global(Vector3(side * 0.39, 1.28, -0.49)))
 	var sag := (hand + bit) * 0.5 - Vector3.UP * (0.69 if slack else lerpf(0.26, 0.09, travel))
+	if use_grunjho_pair:
+		sag.x = bit.x + side * .49
+		sag.y += .17
 	set_link(reins[index * 2], hand, sag, 0.029)
 	set_link(reins[index * 2 + 1], sag, bit, 0.026)
 
@@ -598,7 +813,7 @@ func driver_hand_position(side: float) -> Vector3:
 
 func build_dust() -> void:
 	dust.position = Vector3(0, 0.24, -1.8)
-	dust.amount = 52
+	dust.amount = 26 if preload("res://race/visual_settings.gd").medium_detail() else 45
 	dust.lifetime = 0.83
 	dust.emitting = false
 	dust.visibility_aabb = AABB(Vector3(-25, -4, -55), Vector3(50, 15, 65))
@@ -626,7 +841,7 @@ func build_dust() -> void:
 	shader.code = """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
-uniform vec3 dust_tint = vec3(0.60, 0.39, 0.23);
+uniform vec3 dust_tint : source_color = vec3(0.69, 0.54, 0.35);
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
 		INV_VIEW_MATRIX[0] * length(MODEL_MATRIX[0].xyz),
@@ -646,12 +861,19 @@ void fragment() {
 	turnout.add_child(dust)
 
 
+func set_dust_tint(tint: Color) -> void:
+	if tint == current_dust:
+		return
+	current_dust = tint
+	(dust.draw_pass_1.material as ShaderMaterial).set_shader_parameter("dust_tint", tint)
+
+
 func style_wheel_dust(wet: bool) -> void:
 	wheel_weather = true
+	wheel_wet = wet
 	var plume := dust.process_material as ParticleProcessMaterial
-	var paint := dust.draw_pass_1.material as ShaderMaterial
 	if wet:
-		paint.set_shader_parameter("dust_tint", Vector3(0.53, 0.64, 0.71))
+		set_dust_tint(Color("#b8c4cc"))
 		dust.lifetime = 0.46
 		plume.emission_box_extents = Vector3(1.15, 0.025, 0.18)
 		plume.direction = Vector3(0.0, 0.65, -1.0)
@@ -661,7 +883,7 @@ func style_wheel_dust(wet: bool) -> void:
 		plume.scale_min = 0.11
 		plume.scale_max = 0.42
 	else:
-		paint.set_shader_parameter("dust_tint", Vector3(0.84, 0.71, 0.52))
+		set_dust_tint(Color("#b08a5a"))
 		plume.scale_min = 0.32
 		plume.scale_max = 0.91
 
@@ -784,7 +1006,8 @@ func course(data: TrackData, kit: VenueKit = null, seed_value := 0) -> void:
 		var dressing := VenueDressing.new()
 		add_child(dressing)
 		venue_dressing = dressing
-		dressing.build(data, builder, kit, seed_value, "--asset-labels" in OS.get_cmdline_user_args())
+		dressing.build(data, builder, kit, seed_value, "--asset-labels" in OS.get_cmdline_user_args(), {}, true,
+			preload("res://race/visual_settings.gd").medium_detail())
 
 
 func build_frostgate(samples: Array, half: float, verge: Vector3, data: TrackData) -> void:
@@ -1008,3 +1231,8 @@ func build_ridge(center: Vector3, radius: float, height: float, color: String, p
 func ridge_height(angle: float, phase: float) -> float:
 	var peaks := 0.47 * pow(absf(sin(angle * 4.0 + phase)), 1.7)
 	return 0.28 + peaks + 0.22 * absf(sin(angle * 11.0 + phase)) + 0.13 * sin(angle * 23.0)
+
+
+
+
+

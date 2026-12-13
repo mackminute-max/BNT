@@ -1,6 +1,7 @@
 class_name VenueDressing
 extends Node3D
 
+const TorchLights := preload("res://venue/torch_lights.gd")
 const Assets := preload("res://venue/venue_assets.gd")
 const CAMERA_MARGIN := 4.2
 const LOD_CELL := 32.0
@@ -15,6 +16,7 @@ var kit: VenueKit
 var track: TrackData
 var builder: TrackBuilder
 var labels_visible := false
+var medium_detail := false
 var _rng := RandomNumberGenerator.new()
 var _assets: Assets
 var _center: Vector3
@@ -26,11 +28,12 @@ var _rendered: Node3D
 
 
 func build(course: TrackData, geometry: TrackBuilder, venue: VenueKit, seed_value := 0,
-		show_labels := false, overrides := {}, render_geometry := true) -> void:
+		show_labels := false, overrides := {}, render_geometry := true, use_medium := false) -> void:
 	track = course
 	builder = geometry
 	kit = venue
 	labels_visible = show_labels
+	medium_detail = use_medium
 	_assets = Assets.new(self, venue)
 	name = "VenueDressing"
 	_rng.seed = ("%s|%s|%d" % [track.id, kit.data.key, seed_value]).hash()
@@ -52,6 +55,13 @@ func build(course: TrackData, geometry: TrackBuilder, venue: VenueKit, seed_valu
 		_apply_overrides(overrides)
 	if render_geometry:
 		_render()
+		var time := kit.resolved_time(track.time_of_day)
+		if time == "cavern":
+			_cavern_roof(bounds)
+		if time in ["dusk", "night", "cavern"]:
+			var torches := TorchLights.new()
+			add_child(torches)
+			torches.build(track, builder, time == "cavern")
 
 
 func override_path() -> String:
@@ -96,7 +106,7 @@ func _structures() -> void:
 				if _along("gate:%s" % side, items.gate, station, side, 0.0, 0, 1.0, true):
 					break
 	if kit.data.nation == "N1":
-		_along("paddock-gate", items.gate, track.start_s + 22.0, _outside(track.start_s), 11.0, 1, 1.0, true)
+		_along("paddock-gate", items.gate, track.start_s + 22.0, _outside(track.start_s), 11.0, 0, 1.0, true)
 	_track_structures()
 	# Windows with the lowest integrated heading change are tried in order of length.
 	var stand_index := 0
@@ -300,7 +310,7 @@ func _stand_stations() -> Array:
 
 func _corners() -> void:
 	var id: String = kit.data.trackside.post
-	for s in range(6, int(track.path_length), 14):
+	for s in range(6, int(track.path_length), 34 if medium_detail else 26):
 		var before := track.tangent(s - 7.0)
 		var after := track.tangent(s + 7.0)
 		var bend := before.signed_angle_to(after, Vector3.UP)
@@ -316,34 +326,49 @@ func _scatter() -> void:
 	var data := kit.data
 	var urban: bool = data.density == "urban"
 	var rural: bool = data.density == "rural"
-	var length := minf(track.path_length, 3600.0)
-	_zone("landmark", data.landmarks, length, 73.0 if urban else 110.0, 13.0, 29.0, 1.08, 1.58)
-	_zone("building", data.buildings, length, 26.0 if urban else 79.0 if rural else 215.0,
+	var length := track.path_length
+	var scenic_length := minf(length, 3600.0)
+	var cavern: bool = data.cavern
+	var marks := maxi(3, roundi(length / 450.0))
+	if cavern:
+		marks = maxi(marks, data.landmarks.size())
+	_zone("landmark", data.landmarks, marks, 15.0 if cavern else 25.0, 34.0 if cavern else 56.0, 1.08, 1.58)
+	_zone("building", data.buildings, maxi(data.buildings.size(), int(scenic_length / (26.0 if urban else 79.0 if rural else 215.0))),
 		4.0 if urban else 11.0, 11.0 if urban else 25.0, 0.92, 1.25)
-	_zone("near", data.props, length, 22.0 if urban or rural else 33.0, 2.2, 8.2, 0.8, 1.18)
+	var feature_spacing := 17.0 if cavern else 26.0
+	var features := maxi(data.props.size(), roundi(scenic_length / feature_spacing))
+	_zone("near", data.props, features, 2.2, 9.2, 0.8, 1.18)
 	if data.nation in ["N2","N3","N4","N7"] and data.density != "wild":
-		_zone("stone-crossing", ["ts_bridge_stone"], minf(length,180.0), 180.0, 13.0, 27.0, 1.0, 1.0)
-	_zone("rock", data.rocks, length, 63.0 if urban else 41.0, 7.0, 40.0, 0.63, 1.43)
-	_zone("grove", data.vegetation, length, 15.0 / maxf(0.2, data.tree_density),
-		6.0, 56.0, 0.74, 1.62)
+		_zone("stone-crossing", ["ts_bridge_stone"], 1, 13.0, 27.0, 1.0, 1.0)
+	var rock_spacing := 22.0 if cavern else (63.0 if urban else 41.0)
+	_zone("rock", data.rocks, maxi(data.rocks.size(), int(scenic_length / rock_spacing)), 7.0, 40.0, 0.63, 1.43)
+	if cavern:
+		_zone("grove", data.vegetation, mini(120, roundi(scenic_length / 15.0)), 7.0, 31.0, 0.65, 1.35)
+	else:
+		var trees := mini(900, roundi(length / 3.5 * float(data.tree_density)))
+		_zone("grove", data.vegetation, trees, 12.0, 143.0, 0.64, 1.42)
+	var extras := mini(34, maxi(7, roundi(length / 20.0)))
+	_zone("cover", data.props + data.rocks, roundi(extras * (0.58 if medium_detail else 1.0)),
+		3.0, 32.0, 0.42, 0.75)
 
 
-func _zone(zone: String, ids: Array, length: float, spacing: float, near: float, far: float,
+func _zone(zone: String, ids: Array, count: int, near: float, far: float,
 		minimum_scale: float, maximum_scale: float) -> void:
 	if ids.is_empty():
 		return
-	var count := maxi(ids.size(), int(length / spacing))
 	for i in count:
 		var id: String = ids[i % ids.size()]
 		# An ID's first appearance and each retry keep their own stable logical slot.
 		var variant := _rng.randi_range(0, 5)
 		if id == "nr_gate":
-			variant = 1
+			variant = 0
 		elif id == "ts_bridge_stone":
 			variant = {"N2": 0, "N3": 0, "N4": 1, "N7": 2}.get(kit.data.nation, 0)
 		for attempt in 5:
 			var s := (i + _rng.randf_range(0.18, 0.82)) * track.path_length / count
 			var side := -1.0 if _rng.randf() < 0.5 else 1.0
+			if zone == "landmark" and track.closed:
+				side = _outside(s)
 			var scales := _rng.randf_range(minimum_scale, maximum_scale)
 			if _along("%s:%d" % [zone, i], id, s, side, _rng.randf_range(near, far), variant, scales,
 					zone in ["building", "landmark"] or id in ["ts_barrier", "ts_banner_pole"]):
@@ -436,6 +461,21 @@ func _skyline(bounds: AABB) -> void:
 		var row := _make("skyline:%d" % i, kit.data.skyline, i % 3, at, a, stretch)
 		if not _seat(row, at, true):
 			_seat(row, at + direction * 48.0, true)
+
+
+func _cavern_roof(bounds: AABB) -> void:
+	var roof := MeshInstance3D.new()
+	roof.name = "Rock Ceiling"
+	var slab := BoxMesh.new()
+	slab.size = Vector3(bounds.size.x + 360.0, 8.0, bounds.size.z + 360.0)
+	var basalt := StandardMaterial3D.new()
+	basalt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	basalt.albedo_color = Color("#120f15")
+	slab.material = basalt
+	roof.mesh = slab
+	roof.position = Vector3(bounds.get_center().x, bounds.end.y + 47.0, bounds.get_center().z)
+	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(roof)
 
 
 func _make(key: String, id: String, variant: int, p: Vector3, yaw: float, scale_: Vector3) -> Dictionary:

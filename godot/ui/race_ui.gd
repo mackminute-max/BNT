@@ -2,16 +2,19 @@ extends CanvasLayer
 
 signal start_requested
 signal pause_requested
+signal free_camera_requested
 signal end_requested
 signal continue_requested
 signal retry_requested
 signal exit_requested
 signal click
+signal look_effects_changed(enabled: bool)
 signal volume_changed(channel: String, value: float)
 
 const Palette = preload("res://ui/race_theme.gd")
 const HUD = preload("res://ui/race_hud.gd")
 const CREDITS := "res://ui/credits.txt"
+const VisualSettings := preload("res://race/visual_settings.gd")
 const Sound = preload("res://audio/race_sound.gd")
 
 var hud := HUD.new()
@@ -25,6 +28,7 @@ var buttons: Array[Button] = []
 var scroll: ScrollContainer
 var screen := ""
 var practice := false
+var offer_free_camera := false
 var pad := false
 var ready_data: Dictionary
 var show_credits := ""
@@ -90,13 +94,32 @@ func set_paused(paused: bool) -> void:
 func pause() -> void:
 	form("pause", "Race paused", str(ready_data.get("track", {}).get("name", "")), 610)
 	button("Resume", pause_requested.emit)
+	if offer_free_camera:
+		button("Free camera (F)", free_camera_requested.emit)
 	button("Controls", controls)
 	button("Sound volumes", sound)
+	button("Graphics", graphics)
 	button("Credits", credits)
 	if practice:
 		button("End Practice", end_requested.emit)
 	else:
 		button("Leave race", confirm_leave)
+
+
+func graphics() -> void:
+	form("graphics", "Graphics", "Detail applies from the next race.", 610)
+	var look := button("Look effects   " + ("On" if VisualSettings.look_effects() else "Off"))
+	look.pressed.connect(func():
+		var enabled := not VisualSettings.look_effects()
+		VisualSettings.save("look_effects", enabled)
+		look_effects_changed.emit(enabled)
+		look.text = "Look effects   " + ("On" if enabled else "Off"))
+	var detail := button("Detail   " + ("Medium" if VisualSettings.medium_detail() else "High"))
+	detail.pressed.connect(func():
+		var medium := not VisualSettings.medium_detail()
+		VisualSettings.save("medium_detail", medium)
+		detail.text = "Detail   " + ("Medium" if medium else "High"))
+	button("Back", pause)
 
 
 func controls() -> void:
@@ -311,13 +334,14 @@ func _small(value: String, points := 26) -> Label:
 	return label
 
 
-func button(value: String, action: Callable, parent: Control = null, focusable := true) -> Button:
+func button(value: String, action := Callable(), parent: Control = null, focusable := true) -> Button:
 	var control := Button.new()
 	control.text = value
 	control.custom_minimum_size.y = 50
 	control.pressed.connect(func():
 		click.emit()
-		action.call())
+		if action.is_valid():
+			action.call())
 	if not parent:
 		parent = sheet
 	parent.add_child(control)
@@ -361,7 +385,7 @@ func handle_modal(event: InputEvent) -> bool:
 	if back:
 		match screen:
 			"pause": pause_requested.emit()
-			"controls", "sound", "credits", "leave": pause()
+			"controls", "sound", "graphics", "credits", "leave": pause()
 			"intro": exit_requested.emit()
 			"results":
 				if not continue_button.disabled:
@@ -383,4 +407,5 @@ func handle_modal(event: InputEvent) -> bool:
 	elif accept:
 		options[maxi(focus, 0)].pressed.emit()
 	return true
+
 

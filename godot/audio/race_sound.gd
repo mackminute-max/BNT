@@ -4,7 +4,7 @@ const BANK = preload("res://audio/triggers.json").data
 const Countdown = preload("res://audio/race_tone.gd")
 const MAX_VOICES := 36
 const RANGE := 105.0
-const SETTINGS := "user://race_volumes.cfg"
+const SETTINGS := preload("res://race/visual_settings.gd").PATH
 
 var volumes := {"Master": 1.0, "Effects": 1.0, "Music": 0.0}
 var streams: Dictionary = {}
@@ -45,6 +45,7 @@ static func saved_volumes() -> Dictionary:
 
 static func save_volumes(values: Dictionary) -> void:
 	var file := ConfigFile.new()
+	file.load(SETTINGS)
 	for channel: String in values:
 		file.set_value("volume", channel, values[channel])
 	file.save(SETTINGS)

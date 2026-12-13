@@ -18,6 +18,9 @@ var station := 0.0
 var gust := 0.0
 var clock := 0.0
 var racing := false
+var cavern := false
+var wet := false
+var muddy := false
 var near_track := Vector3.ZERO
 var precipitation: GPUParticles3D
 var wind_dust: GPUParticles3D
@@ -35,17 +38,26 @@ func build(ids: Array[String], ready: Dictionary, track: TrackData, art: ArenaAr
 	course = track
 	scene_art = art
 	station = course.start_s
+	var venue: Dictionary = ready.venue
+	cavern = VenueKit.is_cavern(venue) or course.time_of_day == "cavern"
+	if cavern:
+		return
 	for id in ids:
 		var effect := Node3D.new()
 		effect.name = id
 		add_child(effect)
 		effects[id] = effect
-	var venue: Dictionary = ready.venue
-	var snowing: bool = venue.get("snow", false)
-	var raining: bool = venue.get("weather") in ["Rain", "Heavy Rain", "Heavy Rain/Mud"]
-	var wet := not snowing and (raining or Circ.RAIN in ids)
+	var biome: String = venue.get("biome", VenueKit.get_kit(course.venue_key).data.biome)
+	var raining: bool = venue.get("weather") in ["Rain", "Heavy Rain", "Heavy Rain/Mud"] or Circ.RAIN in ids
+	var snowing := raining and biome == "frost"
+	wet = raining and not snowing
+	muddy = wet and venue.get("weather") == "Heavy Rain/Mud"
 	if wet or snowing:
 		_build_precipitation(effects.get(Circ.RAIN, self), snowing)
+		var visibility := 0.60 if muddy or Circ.RAIN in ids else 0.80
+		environment.fog_depth_end *= visibility
+		environment.fog_depth_begin *= visibility
+		environment.fog_light_color = environment.fog_light_color.lerp(Color("#9aa3ad"), 0.38)
 		sun.light_energy *= 0.71
 	if wet or Circ.FRESH in ids:
 		_surface(wet, Circ.FRESH in ids)
@@ -55,16 +67,16 @@ func build(ids: Array[String], ready: Dictionary, track: TrackData, art: ArenaAr
 		art.style_wheel_dust(wet)
 		for outfit: ArenaArt in rivals.values():
 			outfit.style_wheel_dust(wet)
-	if Circ.COLD in ids:
-		environment.fog_density = maxf(environment.fog_density, 0.0033)
-		environment.fog_light_color = environment.fog_light_color.lerp(Color("#c9e0eb"), 0.62)
-		_add_breath(effects[Circ.COLD], art)
+	var cold_land := biome in ["frost", "highland", "mountain"]
+	if biome == "frost" or (cold_land and course.time_of_day in ["night", "dawn"]):
+		var parent: Node3D = effects.get(Circ.COLD, self)
+		_add_breath(parent, art)
 		for outfit: ArenaArt in rivals.values():
-			_add_breath(effects[Circ.COLD], outfit)
-	if Circ.HEAT in ids:
+			_add_breath(parent, outfit)
+	if (Circ.HEAT in ids or venue.get("weather") == "Extreme Heat") and biome != "frost":
 		sun.light_color = sun.light_color.lerp(Color("#ffac60"), 0.39)
 		environment.fog_light_color = environment.fog_light_color.lerp(Color("#e8bf8b"), 0.38)
-		_build_heat(effects[Circ.HEAT])
+		_build_heat(effects.get(Circ.HEAT, self))
 	if Circ.WIND in ids or venue.get("weather") == "Dust/Wind":
 		_build_wind(effects.get(Circ.WIND, self))
 	if Circ.CROWD in ids:
@@ -77,6 +89,8 @@ func build(ids: Array[String], ready: Dictionary, track: TrackData, art: ArenaAr
 
 
 func bind(frame: Dictionary, player_id: Variant) -> void:
+	if cavern:
+		return
 	racing = frame.state == "race"
 	gust = float(frame.get("gust", 0.0)) if racing else 0.0
 	for racer: Dictionary in frame.racers:
@@ -271,6 +285,7 @@ func _build_heat(parent: Node3D) -> void:
 	shimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	heat = ShaderMaterial.new()
 	heat.shader = Heat
+	heat.set_shader_parameter("strength", 0.0004)
 	shimmer.material = heat
 
 

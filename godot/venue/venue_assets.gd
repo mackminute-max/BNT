@@ -8,7 +8,8 @@ static var cached_prototypes: Dictionary
 static var cached_models: Dictionary
 static var distant_meshes: Dictionary[Mesh, Mesh]
 
-const AUTHORED_FIRST := ["nr_gate", "nr_stilt", "ts_vergepost"]
+const DISTANT_AREA_KEPT := 0.88
+const AUTHORED_FIRST :=["nr_gate", "nr_stilt", "ts_vergepost"]
 
 var kit: VenueKit
 var host: Node3D
@@ -176,17 +177,29 @@ static func distant_mesh(mesh: Mesh) -> Mesh:
 	for surface in source.get_surface_count():
 		var arrays := source.get_surface_arrays(surface)
 		var indices: Variant = arrays[Mesh.ARRAY_INDEX]
-		var index_count: int = indices.size() if indices is PackedInt32Array and not indices.is_empty() else arrays[Mesh.ARRAY_VERTEX].size()
-		var target := maxi(300, ceili(float(index_count) * 0.08))
+		# Aggressive simplification deletes thin wall boards entirely. Take the coarsest level that
+		# still covers most of the surface area, and keep the full surface when none does.
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var full: PackedInt32Array = indices if indices is PackedInt32Array and not indices.is_empty() else PackedInt32Array()
+		var full_area := _surface_area(vertices, full)
+		var chosen := full
 		for level in source.get_surface_lod_count(surface):
 			var lod := source.get_surface_lod_indices(surface, level)
-			arrays[Mesh.ARRAY_INDEX] = lod
-			if lod.size() <= target:
-				break
+			if lod.size() < chosen.size() and lod.size() >= 3 and _surface_area(vertices, lod) >= full_area * DISTANT_AREA_KEPT:
+				chosen = lod
+		if not chosen.is_empty():
+			arrays[Mesh.ARRAY_INDEX] = chosen
 		simplified.add_surface_from_arrays(source.get_surface_primitive_type(surface), arrays)
 		simplified.surface_set_material(surface, source.get_surface_material(surface))
 	distant_meshes[mesh] = simplified
 	return simplified
+
+
+static func _surface_area(vertices: PackedVector3Array, indices: PackedInt32Array) -> float:
+	var area := 0.0
+	for i in range(0, indices.size() - 2, 3):
+		area += (vertices[indices[i + 1]] - vertices[indices[i]]).cross(vertices[indices[i + 2]] - vertices[indices[i]]).length()
+	return area * 0.5
 
 
 func _skin(instance: MeshInstance3D, id: String) -> Mesh:

@@ -52,6 +52,7 @@ static func from_packet(packet: Dictionary) -> TrackData:
 	track.venue_key = style if not style.is_empty() else "%s-%s" % [nation, setting]
 	if track.venue_key.begins_with("N"):
 		track.venue_key = track.venue_key.replace("/", "-").replace(" ", "-").replace("_", "-")
+	track.time_of_day = VenueKit.snapshot_time(packet)
 	track.laps = int(packet.get("laps", 1))
 	track.length = float(packet.get("length", 0.0))
 	track.width = float(packet.width)

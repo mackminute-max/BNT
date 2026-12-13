@@ -2,7 +2,9 @@
 ## WBNT shot selection ported from bnt/src/arcade/broadcast-cam.js.
 ## Uses only presentation data and a private copy of the broadcast RNG.
 
-const MAX_HOLD := {"static": 11.0, "follow": 8.0, "aerial": 10.0, "incident": 5.5, "finish": 12.0}
+## No chase cameras (Mack, 2026-12-11): every shot is a fixed camera beside the track that
+## pans with the action, except the aerial (blimp) view.
+const MAX_HOLD := {"static": 11.0, "aerial": 10.0, "incident": 5.5, "finish": 12.0}
 const EVENT_WEIGHT := {"wreck": 9.0, "incident.wheelOff": 7.0, "hazard.hit": 5.0,
 	"ramHit": 2.5, "blow": 2.5, "setpiece.warn": 11.0, "setpiece.fall": 11.0}
 const BATTLE_GAP := 11.0
@@ -50,6 +52,7 @@ func _init(course_: TrackData, ready: Dictionary, follow: Variant, ground := Cal
 	random_state = int(ready.seed) ^ 0x57424e54
 	_build_stations()
 	random_state = int(ready.seed) ^ 0xB0ADCA57
+	# Unused since chase cameras went, but drawn so the stream matches broadcast-cam.js.
 	side = 1.0 if _random() < 0.5 else -1.0
 
 
@@ -197,23 +200,19 @@ func _pick_focus(racers: Array) -> Dictionary:
 
 
 func _pick_kind(battling: bool) -> String:
-	var weights := {"follow": 0.5, "static": 0.35, "aerial": 0.15} if battling else {
-		"static": 0.52, "follow": 0.2, "aerial": 0.28}
+	var weights := {"static": 0.6, "aerial": 0.4} if battling else {"static": 0.7, "aerial": 0.3}
 	if cavern:
 		weights.aerial *= 0.4
 	if arena:
 		weights.static *= 0.8
-		weights.follow *= 0.6
 		weights.aerial *= 1.3
 	var previous := last_kinds[-1] if not last_kinds.is_empty() else ""
 	match previous:
-		"static":
-			weights.static *= 0.3
-			weights.follow *= 1.4
-		"follow", "aerial": weights.static *= 1.5
+		"static": weights.static *= 0.5
+		"aerial": weights.static *= 1.5
 	if weights.has(previous) and last_kinds.size() > 1 and last_kinds[-2] == previous:
 		weights[previous] *= 0.15
-	var draw := _random() * (float(weights.static) + float(weights.follow) + float(weights.aerial))
+	var draw := _random() * (float(weights.static) + float(weights.aerial))
 	for kind: String in weights:
 		draw -= float(weights[kind])
 		if draw <= 0.0:
@@ -279,11 +278,8 @@ func _select(frame: Dictionary, racers: Array) -> void:
 			_start("static", "%s %d" % ["STAND" if arena else "TRACKSIDE", stations.find(station) + 1],
 				{"station": station, "focus": focus.id})
 			return
-	if kind == "aerial":
-		_start("aerial", "CRANE" if cavern else "BLIMP", {"focus": focus.id, "drift": _random() * TAU})
-		return
-	side = -side
-	_start("follow", "BATTLE" if battle else "CHASE", {"focus": focus.id, "side": side, "priority": 3 if battle else 1})
+	# The aerial view, also when no trackside camera has the subject coming toward it.
+	_start("aerial", "CRANE" if cavern else "BLIMP", {"focus": focus.id, "drift": _random() * TAU})
 
 
 func _should_end(frame: Dictionary) -> bool:
@@ -404,17 +400,12 @@ func _shot(frame: Dictionary) -> Dictionary:
 				fov = _lens(pos, look) + 6.0
 				pos_rate = INF
 				look_rate = 8.0
-			elif has_racer:
-				pos = p - forward * 13.0 + lateral * (5.0 if int(current.event_id) % 2 else -5.0)
-				pos.y = maxf(p.y + 4.5, _ground(pos) + 2.4)
-				look = p + Vector3.UP * 1.2
-				fov = 42.0
-				pos_rate = 5.0
-				look_rate = 9.0
 			else:
+				# No trackside camera in range: a fixed camera high over the spot.
+				site.y = _ground(site)
 				pos = site + Vector3(-18.0, 8.0 if cavern else 30.0, 18.0)
 				pos.y = maxf(pos.y, _ground(pos) + 5.0)
-				look = site + Vector3.UP * 1.5
+				look = p + Vector3.UP * 1.2 if has_racer and not focus.finished else site + Vector3.UP * 1.5
 				fov = 48.0
 				pos_rate = 3.0
 				look_rate = 6.0
@@ -435,13 +426,5 @@ func _shot(frame: Dictionary) -> Dictionary:
 			fov = 46.0
 			pos_rate = 1.7
 			look_rate = 3.0
-		_:
-			var battle: bool = frame.state == "race" and _battle(focus)
-			pos = p - forward * (11.0 if battle else 14.0) + lateral * float(current.side) * (5.5 if battle else 4.0)
-			pos.y = maxf(p.y + 3.6, _ground(pos) + 2.4)
-			look = p + forward * 9.0 + Vector3.UP * 1.6
-			fov = 54.0
-			pos_rate = 5.0
-			look_rate = 8.0
 	return {"kind": current.kind, "label": current.label, "cut": current.cut, "focus_id": focus.id,
 		"pos": pos, "look": look, "fov": fov, "pos_rate": pos_rate, "look_rate": look_rate}

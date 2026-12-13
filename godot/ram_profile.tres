@@ -1,0 +1,37 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ram_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+torso = {
+"pelvis": Vector4(0, 0.88, -0.63, 0.36),
+"spine_a": Vector4(0, 0.95, -0.42, 0.39),
+"spine_b": Vector4(0, 0.99, -0.11, 0.42),
+"chest": Vector4(0, 1.00, 0.25, 0.46),
+"neck_a": Vector4(0, 1.00, 0.39, 0.30),
+"neck_b": Vector4(0, 1.01, 0.53, 0.23),
+"neck_c": Vector4(0, 1.01, 0.61, 0.18),
+"head": Vector4(0, 1.02, 0.69, 0.16),
+"muzzle": Vector4(0, 0.89, 0.94, 0.09),
+"fleece_back": Vector4(0, 1.10, -0.10, 0.28),
+"fleece_back_tip": Vector4(0, 1.16, -0.33, 0.24),
+"brow_wool": Vector4(0, 1.17, 0.68, 0.14),
+"chest_wool": Vector4(0, 0.70, 0.53, 0.28),
+"belly_wool": Vector4(0, 0.52, -0.04, 0.29),
+"rump_wool": Vector4(0, 0.68, -0.65, 0.30),
+"horns": Vector4(0, 1.13, 0.66, 0.28),
+"jaw": Vector4(0, 0.89, 0.77, 0.095),
+"tail_a": Vector4(0, 0.85, -0.64, 0.07),
+"tail_b": Vector4(0, 0.76, -0.74, 0.09),
+"tail_tip": Vector4(0, 0.65, -0.79, 0.04)
+}
+fore = Array[Vector4]([Vector4(0.205, 0.74493, 0.30725, 0.07), Vector4(0.223, 0.50145, 0.32174, 0.139), Vector4(0.230, 0.35072, 0.24638, 0.115), Vector4(0.230, 0.21159, 0.25797, 0.091), Vector4(0.221, 0.13333, 0.24638, 0.093), Vector4(0.221, 0.07536, 0.22899, 0.082), Vector4(0.221, 0, 0.36017, 0.11)])
+hind = Array[Vector4]([Vector4(0.205, 0.65797, -0.65217, 0.07), Vector4(0.225, 0.42899, -0.59420, 0.135), Vector4(0.236, 0.26087, -0.68696, 0.094), Vector4(0.223, 0.14783, -0.69565, 0.097), Vector4(0.218, 0.07826, -0.66377, 0.085), Vector4(0.218, 0, -0.54417, 0.11)])
+bit = Vector3(0.087, 0.846, 0.890)
+pace_thresholds = Vector3(22, 37, 64)
+footfalls = Array[Vector4]([Vector4(0, 0.25, 0.5, 0.75), Vector4(0, 0.5, 0.5, 0), Vector4(0.25, 0.48, 0, 0.25), Vector4(0.13, 0.49, 0, 0.34)])
+gallop_duty = Vector4(0.30, 0.26, 0.30, 0.26)
+strides = Array[Vector4]([Vector4(0.65, 1.1, 0.04, 0.73), Vector4(0.42, 2.0, 0.11, 2.01), Vector4(0.38, 2.3, 0.16, 3.25), Vector4(0.30, 2.8, 0.24, 5.85)])
+motion = Array[Vector4]([Vector4(0.014, 0.018, 0, 0.085), Vector4(0.026, 0.018, 0, 0.03), Vector4(0.042, 0.10, 0.08, 0.12), Vector4(0.062, 0.13, 0.115, 0.15)])
+

@@ -9,7 +9,7 @@ static func adapt(snapshot: Dictionary, venue: Dictionary, laps: int) -> TrackDa
 	data.id = "arena-" + str(arena.id)
 	data.laps = laps
 	data.venue_key = VenueKit.snapshot_key(venue)
-	data.time_of_day = str(venue.get("timeOfDay", "day"))
+	data.time_of_day = VenueKit.snapshot_time(venue)
 	data.arena = arena
 	data.surfaces.append(str(arena.terrain))
 	if not arena.spawns.is_empty():

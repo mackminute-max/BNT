@@ -19,6 +19,9 @@ func _reply(line: String) -> void:
 		var ids := [Circ.RAIN] if rain_pass else Circ.COPY.keys().filter(func(id: String) -> bool: return id != Circ.RAIN)
 		# Use the recorded protocol frames and override only the visual scenario in memory.
 		race.config.opts.circumstances = ids
+		# Highland dawn can show breath and heat, and the rainy pass stays liquid.
+		reply.venue.merge({"venue": "N1", "biome": "highland", "timeOfDay": "dawn"}, true)
+		line = JSON.stringify(reply)
 		var career := {"kind": "career", "packet": {"display": {"arcade": {"$venue": {"circumstances": ids}}}}}
 		if Circ.ids_for(career, reply) != ids:
 			_fail("The career packet did not resolve the same circumstance IDs.")

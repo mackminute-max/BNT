@@ -1,0 +1,36 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://quadruped_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+torso = {
+"pelvis": Vector4(0, 1.30, -0.94000, 0.58),
+"spine_a": Vector4(0, 1.44, -0.58280, 0.55),
+"spine_b": Vector4(0, 1.51, -0.23500, 0.62),
+"chest": Vector4(0, 1.52, 0.43240, 0.76),
+"neck_a": Vector4(0, 1.49, 0.72380, 0.58),
+"neck_b": Vector4(0, 1.51, 0.92120, 0.48),
+"neck_c": Vector4(0, 1.54, 1.08100, 0.36),
+"head": Vector4(0, 1.55, 1.21260, 0.32),
+"muzzle": Vector4(0, 1.41, 1.64500, 0.15),
+"withers": Vector4(0, 1.99, 0.55460, 0.34),
+"mane_back": Vector4(0, 2.12, 0.47940, 0.21),
+"forelock": Vector4(0, 1.93, 1.21260, 0.18),
+"beard": Vector4(0, 1.27, 1.20320, 0.25),
+"jaw": Vector4(0, 1.28, 1.25960, 0.15),
+"tail_a": Vector4(0, 1.51, -1.10920, 0.07),
+"tail_b": Vector4(0, 1.46, -1.25020, 0.10),
+"tail_c": Vector4(0, 1.35, -1.35360, 0.14),
+"tail_d": Vector4(0, 1.21, -1.41940, 0.17),
+"tail_tuft": Vector4(0, 0.99, -1.45700, 0.19),
+"tail_tip": Vector4(0, 0.46, -1.11860, 0.01)
+}
+fore = Array[Vector4]([Vector4(0.38, 1.68, 0.46060, 0.33), Vector4(0.46, 1.17, 0.59220, 0.30), Vector4(0.45, 0.82, 0.31960, 0.245), Vector4(0.40, 0.49, 0.30080, 0.195), Vector4(0.385, 0.25, 0.28200, 0.174), Vector4(0.38, 0.16, 0.31020, 0.185), Vector4(0.38, 0, 0.47940, 0.21)])
+hind = Array[Vector4]([Vector4(0.37, 1.36, -0.94000, 0.42), Vector4(0.49, 0.91, -0.77080, 0.32), Vector4(0.405, 0.51, -1.12800, 0.20), Vector4(0.39, 0.25, -1.12800, 0.17), Vector4(0.38, 0.16, -1.09980, 0.185), Vector4(0.38, 0, -0.92120, 0.21)])
+bit = Vector3(0.142, 1.35, 1.5275)
+pace_thresholds = Vector3(22, 37, 64)
+footfalls = Array[Vector4]([Vector4(0, 0.25, 0.5, 0.75), Vector4(0, 0.5, 0.5, 0), Vector4(0.23, 0.46, 0, 0.23), Vector4(0.14, 0.51, 0, 0.33)])
+gallop_duty = Vector4(0.28, 0.24, 0.28, 0.24)
+strides = Array[Vector4]([Vector4(0.68, 0.75, 0.07, 1.30), Vector4(0.45, 1.30, 0.15, 2.80), Vector4(0.40, 1.50, 0.23, 4.90), Vector4(0.26, 2.0, 0.28, 8.70)])
+motion = Array[Vector4]([Vector4(0.024, 0.025, 0.0, 0.10), Vector4(0.037, 0.015, 0.0, 0.03), Vector4(0.073, 0.125, 0.10, 0.16), Vector4(0.079, 0.113, 0.29, 0.20)])

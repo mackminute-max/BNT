@@ -11,6 +11,8 @@ const SceneryEditor = preload("res://scenery_editor.gd")
 const RaceUI = preload("res://ui/race_ui.gd")
 const RaceSound = preload("res://audio/race_sound.gd")
 const Palette = preload("res://ui/race_theme.gd")
+const DrivingVisuals := preload("res://race/driving_visuals.gd")
+const LookEffects := preload("res://race/look_effects.gd")
 const IncidentVisuals := preload("res://race/incident_visuals.gd")
 const Circumstances := preload("res://race/circumstances.gd")
 const CircumstanceVisuals := preload("res://race/circumstance_visuals.gd")
@@ -18,6 +20,8 @@ const Cooldown = preload("res://race/cooldown.gd")
 const SpectatorDirector = preload("res://race/spectator_director.gd")
 const BroadcastDirector = preload("res://race/broadcast_director.gd")
 const PRESENTATION_BUFFER := 0.080
+## Race seconds a spectator view stays behind the newest frame, per unit of replay speed.
+const SPECTATOR_LAG := 0.07
 const RIVAL_HORSE_COATS := [-1, 1, 2, 3, -1]
 const FIELD_PALETTES := [
 	["#244b91", "#a3c0d3"], ["#346844", "#f0c76c"], ["#693583", "#ded0aa"],
@@ -52,6 +56,9 @@ var spectator_events: Array = []
 var spectator_intro := 0.0
 var spectator_publish := 0.0
 var spectator_finished := false
+var spectator_clock := -INF
+## False draws only the newest frame, as before 2026-12-11 (spectator_motion_check compares).
+var spectator_smoothing := true
 var chase_director: SpectatorDirector
 var broadcast_director: BroadcastDirector
 var shot_look := Vector3.ZERO
@@ -59,6 +66,9 @@ var shot_tag_time := 0.0
 var shot_kind := ""
 var incident_visuals := IncidentVisuals.new()
 var circumstance_visuals: CircumstanceVisuals
+var driving_visuals: DrivingVisuals
+var draft_amount := 0.0
+var skid_shake := 0.0
 var incident_shake := 0.0
 var incident_clock := 0.0
 var result_saved := false
@@ -82,6 +92,10 @@ var camera_ready := false
 var rivals: Dictionary = {}
 var race_paused := false
 var free_camera := false
+var grunjho_playtest := false
+var grunjho_profile := false
+var ram_playtest := false
+var ram_profile := false
 var chase_transform := Transform3D.IDENTITY
 var inspection_speed := 8.0
 var frostgate_course := false
@@ -95,6 +109,7 @@ var live_finish_order: Array = []
 
 var art: ArenaArt
 var camera := Camera3D.new()
+var look_effects := LookEffects.new()
 var race_ui := RaceUI.new()
 var race_sound := RaceSound.new()
 var cooldown: Cooldown
@@ -119,7 +134,15 @@ func _ready() -> void:
 	Engine.max_fps = 0 if _headless_fast else 60
 	comic_outlines = "--no-outlines" not in args
 	asset_inspect = "--asset-inspect" in args
-	client.frostgate_preview = config.is_empty() and "--frostgate-preview" in args
+	grunjho_playtest = config.is_empty() and "--grunjho-playtest" in args
+	race_ui.offer_free_camera = grunjho_playtest
+	race_ui.free_camera_requested.connect(toggle_grunjho_camera)
+	client.frostgate_preview = config.is_empty() and ("--frostgate-preview" in args or grunjho_playtest)
+	ram_playtest = config.is_empty() and "--ram-playtest" in args
+	if ram_playtest:
+		client.frostgate_preview = true
+		race_ui.offer_free_camera = true
+		AudioServer.set_bus_mute(0, true)
 	if config.is_empty():
 		var preview := client.frostgate_preview
 		var track := "oval" if preview else _argument(args, "--track=", "short-oval")
@@ -127,10 +150,12 @@ func _ready() -> void:
 		var venue := style.get_slice("-", 0)
 		var setting := _argument(args, "--setting=", style.get_slice("-", 1) if "-" in style else "wild")
 		var format := "Combat" if track.begins_with("arena-") else "Pure"
-		config = {"kind": "fixture", "opts": {"track": track, "laps": 1, "format": format,
-			"venue": venue, "setting": setting, "tod": _argument(args, "--tod=", "day"),
+		config = {"kind": "fixture", "opts": {"track": track, "laps": 3 if grunjho_playtest else 1, "format": format,
+			"venue": venue, "setting": setting, "tod": _argument(args, "--tod=", ""),
 			"surface": _argument(args, "--surface=", ""),
 			"autopilot": autoplay or _test_races > 0, "pick": {"format": format, "difficulty": "easy"}}}
+		if ram_playtest:
+			config.opts.laps = 3
 		var demo_seed := _argument(args, "--incident-demo=", "")
 		if demo_seed.is_valid_int():
 			seed_value = int(demo_seed)
@@ -168,6 +193,8 @@ func _ready() -> void:
 	camera.far = 950
 	camera.current = true
 	add_child(camera)
+	camera.add_child(look_effects)
+	look_effects.hide()
 	add_child(race_sound)
 	add_child(incident_visuals)
 	add_child(race_ui)
@@ -179,6 +206,7 @@ func _ready() -> void:
 	race_ui.exit_requested.connect(_return_to_stable)
 	race_ui.retry_requested.connect(_retry)
 	race_ui.click.connect(race_sound.click)
+	race_ui.look_effects_changed.connect(look_effects.set_enabled)
 	race_ui.volume_changed.connect(race_sound.set_volume)
 	build_error_panel()
 	client.prepared.connect(_prepare_course)
@@ -216,9 +244,14 @@ func _launch() -> void:
 	cooldown = null
 	race_sound.reset()
 	error_layer.hide()
+	look_effects.hide()
 	finish_places.clear()
 	incident_shake = 0.0
+	skid_shake = 0.0
+	draft_amount = 0.0
 	incident_visuals.hide()
+	if is_instance_valid(driving_visuals):
+		driving_visuals.free()
 	if is_instance_valid(circumstance_visuals):
 		circumstance_visuals.free()
 	live_finish_order = []
@@ -228,6 +261,7 @@ func _launch() -> void:
 	spectator_intro = 1.8
 	spectator_publish = 0.0
 	spectator_finished = false
+	spectator_clock = -INF
 	shot_kind = ""
 	var executable := OS.get_environment("BNT_PROTOCOL_NODE") if OS.has_environment("BNT_PROTOCOL_NODE") else "node"
 	client.launch(race_id, seed_value, config, ledger_dir, executable)
@@ -255,10 +289,8 @@ func _prepare_course(course: TrackData, field: Array) -> void:
 	course_data = course
 	frostgate_course = course.frostgate
 	var kit := VenueKit.get_kit(course.venue_key)
-	if frostgate_course:
-		apply_venue_lighting(true)
-	else:
-		kit.light(atmosphere, sun, course.time_of_day)
+	kit.light(atmosphere, sun, course.time_of_day)
+	look_effects.set_enabled(preload("res://race/visual_settings.gd").look_effects())
 	art.course(course, kit, client.actual_seed)
 	incident_visuals.reset(course, art.imported_chariot.wheels[1] if art.imported_chariot != null else null)
 	incident_visuals.show()
@@ -280,10 +312,17 @@ func _prepare_course(course: TrackData, field: Array) -> void:
 	camera.look_at(course.start + Vector3.UP * 1.5)
 	art.turnout.hide()
 	var circumstance_ids := Circumstances.ids_for(config, client.race_ready)
+	if VenueKit.is_cavern(client.race_ready.venue) or course.time_of_day == "cavern":
+		circumstance_ids.clear()
 	circumstance_visuals = CircumstanceVisuals.new()
 	circumstance_visuals.name = "Race Circumstances"
 	add_child(circumstance_visuals)
 	circumstance_visuals.build(circumstance_ids, client.race_ready, course, art, rivals, atmosphere, sun)
+	kit.configure_look(look_effects, course.time_of_day, atmosphere.fog_depth_end)
+	driving_visuals = DrivingVisuals.new()
+	add_child(driving_visuals)
+	driving_visuals.build(course, player_id, circumstance_visuals)
+	camera.fov = 57.0
 	if spectator:
 		chase_director = SpectatorDirector.new(player_id)
 		var stands: Array = []
@@ -327,14 +366,18 @@ func _apply_driver_frame(frame: Dictionary, acknowledged_controls: Dictionary) -
 	art.apply_driver_frame(frame, acknowledged_controls)
 	incident_visuals.bind(frame)
 	circumstance_visuals.bind(frame, player_id)
+	driving_visuals.bind(frame, art, rivals)
 	for racer: Dictionary in frame.racers:
+		if racer.id == player_id:
+			draft_amount = float(racer.get("draft", 0.0)) if frame.state == "race" else 0.0
+			skid_shake = clampf(float(racer.get("skid", 0.0)) - 1.2, 0.0, 4.0) * 0.045 if frame.state == "race" else 0.0
 		var outfit: ArenaArt = art if racer.id == player_id else rivals.get(racer.id)
 		if outfit:
 			outfit.set_incident(racer, float(frame.step) / 120.0)
 			outfit.set_supply(racer.get("supply"))
 	for outfit in rivals.values():
 		outfit.apply_driver_frame(frame)
-	var gait: String = art.race_horses[0].gait_label()
+	var gait: String = art.gait_label()
 	if race_ui.screen == "intro" and frame.state == "countdown":
 		race_ui.close()
 	if not asset_inspect:
@@ -360,6 +403,8 @@ func _apply_driver_frame(frame: Dictionary, acknowledged_controls: Dictionary) -
 func _configure_turnout(outfit: Node, entrant: Dictionary, index: int) -> void:
 	var args := OS.get_cmdline_user_args()
 	outfit.use_rigged_horses = true
+	outfit.use_grunjho_pair = grunjho_playtest and index < 0
+	outfit.use_ram_pair = ram_playtest
 	outfit.use_t_pose_driver = true
 	outfit.use_driver_team_colors = "--t-pose-driver" not in args
 	outfit.use_zarashi_driver = outfit.use_rigged_horses and index <= 0
@@ -402,10 +447,13 @@ func _process(delta: float) -> void:
 	if cooldown:
 		cooldown.step(delta)
 		follow_camera(art.turnout.position, cooldown_heading(), delta)
+		if not free_camera:
+			camera.fov = lerpf(camera.fov, 57.0, 1.0 - exp(-delta * 4.0))
 	elif not race_paused and not poses.is_empty():
 		present_race(delta)
 	if not race_paused:
 		incident_visuals.advance(delta)
+		driving_visuals.advance(delta, camera.global_position)
 		var heading := art.turnout.global_basis.z if art.turnout.visible else course_data.tangent(course_data.start_s)
 		var target := art.turnout.global_position if art.turnout.visible else course_data.start
 		if rivals.has(replay_focus) and not replay_focus.is_empty():
@@ -446,8 +494,8 @@ func set_spectator_speed(speed: int) -> void:
 func cycle_spectator_camera() -> void:
 	if not chase_director:
 		return
-	spectator_camera = (spectator_camera + 1) % 3
-	chase_director.far = spectator_camera == 2
+	# WBNT broadcast, or the aerial view over the backed turnout.
+	spectator_camera = (spectator_camera + 1) % 2
 	camera_ready = false
 	race_ui.hud.set_spectator_camera(spectator_camera == 0)
 	if not spectator_frame.is_empty():
@@ -464,6 +512,7 @@ func _process_spectator(delta: float) -> void:
 		return
 	present_race(delta)
 	incident_visuals.advance(delta)
+	driving_visuals.advance(delta, camera.global_position)
 	circumstance_visuals.advance(delta, art.turnout.position, art.turnout.basis.z)
 	spectator_publish -= delta
 	if spectator_publish <= 0.0 or (spectator_frame.state == "results" and spectator_publish != INF):
@@ -481,10 +530,21 @@ func _process_spectator(delta: float) -> void:
 
 
 func _apply_spectator_shot(delta: float) -> void:
-	var view := spectator_frame
+	var view := spectator_frame.duplicate()
 	if spectator_intro > 0.0:
-		view = view.duplicate()
 		view.state = "intro"
+	# Aim at the turnouts where they are drawn, a beat behind the newest frame.
+	var drawn: Array = []
+	for racer: Dictionary in spectator_frame.racers:
+		var outfit: ArenaArt = art if racer.id == player_id else rivals.get(racer.id)
+		if outfit and outfit.turnout.visible:
+			racer = racer.duplicate()
+			var at := outfit.turnout.position
+			racer.x = at.x
+			racer.y = at.y
+			racer.z = at.z
+		drawn.append(racer)
+	view.racers = drawn
 	var shot := broadcast_director.update(delta, view, spectator_events)
 	if spectator_camera != 0:
 		shot = chase_director.update(delta, view, spectator_events)
@@ -536,6 +596,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key: int = event.physical_keycode
 		if key == KEY_P:
 			client.pause()
+		elif key == KEY_F and ram_playtest and _course_ready:
+			toggle_ram_camera()
+		elif key == KEY_F and grunjho_playtest and _course_ready:
+			toggle_grunjho_camera()
 		elif key == KEY_F and asset_inspect:
 			frame_inspected_gate()
 		elif key == KEY_O and frostgate_course:
@@ -570,6 +634,57 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if (asset_inspect or free_camera) and what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func toggle_grunjho_camera() -> void:
+	if ram_playtest:
+		toggle_ram_camera()
+		return
+	if not _course_ready or not art.turnout.visible:
+		return
+	if race_paused:
+		free_camera = not free_camera
+		if free_camera:
+			frame_grunjho_profile()
+			race_ui.close()
+		else:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			race_ui.pause()
+	else:
+		grunjho_profile = not grunjho_profile
+		if grunjho_profile:
+			frame_grunjho_profile()
+
+
+func toggle_ram_camera() -> void:
+	if not _course_ready or not art.turnout.visible:
+		return
+	if race_paused:
+		free_camera = not free_camera
+		if free_camera:
+			frame_ram_profile()
+			race_ui.close()
+		else:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			race_ui.pause()
+	else:
+		ram_profile = not ram_profile
+		if ram_profile:
+			frame_ram_profile()
+
+
+func frame_ram_profile() -> void:
+	var turnout := art.turnout
+	var growth := ArenaArt.RamRig.SIZE - 1.0
+	var focus := Vector3(0, .94 + .36*growth, 1.08 + .63*growth)
+	camera.global_position = turnout.to_global(focus + Vector3(6.7 + 1.2*growth, 1.22 + .32*growth, 0))
+	camera.look_at(turnout.to_global(focus))
+
+
+func frame_grunjho_profile() -> void:
+	var turnout := art.turnout
+	camera.global_position = turnout.to_global(Vector3(7.8, 2.45, 1.25))
+	camera.look_at(turnout.to_global(Vector3(0.15, 1.3, 1.25)))
 
 
 func apply_race_pause(paused: bool) -> void:
@@ -631,6 +746,12 @@ func _receive_event(event: Dictionary) -> void:
 		race_ui.hud.event_received(event)
 		race_sound.event_received(event)
 	var type := String(event.get("type", ""))
+	if type == "hurt" and is_instance_valid(driving_visuals):
+		var own: bool = event.get("r") == player_id
+		var outfit: ArenaArt = art if own else rivals.get(event.get("r"))
+		driving_visuals.hurt(event, outfit, camera.global_position)
+		if own and event.get("src") == "wall" and event.get("part") == "chariot":
+			incident_shake = maxf(incident_shake, clampf(float(event.get("amount", 0.0)) * 0.055, 0.10, 0.42))
 	if type == "item" and event.get("cured") != null:
 		var cured_outfit: ArenaArt = art if event.get("r") == player_id else rivals.get(event.get("r"))
 		if cured_outfit:
@@ -662,13 +783,16 @@ func _receive_event(event: Dictionary) -> void:
 
 
 func present_race(delta: float) -> void:
-	var render_time := Time.get_ticks_usec() / 1000000.0 - sample_clock_offset - PRESENTATION_BUFFER
+	var render_time := _spectator_render_time(delta) if spectator else (
+		Time.get_ticks_usec() / 1000000.0 - sample_clock_offset - PRESENTATION_BUFFER)
 	render_time = maxf(render_time, last_display_time)
 	last_display_time = render_time
 	while poses.size() > 2 and float(poses[1].sampleTime) <= render_time:
 		poses.pop_front()
-	var a: Dictionary = poses.back() if spectator else poses[0]
-	var b: Dictionary = poses[1] if not spectator and poses.size() > 1 else a
+	# Spectators interpolate too: Den frames arrive in uneven batches, and drawing only the
+	# newest one made every turnout hop, which the horse rig read as surges in pace.
+	var a: Dictionary = poses[0] if spectator_smoothing or not spectator else poses.back()
+	var b: Dictionary = poses[1] if poses.size() > 1 and (spectator_smoothing or not spectator) else a
 	var span := float(b.sampleTime) - float(a.sampleTime)
 	var blend := clampf((render_time - float(a.sampleTime)) / span, 0.0, 1.0) if span > 0.0 else 0.0
 	var target := art.point([a.x, a.y, a.z]).lerp(art.point([b.x, b.y, b.z]), blend)
@@ -700,23 +824,50 @@ func present_race(delta: float) -> void:
 		follow_camera(focus.position, atan2(focus.basis.z.x, focus.basis.z.z), delta)
 	else:
 		follow_camera(target, heading, delta)
+	if not spectator and not free_camera:
+		var collapse_shot: bool = replay_collapse_view and not collapse.piece.is_empty() and (
+			collapse.piece.phase == "warn" or collapse.fall_age < 4.0)
+		var widening := 0.0 if collapse_shot else minf(16.0, speed * 0.3 + draft_amount * 4.0)
+		camera.fov = lerpf(camera.fov, 57.0 + widening, 1.0 - exp(-delta * 4.0))
 	if not spectator:
 		_update_camera_shake(delta)
 	if race_ui.hud.visible:
 		race_ui.hud.place_world_labels(camera, rivals, art.turnout)
 
 
+## Race time to draw in a spectator race. It runs at the replay speed a little behind the
+## newest frame, easing toward that lag, so the turnouts move evenly between frames.
+func _spectator_render_time(delta: float) -> float:
+	var latest := float(poses.back().sampleTime)
+	var aim := latest - SPECTATOR_LAG * spectator_speed
+	if not is_finite(spectator_clock) or absf(aim - spectator_clock) > 0.5 + SPECTATOR_LAG * spectator_speed * 3.0:
+		spectator_clock = aim
+	else:
+		spectator_clock += delta * spectator_speed
+		spectator_clock += (aim - spectator_clock) * minf(1.0, delta * 2.0)
+	spectator_clock = clampf(spectator_clock, float(poses[0].sampleTime), latest)
+	return spectator_clock
+
+
 func _update_camera_shake(delta: float) -> void:
 	incident_clock += delta
 	incident_shake = move_toward(incident_shake, 0.0, delta * 0.6)
-	if not free_camera:
+	if ram_profile:
+		return
+	if not free_camera and not grunjho_profile:
 		var sustained := 0.055 if art.incident.get("kind") == "wobble" and art.incident.get("phase") == "active" else 0.0
-		var amplitude := incident_shake + sustained + incident_visuals.setpiece.camera_shake(camera.position)
+		var amplitude := minf(0.5, incident_shake + skid_shake + sustained) + incident_visuals.setpiece.camera_shake(camera.position)
 		camera.position += camera.basis.x * sin(incident_clock * 59.0) * amplitude
 		camera.position.y += cos(incident_clock * 49.0) * amplitude * 0.53
 
 
 func follow_camera(target: Vector3, heading: float, delta: float) -> void:
+	if ram_profile and not race_paused:
+		frame_ram_profile()
+		return
+	if grunjho_profile and not race_paused:
+		frame_grunjho_profile()
+		return
 	camera_heading = lerp_angle(camera_heading, heading, 1.0 - exp(-12.0 * delta)) if camera_ready else heading
 	camera_ready = true
 	var forward := Vector3(sin(camera_heading), 0, cos(camera_heading))
@@ -934,4 +1085,7 @@ func _add_button(parent: Control, label: String, action: Callable) -> Button:
 	button.pressed.connect(action)
 	parent.add_child(button)
 	return button
+
+
+
 

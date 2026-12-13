@@ -9,6 +9,9 @@ var builder := TrackBuilder.new()
 var course: TrackData
 var geometry: Node3D
 var camera := Camera3D.new()
+var look_effects := preload("res://race/look_effects.gd").new()
+var requested_time := ""
+var look_disabled := false
 var chooser := OptionButton.new()
 var venues := OptionButton.new()
 var venue_keys := VenueKit.keys()
@@ -31,12 +34,15 @@ func _ready() -> void:
 	catalog = JSON.parse_string(FileAccess.get_file_as_string(DIRECTORY + "index.json"))
 	_lighting()
 	add_child(camera)
+	camera.add_child(look_effects)
 	camera.current = true
 	camera.near = 0.10
 	camera.far = 3400.0
 	camera.fov = 68.0
 	_panel()
 	var arguments := OS.get_cmdline_user_args()
+	requested_time = _argument(arguments, "--tod=")
+	look_disabled = "--no-look-effects" in arguments
 	var track_id := _argument(arguments, "--track=", "short-oval")
 	var shot := _argument(arguments, "--shot=")
 	var review := _argument(arguments, "--review=")
@@ -112,13 +118,19 @@ func _select(i: int) -> void:
 		geometry.queue_free()
 	course = TrackData.from_file(DIRECTORY + catalog[selected].id + ".json")
 	var kit := VenueKit.get_kit(venue_key if not venue_key.is_empty() else course.venue_key)
+	if not requested_time.is_empty():
+		course.time_of_day = requested_time
+	course.time_of_day = kit.resolved_time(course.time_of_day)
 	venues.select(venue_keys.find(kit.data.key))
 	geometry = builder.build(course, kit.track_settings(course.time_of_day))
 	add_child(geometry)
 	dressing = VenueDressing.new()
 	geometry.add_child(dressing)
-	dressing.build(course, builder, kit, 0, labels_button.button_pressed)
+	dressing.build(course, builder, kit, 0, labels_button.button_pressed, {}, true,
+		preload("res://race/visual_settings.gd").medium_detail())
 	kit.light(environment, sun, course.time_of_day)
+	kit.configure_look(look_effects, course.time_of_day, environment.fog_depth_end)
+	look_effects.set_enabled(not look_disabled and preload("res://race/visual_settings.gd").look_effects())
 	station = course.start_s
 	if driving:
 		_chase()

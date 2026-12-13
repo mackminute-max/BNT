@@ -23,13 +23,13 @@ func _capture() -> void:
 			continue
 		var kit := VenueKit.get_kit(key)
 		var builder := TrackBuilder.new()
-		var geometry := builder.build(course, kit.track_settings())
+		var geometry := builder.build(course, kit.track_settings(course.time_of_day))
 		root.add_child(geometry)
 		var dressing := VenueDressing.new()
 		geometry.add_child(dressing)
 		dressing.build(course, builder, kit, 0, false, {}, false)
 		var sunlight := DirectionalLight3D.new()
-		kit.light(Environment.new(), sunlight)
+		kit.light(Environment.new(), sunlight, course.time_of_day)
 		var light := sunlight.basis.z
 		sunlight.free()
 		if not Capture.new().write(destination + key + ".bin", kit, camera, light, geometry, dressing):
@@ -47,21 +47,48 @@ class Capture:
 	var kit: VenueKit
 	var sun: Vector3
 	var texture_colors: Dictionary
+	var atmosphere: Environment
+	var key_light: DirectionalLight3D
+	var warm_lights: Array[Vector3] = []
 
 
 	func write(path: String, venue: VenueKit, view: Transform3D, light: Vector3,
-			geometry: Node3D, dressing: VenueDressing) -> bool:
+			geometry: Node3D, dressing: VenueDressing,
+			lighting: Environment = null, directional: DirectionalLight3D = null) -> bool:
 		kit = venue
+		atmosphere = lighting
+		key_light = directional
 		camera = view.affine_inverse()
 		sun = light
 		output = FileAccess.open(path, FileAccess.WRITE)
 		if output == null:
 			return false
-		for color in [kit.data.lighting.sky_colors[0], kit.data.lighting.sky_colors[1], kit.data.lighting.fog]:
+		var colors: Array = [kit.data.lighting.sky_colors[0], kit.data.lighting.sky_colors[1], kit.data.lighting.fog]
+		if atmosphere:
+			var sky := atmosphere.sky.sky_material as ProceduralSkyMaterial
+			colors = [sky.sky_top_color, sky.sky_horizon_color, atmosphere.fog_light_color]
+		for color in colors:
 			output.store_32(Color(color).to_rgba32())
+		if atmosphere:
+			for fixtures: Node3D in dressing.get_children():
+				if fixtures.name in ["Torch Lights", "Brazier Lights"]:
+					for flame: Vector3 in fixtures.get("flames"):
+						if view.origin.distance_squared_to(fixtures.to_global(flame)) < 75.0 * 75.0:
+							warm_lights.append(fixtures.to_global(flame))
+			if kit.data.cavern:
+				for node: OmniLight3D in dressing.find_children("*", "OmniLight3D", true, false):
+					if node.get_parent().name != "Brazier Lights" and view.origin.distance_squared_to(node.global_position) < 85.0 * 85.0:
+						warm_lights.append(node.global_position)
 		for node: MeshInstance3D in geometry.find_children("*", "MeshInstance3D", true, false):
 			if node.is_visible_in_tree():
-				_mesh(node.mesh, node.global_transform, node.name)
+				_mesh(node.mesh, node.global_transform, node.name, node.material_override)
+		if atmosphere:
+			for fixtures: Node3D in dressing.get_children():
+				if fixtures.name not in ["Torch Lights", "Brazier Lights"]:
+					continue
+				for node: MultiMeshInstance3D in fixtures.find_children("*", "MultiMeshInstance3D", true, false):
+					for i in node.multimesh.instance_count:
+						_mesh(node.multimesh.mesh, node.global_transform * node.multimesh.get_instance_transform(i), "Fixture")
 		var assets := Assets.new(geometry, kit)
 		for row in dressing.records:
 			var prototype := assets.prototype(row.asset, row.variant)
@@ -72,7 +99,7 @@ class Capture:
 		return true
 
 
-	func _mesh(mesh: Mesh, world: Transform3D, label: String) -> void:
+	func _mesh(mesh: Mesh, world: Transform3D, label: String, override: Material = null) -> void:
 		var transform := camera * world
 		var bounds := transform * mesh.get_aabb()
 		if bounds.position.z > -0.19 or bounds.end.z < -620.0:
@@ -90,7 +117,7 @@ class Capture:
 			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] else PackedInt32Array()
 			var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] else PackedColorArray()
 			var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if arrays[Mesh.ARRAY_TEX_UV] else PackedVector2Array()
-			var material := mesh.surface_get_material(surface)
+			var material := override if override else mesh.surface_get_material(surface)
 			var tint := Color.WHITE
 			var glow := false
 			var toon := false
@@ -148,6 +175,21 @@ class Capture:
 					light = 1.0
 				if label == "Ground":
 					light *= 0.96 + 0.07 * sin(vertices[a].x * 0.3 + vertices[b].z * 0.21)
+				if atmosphere and key_light and not (glow or unlit):
+					var ambient := atmosphere.ambient_light_color * atmosphere.ambient_light_energy
+					var direct := key_light.light_color * key_light.light_energy * maxf(0.0, slope)
+					var fill := ambient * 0.75 + direct * 0.68
+					if kit.data.cavern:
+						fill = ambient * 0.90 + direct * 0.65 + Color("#78616f") * 0.55
+					if not warm_lights.is_empty():
+						var midpoint := world * ((vertices[a] + vertices[b] + vertices[c]) / 3.0)
+						var warm := 0.0
+						for source in warm_lights:
+							warm = maxf(warm, 1.0 - midpoint.distance_to(source) / 22.0)
+						fill += Color("#ffad62") * warm * 0.67
+					color *= fill / maxf(light, 0.01)
+				elif atmosphere and unlit:
+					light = 1.0
 				for p in [pa, pb, pc]:
 					buffer.append(p.x)
 					buffer.append(p.y)

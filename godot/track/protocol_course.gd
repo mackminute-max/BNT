@@ -21,7 +21,7 @@ static func adapt(snapshot: Dictionary, venue: Dictionary, laps: int, preview: b
 	data.title = str(snapshot.name)
 	data.id = str(snapshot.get("id", TrackData._id_from_title(data.title)))
 	data.venue_key = VenueKit.snapshot_key(venue)
-	data.time_of_day = str(venue.get("timeOfDay", "day"))
+	data.time_of_day = VenueKit.snapshot_time(venue)
 	data.width = float(snapshot.width)
 	data.laps = laps
 	data.closed = bool(snapshot.closed)
