@@ -28,22 +28,22 @@ export const PAGE_TITLES = Object.freeze({roster: 'Barn', workshop: 'Workshop', 
 
 // Buildings on each landing: [key, label, page, overlay art, left %, top %, width %].
 const STABLE = [
-  ['barn', 'Barn', 'roster', 'ov-barn', 2, 13, 38],
   ['hq', 'Headquarters', 'overview', 'ov-hq', 37.5, 5, 37],
+  ['barn', 'Barn', 'roster', 'ov-barn', 2, 13, 38],
   ['workshop', 'Workshop', 'workshop', 'ov-workshop', 61, 19, 38],
   ['rock', 'Rock of Legend', 'records', 'ov-rock', 44, 49, 12],
-  ['bunk', 'Bunk House', 'facilities', 'ov-bunk', 5, 50, 36],
+  ['bunk', 'Bunk House', 'facilities', 'ov-bunk', 6.5, 55, 30],
 ];
 const townX = px => px / 3840 * 100;
 const townY = px => px / 2160 * 100;
-// Town Landing v04 manifest order, with the Racing Grounds hit area over the baked-in arena.
+// Town overlays use the v04 canvas coordinates. Racing Grounds is baked into the background.
 const TOWN = [
   ['racing', 'Racing Grounds', 'championships', null, 35, 2, 51, 33],
-  ['recruit', 'Recruitment Hall', 'recruitment', 'ov-recruit', townX(212), townY(708), townX(1098)],
-  ['service', 'Service District', 'services', 'ov-service', townX(2488), townY(510), townX(1317)],
+  ['recruit', 'Recruitment Hall', 'recruitment', 'ov-recruit', townX(-240), townY(277), townX(1921.5)],
+  ['service', 'Service District', 'services', 'ov-service', townX(2425), townY(416), townX(1646.25)],
   ['square', 'Town Square', 'square', 'ov-square', townX(1511), townY(1038), townX(1060)],
   ['market', 'Marketplace', 'markets', 'ov-market', townX(0), townY(1057), townX(1484)],
-  ['den', 'Gambling Den', 'gambling', 'ov-den', townX(2407), townY(1090), townX(1379)],
+  ['den', 'Gambling Den', 'gambling', 'ov-den', townX(2195), townY(622), townX(2068.5)],
 ];
 // Training Grounds (GF-002.05): Training Yard left, Practice Track right, Stable button bottom centre.
 const TRAINING = [
