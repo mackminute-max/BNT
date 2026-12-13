@@ -13,7 +13,7 @@ import {raceKind} from '../career-race/host.js';
 import {buildEntitlements} from '../../career/championships/e5/rewards.js';
 import {ownRaceBetting} from '../m6-betting.js';
 import {mustTreat} from '../m4.js';
-import {runPreview, previewBoon, rerollsLeft} from '../../career/m4/progression.js';
+import {runPreview, previewBoon, rerollsLeft, openTreatmentOffer} from '../../career/m4/progression.js';
 import {ownedBoons, pactCost} from '../../career/p3/boons.js';
 import {BOONS} from '../../sim/endowments.js';
 import {fingerprint} from '../../career/cycles/contracts.js';
@@ -56,19 +56,19 @@ const wagerLine = w => `${w.lay ? 'Against your Turnout' : 'Your Turnout to win'
 const timeOf = q => fmtTime(q.time);
 
 // Compact Endowment / completion-bonus choices. Same data attributes as the older cards, so the flow binds them as before.
-function choices(s, x, offer, scope) {
-  const must = mustTreat(s, x, offer, scope);
-  const cards = offer.choices.map(d => {
+function choices(s, x, offer, scope, treatOnly = false) {
+  const must = treatOnly ? null : mustTreat(s, x, offer, scope);
+  const cards = offer.choices.filter(d => !treatOnly || d.kind === 'treatment').map(d => {
     const tr = d.kind === 'treatment';
     let preview = null, error = '';
     if (scope === 'run') try { preview = runPreview(s, x, d); } catch (e) { error = e.message; }
     if (must && !tr) error = 'Take a Treatment first: without one your Turnout is disqualified from the next race.';
-    const tx = preview?.transaction, note = scope !== 'run' ? '' : tr ? 'Pay Gold to patch up your Turnout instead of taking an Endowment.' : d.kind === 'boon' ? 'Boon: lasts this Series and fires on its own in every race.' : d.kind === 'ability' ? 'One temporary Active Ability slot; one charge per race.' : ['stat', 'wear'].includes(d.kind) ? 'Persistent until the Series ends.' : 'Applies immediately.';
+    const tx = preview?.transaction, note = scope !== 'run' ? '' : tr ? (treatOnly ? 'Pay for as many Treatments as you need.' : 'Pay Gold to patch up your Turnout. Any Treatment gives up this race’s Endowment, but you can pay for as many Treatments as you need.') : d.kind === 'boon' ? 'Boon: lasts this Series and fires on its own in every race.' : d.kind === 'ability' ? 'One temporary Active Ability slot; one charge per race.' : ['stat', 'wear'].includes(d.kind) ? 'Persistent until the Series ends.' : 'Applies immediately.';
     const label = tr ? `Pay ${d.price} Gold` : d.pact ? 'Seal the Pact in blood' : 'Choose';
     return `<div class="rd-choice ${d.pact ? 'rd-pact' : ''}"><b>${esc(d.name)}</b>${tr ? ' <small>Treatment</small>' : ''}<p class="hq-muted">${esc(d.description)}</p>${scope === 'run' && !tr ? `<p class="hq-muted">Affects: ${esc(preview?.assets.join(', ') ?? 'your Turnout')}</p>` : ''}<p class="hq-muted">${esc(note)}</p>${tx ? `<p class="hq-muted">${esc(tx.targetName)} · Pay ${tx.price} Gold now (${tx.discount}% off)</p>` : ''}${error ? `<p class="hq-reason">${esc(error)}</p>` : ''}${stamp(label, tr ? 'cond' : 'go', `data-m4-reward="${esc(d.id)}" data-m4-offer="${esc(offer.id)}" data-m4-scope="${scope}" data-m4-quote="${preview ? fingerprint(preview) : ''}" data-reward-scope="${scope}"`, !!error)}</div>`;
   });
   // Second Thoughts / Grand Strategist (Mastery): reroll the whole offer a limited number of times per Series.
-  const left = scope === 'run' ? rerollsLeft(x) : 0, reroll = left ? `<div class="rd-choice"><b>Second Thoughts</b><p class="hq-muted">Throw these cards back and draw a fresh offer. ${left} reroll${left === 1 ? '' : 's'} left this Series.</p>${stamp('Reroll the offer', 'nav', `data-m4-reroll="${esc(offer.id)}"`, !!must)}</div>` : '';
+  const left = scope === 'run' && !treatOnly ? rerollsLeft(x) : 0, reroll = left ? `<div class="rd-choice"><b>Second Thoughts</b><p class="hq-muted">Throw these cards back and draw a fresh offer. ${left} reroll${left === 1 ? '' : 's'} left this Series.</p>${stamp('Reroll the offer', 'nav', `data-m4-reroll="${esc(offer.id)}"`, !!must)}</div>` : '';
   return `<div data-bt-focus="reward-${scope}-${x.raceIndex}">${cards.join('')}${reroll}</div>`;
 }
 
@@ -108,31 +108,38 @@ export function loadoutLines(s, x, e) {
   return out;
 }
 
+// After a Treatment the turnout may still be unable to start: say so beside the remaining Treatments.
+function blockedNote(x) {
+  const pe = x.eligibility?.find(q => q.entrantId === x.playerId);
+  return pe && !pe.mayStart ? `<p class="hq-reason">${esc(pe.reason)}. Your Turnout still cannot start the next race. Pay for more Treatment or withdraw.</p>` : '';
+}
+
 // Item 59: after an Endowment is chosen, the page shows which one and what it does.
 function chosenReward(m, r) {
-  const offer = m?.runOffers.find(o => o.source?.sourceId === r.resultId), sel = offer && m.runSelections.find(q => q.offerId === offer.id), d = sel?.definition;
-  if (!d) return '<p class="hq-muted">No Endowment to choose after this race.</p>';
-  const kind = {boon: 'Boon', ability: 'Active Ability', stat: 'Attribute', wear: 'Wear', treatment: 'Treatment'}[d.kind] ?? 'Endowment';
-  return `<h3>Endowment selected</h3><div class="rd-choice"><b>${esc(d.name)}</b> <small>${esc(kind)}</small><p class="hq-muted">${esc(d.description ?? '')}</p></div>`;
+  const offer = m?.runOffers.find(o => o.source?.sourceId === r.resultId), list = offer ? m.runSelections.filter(q => q.offerId === offer.id && q.definition).map(q => q.definition) : [];
+  if (!list.length) return '<p class="hq-muted">No Endowment to choose after this race.</p>';
+  const kindOf = d => ({boon: 'Boon', ability: 'Active Ability', stat: 'Attribute', wear: 'Wear', treatment: 'Treatment'}[d.kind] ?? 'Endowment');
+  const treated = list.every(d => d.kind === 'treatment');
+  return `<h3>${treated ? 'Treatments taken' : 'Endowment selected'}</h3>${treated ? '<p class="hq-muted">No Endowment this race: you chose Treatment instead.</p>' : ''}${list.map(d => `<div class="rd-choice"><b>${esc(d.name)}</b> <small>${esc(kindOf(d))}</small><p class="hq-muted">${esc(d.description ?? '')}</p></div>`).join('')}`;
 }
 
 const fitName = id => { const [d, e] = id.split('+'); return [FITTINGS[d]?.name ?? d, e && ENHANCEMENTS[e]?.name].filter(Boolean).join(' · '); };
 function prep(c, x, who) {
   const {s, step} = c, val = x.offer.value, n = val.schedule.length, e = val.schedule[x.raceIndex], ev = x.m6?.competition?.events?.[x.raceIndex];
   const t = e && trackCatalog().find(t => t.id === courseOf(e)), a = s.management.registries.assignments[x.lockedSelection?.assignmentId];
-  const pe = x.eligibility?.find(q => q.entrantId === x.playerId), blocked = pe && !pe.mayStart;
+  const pe = x.eligibility?.find(q => q.entrantId === x.playerId), blocked = pe && !pe.mayStart, treat = blocked && openTreatmentOffer(s, x);
   const left = `<h2 class="hq-title">${esc(raceKind(x))}</h2><p class="hq-muted" style="text-align:center">${esc(val.name)}</p>
     <div class="hq-scroll"><div class="tw-prof">${t ? trackMap(t) : ''}<div><b>${esc(ev?.venueName ?? trackLabel(e))}</b><br>${esc(trackLabel(e))}${kv('Format', esc(formatLabel(e.format)))}${kv('Distance', esc(distanceLabel(e)))}${kv('Weather', esc(e.weather ?? ''))}${kv('Grid', esc(e.grid ?? ''))}</div></div>
     <h3>The Field</h3>${x.eligibility.map(q => `<div class="hq-kv"><span>${esc(who(q.entrantId))}</span><b class="${q.mayStart ? 'hq-ok' : 'hq-cond'}">${q.mayStart ? 'Ready' : 'Cannot start'}</b></div>`).join('')}</div>`;
   const right = `<h2 class="hq-title">Your Turnout</h2><div class="hq-scroll"><p>${esc(turnoutLine(c, a))}</p>
     <p class="hq-muted">Your Turnout is sealed for the whole Series: no substitutions, care or repairs between races.</p>
-    ${blocked ? `<p class="hq-reason">${esc(pe.reason)}. Take a Treatment or withdraw. If you do neither, your Series ends when the next race begins.</p>` : '<p class="hq-ok">Your Turnout may start.</p>'}
+    ${blocked ? `<p class="hq-reason">${esc(pe.reason)}. Take a Treatment or withdraw. If you do neither, your Series ends when the next race begins.</p>${treat ? `<h3>Treatment</h3>${choices(s, x, treat, 'run', true)}` : ''}` : '<p class="hq-ok">Your Turnout may start.</p>'}
     ${loadoutLines(s, x, e).map(([k, v]) => kv(k, esc(v))).join('')}
     ${supplyPreview(s, n - x.raceIndex)}
     ${(d => d ? kv('Next Endowment Boon', esc(`${d.name} (${d.rarity}${d.pact ? `, Blood Pact: ${pactCost(x)} condition` : ''}), if still on offer after this race`)) : '')(previewBoon(s, x))}
     ${x.m6?.staff?.fittings?.length ? kv('Chariot fittings', esc(x.m6.staff.fittings.map(id => fitName(id)).join(', '))) : ''}
     ${(l => l.length ? `<h3>Staff and fitting effects (fixed for this Series)</h3>${l.map(([k, v]) => kv(k, esc(v))).join('')}` : '')(frozenStaffLines(x))}
-    <p class="hq-muted">Race ${Math.min(x.raceIndex + 1, n)} of ${n}.</p><div>${stamp(step.label === 'Go Race' ? 'To the Starting Line' : step.label, 'go', 'id="hs-career-continue"')}${blocked ? stamp('Take a Treatment', 'nav', 'data-tw-go="services"') + stamp('Withdraw from Series', 'cond', 'id="hs-career-withdraw"') : ''}</div>${blocked ? '' : ownRaceBetting(s)}</div>`;
+    <p class="hq-muted">Race ${Math.min(x.raceIndex + 1, n)} of ${n}.</p><div>${stamp(step.label === 'Go Race' ? 'To the Starting Line' : step.label, 'go', 'id="hs-career-continue"')}${blocked ? (treat ? '' : stamp('Take a Treatment', 'nav', 'data-tw-go="services"')) + stamp('Withdraw from Series', 'cond', 'id="hs-career-withdraw"') : ''}</div>${blocked ? '' : ownRaceBetting(s)}</div>`;
   return {left, right};
 }
 
@@ -148,6 +155,7 @@ function post(c, tab) {
   const lost = (x.m6?.casualties ?? []).filter(q => q.raceIndex === r.eventIndex);
   const wager = s.m6?.gambling?.participated?.[r.raceId]?.status === 'RESOLVED' ? s.m6.gambling.participated[r.raceId] : null;
   const earned = terms ? buildEntitlements(s, {...x, officialFinal: x.officialFinal ?? {championId: null}}, terms).filter(q => q.entrantId === x.playerId && q.source === r.resultId) : [];
+  const treatOffer = !pending && openTreatmentOffer(s, x);
   const label = pending ? 'Choose an Endowment first' : final ? 'Continue to Series Results' : 'Continue';
   const go = stamp(label, 'go', 'data-tw-results-seen', !!pending);
   // The wrap-up data rides on the page; the WBNT broadcaster (hq/wbnt.js) opens it once per race.
@@ -172,6 +180,7 @@ function post(c, tab) {
   const right = `<h2 class="hq-title">${pending ? 'Endowments' : 'Settled'}</h2><div class="hq-scroll">
     ${lost.length ? `<h3>Lost on the track</h3>${lost.map(q => `<p class="hq-reason"><b>${esc(q.name)}</b> of ${esc(q.team)} ${q.kind === 'destroyed' ? 'was destroyed' : 'was killed'}.${q.player ? (q.member === 'chariot' ? ' Your chariot is gone.' : ' They will be remembered in the Hall of Records.') : ''}</p>`).join('')}${lost.some(q => q.player) ? '<p class="hq-reason">Your Turnout cannot race again this Series.</p>' : ''}` : ''}
     ${pending ? `<p class="hq-muted">Choose one. Endowments last for the rest of this Series; caps still apply.</p>${choices(s, x, pending, 'run')}` : chosenReward(m, r)}
+    ${!pending && treatOffer ? `${blockedNote(x)}<h3>More Treatment</h3>${choices(s, x, treatOffer, 'run', true)}` : ''}
     </div><div class="tw-foot">${go}</div>`;
   return {left, right};
 }
