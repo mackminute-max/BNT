@@ -1,4 +1,4 @@
-# Godot race protocol (bnt-race, version 1.3)
+# Godot race protocol (bnt-race, version 1.4)
 
 The arcade race rules run in Node: `src/arcade/race-core.js` behind the companion
 `scripts/godot/race-companion.mjs`. Godot draws the race and reads the controller. Node is the race
@@ -153,7 +153,7 @@ The item slot is unchanged: one item per turnout, one activation per race on `pr
 | `grease` | Axle Grease | `wobble` | 15 Wear back, Wear gain x0.5 and no wobble for 20 s | hammer |
 | `salts` | Smelling Salts | `fumble` | 30 Nerve back | drink |
 | `draught` | Endurance Draught | `stumble` | 25 Endurance back | throw |
-| `harness` | Harness Oil | `tangle` | full whip stamina, no tangle for 20 s | hammer |
+| `harness` | Harness Oil | `tangle` | full stamina and full Surge (1.4), no tangle for 20 s | hammer |
 | `horn` | Warding Horn | animals and spectators up to 100 m ahead | refused when there are none | drink (raise a horn) |
 | `straps` | Bracing Straps | debris, rubble, hazards | 8 s: x0.3 damage and half the speed loss from them | hammer |
 | `charm` | Ward Charm | any incident still in its warning | 40 s: the next incident fizzles at the tell | drink (raise the charm) |
@@ -177,6 +177,49 @@ Godot: play the existing drink/throw/hammer animation by `use`; a horn blast sou
 glow on the turnout for each `supply.kind` while it runs (blue calm, amber grease, violet charm, grey
 straps); when `cured` is set, end the incident visual at once. Fixture `supplies` (scripts/godot/fixtures.js)
 exercises them; fixture option `supply` (an id, or a list that goes round the field) arms every turnout.
+
+## Version 1.4 (additive): Surge, the one-press whip
+
+Still `version: 1`; `welcome.minor: 4`. Rules: `src/arcade/race-core.js` (pending item 22c, Mack
+2026-12-13); numbers in `SURGE` in `src/arcade/race-rules.js` (Dev Tools > Racing > "Surge (whip presses)").
+
+- The whip is no longer held. The `input.whip` field is unchanged (send the button as held, as before):
+  the rules fire on its **rising edge** only. One press spends one Surge for 2 s of whip speed (the
+  same top-speed and acceleration boost and Endurance cost per second as the old held whip). A press
+  while one runs, or with no Surge in hand, does nothing; holding the button gives one Surge, not more.
+- The whip no longer drains `stamina`. Stamina still feeds weapons, the lance and skids, and still
+  slows tired beasts.
+- Surges come back one at a time at the pace stamina regains (beast Endurance rating, fatigue, weather,
+  strategy and Second Wind as before): one for every whip-press worth of stamina (STAMINA.whipDrain x 2 s,
+  about 6 s for an average turnout). No refill while a Surge runs or the lance is held.
+- A turnout starts with Surge in proportion to its starting stamina (tired beasts start short; at
+  least one). Harness Oil refills Surge to full. An arena respawn refills it.
+- Rivals keep a reserve set by temperament and difficulty and spend freely on the last lap.
+
+| where | field | meaning |
+|---|---|---|
+| `frame.racers[]` | `surge` | Surges in hand now (whole number, 0..surgeMax) |
+| | `surgeMax` | the most this turnout can hold (by beast species, table below) |
+| | `boostLeft` | seconds left on the Surge running now; 0 when none (`whip` is true while it runs) |
+| | `surgeRefill` | progress to the next Surge, 0..1 (0 when full or while one runs) |
+| events | `surge {r, left, max, time}` (the accepted-whip event) | a press took: play **one** whip crack and the whip animation; `left` = Surges after it, `time` = boost seconds |
+
+Surges by species (`surgeMax`), the reverse of staying power, with the horse as the median:
+
+| species | Surges | why |
+|---|---|---|
+| B05 Racing Ram | 6 | short explosive strides |
+| B08 Wingless Drake | 6 | cold-blooded bounder: explosive, quick to tire |
+| B03 Crown Boar | 5 | rapid forceful strides |
+| B04 Meadowstrider | 5 | light elastic sprinter |
+| B01 Horse | 4 | balanced median |
+| B06 Grun'Jho | 4 | sudden acceleration, heavy frame to carry |
+| B02 Storm Elk | 3 | long bounding stride, built for distance |
+| B07 Dire Wolf | 3 | pack distance runner |
+| B09 Sunhorn | 2 | long efficient desert stride, the endurance beast |
+
+HUD: draw `surgeMax` ticks, `surge` of them lit, the next one filling by `surgeRefill`, and the
+running one draining by `boostLeft / 2`. Player text says Surge.
 
 ## Messages: client to companion
 
@@ -224,7 +267,7 @@ exercises them; fixture option `supply` (an id, or a list that goes round the fi
   - `state`: `intro`, `countdown`, `race`, `paused:race`, `paused:countdown`, `results` or `withdrawn`.
   - Each racer has: `id`, track position (`s` along, `d` across, `a` heading against the track,
     `v` speed), world pose (`x y z` and facing `dx dz`), `lap`, `finished`, `wrecked`, `steer`,
-    `slide`, `skid`, `whip`, `stamina`, `hp {driver, chariot, beasts[]}`, the Endurance, Nerve and
+    `slide`, `skid`, `whip` (a Surge is running), `stamina`, `hp {driver, chariot, beasts[]}`, the Endurance, Nerve and
     Wear meters, `ram`, `swing`, `lance`, `lanceSide`, `javs`, `aim`, `ability`, `strategy`, `item`,
     `draft` and `leading`. Since 1.1 it also has `brake`, `throttle`, `braking`, `swingPhase`,
     `swingLeft`, `swingCooldown`, `lanceHeld` and `couched`.

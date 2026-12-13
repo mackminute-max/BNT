@@ -16,7 +16,7 @@ import {beastFightAllowed,beastReach,strikeChance,strikeDamage,BEAST_FIGHT} from
 import {DIFFICULTY,difficultyRules} from '../config/difficulty.js';
 import {SETPIECE_TUNE} from './setpieces.js';
 import {OPPORTUNITY} from './opportunities.js';
-import {AI,DRIVE,STAMINA,WEATHER,WX_SOFT,STRAT_TIME,TURNOUT_MOD,RAM,HIT,WEAPONS,SWING,LANCE,ITEMS,AB_FX,MATCH} from './race-rules.js';
+import {SURGE,surgeMax,AI,DRIVE,STAMINA,WEATHER,WX_SOFT,STRAT_TIME,TURNOUT_MOD,RAM,HIT,WEAPONS,SWING,LANCE,ITEMS,AB_FX,MATCH} from './race-rules.js';
 import {strategyLadder,strategyMods,randomPersonality} from './strategies.js';
 import {makeRng,freshSeed,subSeed} from './rng.js';
 import {createIncidents} from './incidents.js';
@@ -172,6 +172,8 @@ function makeRacer(o) {
   r.stamina = clamp(100 - fat * STAMINA.startPerFatigue, STAMINA.startMin, 100);
   // tired beasts also get their wind back more slowly (up to -30% at full fatigue)
   r.regen = STAMINA.regen * (0.7 + (o.endurance ?? 50) / 166) * clamp(1 - fat * 0.003, 0.7, 1);
+  // Surge (item 22c): whip presses by species; tired beasts start with fewer of them (at least one)
+  r.surgeMax = surgeMax(r.species); r.surge = clamp(Math.round(r.surgeMax * r.stamina / 100), 1, r.surgeMax); r.surgeT = 0; r.surgeFill = 0; r.whipPrev = false; r.surges = 0;
   // Endurance, Nerve and Wear (Mack 2026-12-05): each starts where the career left it and drains in the race
   r.endStart = 100 - fat; r.endUsed = 0;
   r.strainRaw = clamp(Number(o.strain) || 0, 0, 100); r.nerveStart = 100 - r.strainRaw; r.nerveUsed = 0;
@@ -290,10 +292,13 @@ function aiInput(r) {
   // whip on the straights when there is stamina to spare, harder on the last lap.
   // Patient drivers save it for late; good stamina managers whip in measured bursts.
   const lastLap = r.lap >= totalLaps - 1;
-  const stopAt = 2 + Math.max(0, P.sm) * 25, startAt = (r.expert ? (lastLap ? 8 : 22) : lastLap ? 15 + Math.max(0, P.sm) * 10 : AI.whip + r.dk.whip - r.aggro * 15 + P.pa * 15 + Math.max(0, P.sm) * 10) - (r.desperate ? OPPORTUNITY.desperateWhip : 0);
-  const whip = !r.finished && !r.wrecked && kA === 0 && r.stamina > (r.whip ? stopAt : startAt) && r.lance <= 0;
-  const want = Math.min(r.top * ter.top / WX_DRAG * (r.expert ? 1.02 : r.pace + AI.paceAdd + r.dk.pace) * (1 + bb(r, 'speed')) * band * (1 + r.draft * 0.08 * r.mods.draft) * (whip ? 1.12 : 1) * r.mods.top * (1 - 0.06 * r.strain) * (r.desperate ? 1 + OPPORTUNITY.desperatePace : 1), safe);
-  const throttle = whip ? 1 : r.v < want ? 1 : r.v < want + 1 ? 0.3 : 0;
+  const startAt = (r.expert ? (lastLap ? 8 : 22) : lastLap ? 15 + Math.max(0, P.sm) * 10 : AI.whip + r.dk.whip - r.aggro * 15 + P.pa * 15 + Math.max(0, P.sm) * 10) - (r.desperate ? OPPORTUNITY.desperateWhip : 0);
+  // Surge (item 22c): the old stamina threshold now says how many Surges to keep in hand (startAt as a
+  // share of the beasts' Surges); a full stock is never left to waste, and the last lap spends freely
+  const keep = Math.floor(r.surgeMax * clamp(startAt, 0, 100) / 100);
+  const whip = !r.finished && !r.wrecked && kA === 0 && r.lance <= 0 && !r.whip && r.surge >= 1 && (r.surge > keep || r.surge >= r.surgeMax); // a press, this step only
+  const want = Math.min(r.top * ter.top / WX_DRAG * (r.expert ? 1.02 : r.pace + AI.paceAdd + r.dk.pace) * (1 + bb(r, 'speed')) * band * (1 + r.draft * 0.08 * r.mods.draft) * (whip || r.whip ? 1.12 : 1) * r.mods.top * (1 - 0.06 * r.strain) * (r.desperate ? 1 + OPPORTUNITY.desperatePace : 1), safe);
+  const throttle = whip || r.whip ? 1 : r.v < want ? 1 : r.v < want + 1 ? 0.3 : 0;
   const brake = Math.max(r.v > want + 3 ? 0.5 : 0, hazBrake);
   const tpk = tp(r.s + START_S).k;
   const desiredA = clamp((target - r.d) * 0.05, -0.22, 0.22);
@@ -361,7 +366,7 @@ function aiTail(r, steer, throttle, brake, whip, kA, lastLap) {
       let go = false;
       switch (a.id) {
         case 'thunder': go = kA === 0 && (late || chasing) && roll(0.4); break;
-        case 'secondwind': go = whip && r.stamina < 60 && roll(0.6); break;
+        case 'secondwind': go = (whip || r.whip) && r.stamina < 60 && roll(0.6); break;
         case 'brace': go = alongside && (COMBAT() || JOUST) && roll(0.6); break;
         case 'perfectline': go = kA !== 0 && roll(0.3); break;
         case 'savage': go = !!(strikeTarget(r, 1) || strikeTarget(r, -1)) && roll(1.5); break;
@@ -929,10 +934,23 @@ function stepRacer(r, inp, dt) {
   r.strain = clamp(Math.max(clamp((r.stress + dmg * 0.45) / 100, 0, 1) * clamp(1.3 - r.nerve / 100, 0.3, 1.3) * (1 + shake * 0.5), shake * 0.35), 0, 1);
   if (r.v > r.st.top) r.st.top = r.v;
   if (inp.ability && state === 'race') useAbility(r, inp.ability === true ? r.abs[r.abSel] : inp.ability);
-  // whip: extra speed that tires the beasts; tired beasts lose pace
-  r.whip = !!inp.whip && r.stamina > 0 && inp.throttle > 0.3;
-  if (r.whip) { r.stamina = Math.max(0, r.stamina - STAMINA.whipDrain * WX_DRAIN * (abOn(r, 'secondwind') ? AB_FX.secondWind : 1) * r.mods.drain * dt); r.whipTime += dt; }
-  else if (r.lance <= 0 && !(r.clance > 0)) r.stamina = Math.min(100, r.stamina + r.regen * enduranceRegen(r.endUsed) * WX_REGEN * r.mods.regen * dt);
+  // Surge (pending item 22c, Mack 2026-12-13): one whip press spends one Surge for SURGE.time seconds
+  // of whip speed; held or pressed again while it runs does nothing. Surges come back one at a time
+  // at the pace stamina regains a whip-press worth (weather, strategy and Second Wind as before).
+  const press = !!inp.whip && !r.whipPrev; r.whipPrev = !!inp.whip;
+  if (r.surgeT > 0) r.surgeT = Math.max(0, r.surgeT - dt);
+  if (press && r.surgeT <= 0 && r.surge >= 1 && !r.finished) { r.surge--; r.surgeT = SURGE.time; r.surges++; emit('surge', { r, left: r.surge, max: r.surgeMax, time: SURGE.time }); }
+  r.whip = r.surgeT > 0;
+  if (r.whip) r.whipTime += dt;
+  if (r.lance <= 0 && !(r.clance > 0)) {
+    const regen = r.regen * enduranceRegen(r.endUsed) * WX_REGEN * r.mods.regen * dt;
+    r.stamina = Math.min(100, r.stamina + regen);
+    if (r.surge >= r.surgeMax) r.surgeFill = 0;
+    else if (!r.whip) {
+      r.surgeFill += regen / Math.max(0.01, STAMINA.whipDrain * SURGE.time * WX_DRAIN * (abOn(r, 'secondwind') ? AB_FX.secondWind : 1) * r.mods.drain);
+      if (r.surgeFill >= 1) { r.surge++; r.surgeFill = r.surge < r.surgeMax ? r.surgeFill - 1 : 0; }
+    }
+  }
   // Endurance: racing costs a little, whipping a good deal more (Second Wind halves both)
   if (state === 'race' && !r.finished) {
     spendEnd(r, (METER_RULES.endBase + (r.whip ? METER_RULES.endWhip * r.mods.drain : 0)) * WX_END * staminaDrain(r.endurance) * (abOn(r, 'secondwind') ? AB_FX.secondWind : 1) * dt);
@@ -1383,7 +1401,7 @@ function arenaDrive(r) {
   // alongside, keep rolling and strike in passing rather than parking next to them
   if (alongside && !r.charge && o && !(r.breakT > 0)) want = Math.max(14, Math.min(want, o.v + 4 + (rel(o, r).f < 0 ? 2 : -1)));
   const throttle = r.v < want ? 1 : r.v < want + 1 ? 0.3 : 0, brake = r.v > want + 4 ? 0.7 : 0;
-  const whip = !r.finished && r.stamina > (r.retreatT > 0 ? 12 : 45) && Math.abs(err) < 0.35 && (r.retreatT > 0 || r.charge || (o && dist > 14 && dist < 70));
+  const whip = !r.finished && !r.whip && (r.surge > (r.retreatT > 0 ? 0 : Math.floor(r.surgeMax / 3))) && Math.abs(err) < 0.35 && (r.retreatT > 0 || r.charge || (o && dist > 14 && dist < 70));
   return [steer, throttle, brake, whip, 0, r.retreatT > 0 || (!!o && dist < 30)];
 }
 // who stands where: the winner, then those still fighting (kills, then health), then the
@@ -1423,7 +1441,7 @@ function respawn(r) {
     if (d > bd) { bd = d; best = p; }
   }
   r.wrecked = false; r.s = best.u; r.d = best.v; r.a = best.a; r.v = 0; r.slide = 0; r.skid = 0; r.spawnT = 2;
-  r.hp = { driver: 100, chariot: 100, beasts: r.hp.beasts.map(() => 100) }; r.stamina = 100; r.javs = ammoOf(r.weapon); r.clance = 0; r.clHeld = 0; r.lowchariot = r.lowdriver = false;
+  r.hp = { driver: 100, chariot: 100, beasts: r.hp.beasts.map(() => 100) }; r.stamina = 100; r.surge = r.surgeMax; r.surgeFill = 0; r.surgeT = 0; r.javs = ammoOf(r.weapon); r.clance = 0; r.clHeld = 0; r.lowchariot = r.lowdriver = false;
   r.st.deaths = (r.st.deaths || 0) + 1; r.lastHitBy = null; r.killedBy = null; r.tgt = null; r.retreatT = 0;
   const w = wrecks.indexOf(r); if (w >= 0) wrecks.splice(w, 1);
   emit('respawn', { r });

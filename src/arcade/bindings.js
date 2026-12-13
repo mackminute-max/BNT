@@ -9,7 +9,7 @@ export const ACTIONS = [
   { id: 'steerR', ctx: 'race', label: 'Steer right', keys: ['ArrowRight', 'KeyD'], pad: [], stick: 'Left stick' },
   { id: 'throttle', ctx: 'race', label: 'Drive', keys: ['ArrowUp', 'KeyW'], pad: [7] },
   { id: 'brake', ctx: 'race', label: 'Rein in', keys: ['ArrowDown', 'KeyS'], pad: [6] },
-  { id: 'whip', ctx: 'race', label: 'Whip', keys: ['ShiftLeft', 'ShiftRight', 'Space'], pad: [0] },
+  { id: 'whip', ctx: 'race', label: 'Whip (Surge)', keys: ['ShiftLeft', 'ShiftRight', 'Space'], pad: [0] },
   { id: 'wpnL', ctx: 'race', label: 'Weapon left', keys: ['KeyZ'], pad: [2] },
   { id: 'wpnR', ctx: 'race', label: 'Weapon right', keys: ['KeyX'], pad: [1] },
   { id: 'ramL', ctx: 'race', label: 'Ram left', keys: ['KeyQ'], pad: [4] },

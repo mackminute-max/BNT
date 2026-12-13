@@ -95,14 +95,15 @@ test('wards keep their incident away; Bracing Straps soften debris and rubble; w
 
 test('no supply carried: the race runs exactly as before (no supply events)', () => {
   const {events, core} = race(2, {});
-  assert.ok(!events.some((e) => /^item|incident\.warded|hazard\.scatter/.test(e.type)));
+  // the older items (potion, salve, stimulant, repair) still fire: only wave-1 supply events are ruled out
+  assert.ok(!events.some((e) => (e.type === 'item' && SUPPLY_IDS.includes(e.item)) || /^item\.|incident\.warded|hazard\.scatter/.test(e.type)));
   assert.equal(core.supplies.log.length, 0);
 });
 
-test('protocol 1.3: minor 3, supply state in frames, the supplies log in the result', async () => {
+test('protocol 1.3: minor 3 or later, supply state in frames, the supplies log in the result', async () => {
   const s = createRaceSession();
   const w = (await s.handle({t: 'hello', protocol: 'bnt-race', versions: [1]}))[0];
-  assert.equal(w.minor, 3);
+  assert.ok(w.minor >= 3);
   await s.handle({t: 'race', raceId: 'v13', seed: 2008, config: {kind: 'fixture', opts: {track: 'oval', laps: 1, format: 'Combat', autopilot: true, ...worn, supply: 'straps'}}});
   await s.handle({t: 'start', raceId: 'v13'});
   let res = null, sawSupply = false, seq = 0, presses = 0;

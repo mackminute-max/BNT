@@ -1488,6 +1488,7 @@ function onCoreEvent(type, e) {
     case 'incident.start': if (e.r === player) { rumble(0.3, 0.6, 300); if (e.kind === 'bolt') Sound.snort(1); } break;
     case 'countdown': big(String(e.n), 800); Sound.beep(440, 0.15); break;
     case 'go': for (const r of core.racers) { animEvent(r.anim, 'surge'); r.model.beasts.forEach((b) => beastEvent(b.anim, 'surge')); } big('THUNDER!', 1000); Sound.horn('start'); Sound.snort(1); rumble(0.3, 0.3, 200); break;
+    case 'surge': if (e.r === player) { Sound.whip(); if (Math.random() < 0.5) Sound.snort(0.6); } break; // one crack per press (item 22c)
     case 'banner': big(e.text, e.ms); break;
     case 'alert': alertMsg(e.text, e.color, e.sub); break;
     case 'cheer': if (!e.r || nearCam(e.r, 120) || nearStandOf(e.r)) Sound.cheer(clamp(e.strength, 0.2, 1), e.ooh); break;
@@ -1795,7 +1796,7 @@ function animDriver(r, m, dt) {
     for (let i = 0; i < 10; i++) { const k = i / 9, a = (1 - k) * (1 - k), b = 2 * k * (1 - k), c = k * k, wob = Math.sin(raceTime * 9 + k * 5) * 0.05 * k * (1 - L); lp.setXYZ(i, a * tx + b * cx + c * ex + wob, a * ty + b * cy + c * ey, a * tz + b * cz + c * ez); }
     lp.needsUpdate = true;
   }
-  if (out.crack) { m.beasts.forEach((b) => beastEvent(b.anim, 'crack')); if (r === player) Sound.whip(0.45); }
+  if (out.crack) { m.beasts.forEach((b) => beastEvent(b.anim, 'crack')); }
   // a driver who is thrown flies clear and lands in the dirt beside the tipped car
   if (r.wrecked && r.thrownT != null) {
     r.thrownT += dt;
@@ -2320,6 +2321,8 @@ function updateHUD() {
   $('spdBar').style.width = clamp(player.v / 44, 0, 1) * 100 + '%';
   $('stamBar').style.width = player.stamina + '%';
   $('stamBar').style.background = player.stamina < 20 ? '#c0241e' : player.whip ? '#ffe070' : '#7fc6e8';
+  // Surge ticks (item 22c): lit = in hand, half = the next one filling, star = the one running
+  { const n = player.surgeMax || 0, k = player.surge || 0, txt = 'STAMINA · SURGE ' + Array.from({ length: n }, (_, i) => (i < k ? '\u25CF' : i === k && (player.surgeFill || 0) > 0.5 ? '\u25D0' : '\u25CB')).join('') + (player.whip ? ' \u2605' : ''); if ($('stamBox').textContent !== txt) $('stamBox').textContent = txt; }
   const hpBar = (id, v) => { const el = $(id); el.style.width = clamp(v, 0, 100) + '%'; el.style.background = v > 60 ? '#6fbf5a' : v > 30 ? '#e0a526' : '#c0241e'; };
   // Condition (red) and, beside it, Wear / Endurance / Nerve: full to empty, green, then yellow below
   // two thirds and orange below one third (Mack 2026-12-05)
@@ -2659,9 +2662,7 @@ function tick(now) {
   updateJavs();
   if (state === 'race') {
     if (player.wallHit > 0 && frame % 6 === 0) { Sound.scrape(clamp(player.wallHit / 10, 0.2, 1)); shake = Math.max(shake, 0.2); rumble(0.1, 0.4, 80); }
-    if (player.whip && !player.wasWhip) { Sound.whip(); if (Math.random() < 0.5) Sound.snort(0.6); }
-    if (player.whip && Math.floor(raceTime / 0.55) !== Math.floor((raceTime - dt) / 0.55)) Sound.whip(0.7);
-    player.wasWhip = player.whip;
+    // the whip's crack plays once per Surge, on the core's 'surge' event (item 22c)
     Sound.set(Sound.rumble, Math.min(0.2, player.v / 200));
     wheelBeds(player);
     const ps = (((player.s + START_S) % LEN) + LEN) % LEN, nearStand = standRanges.some(([a, b]) => ps > a && ps < b);

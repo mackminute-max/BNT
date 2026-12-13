@@ -40,7 +40,7 @@ export const SUPPLIES = tuneGroup('combat', 'supplies', 'Race supplies: incident
   draught: {name: 'Endurance Draught', cures: ['stumble'], endurance: 25, use: 'throw', color: '#f09050', tier: 'Standard', price: 65,
     answers: 'Stumbling beasts', fallback: 'Endurance back'},
   harness: {name: 'Harness Oil', cures: ['tangle'], stamina: 100, dur: 20, use: 'hammer', color: '#a07850', tier: 'Budget', price: 45,
-    answers: 'Tangled traces', fallback: 'full whip stamina'},
+    answers: 'Tangled traces', fallback: 'full stamina and Surge'},
   horn: {name: 'Warding Horn', cures: [], range: 100, calm: 6, use: 'drink', color: '#e0c070', tier: 'Standard', price: 75,
     answers: 'Animals and spectators on the track', fallback: 'scatters them; useless with none ahead'},
   straps: {name: 'Bracing Straps', cures: [], dur: 8, taken: 0.3, slow: 0.5, use: 'hammer', color: '#909090', tier: 'Standard', price: 80,
@@ -52,7 +52,7 @@ export const SUPPLIES = tuneGroup('combat', 'supplies', 'Race supplies: incident
   ['grease.wear', 'Axle Grease: Wear restored (points)', 0, 60, 1], ['grease.wearRate', 'Axle Grease: Wear gained while greased (x)', 0, 1, 0.05], ['grease.dur', 'Axle Grease: seconds greased (no wobble)', 0, 90, 1],
   ['salts.nerve', 'Smelling Salts: Nerve restored (points)', 0, 80, 1],
   ['draught.endurance', 'Endurance Draught: Endurance restored (points)', 0, 80, 1],
-  ['harness.stamina', 'Harness Oil: whip stamina restored', 0, 100, 1], ['harness.dur', 'Harness Oil: seconds the traces will not tangle', 0, 90, 1],
+  ['harness.stamina', 'Harness Oil: stamina restored (Surge refilled too)', 0, 100, 1], ['harness.dur', 'Harness Oil: seconds the traces will not tangle', 0, 90, 1],
   ['horn.range', 'Warding Horn: reach ahead (m)', 10, 300, 5], ['horn.calm', 'Warding Horn: seconds the beasts will not bolt', 0, 30, 1],
   ['straps.dur', 'Bracing Straps: seconds braced', 0, 30, 0.5], ['straps.taken', 'Bracing Straps: damage from debris, rubble and hazards (x)', 0, 1, 0.05], ['straps.slow', 'Bracing Straps: speed lost to them (x)', 0, 1, 0.05],
   ['charm.dur', 'Ward Charm: seconds the ward waits for an incident', 0, 180, 1],
@@ -64,7 +64,7 @@ const TEXT = {
   grease: () => `settles a wheel wobble; else ${S.grease.wear} Wear back and no wobble for ${S.grease.dur} s`,
   salts: () => `ends dropped reins; ${S.salts.nerve} Nerve back`,
   draught: () => `ends a stumble; ${S.draught.endurance} Endurance back`,
-  harness: () => `frees tangled traces; full whip stamina, no tangle for ${S.harness.dur} s`,
+  harness: () => `frees tangled traces; full stamina and Surge, no tangle for ${S.harness.dur} s`,
   horn: () => `scatters animals and spectators up to ${S.horn.range} m ahead`,
   straps: () => `${Math.round((1 - S.straps.taken) * 100)}% less harm from debris, rubble and hazards for ${S.straps.dur} s`,
   charm: () => `stops an incident at its warning; else wards off the next one for ${S.charm.dur} s`,
@@ -99,7 +99,7 @@ export function createSupplies(ctx) {
     if (id === 'salts') p.restore = Math.min(r.nerveUsed, d.nerve * str(r));
     else if (id === 'draught') p.restore = Math.min(r.endUsed, d.endurance * str(r));
     else if (id === 'grease') { p.restore = Math.min(r.wearUsed, d.wear * str(r)); p.ward = true; }
-    else if (id === 'harness') { p.restore = Math.min(100 - r.stamina, d.stamina * str(r)); p.ward = true; }
+    else if (id === 'harness') { p.restore = Math.min(100 - r.stamina, d.stamina * str(r)) + Math.max(0, (r.surgeMax ?? 0) - (r.surge ?? 0)); p.ward = true; }
     else if (id === 'horn') p.scatter = inc.scatterable(r, d.range).length;
     else p.ward = true; // calming, straps, charm: a ward always counts
     p.valid = !!(p.cure || p.restore > 0.5 || p.scatter || p.ward);
@@ -115,7 +115,7 @@ export function createSupplies(ctx) {
     if (id === 'salts') r.nerveUsed = Math.max(0, r.nerveUsed - p.restore);
     else if (id === 'draught') r.endUsed = Math.max(0, r.endUsed - p.restore);
     else if (id === 'grease') { r.wearUsed = Math.max(0, r.wearUsed - p.restore); startWard(r, 'grease', d.dur, { wearRate: d.wearRate }); }
-    else if (id === 'harness') { r.stamina = Math.min(100, r.stamina + p.restore); startWard(r, 'harness', d.dur); }
+    else if (id === 'harness') { r.stamina = Math.min(100, r.stamina + d.stamina * str(r)); if (r.surgeMax) { r.surge = r.surgeMax; r.surgeFill = 0; } startWard(r, 'harness', d.dur); }
     else if (id === 'calming') { startWard(r, 'calming', d.calm); r.spooked = 0; }
     else if (id === 'horn') { p.scatter = inc.scatter(r, d.range).length; startWard(r, 'horn', d.calm); }
     else if (id === 'straps') startWard(r, 'straps', d.dur, { brace: 1 });
@@ -153,7 +153,7 @@ export function createSupplies(ctx) {
       case 'salts': return liveNerve(r) < 35 && p.restore >= 10;
       case 'draught': return liveEnd(r) < 35 && p.restore >= 10;
       case 'grease': return liveWear(r) < 40 && p.restore >= 8;
-      case 'harness': return r.stamina < 15;
+      case 'harness': return r.stamina < 15 || (r.surgeMax > 1 && r.surge === 0);
       case 'calming': return (r.spooked || 0) > 0; // an event left the beasts spooked; else it waits for a bolt
       case 'horn': return inc.scatterable(r, Math.min(d.range, 60)).length > 0;
       case 'straps': return setpieceWarning(r) || ctx.heavyAhead(r, 35);

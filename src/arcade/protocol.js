@@ -12,7 +12,9 @@ export const SUPPORTED_VERSIONS = [1];
 // 1.3 (additive): race supplies, wave 1 (consumables.js): frame racers[].supply {kind, left} and
 // itemUsed, the item event's cured/restored/scattered/ward fields, item.refused, item.end,
 // incident.warded, hazard.scatter, incident outcome "cured" and "warded", the result's supplies log
-export const PROTOCOL_MINOR = 3;
+// 1.4 (additive): Surge (pending item 22c): the whip is one press for a 2 s boost; frame racers[] gain
+// surge, surgeMax, boostLeft, surgeRefill and a 'surge' event fires once per press
+export const PROTOCOL_MINOR = 4;
 export const MAX_LINE = 65536; // a line longer than this is refused (track snapshots go out, never in)
 
 // client -> companion
