@@ -5,7 +5,7 @@ const path = require('path'), fs = require('fs');
 const file = path.resolve(process.argv[2] ?? 'dist/blood-and-thunder-arcade.html'), out = process.argv[3] ?? '/tmp/ledger-audit';
 fs.mkdirSync(out, {recursive: true});
 (async () => {
-  const b = await chromium.launch(), p = await b.newPage({viewport: {width: 1600, height: 900}}), errors = [], issues = new Set();
+  const b = await chromium.launch(), p = await b.newPage({viewport: {width: +(process.env.VW||1600), height: +(process.env.VH||900)}}), errors = [], issues = new Set();
   p.on('pageerror', e => errors.push(e.message));
   await p.addInitScript(() => localStorage.setItem('bnt.wbnt.off', '1')); await p.goto('file://' + file); await p.waitForTimeout(1500);
   const click = async (sel, wait = 300) => { await p.locator(sel).first().click(); await p.waitForTimeout(wait); };
